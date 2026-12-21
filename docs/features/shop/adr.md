@@ -2,19 +2,19 @@
 
 - 상태: 기획 결정 반영 완료 (2026-12-21, 구현 전)
 - 날짜: 2026-12-21
-- 원본 기획서: [spec-original.md](./spec-original.md) (SYS-08 v1.0)
-- 관련 ADR: [ADR-001. 강화](../enhance/adr.md) · [ADR-002. 장비](../equipment/adr.md) · [ADR-003. 판매](../sell/adr.md) · [ADR-004. 재화](../currency/adr.md) · [ADR-005. 보관함](../storage/adr.md) · [ADR-006. 유물](../relic/adr.md) · [ADR-007. 유물 시너지](../relic-synergy/adr.md)
+- 원본 기획서: [spec-original.md](./spec-original.md) (SYS-08 v1.0) · [확정 기획서](./spec-fixed.md)
+- 관련 ADR: [ADR-001. 강화](../enhance/adr.md) · [ADR-002. 장비](../equipment/adr.md) · [ADR-003. 판매](../sell/adr.md) · [ADR-004. 재화](../currency/adr.md) · [ADR-005. 보관함](../storage/adr.md) · [ADR-006. 유물](../relic/adr.md) · [ADR-007. 유물 시너지](../relic-synergy/adr.md) · [ADR-009. 버프](../buff/adr.md)
 
 ## 0. 공통 결정
 
-> 8개 기능(강화, 장비, 판매, 재화, 보관함, 유물, 유물 시너지, 상점)이 함께 따르는 결정이다. 8개 `adr.md`에 같은 내용이 들어 있으므로, 바꿀 때는 8개를 모두 같이 고친다.
+> SYS-01~08의 ADR은 이 절을 동일하게 유지한다. [버프 ADR](../buff/adr.md)도 이 결정을 참조한다. 각 기능의 원문과 다른 규칙은 해당 `spec-fixed.md`를 따른다.
 
 ### 0-1. 맥락
 
 - 8개 상세 기획서(`spec-original.md`)는 로컬 저장과 클라이언트 판정을 전제로 쓰였다. 저장 방식은 아직 없는 "데이터 저장 시스템" 기획서로 미뤄져 있다.
 - CLAUDE.md는 Supabase 2티어 구조, 서버 RPC 검증, 5계층 구조를 요구한다.
 - 배포 대상은 itch.io 웹 빌드(WebGL)다.
-- 기능 사이 의존이 강하다. 강화 1회가 판매, 보관, 상점, 유물, 시너지, 장비 생성에 모두 영향을 준다.
+- 기능 사이 의존이 강하다. 강화 1회가 판매, 보관, 상점, 유물, 시너지, 장비 생성, 버프에 모두 영향을 준다.
 
 ### 0-2. 인터뷰 확정 사항
 
@@ -23,28 +23,29 @@
 | I-01 | 플랫폼 | itch.io WebGL 빌드 |
 | I-02 | 확률 판정 | 모든 확률 판정과 유물·시너지 효과 계산은 서버(Postgres RPC)가 한다 |
 | I-03 | 강화 응답 지연 | 응답 대기 연출. 망치를 들어 올리는 동안 응답을 기다리고, 응답이 오면 내려치며 결과를 공개한다. 입력 간격 0.2초는 응답 시점부터 센다 |
-| I-04 | 구현 범위 | 8개 기능 전체. 이후 추가 시스템이 더 있다 |
+| I-04 | 구현 범위 | 기존 8개 기능과 SYS-09 버프(P0~P2) 전체 |
 | I-05 | 빈 수치 | 확률표, M(L), R(L), S(L)은 기획서 예시 기반 임시값으로 넣고 나중에 테이블 값만 바꾼다 |
-| I-06 | 미작성 시스템 | 버프, 도감, 게임 진행(게임 오버 판정·엔딩), 데이터 저장 기획서와 관련된 부분은 해당 기획서가 나오면 같이 다룬다. 그때까지 보류한다 |
+| I-06 | 후속 기획 | 도감, 게임 진행(게임 오버 판정·엔딩), 데이터 저장의 미정 사항은 SYS-10~12에서 다룬다. 버프는 ADR-009에 따라 구현한다 |
 | I-07 | 네트워크 | 온라인 전용. RPC 실패 시 입력을 막고 "재시도 / 타이틀로" 팝업. 같은 요청 ID로 재시도한다 |
-| I-08 | 회차 종료 | 게임 오버·클리어 모두 결과 화면 후 새 회차. 장비·보관함·유물·상점·재화는 초기화하고 도감·시너지 기록·누적 통계·클리어 횟수는 유지한다. 결과 화면에서 종료하면 재접속 시 결과 화면부터 시작한다 |
+| I-08 | 회차 종료 | 게임 오버·클리어 모두 결과 화면 후 새 회차. 장비·보관함·유물·상점·재화·임시 효과는 초기화하고 도감·시너지 기록·누적 통계·클리어 횟수는 유지한다. 결과 화면에서 종료하면 재접속 시 결과 화면부터 시작한다 |
 | I-09 | 100강 도달 | 99강 최종 강화로만. 일반 강화(대성공 포함)는 최대 99강 |
-| I-10 | 99강 자동 보관 | 99강 도달 시 자동 보관·자동 판매를 모두 하지 않고 강화 입력을 멈춘다 |
+| I-10 | 99강 입력 정지 | 도달·보관함에서 재장착·최종 파괴 방어로 99강 유지 시마다 입력을 멈춘다. 자동 보관·판매는 없고 ‘최종 강화 도전’을 다시 선택해야 한다 |
 | I-11 | 상점 확률표 | 상점 기획서 §5.2 표를 쓴다 |
 | I-12 | 상점 잠금 | 잠금·해제도 즉시 RPC로 저장한다 |
 | I-13 | 세부 규칙 13개 | 아래 표의 규칙을 일괄 채택했다. 기능별 처리 절차는 해당 ADR의 §2를 따른다 |
 | I-14 | 강화 확률 재분배 | 파괴 증가분은 일반 성공에서 차감한다. 대성공 증가분은 일반 실패·미끄러짐·대실패에서 기존 확률에 비례해 차감한다 |
 | I-15 | R19 하데스의 계약서 | 증폭해도 하락 비율은 20%로 고정한다. 비용 증가율과 충전 관련 수치는 증폭한다 |
+| I-16 | 수동 판매 확인 | 판매로 B04·B07·SB04 중 사라질 효과가 있으면 무상·저등급도 한 번 확인한다. 기존 등급 경고와 합치고 자동 판매는 확인을 생략한다 |
 
 | 번호 | 인터뷰에서 확정한 세부 규칙 |
 | --- | --- |
-| 1 | R12가 준 무료 강화는 R12 주기에서 제외하고 적립 횟수는 별도로 저장한다. |
+| 1 | R12는 실제 골드를 지불한 강화만 집계한다. 최종 강화 → R12 → SB02 → 골드 결제 → 부족 시 R08 순으로 하나만 쓴다. |
 | 2 | R19는 장비당 1회 발동한다. 기본 충전량은 최초 1, 최대 1이며 강화 10회마다 충전한다. |
 | 3 | 증폭 해제만으로 유물이 사라지지 않는다. 충전량은 새 최대치까지 줄인다. |
 | 4 | 증폭된 소모성 유물의 교체 반환량은 기본 최대 횟수를 기준으로 계산한다. |
 | 5 | S01로 일반 강화 성공 계열이 상한 98%에 닿으면 남는 2%를 파괴를 포함한 실패 계열에 비례 배분한다. |
-| 6 | 일반 성공 계열 상한 초과분은 실패로 옮긴다. 확정 성공도 95%로 제한하고, 40% 하한은 실패 계열에서 비례 차감해 맞춘다. |
-| 7 | 최종 강화에서는 SB01·SB03 등 일회성 효과를 적용하거나 소비하지 않는다. |
+| 6 | 일반 성공 계열 하한 40%는 실패·미끄러짐·대실패에서 비례 차감하고 모자라면 파괴에서 뺀다. 상한 초과분은 실패로 옮긴다. 일반 확정 성공은 95%로 제한하되 B05는 대성공 포함 100%, SB04는 대성공 100%다. |
+| 7 | 99강 최종 판정에서는 SB01~SB04를 적용·소비하지 않는다. 파괴 버프 중 B01·B03만 이 순서로 적용하며 실제 확률을 바꾼 효과만 소모한다. |
 | 8 | S05 계승의 기본 지급 단계는 장비 기능의 신규 지급 공식을 따른다. |
 | 9 | 직전 상품 조합 비교에서 잠금 슬롯만 제외한다. 구매 완료 슬롯은 포함한다. |
 | 10 | 회차 판매 에테르 실제 획득 누계가 0에서 처음 증가할 때 일반 유물을 보장한다. |
@@ -68,6 +69,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 유물 | `relic` | `Relic/` | `UI/Relic/` |
 | 유물 시너지 | `relic-synergy` | `RelicSynergy/` | `UI/RelicSynergy/` |
 | 상점 | `shop` | `Shop/` | `UI/Shop/` |
+| 버프 | `buff` | `Buff/` | `UI/Buff/` |
 | 공통 기반 | (따로 없음, 각 `adr.md` §0) | `Core/` (Supabase 연결, 인증, 회차, 기획 데이터 로딩, Installer) | `UI/Core/` |
 
 - 기능 사이 참조는 같은 계층 또는 아래 계층으로만 한다. 예: `EnhanceUseCase`가 `EquipmentManager`를 쓰는 것은 허용, `EquipmentManager`가 `EnhanceUseCase`를 쓰는 것은 금지.
@@ -90,6 +92,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 - 응답은 `jsonb` 하나다. 공통 형식: `{ "ok": bool, "error": string|null, "state": {...변경된 상태...}, "result": {...행동별 결과...} }`. 클라이언트 DTO는 이 모양 그대로 받는다.
 - 실패 코드는 `UPPER_SNAKE` 문자열이다. 공개 RPC는 모든 게임 상태 변경을 하나의 예외 처리 블록 안에서 수행한다. 내부 함수의 `P0001` 오류가 나면 블록 안의 변경을 모두 되돌리고, 블록 밖에서 허용한 오류 코드와 빈 `state`, `result`를 담아 `ok: false` 응답을 기록한다. 성공 시에는 변경과 응답을 함께 커밋한다. 예기치 않은 오류는 트랜잭션 전체를 취소한다.
 - 응답 수신 여부가 불명확하면 동일 ID와 인자로 재시도한다(I-07). 확정된 거절을 받은 뒤 조건을 고쳐 새로 시도할 때는 새 ID를 쓴다. 재접속하거나 지난 회차의 응답을 받으면 `get_game_state`로 복원한다.
+- 새로고침·게임 재실행·타이틀 재입장은 `begin_buff_session`을 한 번 호출한 뒤 상태를 조회한다. 탭 복귀·통신 재시도·단순 조회는 기존 세션을 사용한다. 버프 상태에 영향을 주는 진행 중 행동은 중복 확인 후 `p_session_id`를 검증한다. 이전 세션의 신규 요청은 `STALE_STATE`로 거절하고 오래된 응답은 화면에 적용하지 않는다.
 
 #### 0-3.4 기능별 서버 소유권
 
@@ -104,6 +107,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 상점 | `user_shop_state`, `user_shop_slots` | `_shop_generate`, `_shop_auto_refresh` | `shop_refresh`, `shop_toggle_lock`, `shop_purchase`, `shop_clear_new` |
 | 판매 | 없음 | `_sell_core` | `sell_equipment` |
 | 강화 | `user_enhance_state` | `_enhance_probabilities`, `_enhance_reset_combo`, `_enhance_preview`, `_enhance_init_run` | `enhance_equipment`, `set_enhance_target`, `resume_enhance` |
+| 버프 | `user_buff_sessions`, `user_buffs`, `user_buff_seen`, `user_buff_stats` | `_buff_init_run`, `_buff_modifiers`, `_buff_consume`, `_buff_clear_destruction`, `_buff_generate`, `_buff_on_equipment_left`, `_buff_snapshot` | `begin_buff_session`, `sync_buff_time`, `mark_buff_seen` |
 
 - 다른 기능의 테이블은 그 기능의 내부 함수로만 바꾼다.
 - 마이그레이션 파일은 소유 기능의 커밋에 넣는다. 다른 기능의 RPC가 새 내부 함수를 부르게 바꾸는 변경은 호출하는 기능의 커밋에 넣는다.
@@ -121,12 +125,13 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 - 유저 데이터 테이블은 RLS를 켜고 `select`만 자기 행(`user_id = auth.uid()`)에 허용한다. `insert/update/delete`는 클라이언트에 열지 않는다. 모든 쓰기는 `security definer` RPC가 한다.
 - 저장 시점은 각 기획서를 따른다. 기획서의 "즉시 저장"은 "그 행동의 RPC 트랜잭션 안에서 확정"으로 바꿔 읽는다. 기획서의 "데이터 확정 후 연출"은 "RPC 응답을 `await`한 뒤 연출"로 구현한다.
 - 회차 데이터에는 `run_id`를 두지 않고 유저당 현재 회차 한 벌만 둔다. 새 회차 시작 시 `start_new_run`이 회차 데이터를 지우고 다시 만든다. 영구 데이터(시너지 기록, 누적 통계, 클리어 횟수)는 별도 테이블에 둔다.
+- 새 플레이 진입 시 B01~B08과 SB01~SB04를 초기화한다. 계승 장비, 재화, R12 적립분·진행도, 시너지 발견·완성 및 계정별 연출 시청 기록은 유지한다. `state.buffs`는 각 소유 기능의 상태를 통합 표시한다. 버프를 변경한 행동은 다음 미리보기와 함께 갱신한다.
 
 #### 0-3.7 회차 상태 (Core)
 
 - `user_runs(user_id pk, status, started_at, ended_at, highest_level)`에 현재 회차를 둔다. 상태는 `in_progress / game_over / cleared`다. 누적 클리어 횟수는 `user_profiles.clear_count`에 남긴다.
 - 진행 중 행동은 요청 중복 검사 후 `_run_assert_in_progress`로 검증한다. `get_game_state`는 회차가 없어도, 종료됐어도 허용한다. 종료된 회차는 결과 화면을 복원하고 새 회차 시작 전까지 유지한다.
-- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
+- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_buff_init_run`, `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
 - `_run_record_enhance(p_user, p_level, p_cleared)`가 자동 판매 전에 회차 최고 단계를 갱신한다. 100강이면 `cleared`와 종료 시각을 기록하고 누적 클리어 횟수를 한 번 늘린다. 게임 오버 판정은 SYS-11까지 보류한다(I-06).
 
 #### 0-3.8 클라이언트 구조
@@ -140,7 +145,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 #### 0-3.9 구현 순서
 
-공통 기반 → 재화 → 장비 → 유물 → 유물 시너지 → 상점 → 판매 → 보관함 → 강화.
+공통 기반 → 재화 → 장비 → 강화 선행 함수 → 유물 → 유물 시너지 → 버프 기반 → 상점 → 판매 → 보관함 → 강화·버프 통합.
 강화 RPC가 다른 기능을 호출하므로 마지막에 통합한다. 판매와 보관함이 참조하는 강화 초기화·콤보 함수처럼 먼저 필요한 의존성은 소유 기능의 별도 선행 커밋으로 준비한다. 전체 기능 연결 후 새 회차와 미리보기를 검증한다.
 
 ### 0-4. 결과
@@ -153,7 +158,6 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 | 보류 항목 | 대기 중인 기획서 | 지금 하는 것 |
 | --- | --- | --- |
-| 파괴 보상 버프, 장비 귀속 버프, 버프와 유물의 계산 순서, 일회성 효과 소비 우선순위 | 버프 (SYS-09) | 구현하지 않는다 |
 | 도감 등록, 도감 보너스(시작 단계·초기 재화·확률), 시너지 도감 보상 | 도감 (SYS-10) | 구현하지 않는다. 시작 단계·초기 재화 계산식의 도감 항은 0 |
 | 게임 오버 판정, 긴급 구제, 엔딩 연출 | 게임 진행 (SYS-11) | `user_runs.status`만 둔다 |
 | 로컬 저장 형식, 저장 빈도 | 데이터 저장 (SYS-12) | §0-3.6을 적용하고 기획서가 나오면 대조한다 |
@@ -177,7 +181,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 구현 | 정상 구매, 교체 구매(반환 에테르 포함, §10), 구매 완료 상태(§10.8), 시너지 완성 가능 표시와 교체 전후 비교(§12) |
 | 구현 | 상점 팝업, 메인 화면 축소 상품, 툴팁, 확률 정보, 구매 버튼 상태(§14), 새로고침·전설·구매·잠금 연출(§15), 연출 중 입력 차단(§15.12) |
 | 구현 | 회차 통계(새로고침 횟수, 구매 횟수, 소비 에테르, §17.3) |
-| 보류 (I-06) | 긴급 구제 판정·팝업·긴급 새로고침·위험 경고(§13, §16, SYS-11), 도감 등장 확률 보정(§5.1 6단계, SYS-10), 버프에 따른 구제 판정(SYS-09) |
+| 보류 (I-06) | 긴급 구제 판정·팝업·긴급 새로고침·위험 경고(§13, §16, SYS-11), 도감 등장 확률 보정(§5.1 6단계, SYS-10) |
 | 제외 | 클라이언트 쪽 상품 생성·구매 확정, 로컬 저장 → §0-3.2, §0-3.6으로 대체 |
 
 ### 2.2 도메인 모델
@@ -337,7 +341,7 @@ shop_toggle_lock(p_request_id uuid, p_slot_index int) returns jsonb
 #### 공개 RPC `shop_purchase`
 
 ```sql
-shop_purchase(p_request_id uuid, p_shop_slot int, p_replace_relic_slot int default null) returns jsonb
+shop_purchase(p_request_id uuid, p_session_id uuid, p_shop_slot int, p_replace_relic_slot int default null) returns jsonb
 ```
 
 - `p_replace_relic_slot`이 null이면 정상 구매, 값이 있으면 그 유물 슬롯의 유물을 제거하는 교체 구매다(§10.3).
@@ -350,7 +354,7 @@ shop_purchase(p_request_id uuid, p_shop_slot int, p_replace_relic_slot int defau
   6. `active_before = _synergy_active(p_user).active_ids`.
   7. `delta = refund - price`로 계산한다. 정상 구매의 반환액은 0이다. 음수면 `_currency_spend(p_user, 'ether', -delta, 'relic_purchase')`, 양수면 `_currency_earn(p_user, 'ether', delta, 'relic_refund')`를 호출한다. 0이면 생략한다. 순액에 한 번만 상한을 적용해 `min(999, 현재 + 반환 - 가격)`을 지킨다(§10.6).
   8. 교체면 `_relic_remove(p_user, p_replace_relic_slot, 'replace')`로 기존 유물을 제거한다. 이어서 `_relic_equip(p_user, relic_id, p_replace_relic_slot, price)`로 장착한다. 정상 구매에서 슬롯 인자는 null이므로 첫 빈 슬롯을 쓴다.
-  9. `_synergy_record(p_user, relic_id, active_before)`.
+  9. `_synergy_record(p_user, relic_id, active_before)`. 교체로 시너지가 꺼져도 같은 플레이에 이미 지급된 SB01~SB04는 유지한다. 유물·시너지 변동 후 `state.buffs`와 다음 강화 미리보기를 갱신한다.
   10. 상점 슬롯 `is_purchased = true`, `is_locked = false`(§9.2). `purchase_count + 1`, `spent_ether + greatest(0, -delta)`.
   11. 응답 저장 후 반환.
 - 구매 완료 슬롯은 다시 채우지 않는다(§10.8).
@@ -371,7 +375,7 @@ shop_clear_new(p_request_id uuid) returns jsonb
 | `shop_refresh`, `shop_purchase` | `state` | `currency`(재화 스냅샷) |
 | `shop_refresh` | `result` | `refreshed_slots[]`, `new_legendary_count`, `is_triple_legendary` |
 | `shop_purchase` | `result` | `relic_id`, `price`, `refund`, `replaced_relic_id`, `relic_slot`, `ether_delta`, `ether_overflow`, `synergy`(`_synergy_record` 결과) |
-| `shop_purchase` | `state` | `relics`, `synergy_records`, `synergy`, `enhance.preview` |
+| `shop_purchase` | `state` | `relics`, `synergy_records`, `synergy`, `buffs`, `enhance.preview` |
 
 `_sell_core`의 응답에는 자동 갱신이 일어났을 때 `state.shop`이 들어간다(판매 ADR).
 
@@ -428,7 +432,7 @@ shop_clear_new(p_request_id uuid) returns jsonb
 - 시너지 완성 가능 표시와 교체 전후 시너지 비교는 `GetSynergyCandidatesUseCase`, `PreviewSynergyChangeUseCase`(유물 시너지)를 쓴다. 유물 능력치 변화와 반환량은 `RelicManager`의 표시용 계산을 쓴다.
 - 자동 갱신 결과는 판매 응답의 `state.shop`으로 들어온다. 판매·강화 UseCase가 `ShopManager`에 넘기고, `ShopButtonView`가 NEW와 반동 연출을 보여 준다. 팝업은 자동으로 열지 않는다(§15.5).
 - 입력 잠금: `ShopState`가 `Requesting` 또는 `Animating`이면 구매, 새로고침, 잠금, 유물 교체·이동, 상점 종료, 강화, 판매, 다른 팝업을 막는다. 입력 예약은 없다(§15.12, §0-3.8).
-- 팝업이 열려 있을 때 강화·판매·보관함·도감 입력은 막는다(§2.4). 유물 위치 변경은 허용한다(`move_relic`, 유물 ADR).
+- 팝업이 열려 있을 때 강화·판매·보관함·도감 입력은 막는다(§2.4). 유물 위치 변경은 허용한다(`move_relic`, 유물 ADR). 상점을 열 때 B02 정지 토큰을 받고 닫을 때 돌려준다. 획득 연출 등 다른 정지 사유가 남으면 재개하지 않는다. 판매로 인한 백그라운드 갱신 자체는 상점 이용에 해당하지 않는다.
 - RPC 실패는 I-07 팝업으로 처리하고 같은 요청 ID로 재시도한다. 실패 시 상태를 바꾸지 않는다(§10.7).
 - 참조 방향: `UI/Shop` → `Shop` UseCase → `ShopManager`, `CurrencyManager`, `RelicManager`, `SynergyManager` → 각 Domain. `ShopRepository`는 `ShopManager`만 부른다.
 
