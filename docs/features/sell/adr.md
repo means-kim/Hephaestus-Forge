@@ -2,19 +2,19 @@
 
 - 상태: 기획 결정 반영 완료 (2026-12-21, 구현 전)
 - 날짜: 2026-12-21
-- 원본 기획서: [spec-original.md](./spec-original.md) (SYS-03 v1.0)
-- 관련 ADR: [ADR-001. 강화](../enhance/adr.md) · [ADR-002. 장비](../equipment/adr.md) · [ADR-004. 재화](../currency/adr.md) · [ADR-005. 보관함](../storage/adr.md) · [ADR-006. 유물](../relic/adr.md) · [ADR-007. 유물 시너지](../relic-synergy/adr.md) · [ADR-008. 상점](../shop/adr.md)
+- 원본 기획서: [spec-original.md](./spec-original.md) (SYS-03 v1.0) · [확정 기획서](./spec-fixed.md)
+- 관련 ADR: [ADR-001. 강화](../enhance/adr.md) · [ADR-002. 장비](../equipment/adr.md) · [ADR-004. 재화](../currency/adr.md) · [ADR-005. 보관함](../storage/adr.md) · [ADR-006. 유물](../relic/adr.md) · [ADR-007. 유물 시너지](../relic-synergy/adr.md) · [ADR-008. 상점](../shop/adr.md) · [ADR-009. 버프](../buff/adr.md)
 
 ## 0. 공통 결정
 
-> 8개 기능(강화, 장비, 판매, 재화, 보관함, 유물, 유물 시너지, 상점)이 함께 따르는 결정이다. 8개 `adr.md`에 같은 내용이 들어 있으므로, 바꿀 때는 8개를 모두 같이 고친다.
+> SYS-01~08의 ADR은 이 절을 동일하게 유지한다. [버프 ADR](../buff/adr.md)도 이 결정을 참조한다. 각 기능의 원문과 다른 규칙은 해당 `spec-fixed.md`를 따른다.
 
 ### 0-1. 맥락
 
 - 8개 상세 기획서(`spec-original.md`)는 로컬 저장과 클라이언트 판정을 전제로 쓰였다. 저장 방식은 아직 없는 "데이터 저장 시스템" 기획서로 미뤄져 있다.
 - CLAUDE.md는 Supabase 2티어 구조, 서버 RPC 검증, 5계층 구조를 요구한다.
 - 배포 대상은 itch.io 웹 빌드(WebGL)다.
-- 기능 사이 의존이 강하다. 강화 1회가 판매, 보관, 상점, 유물, 시너지, 장비 생성에 모두 영향을 준다.
+- 기능 사이 의존이 강하다. 강화 1회가 판매, 보관, 상점, 유물, 시너지, 장비 생성, 버프에 모두 영향을 준다.
 
 ### 0-2. 인터뷰 확정 사항
 
@@ -23,28 +23,29 @@
 | I-01 | 플랫폼 | itch.io WebGL 빌드 |
 | I-02 | 확률 판정 | 모든 확률 판정과 유물·시너지 효과 계산은 서버(Postgres RPC)가 한다 |
 | I-03 | 강화 응답 지연 | 응답 대기 연출. 망치를 들어 올리는 동안 응답을 기다리고, 응답이 오면 내려치며 결과를 공개한다. 입력 간격 0.2초는 응답 시점부터 센다 |
-| I-04 | 구현 범위 | 8개 기능 전체. 이후 추가 시스템이 더 있다 |
+| I-04 | 구현 범위 | 기존 8개 기능과 SYS-09 버프(P0~P2) 전체 |
 | I-05 | 빈 수치 | 확률표, M(L), R(L), S(L)은 기획서 예시 기반 임시값으로 넣고 나중에 테이블 값만 바꾼다 |
-| I-06 | 미작성 시스템 | 버프, 도감, 게임 진행(게임 오버 판정·엔딩), 데이터 저장 기획서와 관련된 부분은 해당 기획서가 나오면 같이 다룬다. 그때까지 보류한다 |
+| I-06 | 후속 기획 | 도감, 게임 진행(게임 오버 판정·엔딩), 데이터 저장의 미정 사항은 SYS-10~12에서 다룬다. 버프는 ADR-009에 따라 구현한다 |
 | I-07 | 네트워크 | 온라인 전용. RPC 실패 시 입력을 막고 "재시도 / 타이틀로" 팝업. 같은 요청 ID로 재시도한다 |
-| I-08 | 회차 종료 | 게임 오버·클리어 모두 결과 화면 후 새 회차. 장비·보관함·유물·상점·재화는 초기화하고 도감·시너지 기록·누적 통계·클리어 횟수는 유지한다. 결과 화면에서 종료하면 재접속 시 결과 화면부터 시작한다 |
+| I-08 | 회차 종료 | 게임 오버·클리어 모두 결과 화면 후 새 회차. 장비·보관함·유물·상점·재화·임시 효과는 초기화하고 도감·시너지 기록·누적 통계·클리어 횟수는 유지한다. 결과 화면에서 종료하면 재접속 시 결과 화면부터 시작한다 |
 | I-09 | 100강 도달 | 99강 최종 강화로만. 일반 강화(대성공 포함)는 최대 99강 |
-| I-10 | 99강 자동 보관 | 99강 도달 시 자동 보관·자동 판매를 모두 하지 않고 강화 입력을 멈춘다 |
+| I-10 | 99강 입력 정지 | 도달·보관함에서 재장착·최종 파괴 방어로 99강 유지 시마다 입력을 멈춘다. 자동 보관·판매는 없고 ‘최종 강화 도전’을 다시 선택해야 한다 |
 | I-11 | 상점 확률표 | 상점 기획서 §5.2 표를 쓴다 |
 | I-12 | 상점 잠금 | 잠금·해제도 즉시 RPC로 저장한다 |
 | I-13 | 세부 규칙 13개 | 아래 표의 규칙을 일괄 채택했다. 기능별 처리 절차는 해당 ADR의 §2를 따른다 |
 | I-14 | 강화 확률 재분배 | 파괴 증가분은 일반 성공에서 차감한다. 대성공 증가분은 일반 실패·미끄러짐·대실패에서 기존 확률에 비례해 차감한다 |
 | I-15 | R19 하데스의 계약서 | 증폭해도 하락 비율은 20%로 고정한다. 비용 증가율과 충전 관련 수치는 증폭한다 |
+| I-16 | 수동 판매 확인 | 판매로 B04·B07·SB04 중 사라질 효과가 있으면 무상·저등급도 한 번 확인한다. 기존 등급 경고와 합치고 자동 판매는 확인을 생략한다 |
 
 | 번호 | 인터뷰에서 확정한 세부 규칙 |
 | --- | --- |
-| 1 | R12가 준 무료 강화는 R12 주기에서 제외하고 적립 횟수는 별도로 저장한다. |
+| 1 | R12는 실제 골드를 지불한 강화만 집계한다. 최종 강화 → R12 → SB02 → 골드 결제 → 부족 시 R08 순으로 하나만 쓴다. |
 | 2 | R19는 장비당 1회 발동한다. 기본 충전량은 최초 1, 최대 1이며 강화 10회마다 충전한다. |
 | 3 | 증폭 해제만으로 유물이 사라지지 않는다. 충전량은 새 최대치까지 줄인다. |
 | 4 | 증폭된 소모성 유물의 교체 반환량은 기본 최대 횟수를 기준으로 계산한다. |
 | 5 | S01로 일반 강화 성공 계열이 상한 98%에 닿으면 남는 2%를 파괴를 포함한 실패 계열에 비례 배분한다. |
-| 6 | 일반 성공 계열 상한 초과분은 실패로 옮긴다. 확정 성공도 95%로 제한하고, 40% 하한은 실패 계열에서 비례 차감해 맞춘다. |
-| 7 | 최종 강화에서는 SB01·SB03 등 일회성 효과를 적용하거나 소비하지 않는다. |
+| 6 | 일반 성공 계열 하한 40%는 실패·미끄러짐·대실패에서 비례 차감하고 모자라면 파괴에서 뺀다. 상한 초과분은 실패로 옮긴다. 일반 확정 성공은 95%로 제한하되 B05는 대성공 포함 100%, SB04는 대성공 100%다. |
+| 7 | 99강 최종 판정에서는 SB01~SB04를 적용·소비하지 않는다. 파괴 버프 중 B01·B03만 이 순서로 적용하며 실제 확률을 바꾼 효과만 소모한다. |
 | 8 | S05 계승의 기본 지급 단계는 장비 기능의 신규 지급 공식을 따른다. |
 | 9 | 직전 상품 조합 비교에서 잠금 슬롯만 제외한다. 구매 완료 슬롯은 포함한다. |
 | 10 | 회차 판매 에테르 실제 획득 누계가 0에서 처음 증가할 때 일반 유물을 보장한다. |
@@ -68,6 +69,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 유물 | `relic` | `Relic/` | `UI/Relic/` |
 | 유물 시너지 | `relic-synergy` | `RelicSynergy/` | `UI/RelicSynergy/` |
 | 상점 | `shop` | `Shop/` | `UI/Shop/` |
+| 버프 | `buff` | `Buff/` | `UI/Buff/` |
 | 공통 기반 | (따로 없음, 각 `adr.md` §0) | `Core/` (Supabase 연결, 인증, 회차, 기획 데이터 로딩, Installer) | `UI/Core/` |
 
 - 기능 사이 참조는 같은 계층 또는 아래 계층으로만 한다. 예: `EnhanceUseCase`가 `EquipmentManager`를 쓰는 것은 허용, `EquipmentManager`가 `EnhanceUseCase`를 쓰는 것은 금지.
@@ -90,6 +92,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 - 응답은 `jsonb` 하나다. 공통 형식: `{ "ok": bool, "error": string|null, "state": {...변경된 상태...}, "result": {...행동별 결과...} }`. 클라이언트 DTO는 이 모양 그대로 받는다.
 - 실패 코드는 `UPPER_SNAKE` 문자열이다. 공개 RPC는 모든 게임 상태 변경을 하나의 예외 처리 블록 안에서 수행한다. 내부 함수의 `P0001` 오류가 나면 블록 안의 변경을 모두 되돌리고, 블록 밖에서 허용한 오류 코드와 빈 `state`, `result`를 담아 `ok: false` 응답을 기록한다. 성공 시에는 변경과 응답을 함께 커밋한다. 예기치 않은 오류는 트랜잭션 전체를 취소한다.
 - 응답 수신 여부가 불명확하면 동일 ID와 인자로 재시도한다(I-07). 확정된 거절을 받은 뒤 조건을 고쳐 새로 시도할 때는 새 ID를 쓴다. 재접속하거나 지난 회차의 응답을 받으면 `get_game_state`로 복원한다.
+- 새로고침·게임 재실행·타이틀 재입장은 `begin_buff_session`을 한 번 호출한 뒤 상태를 조회한다. 탭 복귀·통신 재시도·단순 조회는 기존 세션을 사용한다. 버프 상태에 영향을 주는 진행 중 행동은 중복 확인 후 `p_session_id`를 검증한다. 이전 세션의 신규 요청은 `STALE_STATE`로 거절하고 오래된 응답은 화면에 적용하지 않는다.
 
 #### 0-3.4 기능별 서버 소유권
 
@@ -104,6 +107,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 상점 | `user_shop_state`, `user_shop_slots` | `_shop_generate`, `_shop_auto_refresh` | `shop_refresh`, `shop_toggle_lock`, `shop_purchase`, `shop_clear_new` |
 | 판매 | 없음 | `_sell_core` | `sell_equipment` |
 | 강화 | `user_enhance_state` | `_enhance_probabilities`, `_enhance_reset_combo`, `_enhance_preview`, `_enhance_init_run` | `enhance_equipment`, `set_enhance_target`, `resume_enhance` |
+| 버프 | `user_buff_sessions`, `user_buffs`, `user_buff_seen`, `user_buff_stats` | `_buff_init_run`, `_buff_modifiers`, `_buff_consume`, `_buff_clear_destruction`, `_buff_generate`, `_buff_on_equipment_left`, `_buff_snapshot` | `begin_buff_session`, `sync_buff_time`, `mark_buff_seen` |
 
 - 다른 기능의 테이블은 그 기능의 내부 함수로만 바꾼다.
 - 마이그레이션 파일은 소유 기능의 커밋에 넣는다. 다른 기능의 RPC가 새 내부 함수를 부르게 바꾸는 변경은 호출하는 기능의 커밋에 넣는다.
@@ -121,12 +125,13 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 - 유저 데이터 테이블은 RLS를 켜고 `select`만 자기 행(`user_id = auth.uid()`)에 허용한다. `insert/update/delete`는 클라이언트에 열지 않는다. 모든 쓰기는 `security definer` RPC가 한다.
 - 저장 시점은 각 기획서를 따른다. 기획서의 "즉시 저장"은 "그 행동의 RPC 트랜잭션 안에서 확정"으로 바꿔 읽는다. 기획서의 "데이터 확정 후 연출"은 "RPC 응답을 `await`한 뒤 연출"로 구현한다.
 - 회차 데이터에는 `run_id`를 두지 않고 유저당 현재 회차 한 벌만 둔다. 새 회차 시작 시 `start_new_run`이 회차 데이터를 지우고 다시 만든다. 영구 데이터(시너지 기록, 누적 통계, 클리어 횟수)는 별도 테이블에 둔다.
+- 새 플레이 진입 시 B01~B08과 SB01~SB04를 초기화한다. 계승 장비, 재화, R12 적립분·진행도, 시너지 발견·완성 및 계정별 연출 시청 기록은 유지한다. `state.buffs`는 각 소유 기능의 상태를 통합 표시한다. 버프를 변경한 행동은 다음 미리보기와 함께 갱신한다.
 
 #### 0-3.7 회차 상태 (Core)
 
 - `user_runs(user_id pk, status, started_at, ended_at, highest_level)`에 현재 회차를 둔다. 상태는 `in_progress / game_over / cleared`다. 누적 클리어 횟수는 `user_profiles.clear_count`에 남긴다.
 - 진행 중 행동은 요청 중복 검사 후 `_run_assert_in_progress`로 검증한다. `get_game_state`는 회차가 없어도, 종료됐어도 허용한다. 종료된 회차는 결과 화면을 복원하고 새 회차 시작 전까지 유지한다.
-- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
+- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_buff_init_run`, `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
 - `_run_record_enhance(p_user, p_level, p_cleared)`가 자동 판매 전에 회차 최고 단계를 갱신한다. 100강이면 `cleared`와 종료 시각을 기록하고 누적 클리어 횟수를 한 번 늘린다. 게임 오버 판정은 SYS-11까지 보류한다(I-06).
 
 #### 0-3.8 클라이언트 구조
@@ -140,7 +145,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 #### 0-3.9 구현 순서
 
-공통 기반 → 재화 → 장비 → 유물 → 유물 시너지 → 상점 → 판매 → 보관함 → 강화.
+공통 기반 → 재화 → 장비 → 강화 선행 함수 → 유물 → 유물 시너지 → 버프 기반 → 상점 → 판매 → 보관함 → 강화·버프 통합.
 강화 RPC가 다른 기능을 호출하므로 마지막에 통합한다. 판매와 보관함이 참조하는 강화 초기화·콤보 함수처럼 먼저 필요한 의존성은 소유 기능의 별도 선행 커밋으로 준비한다. 전체 기능 연결 후 새 회차와 미리보기를 검증한다.
 
 ### 0-4. 결과
@@ -153,7 +158,6 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 | 보류 항목 | 대기 중인 기획서 | 지금 하는 것 |
 | --- | --- | --- |
-| 파괴 보상 버프, 장비 귀속 버프, 버프와 유물의 계산 순서, 일회성 효과 소비 우선순위 | 버프 (SYS-09) | 구현하지 않는다 |
 | 도감 등록, 도감 보너스(시작 단계·초기 재화·확률), 시너지 도감 보상 | 도감 (SYS-10) | 구현하지 않는다. 시작 단계·초기 재화 계산식의 도감 항은 0 |
 | 게임 오버 판정, 긴급 구제, 엔딩 연출 | 게임 진행 (SYS-11) | `user_runs.status`만 둔다 |
 | 로컬 저장 형식, 저장 빈도 | 데이터 저장 (SYS-12) | §0-3.6을 적용하고 기획서가 나오면 대조한다 |
@@ -172,8 +176,8 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | --- | --- |
 | 구현 | 수동 판매(버튼, F키), 보관함 개별 판매, 선택 일괄 판매(최대 5개), 자동 판매(강화 RPC 안에서 호출), 무상 판매 |
 | 구현 | 기본 판매가 테이블, 유물·시너지 판매 배율(곱연산, 상한 3배), 확률형 추가 보상, 소모성 판매 유물 차감 규칙 |
-| 구현 | 에테르 지급, 상점 자동 갱신(최대 1회), 고등급 확인 팝업, 99강 특별 경고, 0.2초 연출, 입력 잠금 |
-| 보류 (I-06) | M_bonus의 버프 항(SYS-09), 판매 후 도감 기록 유지(SYS-10), 판매 후 게임 진행 가능 여부 검사(§4.1 V, SYS-11) |
+| 구현 | 에테르 지급, 상점 자동 갱신(최대 1회), 등급·귀속 효과 통합 확인 팝업, 99강 특별 경고, 0.2초 연출, 입력 잠금 |
+| 보류 (I-06) | 판매 후 도감 기록 유지(SYS-10), 판매 후 게임 진행 가능 여부 검사(§4.1 V, SYS-11) |
 | 제외 | 클라이언트 쪽 판매 확정·저장, 로컬 저장(§13.3 WebGL 저장) → §0-3.6으로 대체 |
 
 ### 2.2 도메인 모델
@@ -194,7 +198,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 | `SaleKindJudge` | `CurrentLevel > InitialLevel`이면 Normal, 아니면 ZeroValue (§5.2) |
 | `SalePriceCalculator` | P_base 조회, `M_bonus = min(3, Π(1+r_i))`, 표시 가격 `Round(P_base × M_bonus)` (§6.3, §7.2, §12.1). 확률형 보상은 표시 가격에 넣지 않는다 |
 | `EtherRewardCalculator` | 레벨별 기본 에테르 조회와 유물 추가 에테르 합산 (§8.2) |
-| `SaleConfirmPolicy` | 레벨과 판매 유형으로 `SaleConfirmLevel` 결정 (§11.1) |
+| `SaleConfirmPolicy` | 대상 ID에 묶여 판매 시 사라질 B04·B07·SB04 목록, 등급과 판매 유형으로 확인 여부와 문구를 결정한다(I-16) |
 | `BulkSaleSelection` | 선택 목록 관리. 최대 5개, 99강 선택 차단, 전설 이상 포함 시 확인 필요 (§5.4, §11.4) |
 | `SaleSummary` | 서버 결과를 연출용 값(총 골드, 총 에테르, 초과량, 상점 갱신 여부)으로 묶음 |
 
@@ -208,7 +212,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 | --- | --- | --- | --- |
 | `id` | int pk | 1 | |
 | `sale_duration` | numeric | 0.2 | 클라이언트 전용 (§0-3.5) |
-| `confirm_level` | int | 50 | 확인 팝업 시작 단계 |
+| `confirm_level` | int | 50 | 등급에 따른 확인 시작 단계. 귀속 효과 해제는 등급 무관 |
 | `special_confirm_level` | int | 99 | 특별 경고 단계 |
 | `max_sell_level` | int | 99 | |
 | `max_sale_multiplier` | numeric | 3.0 | 일반 판매 보너스 상한 |
@@ -251,6 +255,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 | 소모성 유물 남은 횟수 | 유물 | `_relic_modifiers`, `_relic_after_action` |
 | 상점 목록, NEW 표시 | 상점 | `_shop_auto_refresh` |
 | 강화 콤보와 입력 정지 | 강화 | `_enhance_reset_combo` |
+| 귀속 효과 | 버프·시너지 | `_buff_on_equipment_left`와 장비 삭제 시 SB04 연쇄 삭제 |
 | 자동 보관 목표 | 강화 | 바꾸지 않는다(§5.3 "기존 목표 유지") |
 
 ### 2.5 서버 RPC / 내부 함수
@@ -258,7 +263,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 #### 공개 RPC `sell_equipment`
 
 ```sql
-sell_equipment(p_request_id uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
+sell_equipment(p_request_id uuid, p_session_id uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 ```
 
 - `p_sale_type`: `active` | `stored` | `bulk`. 클라이언트는 `auto`를 보낼 수 없다.
@@ -283,7 +288,7 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 - 처리 순서 (한 트랜잭션, §4.2 단위)
   1. 대상 장비 행을 `for update`로 잠근다. 소유자, 존재, 레벨 99 이하를 확인한다.
   2. `_equipment_is_profitable(p_user, id)`로 장비별 Normal/ZeroValue를 구분한다. `current_level > initial_level`이면 Normal이다(§5.2).
-  3. `_relic_modifiers(p_user, 'sell')`에서 `sale_bonuses[]`, `extra_chances[]`, `extra_ether`, `consumable_sales[]`를 받는다. 현재 S01~S06에는 판매 효과가 없다. 버프 항은 보류한다(I-06).
+  3. `_relic_modifiers(p_user, 'sell')`에서 `sale_bonuses[]`, `extra_chances[]`, `extra_ether`, `consumable_sales[]`를 받는다. S01~S06과 B01~B08은 판매 배율을 바꾸지 않는다.
   4. Normal 장비를 `P_base × M_bonus`(소모성·확률형 적용 전) 내림차순으로 정렬한다. 같으면 레벨 내림차순, 그다음 장비 ID 순.
   5. 정렬 순서대로 장비마다 계산한다.
      - 남은 소모성 효과가 있으면 r_i에 더하고 횟수를 1 줄인다(메모리 값).
@@ -293,11 +298,11 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
      - `ether = base_ether_reward + (base_ether_reward > 0 ? 유물 추가 에테르 : 0)` (§8.2, 재화 §6.5).
   6. ZeroValue 장비: gold 0, ether 0, 유물 효과·난수·소모성 차감 없음(§5.2).
   7. `_relic_after_action(p_user, 'sell', <장비별 적용 내역 jsonb>)`로 소모성 사용 횟수를 확정한다. Normal 장비만 넘긴다.
-  8. `_equipment_delete(p_user, p_equipment_ids)`.
+  8. 활성·자동 판매는 `_buff_on_equipment_left`로 해당 장비의 B04·B07을 종료한다. 이후 `_equipment_delete(p_user, p_equipment_ids)`로 장비를 지우면 해당 장비의 SB04도 FK로 삭제된다. 무상 판매에도 적용한다. 보관 장비만 팔 때 활성 장비의 효과는 유지한다.
   9. 골드와 에테르 합계가 각각 양수일 때 `_currency_earn(p_user, 'gold', 합계, 사유)`, `_currency_earn(p_user, 'ether', 합계, 사유)`를 재화별 한 번씩 호출한다. 사유는 수동·보관 판매 `equipment_sale`, 자동 `auto_sale`, 일괄 `bulk_sale`이다. 에테르 응답의 `is_first_sale_ether`는 이번 지급으로 `run_sale_ether_earned`가 0에서 처음 증가했을 때만 참이다.
   10. Normal이고 `base_ether_reward > 0`인 장비가 하나라도 있으면 `_shop_auto_refresh(p_user, is_first_sale_ether)`를 한 번 호출한다. 999개 상한으로 실지급량이 0이면 일반 보장 없이 갱신한다(I-13). 자동 판매는 강화가 먼저 기록한 회차 최고 단계를 쓴다.
   11. `active`, `auto`이면 `_equipment_create(p_user, null)`로 신규 활성 장비를 만들고 `_enhance_reset_combo(p_user)`로 콤보와 입력 정지를 초기화한다. `stored`, `bulk`는 둘 다 유지한다(§5.4, SEL-EX-21).
-  12. 응답 jsonb를 만든다.
+  12. 응답 jsonb를 만든다. 귀속 효과 변경 시 `state.buffs`와 종료 이벤트를 포함한다.
 
 #### 응답 (§0-3.3 공통 형식)
 
@@ -314,6 +319,8 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 | `state` | `relics` | 사용 횟수가 바뀐 유물 |
 | `state` | `shop` | 갱신 시 상점 슬롯과 `has_new` |
 | `state` | `enhance` | 콤보, `paused_equipment_id`, 다음 강화 `preview` |
+| `state` | `buffs`, `pending_effects` | 대상 장비에 묶인 효과를 제거한 뒤의 상태 |
+| `result` | `buff_events[]` | 귀속 효과 종료 내역 |
 
 #### 실패 코드
 
@@ -344,13 +351,13 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 | 계층 | 클래스 | 책임 |
 | --- | --- | --- |
 | UI | `SellInputView` | 판매 버튼과 F키(`InputSystem_Actions`의 Sell 액션) 입력을 받아 UseCase 호출 |
-| UI | `SellConfirmPopup` | 전설 이상 확인 팝업(§11.2), 99강 특별 경고(§11.3), 팝업 중 다른 입력 차단(§11.5) |
+| UI | `SellConfirmPopup` | +50 이상 확인과 +99 특별 경고에 사라지는 효과를 합쳐 한 번만 표시한다. +50 미만도 대상 효과가 있으면 확인한다. 확인 중 다른 입력은 막는다. |
 | UI | `SellPriceView` | 현재 확정 판매 가격 표시(§12.1). 골드 부족 주의·부족 상태에서 버튼 강조(재화 §9.4) |
 | UI | `SellEffectView` | 0.2초 연출: 금화 변환, 금화 이동, 신규 장비 등장(§12.2, §12.3) |
-| UseCase | `SellActiveEquipmentUseCase` | 활성 장비 판매 흐름: 확인 등급 조회 → RPC → 결과를 각 Manager에 반영 |
+| UseCase | `SellActiveEquipmentUseCase` | 활성 장비 판매 흐름: 등급·귀속 효과 조회 및 필요 시 한 번 확인 → RPC → 결과를 각 Manager에 반영 |
 | UseCase | `SellStoredEquipmentUseCase` | 보관함 장비 1개 판매 흐름 |
 | UseCase | `BulkSellUseCase` | 일괄 판매 선택 검증과 판매 흐름. 보관함 UI가 호출한다 |
-| UseCase | `GetSalePreviewUseCase` | 장비 하나의 표시 가격, 확인 등급, 판매 가능 여부 제공 |
+| UseCase | `GetSalePreviewUseCase` | 장비 하나의 표시 가격, 확인 등급과 해제될 효과 목록, 판매 가능 여부 제공 |
 | Manager | `SellManager` | `SellConfigDto`, `SellPriceDto` 보관, Domain 계산 호출, `SellRepository` 호출, `SaleState` 관리 |
 | Domain | 2.2의 클래스와 DTO | `SellConfigDto`, `SellPriceDto`, `SellResponseDto`, `SoldItemDto` |
 | Repository | `SellRepository` | `sell_equipment` RPC 호출과 응답 역직렬화 |
@@ -367,7 +374,7 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 | 조항 | 기획서 | 결정 | 근거 |
 | --- | --- | --- | --- |
 | §3.1, §12.3 | 판매 확정과 저장을 0.00초에 하고 0.2초 연출 | RPC 응답을 기다린 뒤 0.2초 연출. 대기 중 입력 잠금 | §0-3.6, I-03과 같은 방식 |
-| §7.1, §7.2 | M_bonus에 버프 효과 포함 | 버프 항 없음 | I-06 |
+| §7.1, §7.2 | M_bonus에 버프 효과 포함 | B01~B08에는 판매 효과가 없다 | 확정본 §2 |
 | §13.3 | WebGL 저장 환경에서 저장 처리 | Supabase RPC 트랜잭션만 사용. 로컬 저장 없음 | §0-3.6, I-01 |
 | §16.1 | `maxEther`가 `SalesConfig`에 있음 | `currency_config.max_ether`만 사용 | 값의 출처를 하나로 |
 | §16.1 | 에테르 공식 변수 3개 | `sell_price_table.base_ether_reward` 컬럼이 원본 | 서버·클라이언트가 같은 값을 읽음 |
@@ -386,6 +393,8 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 | 확률형 추가 보상 판정 | 서버 `random()`. 일괄 판매는 장비별 독립 판정 | I-02, §7.3 |
 | 판매 연출 | 응답 대기 → 0.2초 연출 → 입력 해제 | I-03 방식 |
 | 99강 자동 판매 | 하지 않는다. 99강 도달 시 강화 입력을 멈춘다(§10.2 제안 대체) | I-10 |
+| 수동 판매 확인 | 버튼·F키 모두 무상 여부와 무관하게 사라질 B04·B07·SB04가 있으면 등급 경고와 한 창에 표시한다. 취소·거절은 상태를 유지한다. 자동 판매는 확인을 생략한다 | I-16 |
+| B02 | 판매 확인과 판매 연출 중 타이머를 정지한다. 남은 정지 사유가 없을 때만 재개한다 | ADR-009 §2.6 |
 | 에테르 999개에서의 상점 갱신 | 지급 자격이 있으면 갱신 | I-13, §9.1, §18.2 |
 | 일괄 판매 고가 판정 기준 | 소모성·확률형 적용 전 `P_base × M_bonus` 내림차순 | I-13, §7.5, §18.2 |
 | 상점 NEW 표시 | 서버에 저장. 상점이 소유하고 `shop_clear_new`로 해제 | I-13, §9.3 |
@@ -411,7 +420,6 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 | 항목 | 내용 | 대기 |
 | --- | --- | --- |
 | R(L), S(L), 고수익 구간 확정값 | `sell_price_table` 값 교체, `is_placeholder = false` | 경제·밸런스 기획서 |
-| 버프 판매 효과 | `_sell_core` 3단계에 버프 배율 추가 | 버프 (SYS-09) |
 | 판매 후 게임 진행 가능 여부 검사 | §4.1 V 단계 | 게임 진행 (SYS-11) |
 | 도감 기록 유지 | 판매 후 수집 기록 유지 확인 | 도감 (SYS-10) |
 | 판매 연출 세부 디자인 | §12.2 연출 리소스 | 게임필 기획서 |
