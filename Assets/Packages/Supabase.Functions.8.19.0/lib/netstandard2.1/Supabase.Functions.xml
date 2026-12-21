@@ -1,0 +1,1081 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Supabase.Functions</name>
+    </assembly>
+    <members>
+        <member name="T:Supabase.Functions.Client">
+            <summary>
+            Invokes Supabase Edge Functions over HTTP. See <see cref="T:Supabase.Functions.Interfaces.IFunctionsClient"/>.
+            </summary>
+        </member>
+        <member name="F:Supabase.Functions.Client.SerializerOptions">
+            <summary>
+            Serialization settings tuned to match the previous Newtonsoft.Json behavior: case-insensitive
+            property matching on deserialize, and relaxed escaping so characters such as '+', '&amp;' and
+            non-ASCII are written literally rather than as \u escapes.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.GetHeaders">
+            <summary>
+            Returns headers to send with every invocation. Headers in <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.Headers"/> take
+            precedence over the ones it returns, and a bearer token replaces any Authorization it returns.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.Options">
+            <summary>The options this client was constructed with.</summary>
+        </member>
+        <member name="M:Supabase.Functions.Client.#ctor(System.String,Supabase.Functions.Client.FunctionRegion,Supabase.Functions.ClientOptions)">
+            <summary>
+            Creates a client for the Edge Functions at <paramref name="baseUrl"/>.
+            </summary>
+            <param name="baseUrl">The Functions URL, such as <c>https://&lt;project-ref&gt;.supabase.co/functions/v1</c>.</param>
+            <param name="region">
+            The region invocations run in unless their options name one. Null means <see cref="P:Supabase.Functions.Client.FunctionRegion.Any"/>.
+            </param>
+            <param name="options">The HTTP transport settings. Null uses the defaults.</param>
+        </member>
+        <member name="M:Supabase.Functions.Client.SetAuth(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Functions.Client.RawInvoke(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and returns its response content, read in full, to read as a string, a stream or bytes.
+            </summary>
+            <param name="functionName">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Client.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request.</param>
+            <returns>A task whose result is the response content.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <seealso cref="M:Supabase.Functions.Interfaces.IFunctionsClient.RawInvoke(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:Supabase.Functions.Client.InvokeStream(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and returns a successful response as soon as its headers arrive, so the body can be read
+            as it streams. <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/> covers the request and any error body.
+            </summary>
+            <param name="functionName">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Client.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request and error-body reads. Cancel successful body reads separately.</param>
+            <returns>A task whose result is the response, which the caller must dispose.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <seealso cref="M:Supabase.Functions.Interfaces.IFunctionsClient.InvokeStream(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:Supabase.Functions.Client.Invoke(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and reads its response body as a string.
+            </summary>
+            <param name="functionName">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Client.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request.</param>
+            <returns>A task whose result is the response body.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <seealso cref="M:Supabase.Functions.Interfaces.IFunctionsClient.Invoke(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:Supabase.Functions.Client.Invoke``1(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and deserializes its JSON response body into <typeparamref name="T"/>.
+            </summary>
+            <param name="functionName">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Client.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request.</param>
+            <typeparam name="T">The type the response body is deserialized into.</typeparam>
+            <returns>A task whose result is the deserialized body, or null when the body is empty.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <exception cref="T:System.Text.Json.JsonException">The response body is not valid JSON for <typeparamref name="T"/>.</exception>
+            <seealso cref="M:Supabase.Functions.Interfaces.IFunctionsClient.Invoke``1(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)"/>
+        </member>
+        <member name="M:Supabase.Functions.Client.HandleRequest(System.String,System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken,System.Net.Http.HttpCompletionOption)">
+            <summary>
+            Internal request handling
+            </summary>
+            <param name="functionName"></param>
+            <param name="url"></param>
+            <param name="token"></param>
+            <param name="options"></param>
+            <param name="cancellationToken"></param>
+            <param name="completionOption"></param>
+            <returns></returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException"></exception>
+        </member>
+        <member name="T:Supabase.Functions.Client.InvokeFunctionOptions">
+            <summary>
+            The body, headers, method, region and timeout of a function invocation.
+            An Authorization entry in <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.Headers"/> is replaced by a token passed to the call or set with
+            <see cref="M:Supabase.Functions.Client.SetAuth(System.String)"/>.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.InvokeFunctionOptions.Headers">
+            <summary>
+            Headers sent with the request. They take precedence over the ones <see cref="P:Supabase.Functions.Client.GetHeaders"/> returns.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.InvokeFunctionOptions.Body">
+            <summary>
+            The values serialized as the JSON body of the request.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout">
+            <summary>
+            How long the invocation may take before it is cancelled with a <see cref="T:System.Threading.Tasks.TaskCanceledException"/>.
+            Defaults to 100 seconds. A supplied <see cref="P:Supabase.Functions.ClientOptions.HttpClient"/> still applies its own timeout.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpMethod">
+            <summary>
+            The HTTP method of the request. Defaults to POST.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.InvokeFunctionOptions.FunctionRegion">
+            <summary>
+            The region this invocation runs in. Null uses the region the client was created with.
+            </summary>
+        </member>
+        <member name="T:Supabase.Functions.Client.FunctionRegion">
+            <summary>
+            The region a function invocation runs in, sent as the <c>x-region</c> header.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.Any">
+            <summary>
+            No region preference. The <c>x-region</c> header is not sent.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.ApNortheast1">
+            <summary>
+            Represents the region "ap-northeast-1" for function requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.ApNortheast2">
+            <summary>
+            Represents the "ap-northeast-2" region for function invocation.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.ApSouth1">
+            <summary>
+            Represents the "ap-south-1" region used for requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.ApSoutheast1">
+            <summary>
+            Represents the region "ap-southeast-1" for function invocation.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.ApSoutheast2">
+            <summary>
+            Represents the "ap-southeast-2" region for requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.CaCentral1">
+            <summary>
+            Represents the Canada (Central) region for requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.EuCentral1">
+            <summary>
+            Represents the "eu-central-1" region for function invocation.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.EuWest1">
+            <summary>
+            Represents the "eu-west-1" function region for requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.EuWest2">
+            <summary>
+            Represents the "eu-west-2" region for function invocation requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.EuWest3">
+            <summary>
+            Represents the AWS region 'eu-west-3'.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.SaEast1">
+            <summary>
+            Represents the South America (São Paulo) region for requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.UsEast1">
+            <summary>
+            Represents the "us-east-1" region for function requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.UsWest1">
+            <summary>
+            Represents the us-west-1 region for function requests.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Client.FunctionRegion.UsWest2">
+            <summary>
+            Represents the "us-west-2" region for requests.
+            </summary>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.#ctor(System.String)">
+            <summary>
+            Creates a region from its name, for a region this class has no property for.
+            </summary>
+            <param name="region">The region name, such as <c>us-east-1</c>.</param>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.Equals(System.Object)">
+            <summary>
+            Checks whether <paramref name="obj"/> is a <see cref="T:Supabase.Functions.Client.FunctionRegion"/> with the same name.
+            </summary>
+            <param name="obj">The object to compare with.</param>
+            <returns>True when <paramref name="obj"/> is a region with the same name.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.GetHashCode">
+            <summary>
+            Returns a hash code computed from the region name.
+            </summary>
+            <returns>The hash code of the region name.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.Equals(Supabase.Functions.Client.FunctionRegion)">
+            <summary>
+            Checks whether <paramref name="other"/> has the same region name.
+            </summary>
+            <param name="other">The region to compare with.</param>
+            <returns>True when both regions have the same name.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.op_Equality(Supabase.Functions.Client.FunctionRegion,Supabase.Functions.Client.FunctionRegion)">
+            <summary>
+            Checks whether two regions have the same name.
+            </summary>
+            <param name="left">The first region.</param>
+            <param name="right">The second region.</param>
+            <returns>True when both are null or both have the same name.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.op_Inequality(Supabase.Functions.Client.FunctionRegion,Supabase.Functions.Client.FunctionRegion)">
+            <summary>
+            Checks whether two regions have different names.
+            </summary>
+            <param name="left">The first region.</param>
+            <param name="right">The second region.</param>
+            <returns>True when exactly one is null or their names differ.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.op_Explicit(Supabase.Functions.Client.FunctionRegion)~System.String">
+            <summary>
+            Converts a region to its name.
+            </summary>
+            <param name="region">The region to convert.</param>
+            <returns>The region name, such as <c>us-east-1</c>.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.op_Explicit(System.String)~Supabase.Functions.Client.FunctionRegion">
+            <summary>
+            Converts a region name to a region.
+            </summary>
+            <param name="region">The region name, such as <c>us-east-1</c>.</param>
+            <returns>A region with that name.</returns>
+        </member>
+        <member name="M:Supabase.Functions.Client.FunctionRegion.ToString">
+            <summary>
+            Returns the region name.
+            </summary>
+            <returns>The region name, such as <c>us-east-1</c>, or <c>any</c> for <see cref="P:Supabase.Functions.Client.FunctionRegion.Any"/>.</returns>
+        </member>
+        <member name="T:Supabase.Functions.ClientOptions">
+            <summary>Configures a <see cref="T:Supabase.Functions.Client"/>'s HTTP transport.</summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.HttpClient">
+            <summary>A client to send requests through. When null, the client builds and owns its own.</summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.Proxy">
+            <summary>A proxy to route requests through. Only used when <see cref="P:Supabase.Functions.ClientOptions.HttpClient"/> is not supplied.</summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.RetrieveAccessToken">
+            <summary>
+            Supplies the access token sent as <c>Authorization: Bearer</c> in place of the <see cref="M:Supabase.Functions.Client.SetAuth(System.String)"/>
+            token and any Authorization from <see cref="P:Supabase.Functions.Client.GetHeaders"/>. Awaited before every invocation that
+            carries neither a token argument nor an Authorization header of its own; a null token leaves the
+            headers unchanged.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.Retry">
+            <summary>Retry policy applied to each request. Default (<see cref="P:Supabase.Core.Http.RetryOptions.MaxRetries"/> 0) sends once, unretried.</summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.TracePropagation">
+            <summary>
+            Whether the SDK adds trace context (<c>traceparent</c>, <c>tracestate</c>, <c>baggage</c>) to each
+            request: the current activity's, or a new unsampled <c>traceparent</c> when there is none. Defaults to
+            <see cref="F:Supabase.Core.Http.TracePropagation.Enabled"/>. <see cref="F:Supabase.Core.Http.TracePropagation.Disabled"/> stops the SDK from injecting it; the .NET runtime's own injection is controlled through
+            <see cref="P:System.Diagnostics.DistributedContextPropagator.Current"/>.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.Logger">
+            <summary>
+            Receives the diagnostics of this client: request outcomes and retry decisions at <c>Debug</c>, and failures of work that
+            runs in the background at <c>Warning</c>. Left null, the client logs nothing. Never carries credentials, tokens, bodies,
+            query strings or header values.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.ClientOptions.TimeProvider">
+            <summary>
+            The clock the retry backoff and each invocation's <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/> wait on. Defaults to
+            <see cref="P:System.TimeProvider.System"/>; supply another provider to run them from a host's own timers, such as a
+            frame loop where OS timers never fire.
+            </summary>
+        </member>
+        <member name="T:Supabase.Functions.Exceptions.FailureHint">
+            <summary>
+            Classifies why a function invocation failed.
+            </summary>
+        </member>
+        <member name="T:Supabase.Functions.Exceptions.FailureHint.Reason">
+            <summary>
+            Why a function invocation failed.
+            </summary>
+        </member>
+        <member name="F:Supabase.Functions.Exceptions.FailureHint.Reason.Unknown">
+            <summary>
+            The status code and body match no known reason.
+            </summary>
+        </member>
+        <member name="F:Supabase.Functions.Exceptions.FailureHint.Reason.NotAuthorized">
+            <summary>
+            The request was not authorized: a 401, or a 403 whose body mentions the API key.
+            </summary>
+        </member>
+        <member name="F:Supabase.Functions.Exceptions.FailureHint.Reason.Internal">
+            <summary>
+            The function failed with a 500. Check the function's logs in Supabase.
+            </summary>
+        </member>
+        <member name="M:Supabase.Functions.Exceptions.FailureHint.DetectReason(Supabase.Functions.Exceptions.FunctionsException)">
+            <summary>
+            Detects why an invocation failed from the status code and body of <paramref name="ex"/>.
+            </summary>
+            <param name="ex">The exception of the failed invocation.</param>
+            <returns>The detected reason, or <see cref="F:Supabase.Functions.Exceptions.FailureHint.Reason.Unknown"/> when the exception has no body or no known reason matches.</returns>
+        </member>
+        <member name="T:Supabase.Functions.Exceptions.FunctionsException">
+            <summary>
+            Thrown when a function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </summary>
+        </member>
+        <member name="M:Supabase.Functions.Exceptions.FunctionsException.#ctor(System.String)">
+            <summary>
+            Creates an exception with a message.
+            </summary>
+            <param name="message">The error message.</param>
+        </member>
+        <member name="M:Supabase.Functions.Exceptions.FunctionsException.#ctor(System.String,System.Exception)">
+            <summary>
+            Creates an exception with a message and the exception that caused it.
+            </summary>
+            <param name="message">The error message.</param>
+            <param name="innerException">The exception that caused this one.</param>
+        </member>
+        <member name="P:Supabase.Functions.Exceptions.FunctionsException.Response">
+            <summary>
+            The HTTP response of the failed invocation.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Exceptions.FunctionsException.Content">
+            <summary>
+            The response body of the failed invocation.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Exceptions.FunctionsException.StatusCode">
+            <summary>
+            The HTTP status code of the failed invocation.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Exceptions.FunctionsException.TraceId">
+            <summary>
+            The trace id of the W3C <c>traceparent</c> the failed request was sent with, originated by the SDK or forwarded
+            from the active trace, to find the request in the Supabase logs. Null when the request carried no <c>traceparent</c>.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Exceptions.FunctionsException.Reason">
+            <summary>
+            Why the invocation failed, as detected by <see cref="M:Supabase.Functions.Exceptions.FailureHint.DetectReason(Supabase.Functions.Exceptions.FunctionsException)"/>.
+            </summary>
+        </member>
+        <member name="M:Supabase.Functions.Exceptions.FunctionsException.AddReason">
+            <summary>
+            Sets <see cref="P:Supabase.Functions.Exceptions.FunctionsException.Reason"/> from the status code and body of this exception.
+            </summary>
+        </member>
+        <member name="T:Supabase.Functions.FunctionsDiagnostics">
+            <summary>
+            Names of the diagnostic sources the Functions client emits to. Pass these when wiring up
+            OpenTelemetry rather than repeating the name as a string literal:
+            <c>TracerProviderBuilder.AddSource(FunctionsDiagnostics.SourceName)</c> and
+            <c>MeterProviderBuilder.AddMeter(FunctionsDiagnostics.SourceName)</c>.
+            </summary>
+        </member>
+        <member name="F:Supabase.Functions.FunctionsDiagnostics.SourceName">
+            <summary>
+            The name shared by the Functions client's <see cref="T:System.Diagnostics.ActivitySource"/>
+            and <see cref="T:System.Diagnostics.Metrics.Meter"/>.
+            </summary>
+        </member>
+        <member name="T:Supabase.Functions.FunctionsInstrumentation">
+             <summary>
+             Diagnostics for the Functions client, exposed through <see cref="N:System.Diagnostics"/> so
+             consumers can subscribe with the OpenTelemetry SDK using <see cref="F:Supabase.Functions.FunctionsDiagnostics.SourceName"/>
+             (<c>AddSource(...)</c> / <c>AddMeter(...)</c>). Emission is zero-cost when nothing is listening.
+            
+             Telemetry must never carry secrets or PII: URLs are recorded without their query string and
+             no tag may contain the request body, a token, or other sensitive value. The invoked function
+             name is recorded (it is part of the path), but never the payload.
+             </summary>
+        </member>
+        <member name="F:Supabase.Functions.FunctionsInstrumentation.FunctionNameTag">
+            <summary>Tag key carrying the invoked function name (OpenTelemetry FaaS convention).</summary>
+        </member>
+        <member name="F:Supabase.Functions.FunctionsInstrumentation.RelayErrorHeader">
+            <summary>The header the Edge Functions relay sets on an error it returns in place of the function.</summary>
+        </member>
+        <member name="M:Supabase.Functions.FunctionsInstrumentation.StartInvokeActivity(System.Net.Http.HttpMethod,System.Uri,System.String)">
+            <summary>
+            Starts the span of an invocation, which parents the client span of each attempt and carries the outcome the caller
+            sees, tagged per OpenTelemetry HTTP conventions with the sanitized (query-less) URL. Returns null when nothing is listening.
+            </summary>
+            <param name="method">The HTTP method of the request.</param>
+            <param name="uri">The request URI, sanitized before tagging.</param>
+            <param name="functionName">The invoked function name.</param>
+        </member>
+        <member name="M:Supabase.Functions.FunctionsInstrumentation.AttemptsOf(System.String)">
+            <summary>
+            The instrumentation of each attempt of an invocation: a client span and an <c>http.client.request.duration</c>
+            measurement per attempt, tagged with the invoked function name. A relayed error counts as a failure even on a
+            success status.
+            </summary>
+            <param name="functionName">The invoked function name.</param>
+        </member>
+        <member name="T:Supabase.Functions.Interfaces.IFunctionsClient">
+            <summary>
+            Represents a contract for a Supabase Functions Client
+            </summary>
+        </member>
+        <member name="M:Supabase.Functions.Interfaces.IFunctionsClient.Invoke(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and reads its response body as a string.
+            </summary>
+            <param name="url">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Interfaces.IFunctionsClient.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request.</param>
+            <returns>A task whose result is the response body.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <example>
+            <code><![CDATA[
+            var greeting = await client.Invoke("hello-world", options: new Client.InvokeFunctionOptions
+            {
+                Body = new Dictionary<string, object> { ["name"] = "Ada" }
+            });
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Functions.Interfaces.IFunctionsClient.Invoke``1(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and deserializes its JSON response body into <typeparamref name="T"/>.
+            </summary>
+            <param name="url">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Interfaces.IFunctionsClient.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request.</param>
+            <typeparam name="T">The type the response body is deserialized into.</typeparam>
+            <returns>A task whose result is the deserialized body, or null when the body is empty.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <exception cref="T:System.Text.Json.JsonException">The response body is not valid JSON for <typeparamref name="T"/>.</exception>
+            <example>
+            <code><![CDATA[
+            var order = await client.Invoke<Order>("create-order", options: new Client.InvokeFunctionOptions
+            {
+                Body = new Dictionary<string, object> { ["productId"] = 42, ["quantity"] = 2 }
+            });
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Functions.Interfaces.IFunctionsClient.RawInvoke(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and returns its response content, read in full, to read as a string, a stream or bytes.
+            </summary>
+            <param name="url">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Interfaces.IFunctionsClient.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request.</param>
+            <returns>A task whose result is the response content.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <example>
+            <code><![CDATA[
+            var content = await client.RawInvoke("render-image");
+            var bytes = await content.ReadAsByteArrayAsync();
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Functions.Interfaces.IFunctionsClient.InvokeStream(System.String,System.String,Supabase.Functions.Client.InvokeFunctionOptions,System.Threading.CancellationToken)">
+            <summary>
+            Invokes a function and returns a successful response as soon as its headers arrive, so the body can be read
+            as it streams. <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/> covers the request and any error body.
+            </summary>
+            <param name="url">The name of the function, appended to the client's base URL.</param>
+            <param name="token">
+            The bearer token for this call. When null, the client uses <see cref="P:Supabase.Functions.ClientOptions.RetrieveAccessToken"/>
+            or the token set with <see cref="M:Supabase.Functions.Interfaces.IFunctionsClient.SetAuth(System.String)"/>.
+            </param>
+            <param name="options">The body, headers, method, region and timeout of the call. Null uses the defaults.</param>
+            <param name="cancellationToken">Cancels the request and error-body reads. Cancel successful body reads separately.</param>
+            <returns>A task whose result is the response, which the caller must dispose.</returns>
+            <exception cref="T:Supabase.Functions.Exceptions.FunctionsException">
+            The function returns a non-success status code, or the Edge Functions relay returns an error in its place.
+            </exception>
+            <exception cref="T:System.Threading.Tasks.TaskCanceledException">The request takes longer than <see cref="P:Supabase.Functions.Client.InvokeFunctionOptions.HttpTimeout"/>.</exception>
+            <example>
+            <code><![CDATA[
+            using var response = await client.InvokeStream("chat");
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+            while (await reader.ReadLineAsync() is { } line)
+                Console.WriteLine(line);
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Functions.Interfaces.IFunctionsClient.SetAuth(System.String)">
+            <summary>
+            Sets the bearer token for calls that pass no token. It replaces any other Authorization header,
+            including the session token that Supabase.Client sends.
+            </summary>
+            <param name="token">The bearer token, usually a user's access token.</param>
+            <example>
+            <code><![CDATA[
+            client.SetAuth(session.AccessToken);
+            var profile = await client.Invoke("get-profile");
+            ]]></code>
+            </example>
+        </member>
+        <member name="T:Supabase.Functions.Responses.BaseResponse">
+            <summary>
+            An HTTP response and its body as a string.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Responses.BaseResponse.ResponseMessage">
+            <summary>
+            The HTTP response.
+            </summary>
+        </member>
+        <member name="P:Supabase.Functions.Responses.BaseResponse.Content">
+            <summary>
+            The response body.
+            </summary>
+        </member>
+        <member name="T:Microsoft.CodeAnalysis.EmbeddedAttribute">
+            <summary>
+            A special attribute recognized by Roslyn, that marks a type as "embedded", meaning it won't ever be visible from other assemblies.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.IUnion">
+            <summary>
+            Provides a common interface for accessing the contents of a union type at runtime.
+            </summary>
+            <remarks>
+            The C# compiler automatically implements this interface on types generated by union declarations.
+            User-defined types annotated with <see cref="T:System.Runtime.CompilerServices.UnionAttribute"/> may also implement this interface
+            to provide runtime access to the union's value. Implementing this interface is not required
+            for union behaviors provided by the compiler.
+            </remarks>
+            <seealso cref="T:System.Runtime.CompilerServices.UnionAttribute"/>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.IUnion.Value">
+            <summary>
+            Gets the value contained in the union, or <see langword="null"/> if the union has no value.
+            </summary>
+            <value>
+            The current value of the union as one of its case types, or <see langword="null"/>.
+            </value>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.IsClosedTypeAttribute">
+            <summary>
+            Reserved for use by a compiler for tracking metadata.
+            This attribute should not be used by developers in source code.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.IsClosedTypeAttribute.#ctor">
+            <summary>Initializes the attribute.</summary>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.IsClosedTypeAttribute.DerivedTypes">
+            <summary>Gets or sets the derived types of the closed type.</summary>
+            <value>An array of the derived types of the closed type. A <see langword="null" /> value is normalized to an empty array.</value>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.RequiredMemberAttribute">
+            <summary>
+            Specifies that a type has required members or that a member is required.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute">
+            <summary>
+            An attribute that allows parameters to receive the expression of other parameters.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute.#ctor(System.String)">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute"/> class.
+            </summary>
+            <param name="parameterName">The condition parameter value.</param>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.CallerArgumentExpressionAttribute.ParameterName">
+            <summary>
+            Gets the parameter name the expression is retrieved from.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.CollectionBuilderAttribute.#ctor(System.Type,System.String)">
+            <summary>
+            Initialize the attribute to refer to the <paramref name="methodName"/> method on the <paramref name="builderType"/> type.
+            </summary>
+            <param name="builderType">The type of the builder to use to construct the collection.</param>
+            <param name="methodName">The name of the method on the builder to use to construct the collection.</param>
+            <remarks>
+            <paramref name="methodName"/> must refer to a static method that accepts a single parameter of
+            type <see cref="T:System.ReadOnlySpan`1"/> and returns an instance of the collection being built containing
+            a copy of the data from that span.  In future releases of .NET, additional patterns may be supported.
+            </remarks>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.CollectionBuilderAttribute.BuilderType">
+            <summary>
+            Gets the type of the builder to use to construct the collection.
+            </summary>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.CollectionBuilderAttribute.MethodName">
+            <summary>
+            Gets the name of the method on the builder to use to construct the collection.
+            </summary>
+            <remarks>
+            This should match the metadata name of the target method.
+            For example, this might be ".ctor" if targeting the type's constructor.
+            </remarks>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.RequiresLocationAttribute">
+            <summary>
+            Reserved for use by a compiler for tracking metadata.
+            This attribute should not be used by developers in source code.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute">
+            <summary>
+            Indicates which arguments to a method involving an interpolated string handler should be passed to that handler.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute.#ctor(System.String)">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute"/> class.
+            </summary>
+            <param name="argument">The name of the argument that should be passed to the handler.</param>
+            <remarks><see langword="null"/> may be used as the name of the receiver in an instance method.</remarks>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute.#ctor(System.String[])">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute"/> class.
+            </summary>
+            <param name="arguments">The names of the arguments that should be passed to the handler.</param>
+            <remarks><see langword="null"/> may be used as the name of the receiver in an instance method.</remarks>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.InterpolatedStringHandlerArgumentAttribute.Arguments">
+            <summary>
+            Gets the names of the arguments that should be passed to the handler.
+            </summary>
+            <remarks><see langword="null"/> may be used as the name of the receiver in an instance method.</remarks>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.CompilerLoweringPreserveAttribute">
+            <summary>
+            When applied to an attribute class, instructs the compiler to flow applications of that attribute,
+            from source code down to compiler-generated symbols. This can help IL-based analysis tools.
+            </summary>
+            <remarks>
+            One example where this attribute applies is in C# primary constructor parameters. If an attribute
+            marked with <see cref="T:System.Runtime.CompilerServices.CompilerLoweringPreserveAttribute"/> gets applied to a primary constructor
+            parameter, the attribute will also be applied to any compiler-generated fields storing that parameter.
+            </remarks>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.CompilerLoweringPreserveAttribute.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.CompilerServices.CompilerLoweringPreserveAttribute"/> class.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.UnionAttribute">
+            <summary>
+            Indicates that a class or struct is a union type, enabling compiler support for union behaviors.
+            </summary>
+            <remarks>
+            Any class or struct annotated with this attribute is recognized by the C# compiler as a union type.
+            Union types may support behaviors such as implicit conversions from case types, pattern matching
+            that unwraps the union's contents, and switch exhaustiveness checking.
+            </remarks>
+            <seealso cref="T:System.Runtime.CompilerServices.IUnion"/>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute">
+            <summary>
+            Specifies the priority of a member in overload resolution. When unspecified, the default priority is 0.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute.#ctor(System.Int32)">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute"/> class.
+            </summary>
+            <param name="priority">The priority of the attributed member. Higher numbers are prioritized, lower numbers are deprioritized. 0 is the default if no attribute is present.</param>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.OverloadResolutionPriorityAttribute.Priority">
+            <summary>
+            The priority of the member.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.ExtensionMarkerAttribute">
+            <summary>
+            This attribute is used to mark extension members and associate them with a specific marker type (which provides detailed information about an extension block and its receiver parameter).
+            This attribute should not be used by developers in source code.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.ExtensionMarkerAttribute.#ctor(System.String)">
+            <summary>Initializes a new instance of the <see cref="T:System.Runtime.CompilerServices.ExtensionMarkerAttribute"/> class.</summary>
+            <param name="name">The name of the marker type this extension member is associated with.</param>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.ExtensionMarkerAttribute.Name">
+            <summary>The name of the marker type this extension member is associated with.</summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.IsExternalInit">
+            <summary>
+            Reserved to be used by the compiler for tracking metadata.
+            This class should not be used by developers in source code.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.SkipLocalsInitAttribute">
+            <summary>
+            Used to indicate to the compiler that the <c>.locals init</c> flag should not be set in method headers.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.ModuleInitializerAttribute">
+             <summary>
+             Used to indicate to the compiler that a method should be called
+             in its containing module's initializer.
+             </summary>
+             <remarks>
+             When one or more valid methods
+             with this attribute are found in a compilation, the compiler will
+             emit a module initializer which calls each of the attributed methods.
+            
+             Certain requirements are imposed on any method targeted with this attribute:
+             - The method must be `static`.
+             - The method must be an ordinary member method, as opposed to a property accessor, constructor, local function, etc.
+             - The method must be parameterless.
+             - The method must return `void`.
+             - The method must not be generic or be contained in a generic type.
+             - The method's effective accessibility must be `internal` or `public`.
+            
+             The specification for module initializers in the .NET runtime can be found here:
+             https://github.com/dotnet/runtime/blob/main/docs/design/specs/Ecma-335-Augments.md#module-initializer
+             </remarks>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.ParamCollectionAttribute">
+            <summary>
+            Indicates that a method will allow a variable number of arguments in its invocation.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute">
+            <summary>
+            Indicates that compiler support for a particular feature is required for the location where this attribute is applied.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.#ctor(System.String)">
+            <summary>
+            Creates a new instance of the <see cref="T:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute"/> type.
+            </summary>
+            <param name="featureName">The name of the feature to indicate.</param>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.FeatureName">
+            <summary>
+            The name of the compiler feature.
+            </summary>
+        </member>
+        <member name="P:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.IsOptional">
+            <summary>
+            If true, the compiler can choose to allow access to the location where this attribute is applied if it does not understand <see cref="P:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.FeatureName"/>.
+            </summary>
+        </member>
+        <member name="F:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.RefStructs">
+            <summary>
+            The <see cref="P:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.FeatureName"/> used for the ref structs C# feature.
+            </summary>
+        </member>
+        <member name="F:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.RequiredMembers">
+            <summary>
+            The <see cref="P:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.FeatureName"/> used for the required members C# feature.
+            </summary>
+        </member>
+        <member name="T:System.Runtime.CompilerServices.InterpolatedStringHandlerAttribute">
+            <summary>
+            Indicates the attributed type is to be used as an interpolated string handler.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.Versioning.RequiresPreviewFeaturesAttribute.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.Versioning.RequiresPreviewFeaturesAttribute"/> class.
+            </summary>
+        </member>
+        <member name="M:System.Runtime.Versioning.RequiresPreviewFeaturesAttribute.#ctor(System.String)">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Runtime.Versioning.RequiresPreviewFeaturesAttribute"/> class with the specified message.
+            </summary>
+            <param name="message">An optional message associated with this attribute instance.</param>
+        </member>
+        <member name="P:System.Runtime.Versioning.RequiresPreviewFeaturesAttribute.Message">
+            <summary>
+            Returns the optional message associated with this attribute instance.
+            </summary>
+        </member>
+        <member name="P:System.Runtime.Versioning.RequiresPreviewFeaturesAttribute.Url">
+            <summary>
+            Returns the optional URL associated with this attribute instance.
+            </summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.ConstantExpectedAttribute">
+            <summary>
+            Indicates that the specified method parameter expects a constant.
+            </summary>
+            <remarks>
+            This can be used to inform tooling that a constant should be used as an argument for the annotated parameter.
+            </remarks>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.ConstantExpectedAttribute.Min">
+            <summary>
+            Indicates the minimum bound of the expected constant, inclusive.
+            </summary>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.ConstantExpectedAttribute.Max">
+            <summary>
+            Indicates the maximum bound of the expected constant, inclusive.
+            </summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.MemberNotNullWhenAttribute">
+            <summary>
+            Specifies that the method or property will ensure that the listed field and property
+            members have not-null values when returning with the specified return value condition.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.MemberNotNullWhenAttribute.#ctor(System.Boolean,System.String)">
+            <summary>
+            Initializes the attribute with the specified return value condition and a field or property member.
+            </summary>
+            <param name="returnValue">The return value condition. If the method returns this value, the associated parameter will not be null.</param>
+            <param name="member">The field or property member that is promised to be not-null.</param>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.MemberNotNullWhenAttribute.#ctor(System.Boolean,System.String[])">
+            <summary>
+            Initializes the attribute with the specified return value condition and list of field and property members.
+            </summary>
+            <param name="returnValue">The return value condition. If the method returns this value, the associated parameter will not be null.</param>
+            <param name="members">The list of field and property members that are promised to be not-null.</param>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.MemberNotNullWhenAttribute.ReturnValue">
+            <summary>
+            Gets the return value condition.
+            </summary>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.MemberNotNullWhenAttribute.Members">
+            <summary>
+            Gets field or property member names.
+            </summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.MemberNotNullAttribute">
+            <summary>
+            Specifies that the method or property will ensure that the listed field and property members have not-null values.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.MemberNotNullAttribute.#ctor(System.String)">
+            <summary>
+            Initializes the attribute with a field or property member.
+            </summary>
+            <param name="member">The field or property member that is promised to be not-null.</param>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.MemberNotNullAttribute.#ctor(System.String[])">
+            <summary>
+            Initializes the attribute with the list of field and property members.
+            </summary>
+            <param name="members">The list of field and property members that are promised to be not-null.</param>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.MemberNotNullAttribute.Members">
+            <summary>
+            Gets field or property member names.
+            </summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute">
+            <summary>
+            Indicates that the specified member requires the caller to be in an unsafe context.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute"/> class.
+            </summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.UnscopedRefAttribute">
+            <summary>
+            Used to indicate a byref escapes and is not scoped.
+            </summary>
+            <remarks>
+            <para>
+            There are several cases where the C# compiler treats a <see langword="ref"/> as implicitly
+            <see langword="scoped"/> - where the compiler does not allow the <see langword="ref"/> to escape the method.
+            </para>
+            <para>
+            For example:
+            <list type="number">
+                <item><see langword="this"/> for <see langword="struct"/> instance methods.</item>
+                <item><see langword="ref"/> parameters that refer to <see langword="ref"/> <see langword="struct"/> types.</item>
+                <item><see langword="out"/> parameters.</item>
+            </list>
+            </para>
+            <para>
+            This attribute is used in those instances where the <see langword="ref"/> should be allowed to escape.
+            </para>
+            <para>
+            Applying this attribute, in any form, has impact on consumers of the applicable API. It is necessary for
+            API authors to understand the lifetime implications of applying this attribute and how it may impact their users.
+            </para>
+            </remarks>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute">
+            <summary>
+            Specifies the syntax used in a string.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.#ctor(System.String)">
+            <summary>
+            Initializes the <see cref="T:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute"/> with the identifier of the syntax used.
+            </summary>
+            <param name="syntax">The syntax identifier.</param>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.#ctor(System.String,System.Object[])">
+            <summary>Initializes the <see cref="T:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute"/> with the identifier of the syntax used.</summary>
+            <param name="syntax">The syntax identifier.</param>
+            <param name="arguments">Optional arguments associated with the specific syntax employed.</param>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.Syntax">
+            <summary>Gets the identifier of the syntax used.</summary>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.Arguments">
+            <summary>Optional arguments associated with the specific syntax employed.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.CompositeFormat">
+            <summary>The syntax identifier for strings containing composite formats for string formatting.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.DateOnlyFormat">
+            <summary>The syntax identifier for strings containing date format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.DateTimeFormat">
+            <summary>The syntax identifier for strings containing date and time format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.EnumFormat">
+            <summary>The syntax identifier for strings containing <see cref="T:System.Enum"/> format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.GuidFormat">
+            <summary>The syntax identifier for strings containing <see cref="T:System.Guid"/> format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.Json">
+            <summary>The syntax identifier for strings containing JavaScript Object Notation (JSON).</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.NumericFormat">
+            <summary>The syntax identifier for strings containing numeric format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.Regex">
+            <summary>The syntax identifier for strings containing regular expressions.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.TimeOnlyFormat">
+            <summary>The syntax identifier for strings containing time format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.TimeSpanFormat">
+            <summary>The syntax identifier for strings containing <see cref="T:System.TimeSpan"/> format specifiers.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.Uri">
+            <summary>The syntax identifier for strings containing URIs.</summary>
+        </member>
+        <member name="F:System.Diagnostics.CodeAnalysis.StringSyntaxAttribute.Xml">
+            <summary>The syntax identifier for strings containing XML.</summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute">
+            <summary>
+            Specifies that this constructor sets all required members for the current type,
+            and callers do not need to set any required members themselves.
+            </summary>
+        </member>
+        <member name="T:System.Diagnostics.CodeAnalysis.ExperimentalAttribute">
+            <summary>
+            Indicates that an API is experimental and it may change in the future.
+            </summary>
+            <remarks>
+            This attribute allows call sites to be flagged with a diagnostic that indicates that an experimental
+            feature is used. Authors can use this attribute to ship preview features in their assemblies.
+            </remarks>
+        </member>
+        <member name="M:System.Diagnostics.CodeAnalysis.ExperimentalAttribute.#ctor(System.String)">
+            <summary>
+            Initializes a new instance of the <see cref="T:System.Diagnostics.CodeAnalysis.ExperimentalAttribute"/> class,
+            specifying the ID that the compiler will use when reporting a use of the API the attribute applies to.
+            </summary>
+            <param name="diagnosticId">The ID that the compiler will use when reporting a use of the API the attribute applies to.</param>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.ExperimentalAttribute.DiagnosticId">
+            <summary>
+            Gets the ID that the compiler will use when reporting a use of the API the attribute applies to.
+            </summary>
+            <value>The unique diagnostic ID.</value>
+            <remarks>
+            The diagnostic ID is shown in build output for warnings and errors.
+            <para>This property represents the unique ID that can be used to suppress the warnings or errors, if needed.</para>
+            </remarks>
+        </member>
+        <member name="P:System.Diagnostics.CodeAnalysis.ExperimentalAttribute.UrlFormat">
+            <summary>
+            Gets or sets the URL for corresponding documentation.
+            The API accepts a format string instead of an actual URL, creating a generic URL that includes the diagnostic ID.
+            </summary>
+            <value>The format string that represents a URL to corresponding documentation.</value>
+            <remarks>An example format string is <c>https://contoso.com/obsoletion-warnings/{0}</c>.</remarks>
+        </member>
+    </members>
+</doc>

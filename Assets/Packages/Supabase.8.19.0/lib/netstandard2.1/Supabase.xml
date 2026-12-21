@@ -1,0 +1,743 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Supabase</name>
+    </assembly>
+    <members>
+        <member name="T:Supabase.ApiKey">
+             <summary>
+             Helpers for reasoning about the format of a Supabase API key.
+            
+             Supabase is migrating away from the legacy JWT-based <c>anon</c> / <c>service_role</c> keys
+             toward opaque, non-JWT keys: publishable (<c>sb_publishable_…</c>, client-side) and secret
+             (<c>sb_secret_…</c>, server-side). Because the new keys are not JWTs, they must travel on the
+             <c>apikey</c> header only — the platform rejects them on <c>Authorization: Bearer</c> (except
+             when the Bearer value exactly equals the <c>apikey</c> value).
+             </summary>
+        </member>
+        <member name="F:Supabase.ApiKey.WarnedSubtypes">
+            <summary>
+            Subtypes we've already warned about, so <see cref="M:Supabase.ApiKey.CheckFormat(System.String)"/> stays quiet after the
+            first occurrence (mirrors supabase-js <c>checkApiKeyFormat</c>).
+            </summary>
+        </member>
+        <member name="M:Supabase.ApiKey.IsNewApiKey(System.String)">
+            <summary>
+            True when the key is a new-format opaque key (publishable or secret). These are not JWTs
+            and must never be sent as an <c>Authorization: Bearer</c> token.
+            </summary>
+        </member>
+        <member name="M:Supabase.ApiKey.CheckFormat(System.String)">
+            <summary>
+            Warns (once per unrecognized subtype) when the key uses an <c>sb_…_</c> prefix the SDK
+            does not recognize. Legacy JWT keys (no <c>sb_</c> prefix), the recognized new-format keys,
+            and temporary <c>sb_temp_</c> keys are all considered fine and produce no warning.
+            </summary>
+        </member>
+        <member name="T:Supabase.Client">
+            <summary>
+            The Supabase client, which builds the Auth, Database, Realtime, Storage and Edge Functions clients of a project
+            and keeps their auth headers in step with the signed-in user.
+            </summary>
+        </member>
+        <member name="P:Supabase.Client.Auth">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.AdminAuth(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="P:Supabase.Client.Realtime">
+            <inheritdoc />
+        </member>
+        <member name="P:Supabase.Client.Functions">
+            <inheritdoc />
+        </member>
+        <member name="P:Supabase.Client.Postgrest">
+            <inheritdoc />
+        </member>
+        <member name="P:Supabase.Client.Storage">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.#ctor(Supabase.Gotrue.Interfaces.IGotrueClient{Supabase.Gotrue.User,Supabase.Gotrue.Session},Supabase.Realtime.Interfaces.IRealtimeClient{Supabase.Realtime.RealtimeSocket,Supabase.Realtime.RealtimeChannel},Supabase.Functions.Interfaces.IFunctionsClient,Supabase.Postgrest.Interfaces.IPostgrestClient,Supabase.Storage.Interfaces.IStorageClient{Supabase.Storage.Bucket,Supabase.Storage.FileObject},Supabase.SupabaseOptions)">
+            <summary>
+            Constructor supplied for dependency injection support. The children are used as provided; the
+            caller is responsible for wiring their auth headers (unlike the url/key constructor, which
+            builds and wires them itself).
+            </summary>
+            <param name="auth">The Gotrue (auth) client.</param>
+            <param name="realtime">The Realtime client; its <c>Options.PostgrestClient</c> is set to <paramref name="postgrest"/>.</param>
+            <param name="functions">The Edge Functions client.</param>
+            <param name="postgrest">The Postgrest (database) client.</param>
+            <param name="storage">The Storage client.</param>
+            <param name="options">Client configuration.</param>
+        </member>
+        <member name="M:Supabase.Client.#ctor(System.String,System.String,Supabase.SupabaseOptions)">
+            <summary>
+            Creates a new Supabase Client.
+            </summary>
+            <param name="supabaseUrl">
+            The project URL from <b>Settings → API</b>, e.g. <c>https://xyzcompany.supabase.co</c>. The
+            service URLs (auth, rest, realtime, storage, functions) are derived from it.
+            </param>
+            <param name="supabaseKey">
+            The project API key. Use a publishable key (<c>sb_publishable_…</c>) or the legacy public
+            (anon) key for client-side apps; a secret key (<c>sb_secret_…</c>) or the legacy
+            <c>service_role</c> key only in trusted server-side contexts, as it bypasses RLS. New-format
+            (<c>sb_…</c>) keys are opaque, not JWTs, and are sent on the <c>apikey</c> header.
+            </param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <exception cref="T:System.ArgumentException">
+            <see cref="P:Supabase.SupabaseOptions.ThirdPartyAccessToken"/> is set and <see cref="F:Supabase.SupabaseOptions.Headers"/> also sets an
+            <c>Authorization</c> header.
+            </exception>
+            <example>
+            <code><![CDATA[
+            var client = new Supabase.Client("https://xyzcompany.supabase.co", publishableKey);
+            await client.InitializeAsync();
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Client.InitializeAsync">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.From``1">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.From``1(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.Rpc(System.String,System.Object)">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.Rpc``1(System.String,System.Object)">
+            <inheritdoc />
+        </member>
+        <member name="M:Supabase.Client.GetAuthHeaders(System.Boolean)">
+            <summary>
+            Produces a dictionary of Headers that will be supplied to child clients.
+            </summary>
+            <param name="omitApiKeyAsBearer">
+            When true, a new-format (opaque) API key is not used as the <c>Authorization: Bearer</c>
+            stand-in for an absent session — only the <c>apikey</c> header carries it. Used by the Edge
+            Functions path, whose gateway rejects opaque keys parsed as a JWT.
+            </param>
+        </member>
+        <member name="T:Supabase.DefaultSupabaseSessionHandler">
+            <summary>
+            A session handler that persists nothing, so the session lives only in memory.
+            </summary>
+        </member>
+        <member name="M:Supabase.DefaultSupabaseSessionHandler.SaveSession(Supabase.Gotrue.Session)">
+            <summary>
+            Does nothing.
+            </summary>
+            <param name="session">The session, which is not saved.</param>
+        </member>
+        <member name="M:Supabase.DefaultSupabaseSessionHandler.DestroySession">
+            <summary>
+            Does nothing.
+            </summary>
+        </member>
+        <member name="M:Supabase.DefaultSupabaseSessionHandler.LoadSession">
+            <summary>
+            Loads nothing.
+            </summary>
+            <returns>Always null.</returns>
+        </member>
+        <member name="T:Supabase.Interfaces.ISupabaseClient`6">
+            <summary>
+            The Supabase client: one entry point to Auth, the Database, Realtime, Storage and Edge Functions of a project.
+            </summary>
+            <typeparam name="TUser">Model representing a User</typeparam>
+            <typeparam name="TSession">Model representing a Session</typeparam>
+            <typeparam name="TSocket">Class that conforms to <see cref="T:Supabase.Realtime.Interfaces.IRealtimeSocket"/></typeparam>
+            <typeparam name="TChannel">Class that conforms to <see cref="T:Supabase.Realtime.Interfaces.IRealtimeChannel"/></typeparam>
+            <typeparam name="TBucket">Model representing <see cref="T:Supabase.Storage.Bucket"/></typeparam>
+            <typeparam name="TFileObject">Model representing <see cref="T:Supabase.Storage.FileObject"/></typeparam>
+        </member>
+        <member name="P:Supabase.Interfaces.ISupabaseClient`6.Auth">
+            <summary>
+            Supabase Auth: signs users in and out and manages their sessions. Setting it replaces the Auth client, and the
+            client passes the new one's access token to Realtime as the session changes.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">
+            <see cref="P:Supabase.SupabaseOptions.ThirdPartyAccessToken"/> is set, so the client has no Supabase Auth client.
+            </exception>
+            <example>
+            <code><![CDATA[
+            var session = await client.Auth.SignInWithPassword(email, password);
+            var user = client.Auth.CurrentUser;
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseClient`6.AdminAuth(System.String)">
+            <summary>
+            Returns a stateless Auth admin client that authenticates with a secret key. Use it only from a server
+            environment where the key stays secret.
+            </summary>
+            <param name="serviceKey">
+            A secret key (<c>sb_secret_…</c>) or the legacy <c>service_role</c> key. It grants elevated,
+            RLS-bypassing access, so only supply it from a secure server environment.
+            </param>
+            <returns>An admin client scoped to the supplied service key.</returns>
+            <exception cref="T:System.InvalidOperationException">
+            <see cref="P:Supabase.SupabaseOptions.ThirdPartyAccessToken"/> is set, so the client has no Supabase Auth client.
+            </exception>
+            <example>
+            <code><![CDATA[
+            var admin = client.AdminAuth(secretKey);
+            var user = await admin.CreateUser("someone@example.com", "a-strong-password");
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.Interfaces.ISupabaseClient`6.Functions">
+            <summary>
+            Supabase Edge Functions: invokes the functions deployed to the project.
+            </summary>
+            <example>
+            <code><![CDATA[
+            var reply = await client.Functions.Invoke("hello-world");
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.Interfaces.ISupabaseClient`6.Postgrest">
+            <summary>
+            The Database client: strongly typed queries against the project's tables and functions through PostgREST.
+            <see cref="M:Supabase.Interfaces.ISupabaseClient`6.From``1"/> is the usual way in.
+            </summary>
+        </member>
+        <member name="P:Supabase.Interfaces.ISupabaseClient`6.Realtime">
+            <summary>
+            Supabase Realtime: listens to database changes, broadcasts and presence over a WebSocket. Setting it
+            disconnects the Realtime client it replaces.
+            </summary>
+        </member>
+        <member name="P:Supabase.Interfaces.ISupabaseClient`6.Storage">
+            <summary>
+            Supabase Storage: manages buckets and the files in them, such as photos or videos.
+            </summary>
+            <example>
+            <code><![CDATA[
+            var path = await client.Storage.From("avatars").Upload(bytes, "users/42.png");
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseClient`6.From``1">
+            <summary>
+            Starts a query on the table <typeparamref name="TModel"/> maps to. The returned table also listens to that
+            table's changes through Realtime.
+            </summary>
+            <typeparam name="TModel">The model that maps to the table.</typeparam>
+            <returns>A table to build the query on, or to listen to changes through.</returns>
+            <example>
+            <code><![CDATA[
+            var response = await client.From<Todo>()
+                .Where(todo => todo.Done == false)
+                .Get();
+            var todos = response.Models;
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseClient`6.From``1(System.String)">
+            <summary>
+            Starts a query on the table or view named <paramref name="tableName"/>, whose rows have the shape
+            <typeparamref name="TModel"/> maps, so one model serves several tables with the same columns. The returned table
+            also listens to that table's changes through Realtime. Only the name changes: the schema is still the one the
+            model's <see cref="T:Supabase.Postgrest.Attributes.TableAttribute"/> or the database client selects.
+            </summary>
+            <remarks>
+            The models the query returns, and the models of the changes it listens to, update and delete their rows in
+            <paramref name="tableName"/>.
+            </remarks>
+            <param name="tableName">
+            The table or view to query, in place of the one <typeparamref name="TModel"/>'s
+            <see cref="T:Supabase.Postgrest.Attributes.TableAttribute"/> names. It is sent as one path segment, escaped.
+            </param>
+            <typeparam name="TModel">The model the table's rows are read into.</typeparam>
+            <returns>A table to build the query on, or to listen to changes through.</returns>
+            <exception cref="T:System.ArgumentException"><paramref name="tableName"/> is null, empty, whitespace, <c>.</c> or <c>..</c>.</exception>
+            <example>
+            <code><![CDATA[
+            var response = await client.From<Product>("products_archive")
+                .Filter("category", Operator.Equals, "tea")
+                .Get();
+            var product = response.Models.First();
+            product.Price = "9.99";
+            await product.Update<Product>();
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseClient`6.InitializeAsync">
+            <summary>
+            Restores the session that <see cref="P:Supabase.SupabaseOptions.SessionHandler"/> persisted and refreshes it, then connects
+            Realtime when <see cref="P:Supabase.SupabaseOptions.AutoConnectRealtime"/> is set. With
+            <see cref="P:Supabase.SupabaseOptions.ThirdPartyAccessToken"/> set there is no session to restore, so it only connects Realtime.
+            </summary>
+            <returns>A task whose result is this client, once initialized.</returns>
+            <example>
+            <code><![CDATA[
+            var client = new Supabase.Client(url, publishableKey, new SupabaseOptions { AutoConnectRealtime = true });
+            await client.InitializeAsync();
+            ]]></code>
+            </example>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseClient`6.Rpc(System.String,System.Object)">
+            <summary>
+            Calls a database function (stored procedure).
+            </summary>
+            <param name="procedureName">The function name to call</param>
+            <param name="parameters">The parameters to pass to the function call</param>
+            <returns>A task whose result is the raw response; its <c>Content</c> holds the returned JSON.</returns>
+            <exception cref="T:Supabase.Postgrest.Exceptions.PostgrestException">The server rejects the call.</exception>
+            <example>
+            <code><![CDATA[
+            var response = await client.Rpc("add_one", new Dictionary<string, object> { { "value", 41 } });
+            var json = response.Content;
+            ]]></code>
+            </example>
+            <remarks>
+            To filter, order or page the rows a function returns, call <c>Postgrest.CallFunction</c> instead. Rpc stays
+            for a function that returns a single value, a type that is not a model, or nothing.
+            </remarks>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseClient`6.Rpc``1(System.String,System.Object)">
+            <summary>
+            Calls a database function (stored procedure) and deserializes what it returns.
+            </summary>
+            <param name="procedureName">The function name to call</param>
+            <param name="parameters">The parameters to pass to the function call</param>
+            <typeparam name="TModeledResponse">The type the response body is deserialized into.</typeparam>
+            <returns>A task whose result is the deserialized response, or the default value when the function returns nothing.</returns>
+            <exception cref="T:Supabase.Postgrest.Exceptions.PostgrestException">
+            The server rejects the call, or the response cannot be deserialized into <typeparamref name="TModeledResponse"/>.
+            </exception>
+            <example>
+            <code><![CDATA[
+            var total = await client.Rpc<int>("count_todos", null);
+            ]]></code>
+            </example>
+            <remarks>
+            To filter, order or page the rows a function returns, call <c>Postgrest.CallFunction</c> instead. Rpc stays
+            for a function that returns a single value, a type that is not a model, or nothing.
+            </remarks>
+        </member>
+        <member name="T:Supabase.Interfaces.ISupabaseFunctions">
+            <summary>
+            Contract representing a wrapper <see cref="N:Supabase.Functions"/> client.
+            </summary>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseFunctions.Invoke(System.String,System.Collections.Generic.Dictionary{System.String,System.Object})">
+            <summary>
+            Invokes an Edge Function.
+            </summary>
+            <param name="functionName">The name of the function to invoke.</param>
+            <param name="body">The body to send, or null to send none.</param>
+            <returns>A task whose result is the response body as a string.</returns>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseFunctions.Invoke``1(System.String,System.Collections.Generic.Dictionary{System.String,System.Object})">
+            <summary>
+            Invokes an Edge Function and deserializes the response body.
+            </summary>
+            <param name="functionName">The name of the function to invoke.</param>
+            <param name="body">The body to send, or null to send none.</param>
+            <typeparam name="T">Model representing data to deserialize the response into</typeparam>
+            <returns>A task whose result is the deserialized model.</returns>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseFunctions.RawInvoke(System.String,System.Collections.Generic.Dictionary{System.String,System.Object})">
+            <summary>
+            Invokes an Edge Function and returns the <see cref="T:System.Net.Http.HttpContent"/> for the caller to parse.
+            </summary>
+            <param name="functionName">The name of the function to invoke.</param>
+            <param name="body">The body to send, or null to send none.</param>
+            <returns>A task whose result is the response content.</returns>
+        </member>
+        <member name="T:Supabase.Interfaces.ISupabaseTable`2">
+            <summary>
+            Contract representing a supabase wrapped postgrest <see cref="T:Supabase.Postgrest.Interfaces.IPostgrestTable`1"/>
+            </summary>
+            <typeparam name="TModel">Model that inherits from <see cref="T:Supabase.Postgrest.Models.BaseModel"/> that represents this Table</typeparam>
+            <typeparam name="TChannel">Class that implements <see cref="T:Supabase.Realtime.Interfaces.IRealtimeChannel"/></typeparam>
+        </member>
+        <member name="M:Supabase.Interfaces.ISupabaseTable`2.On(Supabase.Realtime.PostgresChanges.PostgresChangesOptions.ListenType,Supabase.Realtime.Interfaces.IRealtimeChannel.PostgresChangesHandler)">
+            <summary>
+            Listens to this table's changes through Realtime. The first call joins a channel for the table, and
+            connects Realtime first when it is not connected. A table opened by name listens to the table of that name.
+            </summary>
+            <param name="listenType">The changes to listen to: inserts, updates, deletes, or all of them.</param>
+            <param name="handler">Called with each change.</param>
+            <returns>A task whose result is the table's channel, once subscribed.</returns>
+            <example>
+            <code><![CDATA[
+            await client.From<Todo>().On(ListenType.Inserts, (sender, change) =>
+            {
+                var todo = change.Model<Todo>();
+            });
+            ]]></code>
+            </example>
+        </member>
+        <member name="T:Supabase.StatelessClient">
+            <summary>
+            Builds standalone Supabase clients and their options from a URL and key, without the session handling of
+            <see cref="T:Supabase.Client"/>. Requests authenticate with the key alone, or with an <c>Authorization</c> header set in
+            <see cref="F:Supabase.SupabaseOptions.Headers"/>.
+            </summary>
+        </member>
+        <member name="M:Supabase.StatelessClient.GetAuthOptions(System.String,System.String,Supabase.SupabaseOptions)">
+            <summary>
+            Builds the <see cref="T:Supabase.Gotrue.ClientOptions"/> for an Auth client of the project.
+            </summary>
+            <param name="supabaseUrl">The project URL.</param>
+            <param name="supabaseKey">The project API key, or null to send none.</param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <returns>The Auth client options, with the key and <see cref="F:Supabase.SupabaseOptions.Headers"/> set as headers.</returns>
+        </member>
+        <member name="M:Supabase.StatelessClient.GetRestOptions(System.String,Supabase.SupabaseOptions)">
+            <summary>
+            Builds the <see cref="T:Supabase.Postgrest.ClientOptions"/> for a Database client of the project.
+            </summary>
+            <param name="supabaseKey">The project API key, or null to send none.</param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <returns>The Database client options, with the key and <see cref="F:Supabase.SupabaseOptions.Headers"/> set as headers.</returns>
+        </member>
+        <member name="M:Supabase.StatelessClient.Storage(System.String,System.String,Supabase.SupabaseOptions)">
+            <summary>
+            Creates a Storage client for the project, which manages buckets and the files in them.
+            </summary>
+            <param name="supabaseUrl">The project URL.</param>
+            <param name="supabaseKey">The project API key, or null to send none.</param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <returns>A Storage client that sends the key on every request.</returns>
+        </member>
+        <member name="M:Supabase.StatelessClient.Functions(System.String,System.String,Supabase.SupabaseOptions)">
+            <summary>
+            Creates an Edge Functions client for the project.
+            </summary>
+            <param name="supabaseUrl">The project URL.</param>
+            <param name="supabaseKey">The project API key.</param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <returns>An Edge Functions client that sends the key on every request.</returns>
+        </member>
+        <member name="M:Supabase.StatelessClient.From``1(System.String,System.String,Supabase.SupabaseOptions)">
+            <summary>
+            Starts a query on the table <typeparamref name="T"/> maps to, through a new Database client. The returned table
+            also listens to that table's changes through a new Realtime client.
+            </summary>
+            <param name="supabaseUrl">The project URL.</param>
+            <param name="supabaseKey">The project API key.</param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <typeparam name="T">The model that maps to the table.</typeparam>
+            <returns>A table to build the query on, or to listen to changes through.</returns>
+        </member>
+        <member name="M:Supabase.StatelessClient.GetRealtimeOptions(System.String,Supabase.SupabaseOptions)">
+            <summary>
+            The options of the Realtime client a <see cref="M:Supabase.StatelessClient.From``1(System.String,System.String,Supabase.SupabaseOptions)"/> table listens through: the key, and the
+            transport and clock the caller chose, so a host without System.Net networking (Unity WebGL) keeps its
+            injected HttpClient for HTTP broadcasts.
+            </summary>
+        </member>
+        <member name="M:Supabase.StatelessClient.Rpc(System.String,System.String,System.String,System.Collections.Generic.Dictionary{System.String,System.Object},Supabase.SupabaseOptions)">
+            <summary>
+            Calls a database function (stored procedure) through a new Database client.
+            </summary>
+            <param name="supabaseUrl">The project URL.</param>
+            <param name="supabaseKey">The project API key.</param>
+            <param name="procedureName">The function name to call.</param>
+            <param name="parameters">The parameters to pass to the function call.</param>
+            <param name="options">Client configuration; a default <see cref="T:Supabase.SupabaseOptions"/> is used when null.</param>
+            <returns>A task whose result is the raw response; its <c>Content</c> holds the returned JSON.</returns>
+            <exception cref="T:Supabase.Postgrest.Exceptions.PostgrestException">The server rejects the call.</exception>
+        </member>
+        <member name="T:Supabase.SupabaseDiagnostics">
+             <summary>
+             Aggregates the diagnostic source names emitted by the Supabase clients so consumers of the
+             meta-package can register them all with OpenTelemetry in one place, without importing each
+             sub-package's namespace or repeating the names as string literals.
+            
+             Each client uses the same name for its <see cref="T:System.Diagnostics.ActivitySource"/> and
+             its <see cref="T:System.Diagnostics.Metrics.Meter"/>, so <see cref="P:Supabase.SupabaseDiagnostics.SourceNames"/> works for
+             both <c>TracerProviderBuilder.AddSource(...)</c> and <c>MeterProviderBuilder.AddMeter(...)</c>.
+             Realtime is not yet instrumented and is therefore not included.
+             </summary>
+        </member>
+        <member name="P:Supabase.SupabaseDiagnostics.SourceNames">
+            <summary>
+            The names of every <see cref="T:System.Diagnostics.ActivitySource"/> and
+            <see cref="T:System.Diagnostics.Metrics.Meter"/> emitted by the Supabase clients.
+            </summary>
+        </member>
+        <member name="T:Supabase.SupabaseModel">
+            <summary>
+            Deprecated base class for models. Inherit from <see cref="T:Supabase.Postgrest.Models.BaseModel"/> instead.
+            </summary>
+        </member>
+        <member name="T:Supabase.SupabaseOptions">
+            <summary>
+            Configures a <see cref="T:Supabase.Client"/>: the options here are passed on to each of its sub-clients.
+            </summary>
+        </member>
+        <member name="F:Supabase.SupabaseOptions.Schema">
+            <summary>
+            The database schema that Database requests target, unless a model's <c>Table</c> attribute names another.
+            Defaults to <c>public</c>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.AutoRefreshToken">
+            <summary>
+            Whether the Auth client refreshes the session before its access token expires. Defaults to true.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.AuthFlowType">
+            <summary>
+            The OAuth flow type <see cref="P:Supabase.Client.Auth"/> uses when a call's own options leave it unset. Defaults to
+            <see cref="F:Supabase.Gotrue.Constants.OAuthFlowType.Implicit"/>; PKCE is recommended for mobile and server-side applications.
+            A flow type set on a call's options (such as <see cref="P:Supabase.Gotrue.SignInOptions.FlowType"/>) wins over it. Passed to
+            Auth as <see cref="P:Supabase.Gotrue.ClientOptions.FlowType"/>.
+            </summary>
+            <example>
+            <code><![CDATA[
+            var client = new Supabase.Client(url, key, new SupabaseOptions { AuthFlowType = OAuthFlowType.PKCE });
+            var state = await client.Auth.SignIn(Provider.Github);
+            var session = await client.Auth.ExchangeCodeForSession(state.PKCEVerifier!, codeFromCallback);
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.AutoConnectRealtime">
+            <summary>
+            Whether <see cref="M:Supabase.Client.InitializeAsync"/> connects Realtime. Defaults to false.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.SessionHandler">
+            <summary>
+            Where Gotrue persists the session. Defaults to <see cref="P:Supabase.Gotrue.SessionPersistence.Disabled"/>: nothing is
+            persisted and the session lives only in memory for the lifetime of the client instance. Supply your own
+            <see cref="T:Supabase.Gotrue.Interfaces.IGotrueSessionPersistence`1"/> to persist it.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.ThirdPartyAccessToken">
+            <summary>
+            Authenticates the client through a third-party auth provider (e.g. Clerk, Auth0, Firebase, Cognito) instead
+            of Supabase Auth. The callback returns the provider's current JWT, or null when no user is signed in.
+            </summary>
+            <remarks>
+            <para>
+            It is awaited before every Database, Storage and Edge Functions request, and the token it returns is sent as
+            <c>Authorization: Bearer</c>. Realtime asks it for the token on connect and on every heartbeat. A null token
+            sends the request with the project API key, as when no user is signed in. A callback that throws fails the
+            request that called it with the same exception; the client never falls back to the API key.
+            </para>
+            <para>
+            The client then builds no Supabase Auth client: <see cref="P:Supabase.Client.Auth"/> and <see cref="M:Supabase.Client.AdminAuth(System.String)"/>
+            throw <see cref="T:System.InvalidOperationException"/>, so resolving the Auth client from dependency injection throws
+            too. <see cref="M:Supabase.Client.InitializeAsync"/> restores no session and only connects Realtime when
+            <see cref="P:Supabase.SupabaseOptions.AutoConnectRealtime"/> is set. <see cref="P:Supabase.SupabaseOptions.SessionHandler"/>, <see cref="P:Supabase.SupabaseOptions.AutoRefreshToken"/> and
+            <see cref="P:Supabase.SupabaseOptions.AuthFlowType"/> are ignored. The project must be configured to trust the provider's JWTs.
+            </para>
+            <para>
+            Only the <see cref="M:Supabase.Client.#ctor(System.String,System.String,Supabase.SupabaseOptions)"/> constructor reads it: the constructor that
+            takes ready-made sub-clients and <see cref="T:Supabase.StatelessClient"/> ignore it. It cannot be combined with an
+            <c>Authorization</c> entry in <see cref="F:Supabase.SupabaseOptions.Headers"/>.
+            </para>
+            </remarks>
+            <example>
+            <code><![CDATA[
+            var client = new Supabase.Client(url, publishableKey, new SupabaseOptions
+            {
+                ThirdPartyAccessToken = cancellationToken => clerk.GetTokenAsync(cancellationToken)
+            });
+            var todos = await client.From<Todo>().Get();
+            ]]></code>
+            </example>
+        </member>
+        <member name="F:Supabase.SupabaseOptions.Headers">
+            <summary>
+            Headers sent with the requests of every sub-client. An <c>Authorization</c> entry replaces the signed-in user's
+            access token.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.StorageClientOptions">
+            <summary>
+            Options passed to the Storage client, combined with <see cref="P:Supabase.SupabaseOptions.HttpClient"/>, <see cref="P:Supabase.SupabaseOptions.TracePropagation"/>,
+            <see cref="P:Supabase.SupabaseOptions.TimeProvider"/> and <see cref="P:Supabase.SupabaseOptions.LoggerFactory"/>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.PostgrestAutoRetry">
+            <summary>
+            Whether the Postgrest client sends a read again after a transient failure. Defaults to
+            <see cref="F:Supabase.Postgrest.RetryTransientFailures.AutoRetry.Enabled"/>; see <see cref="P:Supabase.Postgrest.ClientOptions.AutoRetry"/>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.PostgrestRetry">
+            <summary>
+            Retry policy passed to the Postgrest client, writes included. Default (no retries) leaves retries to
+            <see cref="P:Supabase.SupabaseOptions.PostgrestAutoRetry"/>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.ApplyPostgrestRetry">
+            <summary>
+            Hands the policy a caller assigned to <see cref="P:Supabase.SupabaseOptions.PostgrestRetry"/> to the Postgrest client's options, and does
+            nothing when none was assigned.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.PostgrestTimeout">
+            <summary>
+            Timeout passed to the Postgrest client. Defaults to none.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.GotrueRetry">
+            <summary>
+            Retry policy passed to the Auth client. Defaults to no retries.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.FunctionsRetry">
+            <summary>
+            Retry policy passed to the Functions client. Defaults to no retries.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.HttpClient">
+            <summary>
+            The HttpClient every Database, Auth, Storage and Edge Functions request is sent through. The SDK sets the
+            <c>apikey</c> and <c>Authorization</c> headers on each request and never changes the client, so one client can
+            serve several Supabase clients. When null, each sub-client builds and owns its own. Realtime broadcasts over
+            HTTP use it too, the WebSocket does not (see <see cref="P:Supabase.SupabaseOptions.WebSocketFactory"/>).
+            </summary>
+            <remarks>
+            Storage uses this client for requests, uploads and downloads alike, unless
+            <see cref="P:Supabase.SupabaseOptions.StorageClientOptions"/> names a client for one of them. The client's own
+            <see cref="P:System.Net.Http.HttpClient.Timeout"/> then governs uploads and downloads, so set it to
+            <see cref="F:System.Threading.Timeout.InfiniteTimeSpan"/> when you transfer large files.
+            </remarks>
+            <example>
+            <code><![CDATA[
+            var http = new HttpClient(new MyLoggingHandler());
+            var client = new Supabase.Client(url, key, new SupabaseOptions { HttpClient = http });
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.Proxy">
+            <summary>
+            A proxy shared by the Auth, Postgrest, Storage and Functions clients and by Realtime's HTTP broadcasts.
+            Only used when <see cref="P:Supabase.SupabaseOptions.HttpClient"/> is not supplied. The Realtime WebSocket does not use it.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.WebSocketFactory">
+            <summary>
+            Builds the WebSocket transport the Realtime client connects through. Left null, the default
+            <see cref="T:System.Net.WebSockets.ClientWebSocket"/>-backed transport is used.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.TracePropagation">
+            <summary>
+            Whether the SDK adds trace context (<c>traceparent</c>, <c>tracestate</c>, <c>baggage</c>) to each request it
+            sends: the current activity's, or a new unsampled <c>traceparent</c> when there is none, so the Supabase logs of every
+            request carry a trace id. Defaults to <see cref="F:Supabase.Core.Http.TracePropagation.Enabled"/>;
+            <see cref="F:Supabase.Core.Http.TracePropagation.ForwardOnly"/> forwards the current activity's but originates none, and
+            <see cref="F:Supabase.Core.Http.TracePropagation.Disabled"/> stops the SDK from injecting it. The .NET runtime's own
+            injection is controlled through <see cref="P:System.Diagnostics.DistributedContextPropagator.Current"/>. Passed to the
+            Auth, Database, Storage and Edge Functions clients and to Realtime broadcasts over HTTP; the Realtime WebSocket carries
+            no trace context. The exception thrown
+            for a failed request carries the trace id it was sent with: read it with
+            <see cref="M:Supabase.Core.Http.TraceIdExtensions.GetTraceId(System.Exception)"/>.
+            </summary>
+            <example>
+            <code><![CDATA[
+            using var activity = source.StartActivity("checkout");
+            try
+            {
+                await client.From<Order>().Get();
+            }
+            catch (PostgrestException e)
+            {
+                logger.LogError(e, "Loading the orders failed, trace {TraceId}", e.TraceId);
+            }
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.TimeProvider">
+            <summary>
+            The clock every sub-client's timers, delays and timeouts wait on: the Auth refresh timer, retry backoff, the
+            Database and Edge Functions request timeouts, and the Realtime heartbeat, push timeouts, channel rejoin, reconnect
+            and disconnect delays. Defaults to <see cref="P:System.TimeProvider.System"/>; supply another provider to run them
+            from a host's own timers, such as a frame loop where OS timers never fire. When set, it replaces the
+            <see cref="P:Supabase.SupabaseOptions.StorageClientOptions"/> clock.
+            </summary>
+            <remarks>
+            Whether a session is due for refresh is still measured against the system clock, as is the HTTP timeout of Storage.
+            </remarks>
+            <example>
+            <code><![CDATA[
+            var client = new Supabase.Client(url, key, new SupabaseOptions { TimeProvider = frameLoopClock });
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.LoggerFactory">
+            <summary>
+            Receives the diagnostics of every sub-client: request outcomes with timing and retry decisions at
+            <c>Debug</c>, and failures of background work (token refresh, session persistence, Realtime reconnection) at
+            <c>Warning</c>. Each sub-client logs under its own category (<c>supabase.gotrue</c>, <c>supabase.postgrest</c>,
+            <c>supabase.storage</c>, <c>supabase.functions</c>, <c>supabase.realtime</c>). Left null, the SDK logs nothing.
+            </summary>
+            <remarks>
+            Credentials, tokens, request and response bodies, query strings and header values are never logged. A logger that
+            throws never changes the outcome of a call. Storage uploads and downloads and Realtime's HTTP broadcast are not logged.
+            </remarks>
+            <example>
+            <code><![CDATA[
+            var client = new Supabase.Client(url, key, new SupabaseOptions { LoggerFactory = loggerFactory });
+            ]]></code>
+            </example>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.AuthUrlFormat">
+            <summary>
+            The format of the Auth URL, where <c>{0}</c> is the project URL. Defaults to <c>{0}/auth/v1</c>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.RestUrlFormat">
+            <summary>
+            The format of the Database URL, where <c>{0}</c> is the project URL. Defaults to <c>{0}/rest/v1</c>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.RealtimeUrlFormat">
+            <summary>
+            The format of the Realtime URL, where <c>{0}</c> is the project URL. Defaults to <c>{0}/realtime/v1</c>; the
+            client turns <c>http</c> into <c>ws</c>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.StorageUrlFormat">
+            <summary>
+            The format of the Storage URL, where <c>{0}</c> is the project URL. Defaults to <c>{0}/storage/v1</c>.
+            </summary>
+        </member>
+        <member name="P:Supabase.SupabaseOptions.FunctionsUrlFormat">
+            <summary>
+            The format of the Edge Functions URL, where <c>{0}</c> is the project URL. Defaults to <c>{0}/functions/v1</c>.
+            <see cref="T:Supabase.Client"/> does not use it for a hosted project (<c>supabase.co</c>), whose functions it calls on
+            <c>{ref}.functions.supabase.co</c>.
+            </summary>
+        </member>
+        <member name="T:Supabase.SupabaseTable`1">
+            <summary>
+            A Supabase wrapper for a Postgrest Table.
+            </summary>
+            <typeparam name="TModel">Model that implements <see cref="T:Supabase.Postgrest.Models.BaseModel"/></typeparam>
+        </member>
+        <member name="M:Supabase.SupabaseTable`1.#ctor(Supabase.Postgrest.Interfaces.IPostgrestClient,Supabase.Realtime.Interfaces.IRealtimeClient{Supabase.Realtime.RealtimeSocket,Supabase.Realtime.RealtimeChannel})">
+            <summary>
+            A Supabase wrapper for a Postgrest table, whose changes are listened to in the schema its requests target
+            (<see cref="P:Supabase.Postgrest.Table`1.Schema"/>).
+            </summary>
+            <param name="postgrestClient">The client the table's requests go through.</param>
+            <param name="realtimeClient">The client the table's changes are listened to through.</param>
+        </member>
+        <member name="M:Supabase.SupabaseTable`1.#ctor(Supabase.Postgrest.Interfaces.IPostgrestClient,Supabase.Realtime.Interfaces.IRealtimeClient{Supabase.Realtime.RealtimeSocket,Supabase.Realtime.RealtimeChannel},System.String)">
+            <summary>
+            A Supabase wrapper for a Postgrest table, whose changes are listened to in <paramref name="schema"/>.
+            </summary>
+            <param name="postgrestClient">The client the table's requests go through.</param>
+            <param name="realtimeClient">The client the table's changes are listened to through.</param>
+            <param name="schema">The schema to listen to the table's changes in.</param>
+        </member>
+        <member name="M:Supabase.SupabaseTable`1.On(Supabase.Realtime.PostgresChanges.PostgresChangesOptions.ListenType,Supabase.Realtime.Interfaces.IRealtimeChannel.PostgresChangesHandler)">
+            <inheritdoc />
+        </member>
+    </members>
+</doc>
