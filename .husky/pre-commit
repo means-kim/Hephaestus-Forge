@@ -1,0 +1,11 @@
+#!/bin/sh
+. "$(dirname "$0")/_/husky.sh"
+
+# 게임 코드(Assets/01_Script)의 서식과 이름 규칙을 검사한다
+# 규칙은 루트의 .editorconfig, 검사 대상은 Tools/Lint/Lint.csproj 에 있다
+if ! dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn --include Assets/01_Script/; then
+    echo ""
+    echo "❌ 코드 스타일 검사에 실패했습니다. 위 경고를 고친 뒤 다시 커밋하세요."
+    echo "   자동 수정: dotnet format Tools/Lint/Lint.csproj --severity warn --include Assets/01_Script/"
+    exit 1
+fi

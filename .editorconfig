@@ -1,0 +1,44 @@
+root = true
+
+# 게임 코드(Assets/01_Script)에만 적용한다
+[Assets/01_Script/**.cs]
+
+#### 들여쓰기 / 중괄호 ####
+
+indent_style = space
+indent_size = 4
+csharp_new_line_before_open_brace = all
+dotnet_style_require_accessibility_modifiers = for_non_interface_members
+
+#### 이름 규칙 ####
+
+dotnet_naming_style.pascal_case.capitalization = pascal_case
+dotnet_naming_style.underscore_camel_case.required_prefix = _
+dotnet_naming_style.underscore_camel_case.capitalization = camel_case
+
+# private 필드 → _camelCase
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_rule.private_fields_underscore.symbols = private_fields
+dotnet_naming_rule.private_fields_underscore.style = underscore_camel_case
+dotnet_naming_rule.private_fields_underscore.severity = warning
+
+# private const → PascalCase
+dotnet_naming_symbols.private_constants.applicable_kinds = field
+dotnet_naming_symbols.private_constants.applicable_accessibilities = private
+dotnet_naming_symbols.private_constants.required_modifiers = const
+dotnet_naming_rule.private_constants_pascal.symbols = private_constants
+dotnet_naming_rule.private_constants_pascal.style = pascal_case
+dotnet_naming_rule.private_constants_pascal.severity = warning
+
+# private static readonly → PascalCase
+dotnet_naming_symbols.private_static_readonly.applicable_kinds = field
+dotnet_naming_symbols.private_static_readonly.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_readonly.required_modifiers = static, readonly
+dotnet_naming_rule.private_static_readonly_pascal.symbols = private_static_readonly
+dotnet_naming_rule.private_static_readonly_pascal.style = pascal_case
+dotnet_naming_rule.private_static_readonly_pascal.severity = warning
+
+# 커밋 검사에서도 경고로 잡히게 한다
+dotnet_diagnostic.IDE0040.severity = warning
+dotnet_diagnostic.IDE1006.severity = warning
