@@ -23,9 +23,9 @@
 | I-01 | 플랫폼 | itch.io WebGL 빌드 |
 | I-02 | 확률 판정 | 모든 확률 판정과 유물·시너지 효과 계산은 서버(Postgres RPC)가 한다 |
 | I-03 | 강화 응답 지연 | 응답 대기 연출. 망치를 들어 올리는 동안 응답을 기다리고, 응답이 오면 내려치며 결과를 공개한다. 입력 간격 0.2초는 응답 시점부터 센다 |
-| I-04 | 구현 범위 | 기존 8개 기능과 SYS-09 버프(P0~P2) 전체 |
+| I-04 | 구현 범위 | 기존 8개 기능과 SYS-09 버프·SYS-10 도감(P0~P2) 전체 |
 | I-05 | 빈 수치 | 확률표, M(L), R(L), S(L)은 기획서 예시 기반 임시값으로 넣고 나중에 테이블 값만 바꾼다 |
-| I-06 | 후속 기획 | 도감, 게임 진행(게임 오버 판정·엔딩), 데이터 저장의 미정 사항은 SYS-10~12에서 다룬다. 버프는 ADR-009에 따라 구현한다 |
+| I-06 | 후속 기획 | 게임 진행(게임 오버 판정·엔딩)과 데이터 저장의 미정 사항은 SYS-11~12에서 다룬다. 버프는 ADR-009, 도감은 ADR-010에 따라 구현한다 |
 | I-07 | 네트워크 | 온라인 전용. RPC 실패 시 입력을 막고 "재시도 / 타이틀로" 팝업. 같은 요청 ID로 재시도한다 |
 | I-08 | 회차 종료 | 게임 오버·클리어 모두 결과 화면 후 새 회차. 장비·보관함·유물·상점·재화·임시 효과는 초기화하고 도감·시너지 기록·누적 통계·클리어 횟수는 유지한다. 결과 화면에서 종료하면 재접속 시 결과 화면부터 시작한다 |
 | I-09 | 100강 도달 | 99강 최종 강화로만. 일반 강화(대성공 포함)는 최대 99강 |
@@ -112,6 +112,8 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 - 다른 기능의 테이블은 그 기능의 내부 함수로만 바꾼다.
 - 마이그레이션 파일은 소유 기능의 커밋에 넣는다. 다른 기능의 RPC가 새 내부 함수를 부르게 바꾸는 변경은 호출하는 기능의 커밋에 넣는다.
 
+도감은 [ADR-010](../codex/adr.md)의 영구 표와 내부 등록·성장 함수를 소유한다. 시너지 기록은 시너지, 회차 무료 새로고침은 상점이 소유한다. `get_game_state`와 관련 행동 응답에 도감 스냅샷·이벤트를 포함한다. 도감 등록·보상·발견·레벨 변경은 원인 행동과 같은 트랜잭션이며 UI 확인 상태도 즉시 저장한다. 새 회차 첫 상품 생성에서 무료 횟수 초기화와 최종 상품 발견을 처리한다.
+
 #### 0-3.5 기획 데이터
 
 - 모든 기획 데이터 테이블은 RLS를 켜고 `select`만 허용한다(`anon`, `authenticated`).
@@ -124,14 +126,14 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 - 유저 데이터 테이블은 RLS를 켜고 `select`만 자기 행(`user_id = auth.uid()`)에 허용한다. `insert/update/delete`는 클라이언트에 열지 않는다. 모든 쓰기는 `security definer` RPC가 한다.
 - 저장 시점은 각 기획서를 따른다. 기획서의 "즉시 저장"은 "그 행동의 RPC 트랜잭션 안에서 확정"으로 바꿔 읽는다. 기획서의 "데이터 확정 후 연출"은 "RPC 응답을 `await`한 뒤 연출"로 구현한다.
-- 회차 데이터에는 `run_id`를 두지 않고 유저당 현재 회차 한 벌만 둔다. 새 회차 시작 시 `start_new_run`이 회차 데이터를 지우고 다시 만든다. 영구 데이터(시너지 기록, 누적 통계, 클리어 횟수)는 별도 테이블에 둔다.
+- 회차 데이터에는 `run_id`를 두지 않고 유저당 현재 회차 한 벌만 둔다. 새 회차 시작 시 `start_new_run`이 회차 데이터를 지우고 다시 만든다. 영구 데이터(도감·버프 획득 레벨·시너지 기록, 누적 통계, 클리어 횟수)는 별도 테이블에 둔다.
 - 새 플레이 진입 시 B01~B08과 SB01~SB04를 초기화한다. 계승 장비, 재화, R12 적립분·진행도, 시너지 발견·완성 및 계정별 연출 시청 기록은 유지한다. `state.buffs`는 각 소유 기능의 상태를 통합 표시한다. 버프를 변경한 행동은 다음 미리보기와 함께 갱신한다.
 
 #### 0-3.7 회차 상태 (Core)
 
 - `user_runs(user_id pk, status, started_at, ended_at, highest_level)`에 현재 회차를 둔다. 상태는 `in_progress / game_over / cleared`다. 누적 클리어 횟수는 `user_profiles.clear_count`에 남긴다.
 - 진행 중 행동은 요청 중복 검사 후 `_run_assert_in_progress`로 검증한다. `get_game_state`는 회차가 없어도, 종료됐어도 허용한다. 종료된 회차는 결과 화면을 복원하고 새 회차 시작 전까지 유지한다.
-- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_buff_init_run`, `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
+- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_buff_init_run`, `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 도감 영구 기록으로 시작 재화 보너스를 계산하고 최초 +0을 등록한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
 - `_run_record_enhance(p_user, p_level, p_cleared)`가 자동 판매 전에 회차 최고 단계를 갱신한다. 100강이면 `cleared`와 종료 시각을 기록하고 누적 클리어 횟수를 한 번 늘린다. 게임 오버 판정은 SYS-11까지 보류한다(I-06).
 
 #### 0-3.8 클라이언트 구조
@@ -145,7 +147,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 #### 0-3.9 구현 순서
 
-공통 기반 → 재화 → 장비 → 강화 선행 함수 → 유물 → 유물 시너지 → 버프 기반 → 상점 → 판매 → 보관함 → 강화·버프 통합.
+공통 기반 → 재화 → 장비 → 강화 선행 함수 → 유물 → 유물 시너지 → 버프 기반 → 상점 → 판매 → 보관함 → 강화·버프·도감 통합. 도감 데이터·등록·성장 함수는 상점·강화 통합 전에 준비한다.
 강화 RPC가 다른 기능을 호출하므로 마지막에 통합한다. 판매와 보관함이 참조하는 강화 초기화·콤보 함수처럼 먼저 필요한 의존성은 소유 기능의 별도 선행 커밋으로 준비한다. 전체 기능 연결 후 새 회차와 미리보기를 검증한다.
 
 ### 0-4. 결과
@@ -158,13 +160,12 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 
 | 보류 항목 | 대기 중인 기획서 | 지금 하는 것 |
 | --- | --- | --- |
-| 도감 등록, 도감 보너스(시작 단계·초기 재화·확률), 시너지 도감 보상 | 도감 (SYS-10) | 구현하지 않는다. 시작 단계·초기 재화 계산식의 도감 항은 0 |
 | 게임 오버 판정, 긴급 구제, 엔딩 연출 | 게임 진행 (SYS-11) | `user_runs.status`만 둔다 |
-| 로컬 저장 형식, 저장 빈도 | 데이터 저장 (SYS-12) | §0-3.6을 적용하고 기획서가 나오면 대조한다 |
+| 로컬 저장 형식, 도감 외 미정 저장 빈도 | 데이터 저장 (SYS-12) | §0-3.6을 적용하고 기획서가 나오면 대조한다 |
 
 ## 1. 맥락
 
-- 상점(신들의 제단)은 에테르로 유물을 사는 유일한 경로다. 상품 3개, 잠금 1개, 수동 새로고침 1 에테르, 에테르 지급 대상 판매 시 자동 갱신이 핵심 규칙이다(§2.1).
+- 상점(신들의 제단)은 에테르로 유물을 사는 유일한 경로다. 상품 3개, 잠금 1개, 무료 횟수 우선·없으면 수동 새로고침 1 에테르, 에테르 지급 대상 판매 시 자동 갱신이 핵심 규칙이다(§2.1).
 - 상품 생성은 확률 추첨이다(§5, §6). §0은 모든 난수를 서버가 굴리도록 정했다(I-02, §0-3.2).
 - 구매는 에테르, 유물 슬롯, 시너지 기록, 상점 슬롯을 한 번에 바꾼다. 교체 구매는 반환 에테르까지 한 거래로 처리해야 한다(§10.7, §19.5).
 - 등급별 등장 확률은 유물 기획서 §4.3(초기안)과 상점 기획서 §5.2(확정안)가 다르다. 인터뷰에서 상점 §5.2를 쓰기로 했다(I-11).
@@ -181,7 +182,7 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 구현 | 정상 구매, 교체 구매(반환 에테르 포함, §10), 구매 완료 상태(§10.8), 시너지 완성 가능 표시와 교체 전후 비교(§12) |
 | 구현 | 상점 팝업, 메인 화면 축소 상품, 툴팁, 확률 정보, 구매 버튼 상태(§14), 새로고침·전설·구매·잠금 연출(§15), 연출 중 입력 차단(§15.12) |
 | 구현 | 회차 통계(새로고침 횟수, 구매 횟수, 소비 에테르, §17.3) |
-| 보류 (I-06) | 긴급 구제 판정·팝업·긴급 새로고침·위험 경고(§13, §16, SYS-11), 도감 등장 확률 보정(§5.1 6단계, SYS-10) |
+| 보류 (I-06) | 긴급 구제 판정·팝업·긴급 새로고침·위험 경고(§13, §16, SYS-11) |
 | 제외 | 클라이언트 쪽 상품 생성·구매 확정, 로컬 저장 → §0-3.2, §0-3.6으로 대체 |
 
 ### 2.2 도메인 모델
@@ -291,11 +292,11 @@ _shop_generate(p_user uuid, p_refresh_type text, p_guarantee_common boolean) ret
 - 처리 순서 (§5.1, §6.4)
   1. 잠금 슬롯은 그대로 둔다. 나머지 슬롯(구매 완료 포함)을 다시 채울 대상으로 정한다(§7.3).
   2. 후보 = 유물 기획 테이블 전체 − 현재 장착 유물(`user_relics`) − 잠금 상품. 소멸·제거된 유물은 후보에 들어간다.
-  3. `user_runs.highest_level`로 `shop_probability_table` 구간을 고른다.
+  3. `user_runs.highest_level`로 `shop_probability_table` 구간을 고른 뒤 `_codex_growth`의 희귀·전설 보너스를 더하고 일반에서 같은 합을 뺀다.
   4. 빈 슬롯마다: 후보가 남은 등급만 모아 `P'_g = P_g / Σ P_k`로 재분배(§6.2) → 서버 `random()`으로 등급 선정 → 그 등급 후보에서 하나 선정 → 후보에서 제거.
   5. 일반 보장: `p_guarantee_common`이 true이고 결과(잠금 상품 포함)에 일반 유물이 없으면, 새로 뽑은 슬롯 하나를 무작위로 골라 남은 일반 후보 중 하나로 바꾼다. 일반 후보가 없으면 건너뛴다(§5.4).
   6. 반복 방지: 잠금 슬롯을 뺀 새 유물 집합이 직전 목록의 같은 슬롯 집합(구매 완료 포함)과 같으면 1~5를 다시 한다. 순서만 다른 것도 같다고 본다. 후보 수가 다시 채울 슬롯 수와 같아 다른 조합이 없으면 재추첨하지 않는다. 재추첨은 `max_reroll_attempts`번까지 하고, 넘으면 마지막 결과를 쓴다(§5.6).
-  7. 슬롯을 저장한다. 새로 채운 슬롯은 `is_purchased = false`, `is_locked = false`.
+  7. 슬롯과 최종 목록 유물의 발견 기록을 같은 거래에서 저장한다. 새로 채운 슬롯은 `is_purchased = false`, `is_locked = false`.
 - 후보가 다시 채울 슬롯 수보다 적으면 `SHOP_GENERATION_FAILED` 예외를 올린다. 현재 데이터(20종, 장착 최대 5 + 잠금 1)에서는 후보가 14개 이상이라 생기지 않는다.
 - 반환: `slots[]`(`slot_index`, `relic_id`, `is_purchased`, `is_locked`, `is_new_slot`), `new_legendary_count`, `is_triple_legendary`(새로 뽑은 3개가 모두 전설).
 
@@ -322,10 +323,10 @@ shop_refresh(p_request_id uuid) returns jsonb
 
 - 처리 순서 (§8.3)
   1. `rpc_requests` 확인(§0-3.3), `_run_assert_in_progress`.
-  2. 에테르가 `refresh_cost` 이상인지 확인. 아니면 `NOT_ENOUGH_ETHER`.
-  3. `_shop_generate(auth.uid(), 'manual', false)`가 실패하면 `SHOP_GENERATION_FAILED`를 반환한다. 에테르와 목록은 그대로다. 확정 실패 후 새 시도는 새 요청 ID를 쓴다(§0-3.3).
-  4. `_currency_spend(auth.uid(), 'ether', refresh_cost, 'shop_refresh')`.
-  5. `refresh_count + 1`, `spent_ether + refresh_cost`.
+  2. 무료 잔여량이 있으면 무료를 선택한다. 없으면 에테르가 `refresh_cost` 이상인지 확인하고 부족하면 `NOT_ENOUGH_ETHER`.
+  3. `_shop_generate(auth.uid(), 'manual', false)`가 실패하면 `SHOP_GENERATION_FAILED`를 반환한다. 무료 횟수·에테르·목록·발견 기록은 그대로다. 확정 실패 후 새 시도는 새 요청 ID를 쓴다(§0-3.3).
+  4. 무료이면 잔여 1회만 차감하고, 유료이면 `_currency_spend(auth.uid(), 'ether', refresh_cost, 'shop_refresh')`.
+  5. `refresh_count + 1`. 유료일 때만 `spent_ether + refresh_cost`.
   6. 응답 저장 후 반환.
 - 생성(3)을 차감(4)보다 먼저 해서, 생성이 실패하면 차감 자체가 일어나지 않는다. 같은 트랜잭션이라 4 이후 실패도 전체 롤백된다(§19.5).
 
@@ -356,7 +357,7 @@ shop_purchase(p_request_id uuid, p_session_id uuid, p_shop_slot int, p_replace_r
   8. 교체면 `_relic_remove(p_user, p_replace_relic_slot, 'replace')`로 기존 유물을 제거한다. 이어서 `_relic_equip(p_user, relic_id, p_replace_relic_slot, price)`로 장착한다. 정상 구매에서 슬롯 인자는 null이므로 첫 빈 슬롯을 쓴다.
   9. `_synergy_record(p_user, relic_id, active_before)`. 교체로 시너지가 꺼져도 같은 플레이에 이미 지급된 SB01~SB04는 유지한다. 유물·시너지 변동 후 `state.buffs`와 다음 강화 미리보기를 갱신한다.
   10. 상점 슬롯 `is_purchased = true`, `is_locked = false`(§9.2). `purchase_count + 1`, `spent_ether + greatest(0, -delta)`.
-  11. 응답 저장 후 반환.
+  11. `_codex_register_purchase`로 유물 등록을 모으고 `_codex_finalize`를 한 번 실행해 시너지 등록과 함께 완성·보상을 계산한다. 무료 횟수 증가분을 반영하고 도감 스냅샷·이벤트와 응답을 저장한 뒤 반환.
 - 구매 완료 슬롯은 다시 채우지 않는다(§10.8).
 
 #### 공개 RPC `shop_clear_new`
@@ -371,10 +372,10 @@ shop_clear_new(p_request_id uuid) returns jsonb
 
 | RPC | 위치 | 필드 |
 | --- | --- | --- |
-| 공통 | `state` | `shop`(`slots[]`, `has_new`, 통계) |
+| 공통 | `state` | `shop`(`slots[]`, `has_new`, `free_refresh_remaining`, `free_refresh_granted_max`, 통계), `codex` |
 | `shop_refresh`, `shop_purchase` | `state` | `currency`(재화 스냅샷) |
-| `shop_refresh` | `result` | `refreshed_slots[]`, `new_legendary_count`, `is_triple_legendary` |
-| `shop_purchase` | `result` | `relic_id`, `price`, `refund`, `replaced_relic_id`, `relic_slot`, `ether_delta`, `ether_overflow`, `synergy`(`_synergy_record` 결과) |
+| `shop_refresh` | `result` | `refreshed_slots[]`, `new_legendary_count`, `is_triple_legendary`, `codex_events[]` |
+| `shop_purchase` | `result` | `relic_id`, `price`, `refund`, `replaced_relic_id`, `relic_slot`, `ether_delta`, `ether_overflow`, `synergy`(`_synergy_record` 결과), `codex_events[]` |
 | `shop_purchase` | `state` | `relics`, `synergy_records`, `synergy`, `buffs`, `enhance.preview` |
 
 `_sell_core`의 응답에는 자동 갱신이 일어났을 때 `state.shop`이 들어간다(판매 ADR).
@@ -423,7 +424,7 @@ shop_clear_new(p_request_id uuid) returns jsonb
 | UseCase | `OpenShopUseCase` | 팝업 상태 전환, NEW가 있으면 `shop_clear_new` 호출 |
 | UseCase | `RefreshShopUseCase` | 새로고침 가능 확인 → RPC → 상태 반영 → 연출 요청 |
 | UseCase | `ToggleShopLockUseCase` | 잠금 토글 RPC와 상태 반영 |
-| UseCase | `PurchaseRelicUseCase` | 정상·교체 구매 RPC, 응답을 재화·유물·시너지·상점 Manager에 반영, 연출 순서(유물 획득 → 시너지 완성, §15.11) 결정 |
+| UseCase | `PurchaseRelicUseCase` | 정상·교체 구매 RPC, 응답을 재화·유물·시너지·상점 Manager에 반영, 연출 순서(유물 획득 → 시너지 완성 → 통합 도감 완성, §15.11·ADR-010) 결정 |
 | UseCase | `GetShopViewUseCase` | 카드별 구매 상태, 교체 후보와 반환량, 시너지 완성 가능 여부, 표시 확률 제공 |
 | Manager | `ShopManager` | `ShopConfigDto`, `ShopProbabilityDto`, 슬롯·NEW·통계 상태, `ShopState` 관리, Domain 계산, `ShopRepository` 호출 |
 | Domain | 2.2의 클래스와 DTO | `ShopConfigDto`, `ShopProbabilityDto`, `ShopSlotDto`, `ShopStateDto`, `ShopResponseDto` |
@@ -442,7 +443,7 @@ shop_clear_new(p_request_id uuid) returns jsonb
 | --- | --- | --- | --- |
 | §19.2 | 잠금·해제는 즉시 저장하지 않음 | `shop_toggle_lock` RPC로 즉시 저장 | I-12. §25 "잠금 직후 강제 종료 복구 정책"이 사라진다 |
 | 유물 §4.3 | 진행도별 확률 초기안 | 상점 §5.2 표 사용 | I-11 |
-| §5.1 6단계 | 관련 유물·도감 확률 보정 | 보정 없음 | I-06 (도감 SYS-10). 현재 유물 중 등장 확률 보정 효과도 없다 |
+| §5.1 6단계 | 관련 유물·도감 확률 보정 | ADR-010 도감 가중치 보정 후 후보별 재분배 | ADR-010. 현재 유물 자체에는 등장 확률 보정 효과가 없다 |
 | §13, §16, §18.6 | 긴급 구제, 긴급 새로고침, 위험 경고, 종료 확인 | 구현하지 않는다. 상점은 일반 규칙으로만 동작 | I-06 (게임 진행 SYS-11) |
 | §17.1 | `MinimumRescueAether` | 넣지 않는다 | 긴급 구제 보류 |
 | §17.3 | `IsShopOpen`, `IsProcessing`, `IsEmergencyMode` 런타임 데이터 | `ShopState` 하나(클라이언트 전용). 긴급 모드 없음 | 처리는 서버, 긴급 구제 보류 |
@@ -464,7 +465,7 @@ shop_clear_new(p_request_id uuid) returns jsonb
 | 일반 보장 방식 | 결과(잠금 포함)에 일반이 없을 때 새로 뽑은 슬롯 하나를 일반 후보로 바꾼다. 잠금된 일반 유물이 있으면 충족(§5.4) | §25 "보장 추첨 방식"에 대한 구현 결정 |
 | 에테르 999개에서의 자동 갱신 | 지급 자격이 있으면 갱신 | I-13, §7.2 |
 | NEW 표시 | 서버 `user_shop_state.has_new`에 저장 | I-13, §7.4 |
-| 도감 확률 보정 | 없음 | I-06 |
+| 도감 확률 보정 | 희귀 최대 +10%p, 전설 최대 +5%p, 일반에서 차감 | ADR-010 |
 | 회차 통계 | 회차 종료 후 새 회차 시작 시 초기화 | I-08 |
 | 긴급 구제·게임 오버 | 구현하지 않는다 | I-06 (SYS-11) |
 | 네트워크 | 온라인 전용, 실패 시 "재시도 / 타이틀로" 팝업, 같은 요청 ID로 재시도 | I-07 |
@@ -490,7 +491,14 @@ shop_clear_new(p_request_id uuid) returns jsonb
 | 항목 | 내용 | 대기 |
 | --- | --- | --- |
 | 긴급 구제 | §13 판정, §16 UI, 긴급 새로고침(에테르 2개), 위험 경고, `MinimumRescueAether` 추가 | 게임 진행 (SYS-11) |
-| 도감 확률 보정 | `_shop_generate` 3단계 뒤 보정 추가 | 도감 (SYS-10) |
 | 전설 3개 연출의 잠금 포함 여부 | 지금은 새로 뽑은 3개가 모두 전설일 때만 | 게임필 테스트 |
 | 연출 세부 시간, 카드 크기·좌표, 색상·재질 | §14, §15 권장값 사용 | 전체 UI 기획, 게임필 테스트 |
 | 구매·갱신 빈도 | 경제 밸런스 확인 | 경제 밸런스 테스트 |
+
+## SYS-10 연동 결정
+
+[도감 확정본](../codex/spec-fixed.md) · [ADR-010](../codex/adr.md). 기존 도감 보류 결정을 해제하며 다음 계약을 적용한다.
+
+- 상품 생성은 최고 단계 기본 확률 → 도감 희귀·전설 가산 및 일반 차감 → 후보 제외·등급 재분배 → 일반 보장·반복 방지 → 최종 상품 발견 순서다. 기존·잠금 상품은 유지하며 폐기 후보는 발견시키지 않는다.
+- 수동 성공에만 무료 잔여 1회를 먼저 쓰고 없으면 1에테르를 쓴다. 유물 완성·전체 완성으로 각각 1회, 최대 2회다. 회차 도중 최대치 증가분만 즉시 지급하고 재접속은 유지, 새 회차는 이월 없이 최대치로 초기화한다. 실패는 상품·횟수·재화를 모두 보존한다.
+- 구매의 유물·시너지 등록과 보상을 먼저 저장한 뒤 유물 획득 → 시너지 완성 → 통합 도감 완성 → 상점 복귀 순서로 연출한다. 두 카테고리 완성은 3초, 전체까지 완성하면 5초에 포함한다. 상점 NEW와 도감 카테고리 NEW는 별개다.
