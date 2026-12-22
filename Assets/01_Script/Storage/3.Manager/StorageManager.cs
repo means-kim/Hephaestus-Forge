@@ -127,6 +127,16 @@ public class StorageManager
                 return null;
             }
 
+            // 장비가 같아도 확인창에 없던 귀속 효과가 사라질 수 있다.
+            if (confirm != null && !view.MatchesEffects(_buffs.Buffs))
+            {
+                return new RpcResponseDto<StorageResponseDto>
+                {
+                    ErrorCode = RpcErrorCode.VersionConflict,
+                    Message = "장비에 적용된 효과가 바뀌었습니다. 다시 확인해 주세요."
+                };
+            }
+
             var response = action == StorageAction.ConfirmSwap
                 ? await _repository.SwapAsync(target.InstanceId, index)
                 : await _repository.StoreAsync(slots.Active.InstanceId, index, target?.InstanceId);

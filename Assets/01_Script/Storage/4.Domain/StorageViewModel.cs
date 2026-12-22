@@ -10,8 +10,7 @@ public class StorageViewModel
         Slots = slots;
         Active = display(slots.Active);
         Items = Enumerable.Range(0, 5).Select(index => display(slots[index])).ToArray();
-        LostEffects = effects.Where(effect => effect.EquipmentInstanceId.HasValue && effect.EquipmentInstanceId == slots.Active?.InstanceId)
-            .Select(effect => effect.SourceId).Where(id => id == "B04" || id == "B07").Distinct().ToArray();
+        LostEffects = LeavingEffects(effects).ToArray();
     }
 
     public StorageSlots Slots { get; }
@@ -21,4 +20,15 @@ public class StorageViewModel
     public IReadOnlyList<EquipmentDisplay> Items { get; }
 
     public IReadOnlyList<string> LostEffects { get; }
+
+    public bool MatchesEffects(IEnumerable<BuffStateDto> effects)
+    {
+        return new HashSet<string>(LostEffects).SetEquals(LeavingEffects(effects));
+    }
+
+    private IEnumerable<string> LeavingEffects(IEnumerable<BuffStateDto> effects)
+    {
+        return effects.Where(effect => effect.EquipmentInstanceId.HasValue && effect.EquipmentInstanceId == Slots.Active?.InstanceId)
+            .Select(effect => effect.SourceId).Where(id => id == "B04" || id == "B07").Distinct();
+    }
 }

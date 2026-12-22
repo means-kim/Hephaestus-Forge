@@ -8,10 +8,12 @@ using NUnit.Framework;
 
 public class StorageTests
 {
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    public void SwapStopsOnCancelReloadOrConcurrentRequest(bool reload, bool otherRequest)
+    [TestCase("cancel")]
+    [TestCase("reload")]
+    [TestCase("request")]
+    [TestCase("B04")]
+    [TestCase("B07")]
+    public void SwapStopsWhenConfirmationIsNoLongerValid(string reason)
     {
         var rows = new List<BalanceRuleDto>
         {
@@ -59,19 +61,42 @@ public class StorageTests
         Assert.IsTrue(buffs.IsTimerPaused);
         Assert.IsNull(swap.ExecuteAsync(2, Confirm, Play).GetAwaiter().GetResult());
         Assert.AreEqual(1, confirmations);
-        if (reload)
+        if (reason == "reload")
         {
             target.InstanceId = Guid.NewGuid();
             equipment.ApplySnapshot(snapshot);
         }
 
+        bool effectsChanged = reason == "B04" || reason == "B07";
+        if (effectsChanged)
+        {
+            var effect = new BuffStateDto
+            {
+                SourceId = reason,
+                EquipmentInstanceId = snapshot.ActiveEquipment.InstanceId
+            };
+            buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new { buffs = new[] { effect } }));
+            CollectionAssert.AreEqual(new[] { reason }, manager.View.LostEffects);
+        }
+
+        bool otherRequest = reason == "request";
         if (otherRequest)
         {
             status.Begin();
         }
 
-        choice.TrySetResult(reload || otherRequest);
-        Assert.IsNull(pending.GetAwaiter().GetResult());
+        choice.TrySetResult(reason != "cancel");
+        var response = pending.GetAwaiter().GetResult();
+        if (effectsChanged)
+        {
+            Assert.AreEqual(RpcErrorCode.VersionConflict, response.ErrorCode);
+            Assert.IsFalse(response.Success);
+            CollectionAssert.AreEqual(new[] { reason }, manager.View.LostEffects);
+        }
+        else
+        {
+            Assert.IsNull(response);
+        }
         Assert.IsFalse(manager.Busy);
         Assert.AreEqual(otherRequest, buffs.IsTimerPaused);
         Assert.AreEqual(0, animations);
@@ -205,6 +230,10 @@ public class StorageTests
             .Append(new BuffStateDto { SourceId = "B04", EquipmentInstanceId = slots[0].InstanceId });
         var view = new StorageViewModel(slots, _ => null, effects);
         CollectionAssert.AreEqual(new[] { "B04", "B07" }, view.LostEffects);
+        Assert.IsTrue(view.MatchesEffects(effects.Reverse()));
+        Assert.IsTrue(view.MatchesEffects(effects.Take(2)));
+        Assert.IsFalse(view.MatchesEffects(effects.Take(1)));
+        Assert.IsFalse(view.MatchesEffects(Array.Empty<BuffStateDto>()));
     }
 
     [Test]
