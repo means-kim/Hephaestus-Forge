@@ -75,6 +75,24 @@
 
 이어하기는 같은 회차 ID와 시작 시점의 밸런스를 유지한다. 완전 재실행·새로고침은 B01~08만 제거한다. 동일 실행의 타이틀 재입장·탭 복귀·통신 재시도는 B도 유지한다. 모든 복귀 경로에서 미소모 SB01~04, 계승 장비 UUID, R12 적립과 진행도, 상품·잠금·무료 잔량을 복구한다. 종료 회차는 일반 행동을 거절한다.
 
+### 구현 계약 (회차 시작과 불러오기)
+
+`supabase/migrations/20261222220000_run_start_load.sql`에 있다.
+
+| 요청 | payload | 처리 |
+| --- | --- | --- |
+| `start_game` | `{"execution_id"}` | 진행 중인 회차가 없으면 요청의 `run_id`를 비운다. 교체를 확인했으면 그 회차의 `run_id`와 `expected_version`을 보낸다. 진행 중인데 비워 보내면 `INVALID_GAME_STATE`로 거절한다. |
+| `load_game` | `{"mode", "execution_id"}` | 요청의 `run_id`를 항상 비운다. `check`는 타이틀용 요약만, `sync`는 진행 중인 상태를 그대로 돌려준다. `resume`은 이어하기 횟수를 올리고 +99 입력 정지를 다시 건다. 실행 ID가 저장된 값과 다르면 B01~08만 지운다. |
+
+- 두 요청의 `result`는 `{"run": {"run_id","status","balance_version_id","resume_count","highest_level","forge_stage"}, "is_codex_complete", "buff_events"}`이다. 저장이 없으면 `run`이 null이다.
+- `state_changes`는 `_run_state(p_user)`가 만드는 전체 상태다. 장비, `currency`, `relics`, `synergy`, `synergy_records`, `buffs`, `shop`, `codex`, `enhance`, `run`이 들어간다. `check`에는 없다.
+- 조회도 `_run_request`를 거치므로 저장 버전은 1 오른다. 게임 상태는 바뀌지 않는다.
+- `_run_finish(p_user, 'replaced')`는 교체 마감만 한다. 게임 오버·포기·클리어와 종료 횟수는 FLW-10에서 더한다.
+- `game_runs.initial_state`에는 시작할 때의 `statistics`와 `codex_growth`를, `final_state`에는 종료할 때의 재화·단계·유물·시너지·`codex_growth`를 남긴다.
+- 시간 저장(`update_play_state`), 회생 재검사, 미확인 결과 복원은 아직 없다.
+
+클라이언트는 `RunManager`가 회차 출입을 맡는다. 회차 밖에서는 `RequestStatusManager.LockInput()`으로 게임 입력을, `BuffManager.PauseTimer()`로 B02를 멈춘다. 통신에 끝내 실패하거나 세션이 끝나면 `GameRequestManager.Interrupted`로 회차에서 나온다. 응답이 어긋나면 `ReloadState`가 `sync`로 다시 맞춘다. 화면 연결은 `UI/Core/TitleBinder`가 맡는다. 대장간 단계는 `RunStateManager.ForgeStageChanged(단계, 연출 여부)`로 알린다.
+
 ## 4. 회생 판정
 
 ### 4.1. 판정 대상과 순서

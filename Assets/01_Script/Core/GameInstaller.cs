@@ -33,6 +33,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private ProbabilityDetailPopup _probabilityDetailPopup;
     [SerializeField] private TargetLevelPanel _targetLevelPanel;
     [SerializeField] private FinalEnhancePanel _finalEnhancePanel;
+    [SerializeField] private TitleBinder _titleBinder;
 
     private void Awake()
     {
@@ -47,10 +48,11 @@ public class GameInstaller : MonoBehaviour
         var requestStatusManager = new RequestStatusManager();
         var requestManager = new RequestManager(requestStatusManager);
         var authManager = new AuthManager(authRepository, playerRepository, requestManager);
-        // 새 게임과 이어하기(CORE-09)에서 회차의 버전으로 불러온다.
+        // RunManager가 회차에 들어갈 때 회차의 버전으로 불러온다.
         var masterDataManager = new MasterDataManager(masterDataRepository, authManager, requestManager);
         // 게임 상태를 바꾸는 기능의 UseCase는 모두 이 객체로 요청을 보낸다.
-        var gameRequestManager = new GameRequestManager(gameRpcRepository, authManager, requestManager, new RunVersion());
+        var runVersion = new RunVersion();
+        var gameRequestManager = new GameRequestManager(gameRpcRepository, authManager, requestManager, runVersion);
         var currencyManager = new CurrencyManager(masterDataManager);
         var equipmentManager = new EquipmentManager(masterDataManager);
         var relicManager = new RelicManager(masterDataManager, gameRequestManager, requestStatusManager);
@@ -68,6 +70,9 @@ public class GameInstaller : MonoBehaviour
         var enhanceManager = new EnhanceManager(
             new EnhanceRepository(gameRequestManager), masterDataManager, gameRequestManager, requestStatusManager,
             currencyManager, equipmentManager, buffManager, sellManager, runStateManager, getNowMs);
+        var runManager = new RunManager(
+            new RunRepository(gameRequestManager), runVersion, masterDataManager, gameRequestManager, requestStatusManager,
+            buffManager, enhanceManager, runStateManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -113,6 +118,8 @@ public class GameInstaller : MonoBehaviour
         var finalEnhanceUseCase = new FinalEnhanceUseCase(enhanceManager, playEnhanceEffectUseCase);
         var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
+        var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
+        var leaveRunUseCase = new LeaveRunUseCase(runManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
@@ -128,8 +135,8 @@ public class GameInstaller : MonoBehaviour
         _newEquipmentEffectView.Initialize(playEquipmentEffectUseCase);
         _evolutionEffectView.Initialize(playEquipmentEffectUseCase);
         _finalEvolutionCinematicView.Initialize(playEquipmentEffectUseCase);
-        // 새 게임과 이어하기, 최고 단계 상승 연결은 게임 진행(FLW-51)에서 한다.
         _forgeStageView.ShowStage(1);
+        getForgeStageUseCase.Changed += _forgeStageView.ShowStage;
         _sellInputView.Initialize(sellActiveEquipmentUseCase);
         _sellPriceView.Initialize(getSalePreviewUseCase);
         _sellConfirmPopup.Initialize();
@@ -147,5 +154,7 @@ public class GameInstaller : MonoBehaviour
         _probabilityDetailPopup.Initialize(getEnhanceDisplayUseCase);
         _targetLevelPanel.Initialize(setEnhanceTargetUseCase, getEnhanceDisplayUseCase);
         _finalEnhancePanel.Initialize(finalEnhanceUseCase, getEnhanceDisplayUseCase);
+        _titleBinder.Initialize(
+            new CheckRunUseCase(runManager), new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase);
     }
 }

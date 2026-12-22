@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+
+public class RunManagerTests
+{
+    private RequestStatusManager _status;
+    private BuffManager _buffManager;
+    private EquipmentManager _equipmentManager;
+    private RunStateManager _runStateManager;
+    private RunVersion _runVersion;
+    private GameRequestManager _gameRequestManager;
+    private FakeRepository _repository;
+    private RunManager _runManager;
+    private List<(int Stage, bool IsRaised)> _stages;
+
+    [SetUp]
+    public void SetUp()
+    {
+        MasterDataManager masterData = EquipmentTestData.CreateMasterData();
+        _status = new RequestStatusManager();
+        _buffManager = new BuffManager(_status, new BuffTimer(() => 0));
+        _equipmentManager = new EquipmentManager(masterData);
+        var currency = new CurrencyManager(masterData);
+        var relics = new RelicManager(masterData, null, _status);
+        var synergy = new SynergyManager(masterData, relics);
+        var shop = new ShopManager(null, masterData, _status, currency, relics, synergy, _buffManager);
+        _runStateManager = new RunStateManager(currency, _equipmentManager, relics, synergy, _buffManager, shop);
+        var sell = new SellManager(
+            null, masterData, _status, currency, _equipmentManager, relics, _buffManager, shop, _runStateManager);
+        _runVersion = new RunVersion();
+        _gameRequestManager = new GameRequestManager(null, null, null, _runVersion);
+        var enhance = new EnhanceManager(
+            null, masterData, _gameRequestManager, _status, currency, _equipmentManager, _buffManager, sell,
+            _runStateManager, () => 0);
+        _repository = new FakeRepository { BalanceVersionId = masterData.Rules.VersionId };
+        _runManager = new RunManager(
+            _repository, _runVersion, masterData, _gameRequestManager, _status, _buffManager, enhance, _runStateManager);
+        _stages = new List<(int, bool)>();
+        _runStateManager.ForgeStageChanged += (stage, isRaised) => _stages.Add((stage, isRaised));
+    }
+
+    [Test]
+    public void 회차에_들어가기_전에는_입력과_B02를_막고_들어가면_푼다()
+    {
+        int entered = 0;
+        _runManager.Entered += () => entered++;
+        Assert.That(_status.IsInputLocked, Is.True);
+        Assert.That(_buffManager.IsTimerPaused, Is.True);
+
+        Run(_runManager.StartAsync());
+
+        Assert.That(_status.IsInputLocked, Is.False);
+        Assert.That(_buffManager.IsTimerPaused, Is.False);
+        Assert.That(_equipmentManager.Active.CurrentLevel, Is.EqualTo(3));
+        Assert.That(_runVersion.RunId, Is.EqualTo("run"));
+        Assert.That(_runVersion.SaveVersion, Is.EqualTo(5));
+        Assert.That(entered, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void 새_게임은_타이틀에서_확인한_진행_중인_회차만_교체한다()
+    {
+        _repository.Status = "game_over";
+        Run(_runManager.CheckAsync());
+        Run(_runManager.StartAsync());
+        Assert.That(_repository.ReplacedRunId, Is.Null);
+
+        _runManager.Leave();
+        _repository.Status = "in_progress";
+        Run(_runManager.CheckAsync());
+        Run(_runManager.StartAsync());
+        Assert.That(_repository.ReplacedRunId, Is.EqualTo("run"));
+    }
+
+    [Test]
+    public void 실행_ID는_회차를_다시_들어가도_같다()
+    {
+        Run(_runManager.ResumeAsync());
+        string first = _repository.ExecutionId;
+        _runManager.Leave();
+        Run(_runManager.ResumeAsync());
+        Assert.That(_repository.ExecutionId, Is.EqualTo(first));
+        Assert.That(_repository.Modes, Is.EqualTo(new[] { "resume", "resume" }));
+    }
+
+    [Test]
+    public void 회차에서_나오면_한_번만_알리고_다시_막는다()
+    {
+        int left = 0;
+        _runManager.Left += () => left++;
+        _runManager.Leave();
+        Run(_runManager.ResumeAsync());
+        _runManager.Leave();
+        _runManager.Leave();
+
+        Assert.That(left, Is.EqualTo(1));
+        Assert.That(_status.IsInputLocked, Is.True);
+        Assert.That(_runVersion.RunId, Is.Null);
+    }
+
+    [Test]
+    public void 거절되면_들어가지_않는다()
+    {
+        _repository.ErrorCode = RpcErrorCode.InvalidGameState;
+        Assert.Throws<RunRejectedException>(() => Run(_runManager.ResumeAsync()));
+        Assert.That(_runManager.IsPlaying, Is.False);
+    }
+
+    [Test]
+    public void 다시_맞출_때_회차가_끝났으면_나간다()
+    {
+        Run(_runManager.ResumeAsync());
+        _repository.SaveVersion = 9;
+        Run(_gameRequestManager.ReloadState());
+        Assert.That(_runManager.IsPlaying, Is.True);
+        Assert.That(_runVersion.SaveVersion, Is.EqualTo(9));
+
+        _repository.ErrorCode = RpcErrorCode.InvalidGameState;
+        Run(_gameRequestManager.ReloadState());
+        Assert.That(_runManager.IsPlaying, Is.False);
+    }
+
+    [Test]
+    public void 대장간은_이어할_때_연출하지_않고_오를_때만_연출한다()
+    {
+        Run(_runManager.ResumeAsync());
+        _runStateManager.Apply(Parse(@"{""run"":{""forge_stage"":4}}"));
+        _runStateManager.Apply(Parse(@"{""run"":{""forge_stage"":4}}"));
+        _runStateManager.Apply(Parse("{}"));
+        Assert.That(_stages, Is.EqualTo(new[] { (3, false), (4, true) }));
+    }
+
+    private static void Run(UniTask task)
+    {
+        task.GetAwaiter().GetResult();
+    }
+
+    private static void Run<T>(UniTask<T> task)
+    {
+        task.GetAwaiter().GetResult();
+    }
+
+    private static JsonElement Parse(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    private class FakeRepository : RunRepository
+    {
+        public FakeRepository() : base(null)
+        {
+        }
+
+        public string BalanceVersionId { get; set; }
+        public string Status { get; set; } = "in_progress";
+        public string ErrorCode { get; set; }
+        public long SaveVersion { get; set; } = 5;
+        public string ReplacedRunId { get; private set; }
+        public string ExecutionId { get; private set; }
+        public List<string> Modes { get; } = new();
+
+        public override UniTask<RpcResponseDto<RunEntryDto>> StartAsync(string executionId, RunVersion replaced)
+        {
+            ReplacedRunId = replaced?.RunId;
+            Status = "in_progress";
+            return Respond(executionId);
+        }
+
+        public override UniTask<RpcResponseDto<RunEntryDto>> LoadAsync(string mode, string executionId)
+        {
+            Modes.Add(mode);
+            return Respond(executionId);
+        }
+
+        private UniTask<RpcResponseDto<RunEntryDto>> Respond(string executionId)
+        {
+            ExecutionId = executionId;
+            return UniTask.FromResult(new RpcResponseDto<RunEntryDto>
+            {
+                Success = ErrorCode == null,
+                ErrorCode = ErrorCode,
+                SaveVersion = SaveVersion,
+                Result = new RunEntryDto
+                {
+                    Run = new RunSummaryDto { RunId = "run", Status = Status, BalanceVersionId = BalanceVersionId }
+                },
+                StateChanges = Parse($@"{{""storage"":[null,null,null,null,null],
+                    ""active_equipment"":{{""instance_id"":""{Guid.NewGuid()}"",""current_level"":3}},
+                    ""buffs"":[],""run"":{{""forge_stage"":3}}}}")
+            });
+        }
+    }
+}

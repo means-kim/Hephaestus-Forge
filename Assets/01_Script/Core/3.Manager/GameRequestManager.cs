@@ -24,16 +24,18 @@ public class GameRequestManager
     // 성공한 응답의 state_changes. 여러 기능의 응답에 실려 오는 상태(강화 미리보기)를 받을 때 쓴다.
     public event Action<JsonElement> StateChangesReceived;
 
-    // 화면이 서버 상태와 어긋났을 때 load_game으로 다시 맞춘다. load_game을 만드는 CORE-09에서 연결한다.
+    // 통신에 끝내 실패했거나 세션이 끝나 회차를 이어 갈 수 없다.
+    public event Action Interrupted;
+
+    // 화면이 서버 상태와 어긋났을 때 load_game으로 다시 맞춘다. RunManager가 정한다.
     public Func<UniTask> ReloadState { get; set; }
 
     // 거절도 응답으로 돌려준다. 이미 지난 응답이면 화면에 적용하지 않도록 null을 돌려준다.
     public async UniTask<RpcResponseDto<TResult>> SendAsync<TResult>(string rpcName, object payload)
     {
         // 재시도할 때도 같은 ID와 내용을 보내도록 요청을 한 번만 만든다.
-        RpcRequestDto request = CreateRequest(payload);
+        RpcRequestDto request = CreateRequest(_runVersion.RunId, _runVersion.SaveVersion, payload);
         RpcResponseDto<TResult> response = await ExecuteAsync<TResult>(rpcName, request);
-        await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
         if (response.Success)
         {
             if (!_runVersion.TryAdvance(request.RunId, response.SaveVersion))
@@ -49,18 +51,24 @@ public class GameRequestManager
         return response;
     }
 
-    private RpcRequestDto CreateRequest(object payload)
+    // 회차를 시작하거나 불러오는 요청. 응답의 회차와 버전은 RunManager가 정한다.
+    public UniTask<RpcResponseDto<TResult>> EnterAsync<TResult>(string rpcName, string runId, long? saveVersion, object payload)
+    {
+        return ExecuteAsync<TResult>(rpcName, CreateRequest(runId, saveVersion, payload));
+    }
+
+    private RpcRequestDto CreateRequest(string runId, long? saveVersion, object payload)
     {
         if (_authManager.Player == null)
         {
-            throw new AuthFailureException(AuthFailure.SessionExpired);
+            throw new AuthFailureException(_authManager.EndReason);
         }
 
         return new RpcRequestDto(
             Guid.NewGuid().ToString(),
-            _runVersion.RunId,
+            runId,
             _authManager.Player.SessionId,
-            _runVersion.SaveVersion,
+            saveVersion,
             payload);
     }
 
@@ -68,13 +76,16 @@ public class GameRequestManager
     {
         try
         {
-            return await _requestManager.ExecuteAsync(rpcName, () => _authManager.CallWithSessionAsync(
+            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(rpcName, () => _authManager.CallWithSessionAsync(
                 () => _gameRpcRepository.CallAsync<TResult>(rpcName, request)));
+            await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
+            return response;
         }
-        catch (RequestAbandonedException)
+        catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
         {
             // 서버에서 처리됐는지 알 수 없으므로 회차에 다시 들어갈 때 새로 불러온다.
             _runVersion.Clear();
+            Interrupted?.Invoke();
             throw;
         }
     }
