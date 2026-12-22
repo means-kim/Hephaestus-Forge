@@ -134,7 +134,7 @@ public class ShopPopupView : MonoBehaviour
         }
 
         var p = _data.Probability;
-        _probability.text = $"첫 새 상품 · 일반 {p.CommonWeight:F1}% / 희귀 {p.RareWeight:F1}% / 전설 {p.LegendaryWeight:F1}%";
+        _probability.text = $"첫 새 상품 · 일반 {p.CommonWeight:F2}% / 희귀 {p.RareWeight:F2}% / 전설 {p.LegendaryWeight:F2}%";
         _cost.text = _data.Free > 0 ? $"무료 {_data.Free}회" : $"{_data.Cost} 에테르";
         _refresh.interactable = _data.Ether >= _data.Cost;
     }
