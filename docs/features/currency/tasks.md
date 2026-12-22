@@ -32,8 +32,11 @@
 
 - [x] CORE-01 NuGet Supabase C#과 UniTask를 설치한다. 최소 인증 화면과 테스트 RPC를 연결해 WebGL 빌드에서 로그인한 사용자로 1회 호출하고 결과를 기록한다. 기본 전송이 막히면 UnityWebRequest 어댑터를 시험하고, 호환 실패 시 ADR §0-3.8에 따라 대안을 협의한다.
   - 결과(2026-12-22): WebGL 빌드(Unity 6000.3.22f1, IL2CPP)를 Chrome에서 실행해 로그인과 `ping_auth` RPC가 모두 HTTP 200이고, 반환된 사용자 ID가 로그인 계정과 같음을 확인했다. 전송은 `SupabaseOptions.HttpClient`에 넣은 `UnityWebRequestHandler`를 쓴다. 기본 전송은 WebGL에서 따로 시험하지 않았다.
-- [ ] CORE-02 영문·숫자 4~16자 ID를 내부 인증 식별자로 변환해 가입·로그인한다. 가입 즉시 로그인, 재실행 시 재인증, 실행 중 갱신·로그아웃·중복 접속 차단을 확인한다. `SupabaseApi.cs`에 URL과 publishable 키만 두고 `initialize_player`로 영구 상태와 분석 참여 여부를 조회한다. [SAV-01](../data-save/tasks.md)과 함께 대소문자 무관 중복 검사·최초 표기 유지·예약 도메인 호환성·비밀번호 분실 시 새 계정 안내를 검증한다.
-- [ ] CORE-03 DB-01 §26 순서로 공통 13개·분석 7개 테이블과 인덱스·제약·RLS·권한 SQL을 남긴다. 계정당 진행 중 회차·현재 저장·직전 백업 각각 최대 1건, 이전 회차 요약 보존을 검증한다.
+  - 재확인(2026-12-22): 키를 `SupabaseApi.cs`의 publishable key로 바꾼 WebGL 빌드에서 `coretesta@hephaestus.invalid` 로그인과 `ping_auth`가 모두 HTTP 200이었다. 그 뒤 입력을 이메일에서 ID로 바꿨다. ID 입력 화면은 에디터에서만 확인했다. `CoreTestA`와 `coretesta`는 같은 계정으로 로그인하고, 형식이 틀린 ID 6종은 안내 문구와 함께 거절한다.
+- [x] CORE-02 영문·숫자 4~16자 ID를 내부 인증 식별자로 변환해 가입·로그인한다. 가입 즉시 로그인, 재실행 시 재인증, 실행 중 갱신·로그아웃·중복 접속 차단을 확인한다. `SupabaseApi.cs`에 URL과 publishable 키만 두고 `initialize_player`로 영구 상태와 분석 참여 여부를 조회한다. [SAV-01](../data-save/tasks.md)과 함께 대소문자 무관 중복 검사·최초 표기 유지·예약 도메인 호환성·비밀번호 분실 시 새 계정 안내를 검증한다.
+  - 결과(2026-12-22): 실제 서버와 에디터에서 가입 즉시 로그인, 대소문자 무관 중복 거절과 최초 표기 유지, 재실행 시 재로그인, 만료 전 토큰 갱신, 로그아웃을 확인했다. 새 로그인 뒤 이전 세션이 `initialize_player`를 호출하면 `SESSION_REPLACED`로 거절한다. 게임 세션 ID는 로그인 토큰의 `session_id`를 쓴다. 게임 상태를 바꾸는 요청의 세션 검사와 요청 전 토큰 갱신 연결은 CORE-04에서 한다. 가입 화면은 WebGL에서 아직 확인하지 않았다.
+- [x] CORE-03 DB-01 §26 순서로 공통 13개·분석 7개 테이블과 인덱스·제약·RLS·권한 SQL을 남긴다. 계정당 진행 중 회차·현재 저장·직전 백업 각각 최대 1건, 이전 회차 요약 보존을 검증한다.
+  - 결과(2026-12-22): 테이블 20개를 적용했고 DB-01의 컬럼 234개와 자료형이 일치한다. 두 계정과 비로그인 상태에서 타인 행 조회, 직접 쓰기, 비공개 테이블 접근이 거절됨을 확인했다. 계정당 진행 중 회차·저장·백업 최대 1건, 타인 회차 연결 거절, 값 범위 등 제약 15개와 이전 회차 요약 보존을 시험해 통과했다. DB-01과 달리 `currency_logs.lost_amount`를 더했고, 분석 참여 선택 전에는 `notice_version`을 비워 둘 수 있다.
 - [ ] CORE-04 API-01 공통 요청·응답 DTO를 구현한다. 인증·활성 세션·소유자 검증과 프로필 잠금 후 `processed_requests`에서 동일 요청을 먼저 반환한다. `REQUEST_CONFLICT`와 `VERSION_CONFLICT`를 구분하고 신규 거래는 변경·응답과 증가한 `save_version`을 함께 저장한다.
 - [ ] CORE-05 `_run_assert_in_progress`와 `_run_record_enhance`를 구현한다. 최고 단계는 자동 판매 전에 갱신하고 종료 기록·누적 클리어는 FLW-10에서만 확정한다.
 - [ ] CORE-06 `MasterDataManager`와 `MasterDataRepository`가 `balance_rules`를 회차 버전으로 한 번 로드하도록 구성한다. `GameInstaller`로 주입하고 구버전 이어하기와 최신 버전 새 게임을 같은 실행에서 확인한다.

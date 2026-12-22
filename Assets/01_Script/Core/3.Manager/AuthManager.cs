@@ -1,22 +1,62 @@
 using System;
 using Cysharp.Threading.Tasks;
 
-// 로그인하고 서버가 알아본 유저 ID를 확인한다.
+// 가입, 로그인, 로그아웃과 인증 세션 갱신을 맡는다.
 public class AuthManager
 {
-    private readonly AuthRepository _authRepository;
-    private readonly PingRepository _pingRepository;
+    // 만료 직전에 보낸 요청이 거절되지 않도록 미리 갱신한다.
+    private static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(1);
 
-    public AuthManager(AuthRepository authRepository, PingRepository pingRepository)
+    private readonly AuthRepository _authRepository;
+    private readonly PlayerRepository _playerRepository;
+
+    public AuthManager(AuthRepository authRepository, PlayerRepository playerRepository)
     {
         _authRepository = authRepository;
-        _pingRepository = pingRepository;
+        _playerRepository = playerRepository;
     }
 
-    public async UniTask<string> SignInAsync(string email, string password)
+    // 로그인하지 않았으면 null이다.
+    public PlayerStateDto Player { get; private set; }
+
+    public async UniTask SignInAsync(string loginId, string password)
     {
-        await _authRepository.SignInAsync(email, password);
-        PingResponseDto response = await _pingRepository.PingAsync(Guid.NewGuid().ToString());
-        return response.Result.UserId;
+        await _authRepository.SignInAsync(LoginId.ToAuthIdentifier(loginId), password);
+        await InitializePlayerAsync();
+    }
+
+    // 가입하면 바로 로그인된 상태가 된다.
+    public async UniTask SignUpAsync(string loginId, string password)
+    {
+        await _authRepository.SignUpAsync(LoginId.ToAuthIdentifier(loginId), password, loginId);
+        await InitializePlayerAsync();
+    }
+
+    public async UniTask SignOutAsync()
+    {
+        Player = null;
+        await _authRepository.SignOutAsync();
+    }
+
+    // 서버를 호출하기 전에 부른다. 만료가 가까울 때만 갱신한다.
+    public async UniTask RefreshSessionIfNeededAsync()
+    {
+        if (_authRepository.SessionExpiresAt - DateTime.UtcNow < RefreshMargin)
+        {
+            await _authRepository.RefreshSessionAsync();
+        }
+    }
+
+    private async UniTask InitializePlayerAsync()
+    {
+        RpcResponseDto<PlayerStateDto> response = await _playerRepository.InitializeAsync(Guid.NewGuid().ToString());
+        if (response.Success)
+        {
+            Player = response.Result;
+            return;
+        }
+
+        await SignOutAsync();
+        throw new AuthFailureException(response.ErrorCode == "SESSION_REPLACED" ? AuthFailure.SessionReplaced : AuthFailure.Unknown);
     }
 }

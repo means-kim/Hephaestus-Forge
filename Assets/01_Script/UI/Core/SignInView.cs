@@ -4,13 +4,16 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 최소 로그인 화면
+// 로그인 화면
 public class SignInView : MonoBehaviour
 {
-    [SerializeField] private TMP_InputField _emailInput;
+    [SerializeField] private TMP_InputField _idInput;
     [SerializeField] private TMP_InputField _passwordInput;
     [SerializeField] private Button _signInButton;
+    [SerializeField] private Button _openSignUpButton;
     [SerializeField] private TMP_Text _messageText;
+    [SerializeField] private SignUpView _signUpView;
+    [SerializeField] private AccountView _accountView;
 
     private SignInUseCase _signInUseCase;
 
@@ -18,25 +21,46 @@ public class SignInView : MonoBehaviour
     {
         _signInUseCase = signInUseCase;
         _signInButton.onClick.AddListener(() => SignInAsync().Forget());
+        _openSignUpButton.onClick.AddListener(OpenSignUp);
+    }
+
+    public void Show()
+    {
+        _passwordInput.text = string.Empty;
+        _messageText.text = string.Empty;
+        gameObject.SetActive(true);
+    }
+
+    private void OpenSignUp()
+    {
+        gameObject.SetActive(false);
+        _signUpView.Show();
     }
 
     private async UniTaskVoid SignInAsync()
     {
-        _signInButton.interactable = false;
+        SetInteractable(false);
         _messageText.text = "Signing in...";
         try
         {
-            string userId = await _signInUseCase.ExecuteAsync(_emailInput.text, _passwordInput.text);
-            _messageText.text = $"RPC OK: {userId}";
+            string loginId = await _signInUseCase.ExecuteAsync(_idInput.text, _passwordInput.text);
+            gameObject.SetActive(false);
+            _accountView.Show(loginId);
         }
         catch (Exception exception)
         {
-            Debug.LogException(exception);
-            _messageText.text = "Sign in failed";
+            Debug.LogWarning(exception);
+            _messageText.text = AuthMessage.From(exception);
         }
         finally
         {
-            _signInButton.interactable = true;
+            SetInteractable(true);
         }
+    }
+
+    private void SetInteractable(bool interactable)
+    {
+        _signInButton.interactable = interactable;
+        _openSignUpButton.interactable = interactable;
     }
 }
