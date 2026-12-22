@@ -268,9 +268,11 @@ Domain 클래스 (순수 C#)
 | `evolution_history` | int[] | 최초 도달한 외형 인덱스 |
 | `special_attempt_history` | int[] | 최초 도전·통과한 10단위 경계(10, 20, …) |
 | `protection_history` | text[] | 이 장비에서 발동한 보호 유물 ID(사용마다 1개) |
+| `used_effects` | text[] | 이 장비에 이미 쓴 효과 ID. 예: `["R19"]`. 같은 장비에서 다시 발동하지 않게 한다 |
 | `created_at`, `updated_at` | timestamptz | |
 
-- 진행 중 활성 장비는 1개이고 보관은 최대 5개다. 잠긴 현재 저장에서 두 위치 간 UUID 중복, 슬롯 범위·중복, 0~100 단계와 최고 단계의 일관성을 최종 검증한다.
+- 진행 중 활성 장비는 1개이고 보관은 최대 5개다. 잠긴 현재 저장에서 두 위치 간 UUID 중복, 슬롯 범위·중복, 0~100 단계와 최고 단계의 일관성을 최종 검증한다. `game_saves`의 지연 제약 트리거 `check_equipment`가 커밋 직전에 검사하고, 어긋나면 거래 전체를 취소한다.
+- 위치는 저장된 곳으로 구분하므로 `location`을 따로 저장하지 않는다. 활성 장비가 잠시 없을 때 `equipment_state`는 `{}`이다.
 - 장비 위치를 바꿀 때 `_equipment_move`가 귀속 효과와 이력을 보존한다. 판매·파괴 시에는 제거된 UUID에 속한 R19 사용 기록과 SB04를 같은 거래에서 정리한다. 장비의 `used_effects`는 기능별 사용 기록을 보존한다.
 - 새 회차에 `start_game`이 `_equipment_init_run(p_user)`을 호출한다. 이 함수는 이전 회차의 장비(클리어 장비 포함)를 정리하고 `_equipment_create(p_user, null)`로 첫 장비를 만든다. 진행 중 장비 삭제와 구분한다(I-08).
 
@@ -290,7 +292,7 @@ _equipment_create(p_user uuid, p_inherited_level int default null) returns jsonb
   2. 시작 단계
      - `p_inherited_level`이 있으면(시너지 S05 파괴 계승) 그 값을 쓴다. 상한(+49)은 시너지 기능이 계산해서 넘긴다.
      - 일반 지급과 S05 계승은 `_equipment_initial_level(p_user)`의 기본값을 공유한다. 이 함수는 `clamp(base_initial_level + L_relic + L_dex, 0, max_initial_level)`을 반환한다. `L_relic`은 `_relic_modifiers(p_user, 'equipment_create')`의 `initial_level_bonus`, `L_dex = 0`이다(ADR-010에서 시작 단계 성장을 제외).
-  3. `location = 'active'`, `slot_index = 0`, `initial_level = current_level = highest_level = 시작 단계`, `evolution_history = {시작 단계 / 5}`로 생성한다. 나머지 기록은 빈 배열이다(§5.4).
+  3. `equipment_state`에 `initial_level = current_level = highest_level = 시작 단계`, `evolution_history = {시작 단계 / 5}`로 생성한다. 나머지 기록은 빈 배열이다(§5.4).
   4. `_equipment_snapshot` 형식의 jsonb를 돌려준다.
 - 유물 잔여 횟수, 시너지 기록, 영구 데이터는 건드리지 않는다(§5.4 끝, §15.8).
 
@@ -370,7 +372,7 @@ _equipment_snapshot(p_user uuid) returns jsonb
 | §15.1 | `sprite`, `auraPrefab`, `particlePrefab` 필드 | `asset_key` + `EquipmentVisualCatalog` | §0-3.5 |
 | §15.3 | `gradeColor`(Color), `frameSprite` | `color_hex` 문자열, `frame_asset_key` | §0-3.5 |
 | §7.5, §15.3 | 등급 데이터에 `sellMultiplier` | 넣지 않는다. `sell_price_table.grade_multiplier`가 원본 | 값의 출처를 하나로 |
-| §15.5, §4.2 | `EquipmentState` 7개 저장 | `location`만 저장. 판매·파괴는 장비 객체 제거, 완성은 단계 100 | 서버가 아는 상태만 저장 |
+| §15.5, §4.2 | `EquipmentState` 7개 저장 | 저장된 곳(`equipment_state`, `inventory_state`)으로 구분. 판매·파괴는 장비 객체 제거, 완성은 단계 100 | 서버가 아는 상태만 저장 |
 | §5.2, §5.3 | 시작 단계에 도감 효과 L_dex | 0. 도감 성장 대상에서 제외 | ADR-010 |
 | §5.2 | 시작 단계 최대 10강 | 일반 생성은 10강. 시너지 S05 계승은 시너지가 정한 상한(+49) | 시너지 기획서 §9.3 |
 | §6.3, §13 전체, EQ-TC-40~44·50 | 직접 강화로 외형 도달 시 도감 등록, 미해금 실루엣 | ADR-010 범위의 장비를 등록한다. `evolution_history`는 별도 연출용 기록 | ADR-010 |

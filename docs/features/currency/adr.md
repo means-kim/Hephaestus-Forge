@@ -204,6 +204,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 | `EtherFormatter` | 정수 전체 표시, 결과 화면 누적값은 천 단위 구분 (§11.3, §15.3) |
 | `GoldStateJudge` | 무료 강화면 `Free`, `gold < cost`면 `Insufficient`, `gold < cost × 경고 배율`이면 `Warning`, 아니면 `Normal` (§9.2, §9.3, §9.7). `cost × 배율`은 `long`으로 계산 |
 | `CurrencyNoticePolicy` | 같은 `CurrencyNoticeType`이 표시 중이면 새로 만들지 않고 표시 시간만 갱신, 골드·에테르 알림 개별 관리, 부족 해소 시 부족 알림 제거 (§12.3, CUR-EX-25·26) |
+| `GoldCounter` | 골드가 늘 때 보여 줄 중간값 계산. 세는 도중 값이 바뀌면 이어서 세고, 줄면 바로 바꾼다 (CUR-EX-27) |
 | `CurrencyChange` | 서버 변동 결과(요청량, 실제량, 초과량, 변경 전후 보유량)를 연출·알림용으로 묶음 (§20.4) |
 
 - 클라이언트는 재화 값을 계산해 확정하지 않는다. `CurrencyBalance`는 서버 응답의 `state_changes.currency`로만 바뀐다.
@@ -266,7 +267,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 #### 공통 규칙
 
-- `p_currency`는 `gold` 또는 `ether`다. `p_reason`은 `initial_reward`, `equipment_sale`, `auto_sale`, `bulk_sale`, `enhancement_cost`, `great_success_refund`, `relic_purchase`, `relic_refund`, `shop_refresh`, `relic_effect`, `synergy_effect`, `emergency_recovery`(예약) 중 하나다. 목록 밖 값이면 `INVALID_CURRENCY_REASON`.
+- `p_currency`는 `gold` 또는 `ether`다. `p_reason`은 `initial_reward`, `equipment_sale`, `auto_sale`, `bulk_sale`, `enhancement_cost`, `great_success_refund`, `relic_purchase`, `relic_refund`, `shop_refresh`, `relic_effect`, `synergy_effect`, `emergency_recovery`(예약) 중 하나다. 목록 밖 값이면 `INVALID_CURRENCY_REASON`. 차감은 `enhancement_cost`, `relic_purchase`, `shop_refresh`만, 지급은 나머지만 받는다. 방향이 바뀐 사유도 같은 코드로 거절한다.
 - 금액이 음수면 `INVALID_AMOUNT`(CUR-EX-01, CUR-EX-11). 0이면 보유량과 통계를 바꾸지 않고 결과만 돌려준다(CUR-EX-02).
 - 호출한 공개 RPC가 잠근 `game_saves`를 사용한다. 현재 저장이 없으면 `CURRENCY_NOT_INITIALIZED`다.
 - 오류는 `raise exception using errcode = 'P0001', message = '<코드>'`로 던진다. 공개 RPC의 공통 예외 처리 블록이 재화·통계를 포함한 행동 전체를 되돌리고 오류 응답을 기록한다(§0-3.3, CUR-EX-20).
@@ -307,17 +308,17 @@ _currency_spend(p_user uuid, p_currency text, p_amount bigint, p_reason text) re
 #### 내부 함수 `_currency_init_run`
 
 ```sql
-_currency_init_run(p_user uuid) returns jsonb
+_currency_init_run(p_user uuid, p_gold_bonus bigint default 0, p_ether_bonus integer default 0) returns jsonb
 ```
 
 - 호출처: `start_game`(Core)만. 이어하기는 `start_game`을 부르지 않으므로 초기 재화가 다시 지급되지 않는다(§7.5, CUR-EX-30).
 - 처리 순서 (§7.5, §16.2)
   1. `start_game`이 만든 새 `run_id`와 이전 회차의 마감 여부를 확인한다.
   2. 새 회차의 잔액·회차 통계는 0, `is_initial_reward_granted`는 false로 초기화한다. 이전 회차 요약은 남긴다.
-  3. `initial_gold = least(max_gold, base_gold + dex_gold_bonus)`, `initial_ether = least(max_ether, base_ether + dex_ether_bonus)` (§7.2, §7.3). 도감 등록 기록에서 `_codex_growth`로 골드 최대 4000·에테르 최대 8 보너스를 계산한다(ADR-010).
+  3. `initial_gold = least(max_gold, base_gold + dex_gold_bonus)`, `initial_ether = least(max_ether, base_ether + dex_ether_bonus)` (§7.2, §7.3). 보너스는 `start_game`이 `_codex_growth`로 계산해 인자로 넘긴다. 골드 최대 4000·에테르 최대 8이다(ADR-010, CDX-09).
   4. `run_initial_gold`, `run_initial_ether`를 기록한다.
   5. `_currency_earn(p_user, 'gold', initial_gold, 'initial_reward')`. 에테르가 0보다 크면 에테르도 같은 사유로 지급한다. 초기 지급은 회차·누적 획득량에 들어간다(§7.5, CUR-EX-29). 사유가 판매가 아니므로 `run_sale_ether_earned`는 0으로 남는다.
-  6. `is_initial_reward_granted = true`.
+  6. `is_initial_reward_granted = true`. 이미 지급한 회차에서 다시 부르면 `INITIAL_REWARD_ALREADY_GRANTED`로 거절한다.
 - 반환: `_currency_snapshot(p_user)`.
 
 #### 내부 함수 `_currency_snapshot`
@@ -339,6 +340,9 @@ _currency_snapshot(p_user uuid) returns jsonb
 | `INVALID_AMOUNT` | 음수 금액 (CUR-EX-01, CUR-EX-11, CUR-TC-26) |
 | `INVALID_CURRENCY_REASON` | 허용되지 않은 재화 종류 또는 사유 |
 | `CURRENCY_NOT_INITIALIZED` | 해당 회차의 현재 저장이 없음 |
+| `INITIAL_REWARD_ALREADY_GRANTED` | 초기 재화를 이미 지급한 회차 |
+
+공개 응답에는 `INSUFFICIENT_*`만 그대로 나간다. 인자 오류 두 가지는 `INVALID_REQUEST`, 아래 두 가지는 `INVALID_GAME_STATE`로 바꾼다.
 
 ### 2.6 저장 시점
 
@@ -363,16 +367,16 @@ _currency_snapshot(p_user uuid) returns jsonb
 | UI | `EtherView` | 에테르 정수 표시, 연출 없이 즉시 갱신 (§11.3, §11.8) |
 | UI | `CurrencyNoticeView` | 재화 UI 주변 안내 문구(부족, 상한 도달, 초과 소멸량). `CurrencyNoticePolicy`로 중복 생성 방지 (§12) |
 | UI | `CurrencyResultStatsView` | 결과 화면의 이번 회차·전체 누적 4항목 표 (§15.2, §15.3) |
-| UseCase | `GetCurrencyDisplayUseCase` | 표시 문자열과 `GoldState` 제공. 강화 비용 미리보기와 무료 여부는 `EnhanceManager`에서 받는다(§0-3.2 서버 미리보기 값) |
-| UseCase | `ShowCurrencyChangesUseCase` | 다른 기능 응답의 변동 결과(초과량 등)를 받아 알림과 연출 요청을 만든다 |
+| UseCase | `GetCurrencyDisplayUseCase` | 표시 문자열과 `GoldState` 제공. 강화 비용 미리보기와 무료 여부는 강화 기능이 `CurrencyManager.SetEnhanceCost(cost, isFree)`로 넘긴다(§0-3.2 서버 미리보기 값) |
+| UseCase | `ShowCurrencyChangesUseCase` | 다른 기능 응답의 변동 결과(초과량 등)를 받아 알림과 연출 요청을 만든다. 상태를 적용한 뒤 `Execute(변동 DTO들)`를, 비용이 모자라면 `NotifyShortage(재화, 비용)`를 부른다 |
 | UseCase | `GetRunCurrencyStatisticsUseCase` | 결과 화면용 회차·누적 통계 제공 |
-| Manager | `CurrencyManager` | `CurrencyConfigDto`, `CurrencyBalance`, 회차·누적 `CurrencyStatistics` 보관. `ApplySnapshot(CurrencySnapshotDto)`, `CanSpend`, 변경 이벤트. 서버 값과 어긋남이 의심되면 Core에 재동기화를 요청한다 |
+| Manager | `CurrencyManager` | `CurrencyConfigDto`, `CurrencyBalance`, 회차·누적 `CurrencyStatistics` 보관. `ApplyStateChanges(state_changes)`, `ApplySnapshot(CurrencySnapshotDto)`, `SetEnhanceCost`, `CanSpend`, 변경 이벤트. 서버 값과 어긋남이 의심되면 Core에 재동기화를 요청한다 |
 | Domain | 2.2의 클래스와 DTO | `CurrencyConfigDto`, `CurrencySnapshotDto`, `CurrencyRunStatsDto`, `CurrencyLifetimeStatsDto`, `CurrencyChangeDto` |
 | Repository | Core의 조회 경로 | `load_game` 및 원인 RPC의 재화 스냅샷을 사용한다. 재화 직접 읽기·쓰기 경로를 만들지 않는다. |
 
-- `CurrencyConfigDto`는 `Core`의 `MasterDataManager`가 받아 `GameInstaller`가 `CurrencyManager` 생성자로 넘긴다(§0-3.5).
-- 응답 반영: 판매·강화·상점 UseCase가 응답의 `state_changes.currency`를 `CurrencyManager.ApplySnapshot`에 넘긴다(판매 ADR 2.7과 같은 방식). 재화 쪽 UseCase는 다른 기능을 부르지 않는다.
-- 부족 사전 차단: 강화·구매 UI는 `CurrencyManager.CanSpend`로 버튼 상태와 "부족합니다" 알림을 정한다. 부족하면 RPC를 보내지 않는다. 새로고침 UI는 상점 무료 잔여량을 먼저 확인하고 무료가 없을 때만 에테르 부족으로 차단한다. 서버가 `NOT_ENOUGH_*`를 돌려주면 같은 알림을 띄우고 상태를 다시 불러온다(§0-3.2).
+- `CurrencyConfigDto`는 회차마다 바뀔 수 있어 `CurrencyManager`가 필요할 때 `MasterDataManager.Rules`에서 읽는다(CORE-06 약속).
+- 응답 반영: 판매·강화·상점 UseCase가 응답의 `StateChanges`를 `CurrencyManager.ApplyStateChanges`에 넘긴다(판매 ADR 2.7과 같은 방식). 재화 쪽 UseCase는 다른 기능을 부르지 않는다.
+- 부족 사전 차단: 강화·구매 UI는 `CurrencyManager.CanSpend`로 버튼 상태와 "부족합니다" 알림을 정한다. 부족하면 RPC를 보내지 않는다. 새로고침 UI는 상점 무료 잔여량을 먼저 확인하고 무료가 없을 때만 에테르 부족으로 차단한다. 서버가 `INSUFFICIENT_*`를 돌려주면 같은 알림을 띄우고 상태를 다시 불러온다(§0-3.2).
 - 판매 버튼·보관함 버튼 강조(§9.4 아래 문단)는 `GoldState`를 받아 판매 UI(`SellPriceView`)와 보관함 UI가 정한다.
 - 금화 이동 파티클과 판매 연출은 판매의 `SellEffectView`가 맡고, `GoldView`는 숫자 카운팅만 한다(§11.4).
 - UI → UseCase → Manager → Domain 방향을 지킨다. 현재 저장을 읽는 RPC는 Core Manager가 Repository를 통해 호출한다.
