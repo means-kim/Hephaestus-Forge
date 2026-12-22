@@ -1,0 +1,463 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+public class StorageSlotBarView : MonoBehaviour
+{
+    [SerializeField] private StorageSlotView[] _slots;
+    [SerializeField] private Button _storeButton;
+    [SerializeField] private Button _detailButton;
+    [SerializeField] private StorageDetailPopup _detail;
+    [SerializeField] private StorageFullPopup _full;
+    [SerializeField] private StorageSwapConfirmPopup _swapPopup;
+    [SerializeField] private SellConfirmPopup _salePopup;
+    [SerializeField] private TMP_Text _notice;
+    [SerializeField] private InputActionReference _toggle;
+    [SerializeField] private InputActionReference _cancel;
+    [SerializeField] private InputActionReference[] _shortcuts;
+
+    private ResolveStorageInputUseCase _input;
+    private StoreEquipmentUseCase _store;
+    private SwapEquipmentUseCase _swap;
+    private MoveStorageSlotUseCase _move;
+    private SellAndStoreUseCase _combined;
+    private SellStoredEquipmentUseCase _sell;
+    private BulkSellUseCase _bulk;
+    private Func<string, Sprite> _sprite;
+    private Func<int> _combo;
+    private IDisposable _pause;
+    private IDisposable _dragPause;
+    private StorageSlots _dragSnapshot;
+    private int _selected = -1;
+    private bool _selecting;
+    private bool _busy;
+
+    public bool Ready => _input?.Ready == true;
+
+    public bool BlocksGameplay => _busy || HasInteraction;
+
+    public StorageConfigDto Config => _input.Config;
+
+    private bool HasInteraction => _pause != null || _dragPause != null;
+
+    private bool Available => !BlocksRequest && _input.Available;
+
+    private bool BlocksRequest => _busy || _dragPause != null;
+
+    public void Initialize(ResolveStorageInputUseCase input, StoreEquipmentUseCase store, SwapEquipmentUseCase swap,
+        MoveStorageSlotUseCase move, SellAndStoreUseCase combined, SellStoredEquipmentUseCase sell,
+        BulkSellUseCase bulk, Func<string, Sprite> sprite, Func<int> combo)
+    {
+        _input = input;
+        _store = store;
+        _swap = swap;
+        _move = move;
+        _combined = combined;
+        _sell = sell;
+        _bulk = bulk;
+        _sprite = sprite;
+        _combo = combo;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            _slots[i].Initialize(i, ClickSlot);
+        }
+
+        _detail.Initialize(Select, SelectAll, () => SellAsync().Forget(), SwapSelected, Cancel);
+        _full.Initialize(SwapSelected, () => SellAndStoreAsync().Forget(), Cancel);
+        _swapPopup.Initialize();
+        _storeButton.onClick.AddListener(Store);
+        _detailButton.onClick.AddListener(Toggle);
+        _input.Changed += ResetView;
+        ResetView();
+        Bind(true);
+    }
+
+    public bool BeginDrag(DragPoint point, int index)
+    {
+        if (!Available || BlocksGameplay)
+        {
+            return false;
+        }
+
+        StorageSlots slots = _input.View.Slots;
+        bool empty = !slots.Contains(index) || slots[index] == null;
+        if (point == DragPoint.StorageSlot && empty)
+        {
+            return false;
+        }
+
+        if (point == DragPoint.ActiveEquipment && !slots.CanStore)
+        {
+            _notice.text = "최초 지급 단계보다 높고 +100 미만인 장비만 보관할 수 있습니다.";
+            return false;
+        }
+
+        _dragSnapshot = slots;
+        _dragPause = _input.Pause();
+        Render();
+        return true;
+    }
+
+    public bool Drop(DragPoint start, int from, DragPoint end, int to)
+    {
+        if (_dragSnapshot == null || !_input.Available)
+        {
+            return false;
+        }
+
+        if (_dragSnapshot.Active != _input.View.Slots.Active)
+        {
+            return false;
+        }
+
+        StorageAction action = _input.Drop(start, from, end, to);
+        if (action == StorageAction.MoveSlot)
+        {
+            bool sent = _move.Execute(from, to);
+            if (!sent)
+            {
+                _notice.text = "슬롯 이동은 아직 지원하지 않습니다.";
+            }
+
+            return sent;
+        }
+
+        if (action == StorageAction.ReturnToOrigin)
+        {
+            return false;
+        }
+
+        ExecuteAsync(action, end == DragPoint.Anvil ? from : to).Forget();
+        return action != StorageAction.ShowUnavailable;
+    }
+
+    public void EndDrag()
+    {
+        _dragSnapshot = null;
+        _dragPause?.Dispose();
+        _dragPause = null;
+        Render();
+    }
+
+    private void Store()
+    {
+        if (!Available || BlocksGameplay)
+        {
+            return;
+        }
+
+        StorageAction action = _input.Store();
+        if (action == StorageAction.EnterSlotSelection || action == StorageAction.OpenFullManagement)
+        {
+            _pause = _input.Pause();
+            _selecting = action == StorageAction.EnterSlotSelection;
+            _full.gameObject.SetActive(!_selecting);
+            _notice.text = _selecting ? "빈 슬롯을 선택하세요." : "교체하거나 판매할 장비를 선택하세요.";
+            Render();
+            return;
+        }
+
+        ExecuteAsync(action, _input.View.Slots.FirstEmpty ?? -1).Forget();
+    }
+
+    private void ClickSlot(int index)
+    {
+        if (!Available || _detail.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        if (_full.gameObject.activeSelf)
+        {
+            _selected = index;
+            Render();
+            return;
+        }
+
+        StorageAction action = _input.Shortcut(index + 1);
+        if (!_selecting || action == StorageAction.Store)
+        {
+            ExecuteAsync(action, index).Forget();
+        }
+    }
+
+    private void Toggle()
+    {
+        if (!Available)
+        {
+            return;
+        }
+
+        if (_pause != null)
+        {
+            Cancel();
+            return;
+        }
+
+        _pause = _input.Pause();
+        _detail.gameObject.SetActive(true);
+        Render();
+    }
+
+    private void Select(int index)
+    {
+        if (!Available)
+        {
+            return;
+        }
+
+        EquipmentInstance item = _input.View.Slots[index];
+        if (item == null)
+        {
+            return;
+        }
+
+        if (item.CurrentLevel == 99)
+        {
+            _bulk.Clear();
+            _selected = _selected == index ? -1 : index;
+        }
+        else
+        {
+            _bulk.Toggle(item.InstanceId);
+            _selected = _bulk.SelectedIds.Count == 1 ? FindSelected() : -1;
+        }
+
+        Render();
+    }
+
+    private int FindSelected()
+    {
+        StorageSlots slots = _input.View.Slots;
+        return Enumerable.Range(0, 5).First(i => slots[i]?.InstanceId == _bulk.SelectedIds[0]);
+    }
+
+    private void SelectAll()
+    {
+        if (!Available)
+        {
+            return;
+        }
+
+        _bulk.Clear();
+        foreach (Guid id in _input.View.Slots.BulkCandidates)
+        {
+            _bulk.Toggle(id);
+        }
+
+        _selected = _bulk.SelectedIds.Count == 1 ? FindSelected() : -1;
+        Render();
+    }
+
+    private void SwapSelected()
+    {
+        if (Available && _selected >= 0)
+        {
+            ExecuteAsync(StorageAction.ConfirmSwap, _selected).Forget();
+        }
+    }
+
+    private async UniTask ExecuteAsync(StorageAction action, int index)
+    {
+        _busy = true;
+        try
+        {
+            RpcResponseDto<StorageResponseDto> response;
+            switch (action)
+            {
+                case StorageAction.Store:
+                    response = await _store.ExecuteAsync(index, PlayAsync);
+                    break;
+                case StorageAction.ConfirmSwap:
+                    response = await _swap.ExecuteAsync(index,
+                        view => _swapPopup.ConfirmAsync(view, index, _combo(), _sprite), PlayAsync);
+                    break;
+                default:
+                    _notice.text = "최초 지급 단계보다 높고 +100 미만인 장비만 보관할 수 있습니다.";
+                    return;
+            }
+
+            Report(response);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async UniTask SellAndStoreAsync()
+    {
+        if (!Available || _selected < 0)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            Report(await _combined.ExecuteAsync(_selected, _salePopup.ConfirmAsync, PlayAsync));
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async UniTask SellAsync()
+    {
+        if (!Available)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var response = _selected >= 0
+                ? await _sell.ExecuteAsync(_input.View.Slots[_selected].InstanceId, _salePopup.ConfirmAsync)
+                : await _bulk.ExecuteAsync(_salePopup.ConfirmAsync);
+            Report(response);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Report<T>(RpcResponseDto<T> response)
+    {
+        if (this != null && response?.Success == false)
+        {
+            _notice.text = response.Message;
+        }
+    }
+
+    private UniTask PlayAsync(StorageResponseDto result)
+    {
+        float duration = result.Action == "swap" ? Config.SwapDuration : Config.StoreDuration;
+        return _slots[result.SlotIndex].PlayAsync(duration);
+    }
+
+    private void Cancel()
+    {
+        if (_busy)
+        {
+            _swapPopup.Cancel();
+            return;
+        }
+
+        ResetView();
+    }
+
+    private void ResetView()
+    {
+        _dragSnapshot = null;
+        _swapPopup.Cancel();
+        _selected = -1;
+        _selecting = false;
+        _bulk.Clear();
+        _detail.gameObject.SetActive(false);
+        _full.gameObject.SetActive(false);
+        _pause?.Dispose();
+        _pause = null;
+        _notice.text = "";
+        Render();
+    }
+
+    private void Render()
+    {
+        if (!Ready)
+        {
+            return;
+        }
+
+        StorageViewModel view = _input.View;
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            bool highlight = _selected == i || _dragSnapshot != null;
+            highlight |= _selecting && view.Items[i] == null;
+            _slots[i].Render(i, view.Items[i], highlight, _sprite);
+        }
+
+        _full.Render(_selected >= 0);
+        if (_detail.gameObject.activeSelf)
+        {
+            IReadOnlyList<Guid> ids = _selected < 0 ? _bulk.SelectedIds : new[] { view.Items[_selected].InstanceId };
+            SalePreview preview = _selected < 0 ? _bulk.GetPreview() : _input.Preview(_selected);
+            _detail.Render(view, ids, preview, _sprite);
+        }
+    }
+
+    private void Shortcut(InputAction.CallbackContext context)
+    {
+        if (isActiveAndEnabled)
+        {
+            for (int i = 0; i < _shortcuts.Length; i++)
+            {
+                if (_shortcuts[i].action == context.action)
+                {
+                    ClickSlot(i);
+                    break;
+                }
+            }
+        }
+    }
+
+    private void ToggleKey(InputAction.CallbackContext context) => Toggle();
+
+    private void CancelKey(InputAction.CallbackContext context) => Cancel();
+
+    private void Bind(bool attach)
+    {
+        foreach (InputActionReference key in _shortcuts)
+        {
+            key.action.performed -= Shortcut;
+            if (attach)
+            {
+                key.action.performed += Shortcut;
+            }
+        }
+
+        _toggle.action.performed -= ToggleKey;
+        _cancel.action.performed -= CancelKey;
+        if (attach)
+        {
+            _toggle.action.performed += ToggleKey;
+            _cancel.action.performed += CancelKey;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (_input != null)
+        {
+            Bind(false);
+            _input.Changed -= ResetView;
+            ResetView();
+            EndDrag();
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (_input != null)
+        {
+            _input.Changed += ResetView;
+            Bind(true);
+            Render();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_input != null)
+        {
+            _input.Changed -= ResetView;
+        }
+    }
+}
