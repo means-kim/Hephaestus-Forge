@@ -8,13 +8,13 @@
 
 | 순서 | 브랜치 | 작업 |
 | --- | --- | --- |
-| 1 | `feat/relic` | [유물](../features/relic/tasks.md) REL-01~12, REL-14~15, REL-17~18 |
-| 2 | `feat/relic-synergy` | [유물 시너지](../features/relic-synergy/tasks.md) SYN-01~14, SYN-16~18과 유물 REL-13 |
+| 1 | `feat/relic` | [유물](../features/relic/tasks.md) REL-01~12, REL-14~15 |
+| 2 | `feat/relic-synergy` | [유물 시너지](../features/relic-synergy/tasks.md) SYN-01~14와 유물 REL-13 |
 
-- 다음은 EQ-01~03이 `main`에 합쳐진 뒤에 한다: R19의 장비별 사용 이력(REL-02, REL-09, REL-10, REL-12의 해당 부분), SB04의 귀속 장비(SYN-02, SYN-05, SYN-10, SYN-17의 해당 부분).
-- 화면 에셋이 필요한 REL-16과 SYN-15, 도감·분석 연동(REL-21~23, SYN-21~23)은 이번에 하지 않는다.
+- 다음은 EQ-01~03이 `main`에 합쳐진 뒤에 한다: R19의 장비별 사용 이력(REL-02, REL-09, REL-10, REL-12의 해당 부분), SB04의 귀속 장비(SYN-02, SYN-05, SYN-10의 해당 부분).
+- 화면 에셋이 필요한 REL-16과 SYN-15, 도감·분석 작업표로 옮긴 연동은 이번에 하지 않는다.
 - 강화 RPC와 상점이 아직 없다. 유물과 시너지 함수에 입력을 직접 넣어 확인한다. `move_relic` 응답의 강화 미리보기도 `_enhance_preview`가 생긴 뒤 연결한다.
-- 할 수 없는 부분이 있는 항목은 체크하지 않고, 끝낸 범위와 남은 범위를 그 아래에 적는다.
+- 할 수 없는 부분이 있는 항목은 체크하지 않고, 끝낸 범위와 남은 범위를 그 아래에 적는다. 항목 아래의 ‘조건’도 같은 기준으로 확인한다.
 
 ## 수정할 수 있는 곳
 
