@@ -33,6 +33,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 단계가 끝나면 양쪽 브랜치를 `main`에 합치고, 최신 `main`에서 다음 단계를 시작한다. 2단계의 유물 작업 중 장비 테이블이 필요한 것은 EQ-01~03이 `main`에 합쳐진 뒤에 한다.
 - 자기가 맡은 기능의 코드 폴더(`<기능명>/`, `UI/<기능명>/`)와 `docs/features/<기능명>/`만 수정한다.
+- 화면·프리팹은 세 번째 워크트리(`codex-visual`)의 코덱스가 단계와 별개로 맡는다. 범위는 `docs/parallel/visual-codex.md`에 적힌 작업이고, 그 작업의 UI 폴더와 프리팹은 다른 에이전트가 수정하지 않는다.
+  - 프리팹까지만 만든다. `GameScene` 배치와 `GameInstaller` 연결은 PR 설명에 적어 클로드에게 요청한다.
 - 다음 공용 파일은 클로드만 수정한다. 코덱스는 필요한 변경을 PR 설명에 적는다.
   - `CLAUDE.md`, `AGENTS.md`, `GameScene.unity`, `GameInstaller`, `Assets/01_Script/Core/`, `Assets/01_Script/UI/Core/`
   - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`
