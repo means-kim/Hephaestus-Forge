@@ -84,6 +84,41 @@ public class RelicTests
     }
 
     [Test]
+    public void MovingAmplifierShortensPeriodWithoutGrantingStock()
+    {
+        var wings = Item(12, 0);
+        wings.TriggerProgress = 2;
+        var slots = Slots(wings, Item(15, 4));
+        var move = slots.Move(4, 1, 0);
+        Assert.AreEqual(3, move.Before.Slots[0].Interval);
+        var after = move.After.Slots[0];
+        Assert.AreEqual(2, after.Interval);
+        Assert.AreEqual(2, after.TriggerProgress);
+        Assert.AreEqual(0, after.FreeStock);
+        Assert.IsNull(after.FreeStockOrder);
+    }
+
+    [Test]
+    public void MoveResponseRestoresDepletedShieldUntilReamplified()
+    {
+        var response = JsonSerializer.Deserialize<RpcResponseDto<MoveRelicResponseDto>>(
+            @"{""success"":true,""result"":{""from_slot"":1,""to_slot"":3,""is_swapped"":false},
+                ""state_changes"":{""relics"":[
+                    {""slot_index"":0,""relic_id"":""R11"",""consumed_uses"":6,""max_uses"":5,""multiplier"":1},
+                    {""slot_index"":3,""relic_id"":""R15"",""multiplier"":1}]}}");
+        Assert.IsTrue(response.Success);
+        Assert.IsFalse(response.Result.IsSwapped);
+        Assert.AreEqual(1, response.Result.FromSlot);
+        Assert.AreEqual(3, response.Result.ToSlot);
+        var changes = response.StateChanges.Deserialize<RelicChangesDto>();
+        var move = Slots(changes.Relics).Move(response.Result.ToSlot, response.Result.FromSlot, 0);
+        Assert.AreEqual(0, move.Before.ProtectionUses);
+        Assert.AreEqual(3, move.After.ProtectionUses);
+        Assert.AreEqual(6, move.After.Slots[0].ConsumedUses);
+        Assert.AreEqual(5, changes.Relics[0].MaxUses);
+    }
+
+    [Test]
     public void SwapClampsAndReplacementInitializesOnlyNewCharges()
     {
         var heart = Item(18, 0);
