@@ -8,6 +8,10 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private SignUpView _signUpView;
     [SerializeField] private AccountView _accountView;
     [SerializeField] private RequestStatusView _requestStatusView;
+    [SerializeField] private GoldView _goldView;
+    [SerializeField] private EtherView _etherView;
+    [SerializeField] private CurrencyNoticeView _currencyNoticeView;
+    [SerializeField] private CurrencyResultStatsView _currencyResultStatsView;
 
     private void Awake()
     {
@@ -16,6 +20,7 @@ public class GameInstaller : MonoBehaviour
         var authRepository = new AuthRepository(client);
         var playerRepository = new PlayerRepository(client);
         var masterDataRepository = new MasterDataRepository(client);
+        var gameRpcRepository = new GameRpcRepository(client);
 
         // Manager
         var requestStatusManager = new RequestStatusManager();
@@ -23,17 +28,27 @@ public class GameInstaller : MonoBehaviour
         var authManager = new AuthManager(authRepository, playerRepository, requestManager);
         // 새 게임과 이어하기(CORE-09)에서 회차의 버전으로 불러온다.
         var masterDataManager = new MasterDataManager(masterDataRepository, authManager, requestManager);
+        // 게임 상태를 바꾸는 기능의 UseCase는 모두 이 객체로 요청을 보낸다.
+        var gameRequestManager = new GameRequestManager(gameRpcRepository, authManager, requestManager, new RunVersion());
+        var currencyManager = new CurrencyManager(masterDataManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
         var signInUseCase = new SignInUseCase(authManager);
         var signUpUseCase = new SignUpUseCase(authManager);
         var signOutUseCase = new SignOutUseCase(authManager);
+        var getCurrencyDisplayUseCase = new GetCurrencyDisplayUseCase(currencyManager);
+        var showCurrencyChangesUseCase = new ShowCurrencyChangesUseCase(currencyManager);
+        var getRunCurrencyStatisticsUseCase = new GetRunCurrencyStatisticsUseCase(currencyManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
         _signInView.Initialize(signInUseCase);
         _signUpView.Initialize(signUpUseCase);
         _accountView.Initialize(signOutUseCase);
+        _goldView.Initialize(getCurrencyDisplayUseCase, showCurrencyChangesUseCase);
+        _etherView.Initialize(getCurrencyDisplayUseCase);
+        _currencyNoticeView.Initialize(showCurrencyChangesUseCase);
+        _currencyResultStatsView.Initialize(getRunCurrencyStatisticsUseCase);
     }
 }
