@@ -17,7 +17,7 @@
 
 - [ ] ANA-01 [Q22와 확정본 §4](./spec-fixed.md)의 간략 안내, ‘상세 보기’·‘참여하지 않기’·‘참여하기’와 타이틀 설정을 연결한다. 상세 화면에 수집 항목·보관 기간·철회 방법·기존 원본 처리 방침을 표시한다. 상세 보기만 열고 닫으면 선택 대기 상태를 유지한다.
 - [ ] ANA-02 `analytics_preferences`의 `pending`·`accepted`·`declined`, 안내문 버전과 선택 시각을 검증한다. 선택 전·거절 시 클라이언트 대기열과 서버의 선택적 분석 이벤트는 모두 0건이어야 한다. 거절 설정은 저장하고 같은 행동의 필수 저장 결과는 참여자와 같아야 한다.
-- [ ] ANA-03 CORE-03과 [DB-01 §16~26](../data-save/db-original.md)의 `enhancement_logs`, `sale_logs`, `currency_logs`, `destruction_logs`, `game_events`, `network_logs`, `error_logs`를 생성한다. 이벤트 UUID 고유 제약, 요청·회차별 인덱스와 삭제 시 참조 관계를 확인한다.
+- [x] ANA-03 CORE-03과 [DB-01 §16~26](../data-save/db-original.md)의 `enhancement_logs`, `sale_logs`, `currency_logs`, `destruction_logs`, `game_events`, `network_logs`, `error_logs`를 생성한다. 이벤트 UUID 고유 제약, 요청·회차별 인덱스와 삭제 시 참조 관계를 확인한다.
 - [ ] ANA-04 일반 사용자 두 계정으로 분석 원본 직접 조회·임의 수정, 다른 계정의 회차 제출, 클라이언트의 서버 판정 위조를 거절하는지 확인한다. 오류 메시지·스택·이벤트 본문에 로그인 ID, 내부 인증 식별자, 비밀번호, 토큰이 남지 않게 검사한다.
 - [ ] ANA-05 LOG-01 §2~15의 이벤트별 출처·발생 시점·필수 필드·저장 테이블·파생 여부를 매핑한다. 공통 필드 14개를 직접 저장하거나 검증된 회차에서 조회한다. §4·14에 중복된 `final_charge_cancel`은 한 번만 만든다.
 - [ ] ANA-06 서버 확정 거래에서 참여를 검사하고 선택적 쓰기 오류를 격리한다. 분석 쓰기 실패 시 강화·보상·버전은 정상 확정되고 필수 거래 실패 시 성공 로그는 없어야 한다. 확정 응답 재전송은 결과 행을 추가하지 않는다.

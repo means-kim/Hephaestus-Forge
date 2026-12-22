@@ -23,6 +23,7 @@ P0에서 새 회차부터 종료·복구까지 기본 화면으로 연결한다.
 ## P0. 회차 데이터와 요청 처리
 
 - [ ] FLW-01 `balance_rules`에 대장간 8구간과 T01~T14의 순서·조건·연출 키를 버전별로 등록한다. 이어하기와 새 게임의 적용 버전을 대조한다.
+  - 약속: 대장간 구간은 `system_type = 'game_start'`, `content_id = 'forge_stage'`, `rule_level` 1~8, `rule_data.required_level`로 등록한다. `_run_record_enhance`가 이 값을 읽고, 없으면 강화 거래를 취소한다. 8구간의 `required_level`은 CORE-06에서 버전 `0.1.0`에 등록했다. 연출·리소스 키와 T01~T14는 남아 있다.
 - [ ] FLW-02 CORE-03의 `game_runs`와 `game_saves`를 연결한다. 같은 회차의 ID와 이전 회차 요약은 유지하고 진행 중 최대 1건, 현재 저장 1건, 변경 시 `save_version` 증가를 검증한다.
 - [ ] FLW-03 `player_statistics`의 누적·최고 기록, `player_progress`의 튜토리얼·연출, `game_runs`의 시작·통계·종료 요약, `game_saves`의 진행과 엔딩 단계를 매핑한다.
 - [ ] FLW-04 모든 표에 RLS를 적용한다. 기획표 읽기 전용, 본인 데이터 조회, 인증된 공개 RPC 쓰기, 내부 함수 직접 실행 차단을 두 계정과 비로그인 상태에서 검증한다. 공개 함수의 `auth.uid()`와 고정 `search_path`를 확인한다.

@@ -13,6 +13,7 @@
 
 - [ ] EQ-01 `balance_rules`의 `equipment` 규칙으로 `equipment_definitions`에 EQ-001~021, `equipment_grades`에 7개 등급, `equipment_config`에 시작 단계·표시 계수를 등록한다. 0~100강 각 단계에 외형과 등급이 하나씩 대응하는지 확인한다.
 - [ ] EQ-02 `equipment_state`와 `inventory_state`에 장비 UUID, 종류, 최초·현재·최고 단계, 진화·도전·보호·장비별 발동 이력을 넣는다. `game_saves.current_level`과 활성 단계를 대조한다.
+  - 약속: `game_saves`에 `highest_level >= current_level` 제약이 있다. `current_level`을 올릴 때는 같은 `update`에서 `highest_level = greatest(highest_level, 새 단계)`도 쓴다.
 - [ ] EQ-03 진행 중 활성 1개, 보관 최대 5개, 슬롯 0~4와 전체 UUID 유일성을 거래 완료 전에 검사한다. 교환 성공 뒤 이력을 대조하고 중복 장비·잘못된 슬롯은 전체 원복한다.
 
 ## 장비 내부 함수

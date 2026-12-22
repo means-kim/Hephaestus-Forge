@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+
+// 현재 회차의 기획 데이터를 메모리에 둔다.
+public class MasterDataManager
+{
+    private readonly MasterDataRepository _masterDataRepository;
+    private readonly AuthManager _authManager;
+    private readonly RequestManager _requestManager;
+
+    public MasterDataManager(
+        MasterDataRepository masterDataRepository, AuthManager authManager, RequestManager requestManager)
+    {
+        _masterDataRepository = masterDataRepository;
+        _authManager = authManager;
+        _requestManager = requestManager;
+    }
+
+    // 회차에 들어가기 전에는 null이다. 회차마다 바뀌므로 다른 객체에 보관하지 않고 여기서 읽는다.
+    public BalanceRuleSet Rules { get; private set; }
+
+    // 회차에 들어갈 때 서버가 알려 준 회차의 버전으로 부른다. 같은 버전은 다시 받지 않는다.
+    public async UniTask LoadAsync(string balanceVersionId)
+    {
+        if (Rules?.VersionId == balanceVersionId)
+        {
+            return;
+        }
+
+        List<BalanceRuleDto> rules = await _requestManager.ExecuteAsync(
+            MasterDataRepository.LoadRulesRpc,
+            () => _authManager.CallWithSessionAsync(() => _masterDataRepository.LoadRulesAsync(balanceVersionId)));
+        // 최신 버전으로 대신하면 진행 중인 회차의 규칙이 바뀌므로 멈춘다.
+        if (rules.Count == 0)
+        {
+            throw new InvalidOperationException($"밸런스 {balanceVersionId}을(를) 불러올 수 없습니다.");
+        }
+
+        Rules = new BalanceRuleSet(balanceVersionId, rules);
+    }
+}

@@ -17,6 +17,33 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 3. 그다음에 코드 구현을 시작한다.
 4. `tasks.md`의 작업을 하나 끝낼 때마다 그 항목에 체크 표시(`- [x]`)를 한다.
 5. 커밋과 푸시는 기능별로 나눠서 한다. 서로 다른 기능의 변경을 한 커밋에 섞지 않는다.
+6. 플레이어 빌드(WebGL 등)는 기능 하나가 완료됐을 때만 한다. `docs/features/<기능명>/tasks.md`에서 빌드가 필요한 확인 항목만 남은 상태를 완료로 본다. 그 전에는 작업(예: CORE-02)을 끝내거나 코드를 고칠 때마다 빌드하지 않고, lint, Unity 컴파일, 에디터 플레이 모드로 확인한다.
+
+## 병렬 작업 규칙 (클로드·코덱스)
+
+클로드와 코덱스는 각자 다른 git worktree와 브랜치에서 작업한다. 공통 기반(CORE-01~08)이 `main`에 합쳐진 뒤에 병렬 작업을 시작한다.
+
+| 단계 | 클로드 | 코덱스 |
+| --- | --- | --- |
+| 1. 기반 | CORE-01~08 | 클로드의 변경 리뷰 |
+| 2. 첫 병렬 | 재화 → 장비 → ENH-01~04 | 유물 → 유물 시너지 |
+| 3. 연결 | 버프 기반 → 강화 확률과 비용 | 상점 |
+| 4. 핵심 거래 | 판매 → 보관함 → 강화 RPC | 도감 |
+| 5. 통합 | 게임 진행, CORE-09~12 | 테스트, 리뷰, 버그 수정 |
+
+- 단계가 끝나면 양쪽 브랜치를 `main`에 합치고, 최신 `main`에서 다음 단계를 시작한다. 2단계의 유물 작업 중 장비 테이블이 필요한 것은 EQ-01~03이 `main`에 합쳐진 뒤에 한다.
+- 자기가 맡은 기능의 코드 폴더(`<기능명>/`, `UI/<기능명>/`)와 `docs/features/<기능명>/`만 수정한다.
+- 다음 공용 파일은 클로드만 수정한다. 코덱스는 필요한 변경을 PR 설명에 적는다.
+  - `CLAUDE.md`, `AGENTS.md`, `GameScene.unity`, `GameInstaller`, `Assets/01_Script/Core/`, `Assets/01_Script/UI/Core/`
+  - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`
+- DB는 브랜치를 나눠도 하나를 함께 쓴다. 둘 다 마이그레이션 SQL을 `supabase/migrations/`에 파일로 남기고, Supabase 적용은 클로드만 한다.
+- 다른 기능의 함수는 직접 고치지 않는다. 그 기능의 ADR에 적힌 이름과 입출력대로 호출하고, 바꿔야 하면 담당 에이전트에게 요청한다.
+- `main`에 합치기 전에 상대 에이전트가 PR을 리뷰한다.
+- PR이 `main`에 합쳐지면 그 브랜치를 원격과 로컬에서 지운다. 사용자에게 다시 묻지 않아도 된다.
+  - 지우기 전에 PR 상태가 `MERGED`인지, 커밋하지 않은 변경과 푸시하지 않은 커밋이 없는지 확인한다. 하나라도 있으면 지우지 않고 사용자에게 알린다.
+  - 로컬 브랜치는 `git branch -d`로만 지운다. 거절되면 `-D`로 강제하지 않는다.
+  - `main`과 다른 에이전트가 작업 중인 브랜치는 지우지 않는다.
+- 새 worktree에서는 첫 커밋 전에 `dotnet tool restore`와 `dotnet husky install`을 실행한다.
 
 ## 코드 작성 규칙
 
@@ -51,7 +78,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 클라이언트가 DB에 직접 접근하는 2티어 구조라서, 보안은 Supabase 쪽에서 지킨다.
 
 - 모든 테이블에 RLS(행 단위 접근 권한)를 켠다. 유저 데이터 테이블은 로그인한 유저가 자기 행만 읽고 쓰게 한다. 기획 데이터 테이블은 읽기만 허용한다.
-- 클라이언트에는 anon key만 넣는다. service_role key는 절대 넣지 않는다.
+- Supabase URL과 공개 키는 `Assets/01_Script/Core/5.Repository/SupabaseApi.cs`에서만 관리한다. 다른 파일에 직접 적지 않고, `.env`로 빼지 않는다.
+- 클라이언트에는 publishable key(`sb_publishable_...`)만 넣는다. secret key와 service_role key는 절대 넣지 않는다.
 - 재화 사용, 강화처럼 값이 바뀌는 작업은 클라이언트가 값을 직접 덮어쓰지 않는다. Supabase RPC(Postgres 함수)를 호출하고, 서버가 비용과 조건을 확인한 뒤 처리한다.
 
 ## 폴더 구조
@@ -72,7 +100,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
       4.Domain/         ← Domain 클래스와 DTO
       5.Repository/
   ```
-- 아직 `.asmdef` 파일이 없다. 모든 스크립트는 `Assembly-CSharp`로 컴파일된다. Unity Test Framework는 설치되어 있지만 테스트는 없다. 테스트를 추가하려면 테스트용 asmdef부터 만들어야 한다.
+- 게임 코드는 `Assets/01_Script/HephaestusForge.asmdef` 하나로 컴파일된다. 다른 패키지를 쓰려면 이 파일의 `references`에 추가해야 한다. NuGet DLL은 추가하지 않아도 된다.
+- 테스트는 `Assets/01_Script/Tests/EditMode/`에 두고, Unity Test Runner의 EditMode에서 실행한다.
 - Unity 안에서 에셋을 추가하거나 옮기면 `.meta` 파일도 같이 커밋한다. 루트의 `*.sln`, `*.csproj`는 Unity가 만드는 파일이라 Git에서 제외된다. 예외는 `Tools/Lint/Lint.csproj` 하나다.
 
 ## 코드 스타일 검사 (lint)
