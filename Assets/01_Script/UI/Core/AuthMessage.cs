@@ -15,6 +15,7 @@ public static class AuthMessage
             AuthFailure.WeakPassword => "Password is too weak",
             AuthFailure.TooManyRequests => "Too many attempts. Try again later",
             AuthFailure.SessionReplaced => "Signed in from another place",
+            AuthFailure.SessionExpired => "Session expired. Sign in again",
             _ => "Request failed. Try again"
         };
     }

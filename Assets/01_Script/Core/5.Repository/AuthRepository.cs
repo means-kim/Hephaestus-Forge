@@ -54,12 +54,26 @@ public class AuthRepository
 
     public async UniTask SignOutAsync()
     {
-        await _client.Auth.SignOut(Constants.SignOutScope.Local);
+        try
+        {
+            await _client.Auth.SignOut(Constants.SignOutScope.Local);
+        }
+        catch (GotrueException)
+        {
+            // 서버에서 이미 끝난 세션이면 로그아웃 요청이 거절된다. 이 실행에서는 로그아웃한 것으로 본다.
+        }
     }
 
     public async UniTask RefreshSessionAsync()
     {
-        await _client.Auth.RefreshSession();
+        try
+        {
+            await _client.Auth.RefreshSession();
+        }
+        catch (GotrueException exception)
+        {
+            throw new AuthFailureException(ToFailure(exception), exception);
+        }
     }
 
     private static AuthFailure ToFailure(GotrueException exception)
@@ -71,6 +85,10 @@ public class AuthRepository
             "email_exists" => AuthFailure.DuplicateLoginId,
             "weak_password" => AuthFailure.WeakPassword,
             "over_request_rate_limit" => AuthFailure.TooManyRequests,
+            "refresh_token_not_found" => AuthFailure.SessionExpired,
+            "refresh_token_already_used" => AuthFailure.SessionExpired,
+            "session_not_found" => AuthFailure.SessionExpired,
+            "session_expired" => AuthFailure.SessionExpired,
             _ => AuthFailure.Unknown
         };
     }

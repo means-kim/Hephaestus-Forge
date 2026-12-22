@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using UnityEngine.Scripting;
 
@@ -20,6 +21,11 @@ public class RpcResponseDto<TResult>
     [Preserve]
     [JsonPropertyName("result")]
     public TResult Result { get; set; }
+
+    // 바뀐 상태. 기능마다 자기 부분만 꺼내 자기 DTO로 바꾼다.
+    [Preserve]
+    [JsonPropertyName("state_changes")]
+    public JsonElement StateChanges { get; set; }
 
     [Preserve]
     [JsonPropertyName("error_code")]

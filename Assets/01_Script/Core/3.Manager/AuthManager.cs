@@ -47,6 +47,24 @@ public class AuthManager
         }
     }
 
+    // 서버가 세션을 거절했으면 로그아웃하고 이유를 알린다.
+    public async UniTask ThrowIfSessionEndedAsync(string errorCode)
+    {
+        AuthFailure? failure = errorCode switch
+        {
+            RpcErrorCode.SessionReplaced => AuthFailure.SessionReplaced,
+            RpcErrorCode.AuthRequired => AuthFailure.SessionExpired,
+            _ => null
+        };
+        if (failure == null)
+        {
+            return;
+        }
+
+        await SignOutAsync();
+        throw new AuthFailureException(failure.Value);
+    }
+
     private async UniTask InitializePlayerAsync()
     {
         RpcResponseDto<PlayerStateDto> response = await _playerRepository.InitializeAsync(Guid.NewGuid().ToString());
@@ -56,7 +74,8 @@ public class AuthManager
             return;
         }
 
+        await ThrowIfSessionEndedAsync(response.ErrorCode);
         await SignOutAsync();
-        throw new AuthFailureException(response.ErrorCode == "SESSION_REPLACED" ? AuthFailure.SessionReplaced : AuthFailure.Unknown);
+        throw new AuthFailureException(AuthFailure.Unknown);
     }
 }
