@@ -11,6 +11,8 @@ public class CodexManager
     private readonly BuffManager _buffs;
     private readonly RequestStatusManager _status;
     private readonly CodexProgress _progress = new CodexProgress();
+    private readonly CodexEventHistory _history = new CodexEventHistory();
+    private UniTaskCompletionSource _completion;
     private readonly Func<IDisposable> _pausePlay;
     private IDisposable _buffPause;
     private IDisposable _playPause;
@@ -32,12 +34,71 @@ public class CodexManager
 
     public event Action Changed;
     public event Action<bool> OpenChanged;
+    public event Action<bool> CompletionChanged;
+    public bool Completing => _completion != null;
     public bool IsOpen => _buffPause != null;
     public bool CoverSeen => _state.CoverSeen;
     public string LastCategory => _state.LastCategory ?? "equipment";
     public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
     public CodexGrowthDto Growth => _state?.Growth;
     public CodexConfigDto Config => _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
+
+    // 이어하기에서만 사용한다. 행동 응답은 Restore 이후 해당 행동 연출 순서에 맞춰 PlayAsync를 부른다.
+    public void Resume(CodexStateDto snapshot)
+    {
+        Restore(snapshot);
+        _history.Resume(snapshot);
+    }
+
+    public CodexGrowthRow[] GrowthRows(int highest)
+    {
+        var currency = _master.Rules.Get<CurrencyConfigDto>(CurrencyConfigDto.SystemType, CurrencyConfigDto.ContentId);
+        var table = _master.Rules.GetAll("shop", "shop_probability_table").Select(BalanceRuleSet.Read<ShopProbabilityDto>);
+        var basis = ShopGradeWeightCalculator.Calculate(table, highest, new[] { "common", "rare", "legendary" });
+        return CodexGrowthRow.Build(Growth, Config, Items("equipment").Sum(i => i.StartGold), currency, basis);
+    }
+
+    public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
+    {
+        while (_completion != null)
+        {
+            await _completion.Task;
+        }
+
+        var presentation = _history.Take(events, Config, Growth);
+        if (presentation == null)
+        {
+            return;
+        }
+
+        if (!presentation.Blocking)
+        {
+            show(presentation).Forget();
+            return;
+        }
+
+        using var timer = _buffs.PauseTimer();
+        using var play = _pausePlay?.Invoke();
+        var finished = new UniTaskCompletionSource();
+        _completion = finished;
+        try
+        {
+            CompletionChanged?.Invoke(true);
+            await show(presentation);
+        }
+        finally
+        {
+            _completion = null;
+            try
+            {
+                CompletionChanged?.Invoke(false);
+            }
+            finally
+            {
+                finished.TrySetResult();
+            }
+        }
+    }
 
     public void Restore(CodexStateDto snapshot)
     {
@@ -58,7 +119,7 @@ public class CodexManager
             return false;
         }
 
-        if (_status.IsInputLocked)
+        if (_status.IsInputLocked || Completing)
         {
             return false;
         }

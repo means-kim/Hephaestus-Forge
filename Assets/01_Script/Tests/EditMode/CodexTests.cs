@@ -279,6 +279,123 @@ public class CodexTests
         manager.Close();
     }
 
+    [Test]
+    public void GrowthRowsUseRuleLimitsAndUnroundedWeights()
+    {
+        var config = _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
+        var growth = new CodexGrowthDto
+        {
+            GoldBonus = 4000,
+            EtherBonus = 3,
+            RareBonus = 0.1m,
+            LegendaryBonus = 0.05m,
+            BuffBonus = 0.25m,
+            FreeRefreshMax = 2
+        };
+        var currency = new CurrencyConfigDto { InitialGold = 1000, MaxGold = 99999999999, MaxEther = 999 };
+        var basis = new ShopProbabilityDto { RareWeight = 40, LegendaryWeight = 30 };
+        var rows = CodexGrowthRow.Build(growth, config, _items.Sum(i => i.StartGold), currency, basis);
+        CollectionAssert.AreEqual(new decimal[] { 5000, 3, 50, 35, 2, 125 }, rows.Select(r => r.Result));
+        CollectionAssert.AreEqual(new[] { 100, 38, 100, 100, 100, 100 }, rows.Select(r => r.Percent));
+        growth.RareBonus = 0.012345m;
+        Assert.AreEqual(41.2345m, CodexGrowthRow.Build(growth, config, 1700, currency, basis)[2].Result);
+        growth.Counts = new Dictionary<string, int> { { "buff", 3 } };
+        Assert.AreEqual(38, new CodexPage { Growth = growth }.CategoryPercent("buff", config));
+    }
+
+    [Test]
+    public void DoubleCompletionIsOneUnskippablePresentationAndReplayIsIgnored()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var clock = new BuffTimer(() => 0);
+        var manager = new CodexManager(_master, null, buffs, status, clock.Pause);
+        manager.Restore(State());
+        var finish = new UniTaskCompletionSource();
+        var shown = new List<CodexPresentation>();
+        var play = new PlayCodexEventsUseCase(manager, p =>
+        {
+            shown.Add(p);
+            return finish.Task;
+        });
+        var events = JsonSerializer.Deserialize<JsonElement>(@"[
+            {""registered_ids"":[""R20""],""completed_categories"":[""relic""]},
+            {""registered_ids"":[""S01"",""R20""],""completed_categories"":[""synergy""]}]");
+        using (buffs.PauseTimer())
+        {
+            var first = play.ExecuteAsync(events);
+            var replay = play.ExecuteAsync(events);
+            Assert.IsTrue(manager.Completing);
+            Assert.IsFalse(manager.Open());
+            Assert.IsTrue(clock.IsPaused);
+            Assert.AreEqual(UniTaskStatus.Pending, first.Status);
+            CollectionAssert.AreEqual(new[] { "R20", "S01" }, shown.Single().RegisteredIds);
+            CollectionAssert.AreEqual(new[] { "relic", "synergy" }, shown.Single().Categories);
+            Assert.AreEqual(3f, shown.Single().Seconds);
+            finish.TrySetResult();
+            first.GetAwaiter().GetResult();
+            replay.GetAwaiter().GetResult();
+            Assert.AreEqual(1, shown.Count);
+            Assert.IsFalse(manager.Completing);
+            Assert.IsFalse(clock.IsPaused);
+            Assert.IsTrue(buffs.IsTimerPaused);
+        }
+
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void RegistrationDoesNotBlockAndResumeDoesNotReplay()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        var state = State();
+        state.Growth.CompletedCategories = new[] { "synergy" };
+        manager.Resume(state);
+        var finish = new UniTaskCompletionSource();
+        var shown = new List<CodexPresentation>();
+        var play = new PlayCodexEventsUseCase(manager, p =>
+        {
+            shown.Add(p);
+            return finish.Task;
+        });
+        play.ExecuteAsync(JsonSerializer.Deserialize<JsonElement>(
+            @"[{""registered_ids"":[""S01""],""completed_categories"":[""synergy""]}]")).GetAwaiter().GetResult();
+        Assert.IsEmpty(shown);
+        var task = play.ExecuteAsync(JsonSerializer.Deserialize<JsonElement>(@"[{""registered_ids"":[""B02""]}]"));
+        Assert.AreEqual(UniTaskStatus.Succeeded, task.Status);
+        task.GetAwaiter().GetResult();
+        Assert.AreEqual(1f, shown.Single().Seconds);
+        Assert.IsFalse(buffs.IsTimerPaused);
+        finish.TrySetResult();
+    }
+
+    [Test]
+    public void AllCompletionIncludesCategoriesAndReleasesTimersOnInterruption()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        manager.Restore(State());
+        var events = JsonSerializer.Deserialize<JsonElement>(
+            @"[{""completed_categories"":[""relic"",""synergy""],""is_complete"":true}]");
+        int count = 0;
+        var play = new PlayCodexEventsUseCase(manager, p =>
+        {
+            count++;
+            Assert.AreEqual(5f, p.Seconds);
+            Assert.AreEqual(2, p.Categories.Length);
+            Assert.IsTrue(buffs.IsTimerPaused);
+            return UniTask.FromException(new InvalidOperationException());
+        });
+        Assert.Throws<InvalidOperationException>(() => play.ExecuteAsync(events).GetAwaiter().GetResult());
+        play.ExecuteAsync(events).GetAwaiter().GetResult();
+        Assert.AreEqual(1, count);
+        Assert.IsFalse(manager.Completing);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
     private static CodexStateDto State()
     {
         return new CodexStateDto

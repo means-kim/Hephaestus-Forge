@@ -23,6 +23,10 @@ public class CodexView : MonoBehaviour
     [SerializeField] private TMP_Text _detail;
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _growth;
+    [SerializeField] private CodexGrowthView _growthPanel;
+    [SerializeField] private GameObject[] _seals = Array.Empty<GameObject>();
+    [SerializeField] private GameObject _goldCover;
+    private int _highest;
     [SerializeField] private CodexLinkView[] _links = Array.Empty<CodexLinkView>();
     private NavigateCodexLinkUseCase _navigateLink;
     private OpenCodexUseCase _open;
@@ -64,6 +68,12 @@ public class CodexView : MonoBehaviour
         }
 
         OpenAsync().Forget();
+    }
+
+    public void UpdateHighestLevel(int highest)
+    {
+        _highest = highest;
+        Redraw();
     }
 
     public void Close()
@@ -133,6 +143,15 @@ public class CodexView : MonoBehaviour
     private void Redraw()
     {
         _unread.text = _get.Unread > 0 ? $"NEW {_get.Unread}" : "";
+        if (_get.Growth != null)
+        {
+            _goldCover.SetActive(_get.Growth.IsComplete);
+            for (int i = 0; i < _seals.Length; i++)
+            {
+                _seals[i].SetActive(_get.Growth.CompletedCategories.Contains(Categories[i]));
+            }
+        }
+
         if (_page != null)
         {
             DrawAsync(_page.Category, _page.Index).Forget();
@@ -148,6 +167,7 @@ public class CodexView : MonoBehaviour
     {
         _page = page;
         var g = _page.Growth;
+        _growthPanel.Show(_get.GrowthRows(_highest));
         _title.text = $"신화의 서  {g.Registered}/{g.Target} ({_page.Percent}%)    {_page.Index + 1}/{_page.Pages}";
         _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
             + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
@@ -159,11 +179,13 @@ public class CodexView : MonoBehaviour
 
         HideLinks();
         string[] names = { "장비", "유물", "시너지", "버프" };
+        var config = _get.Config;
         for (int i = 0; i < Categories.Length; i++)
         {
             string key = Categories[i];
             _page.Unread.TryGetValue(key, out int unread);
-            _tabs[i].text = $"{names[i]} {g.Counts[key]}" + (unread > 0 ? $" NEW {unread}" : "");
+            _tabs[i].text = $"{names[i]} {g.Counts[key]} ({_page.CategoryPercent(key, config)}%)"
+                + (unread > 0 ? $" NEW {unread}" : "");
         }
 
         for (int i = 0; i < _cards.Length; i++)
