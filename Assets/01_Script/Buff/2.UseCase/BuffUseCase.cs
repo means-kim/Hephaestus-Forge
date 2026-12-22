@@ -1,0 +1,32 @@
+using System;
+using System.Collections.Generic;
+
+// 버프 목록과 B02의 시간을 화면에 넘긴다.
+public class BuffUseCase
+{
+    private readonly BuffManager _buffManager;
+
+    public BuffUseCase(BuffManager buffManager)
+    {
+        _buffManager = buffManager;
+        _buffManager.Changed += () => Changed?.Invoke();
+    }
+
+    public event Action Changed;
+
+    public IReadOnlyList<BuffStateDto> Buffs => _buffManager.Buffs;
+
+    public double RemainingMs => _buffManager.RemainingMs;
+
+    public bool IsTimerPaused => _buffManager.IsTimerPaused;
+
+    public IDisposable PauseTimer()
+    {
+        return _buffManager.PauseTimer();
+    }
+
+    public void RefreshTimer()
+    {
+        _buffManager.RefreshTimer();
+    }
+}

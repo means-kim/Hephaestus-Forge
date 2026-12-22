@@ -38,6 +38,8 @@ public class GameInstaller : MonoBehaviour
         var currencyManager = new CurrencyManager(masterDataManager);
         var equipmentManager = new EquipmentManager(masterDataManager);
         var relicManager = new RelicManager(masterDataManager, gameRequestManager, requestStatusManager);
+        var buffManager = new BuffManager(
+            requestStatusManager, new BuffTimer(() => Time.realtimeSinceStartupAsDouble * 1000));
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -54,6 +56,8 @@ public class GameInstaller : MonoBehaviour
         var getRelicMovePreviewUseCase = new GetRelicMovePreviewUseCase(relicManager);
         var getRelicReplacePreviewUseCase = new GetRelicReplacePreviewUseCase(relicManager);
         var getRelicSummaryUseCase = new GetRelicSummaryUseCase(relicManager);
+        // 버프 화면(BUF-22)을 만들면 넘긴다.
+        var buffUseCase = new BuffUseCase(buffManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
