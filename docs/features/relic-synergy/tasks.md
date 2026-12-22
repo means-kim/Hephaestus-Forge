@@ -47,9 +47,9 @@
 ## 클라이언트와 화면
 
 - [ ] SYN-13 기획·기록·대기 효과·변경 DTO를 `SynergyManager`에 연결한다. `SynergyEvaluator`와 `GetSynergyStatusUseCase`로 활성·임박·발견 상태를 제공한다. 전용 공개 RPC 없이 회차와 행동 응답을 사용한다.
-  - 현재 장착 목록, 영구 기록과 대기 효과를 읽는 DTO·Manager·UseCase를 작성했다. 공용 설치와 실제 응답 연결이 남았다.
+  - 구매·복원 응답 예제를 Manager에 전달해 최초 완성, 발견, 재활성화와 NEW 상태를 GetSynergyStatusUseCase에서 확인했다. 시너지 공용 설치와 실제 응답 연결이 남았다.
 - [ ] SYN-14 `GetSynergyCandidatesUseCase`와 `PreviewSynergyChangeUseCase`로 구매·교체 전후의 완성·해제 목록을 산출하고 상점 카드와 교체 확인 화면에 전달한다.
-  - 완성 후보와 교체에 따른 활성·유지·해제 계산을 EditMode에서 확인했다. 상점 카드와 교체 화면 연결 전이다.
+  - 두 UseCase에서 교체 대상별 완성 후보를 비교하고 미리보기 전후 장착·발견 상태가 변하지 않음을 확인했다. 상점 카드와 교체 화면 연결 전이다.
 - [ ] SYN-15 HUD와 유물 팝업에 상태·효과를 표시한다. 유물 획득 뒤 최초 1.5초·이전 회차 0.5초·재활성 0.3초 연출을 구분하고 이중 완성과 강화 발동을 표시한다.
 
 ## 완료 확인
@@ -60,7 +60,7 @@
 
 ### 2026-12-22 검증 기록
 
-- `codex-stage2`에서 Unity 6000.3.22f1 컴파일 및 lint 통과. EditMode 94개 통과(시너지 6개), 실패·건너뜀 0개. 신규 에셋과 폴더 21개에 메타 21개를 대조했다.
+- `codex-stage2`에서 [유물 설치 변경](https://github.com/means-kim/Hephaestus-Forge/pull/9)을 통합한 뒤 Unity 6000.3.22f1 컴파일 및 lint 통과. EditMode 96개 통과(시너지 8개), 실패·건너뜀 0개. 신규 에셋과 폴더 21개에 메타 21개를 대조했다.
 - 순서·중복 유물과 발견 상태, 미등록 정보 비공개, R06 하나로 S01·S03 동시 완성, 교체 대상별 차이, 대기 효과 순번과 귀속 DTO 복원을 확인했다.
 - [시험 SQL](./verify.sql)은 서버 적용 및 `SYNERGY_OK rollback` 결과 댓글 대기 중이다. 재접속, 실제 강화·버프·상점 통합, PlayMode와 WebGL은 실행하지 않았다.
 

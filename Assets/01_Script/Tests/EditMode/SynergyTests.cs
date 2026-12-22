@@ -34,6 +34,12 @@ public class SynergyTests
             }
         }
 
+        rows.Add(new BalanceRuleDto
+        {
+            SystemType = "relic",
+            ContentId = "relic_config",
+            RuleData = JsonSerializer.Deserialize<JsonElement>(@"{""slot_count"":5}")
+        });
         _version = new BalanceRuleSet("0.1.0", rows);
         _rules = _version.GetAll("synergy", "synergies").Select(BalanceRuleSet.Read<SynergyDto>).ToArray();
     }
@@ -142,6 +148,77 @@ public class SynergyTests
         Assert.IsNull(status[2].EffectText);
         Assert.IsNull(status[2].Description);
         Assert.AreEqual(SynergyDiscoveryState.Undiscovered, status[1].Discovery);
+    }
+
+    [Test]
+    public void ShopUseCasesPreviewWithoutChangingEquipmentOrDiscovery()
+    {
+        var manager = CreateManager(out var relics);
+        Equip(relics, "R01", "R07", "R11", "R18", "R15");
+        var candidates = new GetSynergyCandidatesUseCase(manager);
+        var preview = new PreviewSynergyChangeUseCase(manager);
+        var status = new GetSynergyStatusUseCase(manager);
+        var offers = candidates.ExecuteAsync(new[] { "R06", "R04" }).GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "S01", "S03" }, offers["R06"]);
+        var both = preview.ExecuteAsync("R06", "R15").GetAwaiter().GetResult();
+        var one = preview.ExecuteAsync("R06", "R11").GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(offers["R06"], both.Activated);
+        CollectionAssert.AreEqual(new[] { "S01" }, one.Activated);
+        CollectionAssert.AreEqual(new[] { "R01", "R07", "R11", "R18", "R15" }, relics.GetEquippedIds());
+        var original = status.ExecuteAsync().GetAwaiter().GetResult();
+        Assert.IsFalse(original.Any(s => s.IsActive || s.IsNew));
+        Assert.AreEqual("R06", original.Single(s => s.SynergyId == "S03").MissingRelicId);
+    }
+
+    [Test]
+    public void PurchaseAndReloadSeparateFirstCompletionFromReactivation()
+    {
+        var manager = CreateManager(out var relics);
+        var status = new GetSynergyStatusUseCase(manager);
+        Equip(relics, "R01", "R06", "R07");
+        manager.ApplyPurchase(JsonSerializer.Deserialize<SynergyChangeDto>(
+            @"{""discovered"":[""S01"",""S03""],""activated"":[{""synergy_id"":""S01"",""tier"":""first_completion""}],
+              ""deactivated"":[],""is_dual"":false}"));
+        var first = status.ExecuteAsync().GetAwaiter().GetResult();
+        Assert.IsTrue(first[0].IsActive);
+        Assert.IsTrue(first[0].IsNew);
+        Assert.AreEqual(SynergyDiscoveryState.Revealed, first[2].Discovery);
+        Assert.IsNull(first[2].EffectText);
+
+        Equip(relics, "R01", "R07");
+        manager.Restore(JsonSerializer.Deserialize<SynergyRecordDto[]>(
+            @"[{""category"":""synergy"",""content_id"":""S01"",""status"":""registered"",""is_new"":false},
+               {""category"":""relic"",""content_id"":""R07"",""status"":""registered""}]"),
+            Array.Empty<PendingEffectDto>());
+        var loaded = status.ExecuteAsync().GetAwaiter().GetResult();
+        Assert.IsFalse(loaded[0].IsActive);
+        Assert.AreEqual(SynergyDiscoveryState.Completed, loaded[0].Discovery);
+        Assert.AreEqual(SynergyDiscoveryState.Undiscovered, loaded[2].Discovery);
+        Equip(relics, "R07", "R01", "R06");
+        manager.ApplyPurchase(JsonSerializer.Deserialize<SynergyChangeDto>(
+            @"{""discovered"":[],""activated"":[{""synergy_id"":""S01"",""tier"":""reactivated_this_run""}],
+              ""deactivated"":[],""is_dual"":false}"));
+        var again = status.ExecuteAsync().GetAwaiter().GetResult();
+        Assert.IsTrue(again[0].IsActive);
+        Assert.IsFalse(again[0].IsNew);
+        Assert.AreEqual(first[0].EffectText, again[0].EffectText);
+    }
+
+    private SynergyManager CreateManager(out RelicManager relics)
+    {
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .GetSetMethod(true).Invoke(master, new object[] { _version });
+        relics = new RelicManager(master, null, null);
+        return new SynergyManager(master, relics);
+    }
+
+    private static void Equip(RelicManager relics, params string[] ids)
+    {
+        relics.Apply(new RelicChangesDto
+        {
+            Relics = ids.Select((id, slot) => new UserRelicDto { RelicId = id, SlotIndex = slot }).ToArray()
+        });
     }
 
     [Test]
