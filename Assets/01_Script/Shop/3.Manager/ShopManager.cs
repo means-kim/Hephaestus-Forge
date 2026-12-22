@@ -12,10 +12,11 @@ public class ShopManager
     private readonly RelicManager _relics;
     private readonly SynergyManager _synergy;
     private readonly BuffManager _buffs;
+    private readonly CodexManager _codex;
     private IDisposable _pause;
 
     public ShopManager(ShopRepository repository, MasterDataManager master, RequestStatusManager status,
-        CurrencyManager currency, RelicManager relics, SynergyManager synergy, BuffManager buffs)
+        CurrencyManager currency, RelicManager relics, SynergyManager synergy, BuffManager buffs, CodexManager codex = null)
     {
         _repository = repository;
         _master = master;
@@ -24,6 +25,7 @@ public class ShopManager
         _relics = relics;
         _synergy = synergy;
         _buffs = buffs;
+        _codex = codex;
     }
 
     public event Action Changed;
@@ -94,6 +96,11 @@ public class ShopManager
         var excluded = owned.Concat(Snapshot.Slots.Where(s => s.IsLocked).Select(s => s.RelicId));
         var grades = catalog.Keys.Except(excluded).Select(id => catalog[id].Grade);
         var table = _master.Rules.GetAll("shop", "shop_probability_table").Select(BalanceRuleSet.Read<ShopProbabilityDto>);
+        if (_codex?.Growth != null)
+        {
+            rareBonus = _codex.Growth.RareBonus;
+            legendaryBonus = _codex.Growth.LegendaryBonus;
+        }
         var slots = _relics.GetSlots();
         int ether = _currency.Balance.Ether;
         return new ShopViewData
@@ -199,6 +206,11 @@ public class ShopManager
             }
 
             _buffs.ApplyStateChanges(changes);
+            if (_codex != null && changes.TryGetProperty("codex", out var book))
+            {
+                _codex.Restore(book.Deserialize<CodexStateDto>());
+            }
+
             Restore(changes.GetProperty("shop").Deserialize<ShopStateDto>());
             if (play != null && _pause != null)
             {

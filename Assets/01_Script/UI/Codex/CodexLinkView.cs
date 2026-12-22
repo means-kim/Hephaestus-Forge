@@ -1,0 +1,42 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+{
+    [SerializeField] private Button _button;
+    [SerializeField] private TMP_Text _label;
+    [SerializeField] private TMP_Text _tooltip;
+    private Action _navigate;
+
+    private void Awake()
+    {
+        _button.onClick.AddListener(() => _navigate?.Invoke());
+    }
+
+    public void Show(CodexCard card, Action navigate)
+    {
+        _navigate = navigate;
+        _label.text = $"{card.Number} {card.Name}";
+        _tooltip.text = $"{_label.text}\n{card.Detail}\n{card.Loadout}";
+        _tooltip.gameObject.SetActive(false);
+        gameObject.SetActive(true);
+    }
+
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        _tooltip.gameObject.SetActive(true);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        _tooltip.gameObject.SetActive(false);
+    }
+
+    private void OnDisable()
+    {
+        _tooltip.gameObject.SetActive(false);
+    }
+}

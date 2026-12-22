@@ -1,0 +1,315 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+public class CodexManager
+{
+    private readonly MasterDataManager _master;
+    private readonly CodexRepository _repository;
+    private readonly BuffManager _buffs;
+    private readonly RequestStatusManager _status;
+    private readonly CodexProgress _progress = new CodexProgress();
+    private readonly CodexEventHistory _history = new CodexEventHistory();
+    private UniTaskCompletionSource _completion;
+    private readonly Func<IDisposable> _pausePlay;
+    private IDisposable _buffPause;
+    private IDisposable _playPause;
+    private CodexStateDto _state;
+    private readonly RelicManager _relics;
+    private UniTaskCompletionSource _saving;
+    private bool _flushAgain;
+
+    public CodexManager(MasterDataManager master, CodexRepository repository, BuffManager buffs,
+        RequestStatusManager status, Func<IDisposable> pausePlay, RelicManager relics = null)
+    {
+        _master = master;
+        _repository = repository;
+        _buffs = buffs;
+        _status = status;
+        _pausePlay = pausePlay;
+        _relics = relics;
+    }
+
+    public event Action Changed;
+    public event Action<bool> OpenChanged;
+    public event Action<bool> CompletionChanged;
+    public bool Completing => _completion != null;
+    public bool IsOpen => _buffPause != null;
+    public bool CoverSeen => _state.CoverSeen;
+    public string LastCategory => _state.LastCategory ?? "equipment";
+    public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
+    public CodexGrowthDto Growth => _state?.Growth;
+    public CodexConfigDto Config => _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
+
+    // 이어하기에서만 사용한다. 행동 응답은 Restore 이후 해당 행동 연출 순서에 맞춰 PlayAsync를 부른다.
+    public void Resume(CodexStateDto snapshot)
+    {
+        Restore(snapshot);
+        _history.Resume(snapshot);
+    }
+
+    public CodexGrowthRow[] GrowthRows(int highest)
+    {
+        var currency = _master.Rules.Get<CurrencyConfigDto>(CurrencyConfigDto.SystemType, CurrencyConfigDto.ContentId);
+        var table = _master.Rules.GetAll("shop", "shop_probability_table").Select(BalanceRuleSet.Read<ShopProbabilityDto>);
+        var basis = ShopGradeWeightCalculator.Calculate(table, highest, new[] { "common", "rare", "legendary" });
+        return CodexGrowthRow.Build(Growth, Config, Items("equipment").Sum(i => i.StartGold), currency, basis);
+    }
+
+    public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
+    {
+        while (_completion != null)
+        {
+            await _completion.Task;
+        }
+
+        var presentation = _history.Take(events, Config, Growth);
+        if (presentation == null)
+        {
+            return;
+        }
+
+        if (!presentation.Blocking)
+        {
+            show(presentation).Forget();
+            return;
+        }
+
+        using var timer = _buffs.PauseTimer();
+        using var play = _pausePlay?.Invoke();
+        var finished = new UniTaskCompletionSource();
+        _completion = finished;
+        try
+        {
+            CompletionChanged?.Invoke(true);
+            await show(presentation);
+        }
+        finally
+        {
+            _completion = null;
+            try
+            {
+                CompletionChanged?.Invoke(false);
+            }
+            finally
+            {
+                finished.TrySetResult();
+            }
+        }
+    }
+
+    public void Restore(CodexStateDto snapshot)
+    {
+        if (snapshot?.Entries == null || (snapshot.Growth?.Target ?? 0) <= 0)
+        {
+            throw new JsonException("도감 상태가 올바르지 않습니다.");
+        }
+
+        _progress.Overlay(snapshot);
+        _state = snapshot;
+        Changed?.Invoke();
+    }
+
+    public bool Open()
+    {
+        if (IsOpen || _state == null)
+        {
+            return false;
+        }
+
+        if (_status.IsInputLocked || Completing)
+        {
+            return false;
+        }
+
+        _playPause = _pausePlay?.Invoke();
+        _buffPause = _buffs.PauseTimer();
+        try
+        {
+            OpenChanged?.Invoke(true);
+            return IsOpen;
+        }
+        catch
+        {
+            Close();
+            throw;
+        }
+    }
+
+    public void Close()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        var buff = _buffPause;
+        var play = _playPause;
+        _buffPause = null;
+        _playPause = null;
+        try
+        {
+            using (buff)
+            {
+                play?.Dispose();
+            }
+        }
+        finally
+        {
+            OpenChanged?.Invoke(false);
+        }
+    }
+
+    public void MarkCover()
+    {
+        _progress.MarkCover(_state);
+    }
+
+    public void Display(string category)
+    {
+        if (!IsOpen || !Items(category).Any())
+        {
+            throw new InvalidOperationException("표시 중인 도감 카테고리를 확인하세요.");
+        }
+
+        _progress.Display(_state, category);
+        Changed?.Invoke();
+    }
+
+    public CodexPage Page(string category, int page)
+    {
+        var items = Items(category).ToArray();
+        int pages = (items.Length + CodexPage.Size - 1) / CodexPage.Size;
+        int index = Math.Clamp(page, 0, pages - 1);
+        var definitions = Definitions(category);
+        var entries = _state.Entries.ToDictionary(e => e.ContentId);
+        return new CodexPage
+        {
+            Category = category,
+            Index = index,
+            Pages = pages,
+            Cards = items.Skip(index * CodexPage.Size).Take(CodexPage.Size)
+                .Select(i => Card(i, entries.GetValueOrDefault(i.ContentId), definitions[i.ContentId])).ToArray(),
+            AllBuffLevels = _state.Entries.Count(e => e.Category == "buff" && e.HighestLevel == 5) == Config.BuffTarget,
+            Unread = _state.Entries.Where(e => e.IsNew).GroupBy(e => e.Category).ToDictionary(g => g.Key, g => g.Count()),
+            Growth = _state.Growth
+        };
+    }
+
+    private CodexCard Card(CodexItemDto item, CodexEntryDto entry, JsonElement source)
+    {
+        var card = CodexCard.Create(item, entry, source);
+        if (entry == null)
+        {
+            return card;
+        }
+
+        if (item.Category == "buff" && card.Registered)
+        {
+            card.BuffLevels = _master.Rules.GetAll("buff", "buff_levels")
+                .Where(r => r.RuleData.GetProperty("buff_id").GetString() == item.ContentId)
+                .Select(BalanceRuleSet.Read<CodexBuffLevelDto>).OrderBy(l => l.Level).ToArray();
+        }
+
+        card.SetLoadout(source, _relics?.GetEquippedIds());
+        return card;
+    }
+
+    public CodexCard[] Related(string id)
+    {
+        var origin = _state.Entries.FirstOrDefault(e => e.ContentId == id);
+        if (origin == null || !IsOpen)
+        {
+            return Array.Empty<CodexCard>();
+        }
+
+        bool fromRelic = origin.Category == "relic";
+        if (!fromRelic && origin.Category != "synergy")
+        {
+            return Array.Empty<CodexCard>();
+        }
+
+        var rules = _master.Rules.GetAll("synergy", "synergies").Select(BalanceRuleSet.Read<SynergyDto>);
+        var ids = fromRelic ? rules.Where(s => s.RequiredRelicIds.Contains(id)).Select(s => s.SynergyId)
+            : rules.Single(s => s.SynergyId == id).RequiredRelicIds;
+        string category = fromRelic ? "synergy" : "relic";
+        var targets = Definitions(category);
+        return Items(category).Where(i => ids.Contains(i.ContentId))
+            .Select(i => Card(i, _state.Entries.FirstOrDefault(e => e.ContentId == i.ContentId), targets[i.ContentId])).ToArray();
+    }
+
+    public CodexPage Follow(string origin, string target)
+    {
+        var card = Related(origin).Single(c => c.ContentId == target);
+        int index = Items(card.Category).TakeWhile(i => i.ContentId != target).Count();
+        return Page(card.Category, index / CodexPage.Size);
+    }
+
+    public UniTask FlushAsync()
+    {
+        if (_saving != null)
+        {
+            _flushAgain = true;
+            return _saving.Task;
+        }
+
+        if (!_progress.HasChanges)
+        {
+            return UniTask.CompletedTask;
+        }
+
+        var completion = new UniTaskCompletionSource();
+        _saving = completion;
+        SaveAsync(completion).Forget();
+        return completion.Task;
+    }
+
+    // 주기 저장 중 타이틀 이동이나 탭 이탈이 겹치면 마지막 변경분까지 보낸 뒤 반환한다.
+    private async UniTask SaveAsync(UniTaskCompletionSource completion)
+    {
+        try
+        {
+            do
+            {
+                _flushAgain = false;
+                var changes = _progress.Capture();
+                if (await _repository.SaveAsync(changes))
+                {
+                    _progress.Confirm(changes);
+                }
+            }
+            while (_flushAgain && _progress.HasChanges);
+        }
+        catch (Exception error)
+        {
+            _saving = null;
+            completion.TrySetException(error);
+            return;
+        }
+
+        _saving = null;
+        completion.TrySetResult();
+    }
+
+    private IEnumerable<CodexItemDto> Items(string category)
+    {
+        return _master.Rules.GetAll("codex", "codex_items").Select(BalanceRuleSet.Read<CodexItemDto>)
+            .Where(i => i.Category == category).OrderBy(i => i.SortOrder);
+    }
+
+    private Dictionary<string, JsonElement> Definitions(string category)
+    {
+        string content = category switch
+        {
+            "equipment" => "equipment_definitions",
+            "relic" => "relics",
+            "synergy" => "synergies",
+            "buff" => "buff_definitions",
+            _ => throw new ArgumentException(nameof(category))
+        };
+        return _master.Rules.GetAll(category, content)
+            .ToDictionary(r => r.RuleData.GetProperty(category + "_id").GetString(), r => r.RuleData);
+    }
+}
