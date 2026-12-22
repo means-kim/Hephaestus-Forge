@@ -96,7 +96,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
       4.Domain/         ← Domain 클래스와 DTO
       5.Repository/
   ```
-- 아직 `.asmdef` 파일이 없다. 모든 스크립트는 `Assembly-CSharp`로 컴파일된다. Unity Test Framework는 설치되어 있지만 테스트는 없다. 테스트를 추가하려면 테스트용 asmdef부터 만들어야 한다.
+- 게임 코드는 `Assets/01_Script/HephaestusForge.asmdef` 하나로 컴파일된다. 다른 패키지를 쓰려면 이 파일의 `references`에 추가해야 한다. NuGet DLL은 추가하지 않아도 된다.
+- 테스트는 `Assets/01_Script/Tests/EditMode/`에 두고, Unity Test Runner의 EditMode에서 실행한다.
 - Unity 안에서 에셋을 추가하거나 옮기면 `.meta` 파일도 같이 커밋한다. 루트의 `*.sln`, `*.csproj`는 Unity가 만드는 파일이라 Git에서 제외된다. 예외는 `Tools/Lint/Lint.csproj` 하나다.
 
 ## 코드 스타일 검사 (lint)
