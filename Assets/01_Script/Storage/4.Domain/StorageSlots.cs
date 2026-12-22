@@ -19,6 +19,16 @@ public class StorageSlots
         var orders = new HashSet<int>();
         if (active != null)
         {
+            if (active.SlotIndex.HasValue || active.StoredOrder.HasValue)
+            {
+                throw new ArgumentException("활성 장비에 보관 위치가 남아 있습니다.");
+            }
+
+            if (active.InstanceId == Guid.Empty)
+            {
+                throw new ArgumentException("활성 장비 ID가 없습니다.");
+            }
+
             ids.Add(active.InstanceId);
         }
 
@@ -32,7 +42,12 @@ public class StorageSlots
                 continue;
             }
 
-            if (item.SlotIndex != i || !ids.Add(item.InstanceId))
+            if (item.InstanceId == Guid.Empty || !ids.Add(item.InstanceId))
+            {
+                throw new ArgumentException("보관 장비 ID가 없거나 중복되었습니다.");
+            }
+
+            if (item.SlotIndex != i)
             {
                 throw new ArgumentException("장비 위치가 잘못되었습니다.");
             }
