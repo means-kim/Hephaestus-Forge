@@ -23,6 +23,14 @@ public class BuffTimer
     // 시간형 버프가 없으면 만료도 없다.
     public bool IsExpired => _instanceId.HasValue && RemainingMs <= 0;
 
+    // 서버에 보낼 표본. 시간형 버프가 없으면 null이다.
+    public BuffTimerSampleDto GetSample()
+    {
+        return _instanceId.HasValue
+            ? new BuffTimerSampleDto { InstanceId = _instanceId.Value, ElapsedMs = (long)(_durationMs - RemainingMs) }
+            : null;
+    }
+
     // 같은 버프를 다시 받으면 서버 기록과 로컬 누계 중 큰 값을 쓴다. 늦은 응답이 시간을 되돌리지 않는다.
     public void Sync(Guid instanceId, double durationMs, double serverElapsedMs)
     {

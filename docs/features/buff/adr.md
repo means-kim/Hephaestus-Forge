@@ -187,7 +187,8 @@ SQL은 `supabase/migrations/20261222175000_buff_base.sql`과 `20261222185000_buf
 | --- | --- | --- |
 | `_buff_init_run(p_user)` | `start_game` | 없음 |
 | `_buff_clear_destruction(p_user, p_reason)` | 실제 파괴(`destroyed`), 게임 오버(`run_ended`), 재실행·새로고침(`restarted`) | 종료 이벤트 배열 |
-| `_buff_generate(p_user, p_break_level, p_initial_level, p_is_s04_active)` | 이전 버프를 지우고 새 장비를 만든 뒤 | 획득 이벤트 배열. 자격이 없으면 `[]` |
+| `_buff_generate(p_user, p_break_level, p_initial_level, p_is_s04_active)` | 이전 버프를 지우고 새 장비를 만든 뒤 | `{"events", "codex_events"}`. 자격이 없으면 둘 다 `[]` |
+| `_buff_sync_timer(p_user, p_sample)` | 강화 판정 전. 표본은 `{"instance_id", "elapsed_ms"}`이고 B02가 없으면 null | 만료 이벤트 배열. 표본이 틀리면 `BUFF_TIMER_MISMATCH`, 되돌아가면 `BUFF_TIMER_REVERSED`로 거절 |
 | `_buff_on_equipment_left(p_user, p_equipment_id)` | 활성 장비를 판매·보관·교체하기 전 | 종료 이벤트 배열 |
 | `_buff_consume(p_user, p_used_ids, p_result_level)` | 장비 단계를 반영한 뒤. 실제 파괴이면 결과 단계에 null | 소모·종료 이벤트 배열 |
 | `_buff_snapshot(p_user)` | 버프가 바뀐 응답의 `state_changes.buffs` | §2.1의 배열에 `duration_ms`를 더한 것 |
@@ -197,5 +198,6 @@ SQL은 `supabase/migrations/20261222175000_buff_base.sql`과 `20261222185000_buf
 - `check_buffs` 지연 제약이 커밋 직전에 §2.1의 개수·중복·귀속·값을 검사한다.
 - 시너지 대기 효과는 `_synergy_active`의 `pending`에서 읽는다. 보관 중인 장비의 SB04는 표시하지 않는다.
 - 적용 불가 사유는 `FINAL_ENHANCE`(99강에 적용되지 않음), `REPLACED`(대성공·성공 보장이 대신함)와 `STORED`(보관 장비에 남은 SB04)다. `STORED`는 `20261222200200_buff_snapshot_stored.sql`에서 더했고 버프 화면에는 표시하지 않는다.
-- 도감 함수가 없어 지급 성장률은 0이다. CDX-12에서 `_buff_generate`의 `v_growth`를 바꾼다.
+- `_buff_generate`는 뽑은 버프를 도감에 등록하고 성장률을 반영한 뒤 지급한다(`20261222202000_buff_enhance_link.sql`). 이 SQL의 동작 시험은 강화 `verify.sql`과 함께 남아 있다.
+- 강화 요청에는 `BuffManager.TimerSample`을 담는다.
 - 클라이언트는 응답마다 `BuffManager.ApplyStateChanges`를 부른다. 화면과 연출은 `BuffUseCase.PauseTimer`가 돌려준 토큰을 끝날 때 Dispose한다.
