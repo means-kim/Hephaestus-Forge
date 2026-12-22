@@ -39,6 +39,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - DB는 브랜치를 나눠도 하나를 함께 쓴다. 둘 다 마이그레이션 SQL을 `supabase/migrations/`에 파일로 남기고, Supabase 적용은 클로드만 한다.
 - 다른 기능의 함수는 직접 고치지 않는다. 그 기능의 ADR에 적힌 이름과 입출력대로 호출하고, 바꿔야 하면 담당 에이전트에게 요청한다.
 - `main`에 합치기 전에 상대 에이전트가 PR을 리뷰한다.
+- PR이 `main`에 합쳐지면 그 브랜치를 원격과 로컬에서 지운다. 사용자에게 다시 묻지 않아도 된다.
+  - 지우기 전에 PR 상태가 `MERGED`인지, 커밋하지 않은 변경과 푸시하지 않은 커밋이 없는지 확인한다. 하나라도 있으면 지우지 않고 사용자에게 알린다.
+  - 로컬 브랜치는 `git branch -d`로만 지운다. 거절되면 `-D`로 강제하지 않는다.
+  - `main`과 다른 에이전트가 작업 중인 브랜치는 지우지 않는다.
 - 새 worktree에서는 첫 커밋 전에 `dotnet tool restore`와 `dotnet husky install`을 실행한다.
 
 ## 코드 작성 규칙
