@@ -1,3 +1,4 @@
+using System;
 using Supabase;
 using UnityEngine;
 
@@ -24,6 +25,14 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private SellEffectView _sellEffectView;
     [SerializeField] private RelicBarView _relicBarView;
     [SerializeField] private RelicBarBinder _relicBarBinder;
+    [SerializeField] private EnhanceInputView _enhanceInputView;
+    [SerializeField] private HammerView _hammerView;
+    [SerializeField] private EnhanceResultEffectView _enhanceResultEffectView;
+    [SerializeField] private SpecialEnhanceEffectView _specialEnhanceEffectView;
+    [SerializeField] private EnhanceInfoView _enhanceInfoView;
+    [SerializeField] private ProbabilityDetailPopup _probabilityDetailPopup;
+    [SerializeField] private TargetLevelPanel _targetLevelPanel;
+    [SerializeField] private FinalEnhancePanel _finalEnhancePanel;
 
     private void Awake()
     {
@@ -46,14 +55,19 @@ public class GameInstaller : MonoBehaviour
         var equipmentManager = new EquipmentManager(masterDataManager);
         var relicManager = new RelicManager(masterDataManager, gameRequestManager, requestStatusManager);
         var synergyManager = new SynergyManager(masterDataManager, relicManager);
-        var buffManager = new BuffManager(
-            requestStatusManager, new BuffTimer(() => Time.realtimeSinceStartupAsDouble * 1000));
+        Func<double> getNowMs = () => Time.realtimeSinceStartupAsDouble * 1000;
+        var buffManager = new BuffManager(requestStatusManager, new BuffTimer(getNowMs));
         var shopManager = new ShopManager(
             new ShopRepository(gameRequestManager), masterDataManager, requestStatusManager,
             currencyManager, relicManager, synergyManager, buffManager);
+        var runStateManager = new RunStateManager(
+            currencyManager, equipmentManager, relicManager, synergyManager, buffManager, shopManager);
         var sellManager = new SellManager(
             new SellRepository(gameRequestManager), masterDataManager, requestStatusManager, currencyManager,
-            equipmentManager, relicManager, synergyManager, buffManager, shopManager);
+            equipmentManager, relicManager, buffManager, shopManager, runStateManager);
+        var enhanceManager = new EnhanceManager(
+            new EnhanceRepository(gameRequestManager), masterDataManager, gameRequestManager, requestStatusManager,
+            currencyManager, equipmentManager, buffManager, sellManager, runStateManager, getNowMs);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -92,6 +106,13 @@ public class GameInstaller : MonoBehaviour
         var sellStoredEquipmentUseCase = new SellStoredEquipmentUseCase(
             sellManager, equipmentManager, playSaleEffectUseCase);
         var bulkSellUseCase = new BulkSellUseCase(sellManager, equipmentManager, playSaleEffectUseCase);
+        var playEnhanceEffectUseCase = new PlayEnhanceEffectUseCase(
+            enhanceManager, currencyManager, sellManager, showCurrencyChangesUseCase, playEquipmentEffectUseCase,
+            playSaleEffectUseCase);
+        var enhanceUseCase = new EnhanceUseCase(enhanceManager, playEnhanceEffectUseCase, showCurrencyChangesUseCase);
+        var finalEnhanceUseCase = new FinalEnhanceUseCase(enhanceManager, playEnhanceEffectUseCase);
+        var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
+        var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
@@ -117,6 +138,14 @@ public class GameInstaller : MonoBehaviour
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
             getRelicInfoUseCase.GetActiveSynergies);
-        _relicBarBinder.Initialize(getSalePreviewUseCase, getShopViewUseCase);
+        _relicBarBinder.Initialize(getSalePreviewUseCase, getShopViewUseCase, getEnhanceDisplayUseCase);
+        _enhanceInputView.Initialize(enhanceUseCase);
+        _hammerView.Initialize(playEnhanceEffectUseCase);
+        _enhanceResultEffectView.Initialize(playEnhanceEffectUseCase);
+        _specialEnhanceEffectView.Initialize(playEnhanceEffectUseCase);
+        _enhanceInfoView.Initialize(getEnhanceDisplayUseCase);
+        _probabilityDetailPopup.Initialize(getEnhanceDisplayUseCase);
+        _targetLevelPanel.Initialize(setEnhanceTargetUseCase, getEnhanceDisplayUseCase);
+        _finalEnhancePanel.Initialize(finalEnhanceUseCase, getEnhanceDisplayUseCase);
     }
 }

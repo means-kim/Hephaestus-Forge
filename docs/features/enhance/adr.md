@@ -558,3 +558,31 @@ SQL은 `supabase/migrations/20261222190000_enhance_probability.sql`에 있다. �
 - 미리보기에는 §2.5의 필드에 `equipment_id`, `level`, `is_final`, `is_affordable`, `without_timed`(B02 제외 확률. B02가 없으면 null)를 더한다. `cost`는 무료여도 원래 비용이다.
 - 성공 증가분은 상한까지 실제로 적용할 만큼만 실패 계열에서 뺀다(원문 §6.7). S01이 있을 때 95%를 넘는 몫은 파괴까지 포함해 비례해서 뺀다.
 - T01 최초 무료 성공은 아직 반영하지 않았다. 게임 진행 작업에서 `_enhance_plan`에 더한다.
+
+## 구현 계약 (강화 거래)
+
+SQL은 `20261222202000_buff_enhance_link.sql`, `20261222202100_enhance_transactions.sql`, `20261222202200_sell_codex.sql`에 있다. 시험은 [verify.sql](./verify.sql)이고, 실행 여부는 [작업 목록](./tasks.md)에 적는다.
+
+| RPC | payload |
+| --- | --- |
+| `enhance_equipment` | `equipment_id`, `buff_timer` |
+| `enhance_final` | `equipment_id`, `attempt_id`, `buff_timer` |
+| `update_target_level` | `target_level`, `is_enabled`. 끌 때만 `target_level`에 null을 쓸 수 있다. |
+
+- `buff_timer`는 `{"instance_id", "elapsed_ms"}`이고 B02가 없으면 null이다.
+- `result_type`은 `initial_result`와 `final_result`로 나눴다. `final_result`는 방어하면 `protected`, R19가 하락으로 바꾸면 `replaced_drop`이다.
+- 실제 파괴의 `level_after`는 파괴 직전 단계다. 새 장비는 `new_equipment_id`와 `state_changes`로 확인한다.
+- `relic_events`와 `synergy_events`는 `relic_changes{changed, removed, events}`와 `synergy_changes{consumed, granted}`로 보낸다.
+- `auto_action.type`은 `stored`, `sold`, `paused`다. `sold`에는 `_sell_core`의 결과가 `sale`로 들어 있다.
+- `_enhance_state(p_user)`가 `state_changes.enhance` 전체를 만든다. 다른 기능은 일부 값만 보내도 된다. 화면은 받은 값만 덮어쓴다.
+- 서버의 `ENHANCE_COOLDOWN`은 앞 성공에서 0.1초가 지나지 않았을 때만 낸다. 통신 지연의 차이로 정상 입력을 막지 않기 위해서다.
+- 회생 판정, 회차 마감, 최초 무료 성공(T01)은 게임 진행 작업에서 더한다.
+
+## 구현 계약 (강화 화면)
+
+- `EnhanceManager`는 `GameRequestManager.StateChangesReceived`로 모든 성공 응답의 `enhance`를 받는다. 강화 응답만 연출 순서에 맞춰 직접 반영한다. `load_game`은 `ApplyStateChanges`를 직접 부른다.
+- 강화와 판매 응답은 `RunStateManager`가 재화·장비·유물·시너지·버프·상점에 나눠 반영한다.
+- 일반 결과는 응답 즉시 반영하고 연출이 다음 입력과 겹쳐도 된다. 10단위, 외형 진화, 파괴, 자동 보관·판매, 클리어는 연출이 끝날 때까지 `RequestStatusManager.LockInput`으로 모든 입력과 B02를 멈춘다. 이때 상태는 타격 순간에 반영한다.
+- 목표를 지나 자동 보관·판매된 장비의 외형 진화 연출은 생략한다. 연출할 때 모루 위에는 이미 새 장비가 있다.
+- 무료 원천은 표시용 문자열로만 쓰므로 §2.2의 `FreeEnhanceSource` 열거형은 만들지 않았다. 골드 부족 안내는 재화의 `CurrencyNoticeView`와 판매 버튼 강조를 쓰고 `GoldShortageFeedbackView`는 만들지 않았다.
+- `HammerView`는 `ForgeStageView.Strike`를 부른다. 결과는 응답 후 0.08초에 공개하지만 망치가 모루에 닿는 시점은 프리팹에서 0.14초로 고정돼 있다. 응답을 기다리는 동안 망치를 들어 올리는 연출도 프리팹에 없다.

@@ -30,6 +30,12 @@ public class BuffManager
 
     public bool IsTimerPaused => _timer.IsPaused;
 
+    // B02가 끝났지만 서버가 아직 지우지 않았다.
+    public bool IsTimerExpired => _timer.IsExpired;
+
+    // 강화 요청을 접수한 순간의 B02 경과 시간. B02가 없으면 null이다.
+    public BuffTimerSampleDto TimerSample => _timer.GetSample();
+
     // 각 기능은 응답의 state_changes를 그대로 넘긴다. 버프가 바뀌지 않은 응답이면 무시한다.
     public void ApplyStateChanges(JsonElement stateChanges)
     {

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.Json;
 using Cysharp.Threading.Tasks;
 
 // 판매 가격을 미리 보여 주고 확인, 요청, 상태 반영, 연출을 차례로 진행한다.
@@ -13,14 +12,14 @@ public class SellManager
     private readonly CurrencyManager _currencyManager;
     private readonly EquipmentManager _equipmentManager;
     private readonly RelicManager _relicManager;
-    private readonly SynergyManager _synergyManager;
     private readonly BuffManager _buffManager;
     private readonly ShopManager _shopManager;
+    private readonly RunStateManager _runStateManager;
 
     public SellManager(
         SellRepository sellRepository, MasterDataManager masterDataManager, RequestStatusManager requestStatusManager,
         CurrencyManager currencyManager, EquipmentManager equipmentManager, RelicManager relicManager,
-        SynergyManager synergyManager, BuffManager buffManager, ShopManager shopManager)
+        BuffManager buffManager, ShopManager shopManager, RunStateManager runStateManager)
     {
         _sellRepository = sellRepository;
         _masterDataManager = masterDataManager;
@@ -28,9 +27,9 @@ public class SellManager
         _currencyManager = currencyManager;
         _equipmentManager = equipmentManager;
         _relicManager = relicManager;
-        _synergyManager = synergyManager;
         _buffManager = buffManager;
         _shopManager = shopManager;
+        _runStateManager = runStateManager;
     }
 
     public event Action<SaleState> StateChanged;
@@ -125,7 +124,7 @@ public class SellManager
             RpcResponseDto<SellResponseDto> response = await send();
             if (response?.Success == true)
             {
-                ApplyStateChanges(response.StateChanges);
+                _runStateManager.Apply(response.StateChanges);
                 SetState(SaleState.Animating);
                 await play(CreateSummary(response.Result));
             }
@@ -135,31 +134,6 @@ public class SellManager
         finally
         {
             SetState(SaleState.Idle);
-        }
-    }
-
-    private void ApplyStateChanges(JsonElement stateChanges)
-    {
-        if (stateChanges.TryGetProperty("relics", out _))
-        {
-            _relicManager.Apply(stateChanges.Deserialize<RelicChangesDto>());
-        }
-
-        _synergyManager.ApplyPending(
-            stateChanges.GetProperty("synergy").GetProperty("pending").Deserialize<PendingEffectDto[]>());
-        _buffManager.ApplyStateChanges(stateChanges);
-        _equipmentManager.ApplyStateChanges(stateChanges);
-        _currencyManager.ApplyStateChanges(stateChanges);
-        JsonElement preview = stateChanges.GetProperty("enhance").GetProperty("preview");
-        if (preview.ValueKind == JsonValueKind.Object)
-        {
-            _currencyManager.SetEnhanceCost(
-                preview.GetProperty("cost").GetInt64(), preview.GetProperty("is_free").GetBoolean());
-        }
-
-        if (stateChanges.TryGetProperty("shop", out JsonElement shop))
-        {
-            _shopManager.Restore(shop.Deserialize<ShopStateDto>());
         }
     }
 

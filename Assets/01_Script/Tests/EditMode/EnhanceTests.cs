@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+
+public class EnhanceTests
+{
+    private static readonly Guid ActiveId = Guid.NewGuid();
+    private static readonly EnhanceConfigDto Config = new() { MinTargetLevel = 1, MaxTargetLevel = 99, InputCooldown = 0.2f };
+
+    private double _nowMs;
+    private CurrencyManager _currencyManager;
+    private EquipmentManager _equipmentManager;
+    private BuffManager _buffManager;
+    private RequestStatusManager _status;
+    private SellManager _sellManager;
+    private FakeRepository _repository;
+    private EnhanceManager _enhanceManager;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _nowMs = 0;
+        MasterDataManager masterData = CreateMasterData();
+        _status = new RequestStatusManager();
+        _currencyManager = new CurrencyManager(masterData);
+        _equipmentManager = new EquipmentManager(masterData);
+        var relics = new RelicManager(masterData, null, _status);
+        var synergy = new SynergyManager(masterData, relics);
+        _buffManager = new BuffManager(_status, new BuffTimer(() => _nowMs));
+        var shop = new ShopManager(null, masterData, _status, _currencyManager, relics, synergy, _buffManager);
+        var runState = new RunStateManager(_currencyManager, _equipmentManager, relics, synergy, _buffManager, shop);
+        _sellManager = new SellManager(
+            null, masterData, _status, _currencyManager, _equipmentManager, relics, _buffManager, shop, runState);
+        _repository = new FakeRepository();
+        _enhanceManager = new EnhanceManager(
+            _repository, masterData, new GameRequestManager(null, null, null, null), _status, _currencyManager,
+            _equipmentManager, _buffManager, _sellManager, runState, () => _nowMs);
+        runState.Apply(Parse(EquipmentState(10)));
+        _enhanceManager.ApplyStateChanges(Parse(EnhanceChange(3, true)));
+    }
+
+    [Test]
+    public void 접수_후_200ms와_응답_중_늦은_시점에_다음_입력을_받는다()
+    {
+        Assert.That(EnhanceCooldownPolicy.GetRemainingMs(1000, 0.2f, 1100), Is.EqualTo(100).Within(0.01));
+        Assert.That(EnhanceCooldownPolicy.GetRemainingMs(1000, 0.2f, 1300), Is.Zero);
+    }
+
+    [TestCase(EnhanceState.Idle, false, true, EnhanceBlock.None)]
+    [TestCase(EnhanceState.Idle, false, false, EnhanceBlock.InsufficientGold)]
+    [TestCase(EnhanceState.Idle, true, false, EnhanceBlock.Unavailable)]
+    [TestCase(EnhanceState.Requesting, false, true, EnhanceBlock.Unavailable)]
+    [TestCase(EnhanceState.Cooldown, false, false, EnhanceBlock.Unavailable)]
+    [TestCase(EnhanceState.TargetReached, false, true, EnhanceBlock.Unavailable)]
+    public void 대기_중이거나_막혔으면_입력을_버리고_골드_부족은_구분한다(
+        EnhanceState state, bool isBlocked, bool isAffordable, EnhanceBlock expected)
+    {
+        var preview = new EnhancePreviewDto { IsAffordable = isAffordable };
+        Assert.That(EnhanceGate.Judge(state, EnhanceState.Idle, preview, isBlocked), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void 미리보기가_없으면_강화하지_않는다()
+    {
+        Assert.That(EnhanceGate.Judge(EnhanceState.Idle, EnhanceState.Idle, null, false), Is.EqualTo(EnhanceBlock.Unavailable));
+    }
+
+    [Test]
+    public void 진행_중이_아니면_장비로_상태를_정한다()
+    {
+        var machine = new EnhanceStateMachine();
+        EquipmentInstance paused = Equipment(99);
+
+        Assert.That(machine.GetState(null, null), Is.EqualTo(EnhanceState.Idle));
+        Assert.That(machine.GetState(Equipment(98), null), Is.EqualTo(EnhanceState.Idle));
+        Assert.That(machine.GetState(paused, paused.InstanceId), Is.EqualTo(EnhanceState.TargetReached));
+        Assert.That(machine.GetState(Equipment(10), paused.InstanceId), Is.EqualTo(EnhanceState.Idle));
+        Assert.That(machine.GetState(Equipment(100), null), Is.EqualTo(EnhanceState.Cleared));
+        machine.Enter(EnhanceState.Requesting);
+        Assert.That(machine.GetState(paused, paused.InstanceId), Is.EqualTo(EnhanceState.Requesting));
+        Assert.Throws<InvalidOperationException>(() => machine.Enter(EnhanceState.Requesting));
+    }
+
+    [TestCase(0, 0)]
+    [TestCase(2, 0)]
+    [TestCase(3, 1)]
+    [TestCase(9, 3)]
+    [TestCase(25, 4)]
+    public void 콤보로_연출_단계를_정한다(int combo, int expected)
+    {
+        Assert.That(ComboTier.Get(CreateTiers(), combo), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void 목표_범위를_검사하고_만석이면_자동_판매를_안내한다()
+    {
+        EquipmentInstance[] full = Enumerable.Range(0, 5).Select(_ => Equipment(10)).ToArray();
+
+        Assert.That(new[] { 0, 1, 99, 100 }.Select(level => TargetLevelRule.IsValid(Config, level)),
+            Is.EqualTo(new[] { false, true, true, false }));
+        Assert.That(TargetLevelRule.WarnsAutoSale(Config, 15, full), Is.True);
+        Assert.That(TargetLevelRule.WarnsAutoSale(Config, 99, full), Is.False);
+        Assert.That(TargetLevelRule.WarnsAutoSale(Config, 15, new[] { full[0], null }), Is.False);
+    }
+
+    [Test]
+    public void 상세_확률은_첫째_자리로_반올림하고_B02가_끝나면_제외_확률을_쓴다()
+    {
+        var preview = new EnhancePreviewDto
+        {
+            Probabilities = new EnhanceRatesDto { Success = 0.6525m },
+            Steps = new[] { new EnhanceStepDto { Stage = "base", Success = 0.6m } },
+            WithoutTimed = new EnhanceOddsDto
+            {
+                Probabilities = new EnhanceRatesDto { Success = 0.6m },
+                Steps = Array.Empty<EnhanceStepDto>()
+            }
+        };
+
+        var breakdown = new ProbabilityBreakdown(preview, false);
+
+        Assert.That(breakdown.Final.Success, Is.EqualTo(65.3m));
+        Assert.That(breakdown.Rows.Select(row => row.Stage), Is.EqualTo(new[] { "base", "final" }));
+        Assert.That(new ProbabilityBreakdown(preview, true).Final.Success, Is.EqualTo(60m));
+    }
+
+    [Test]
+    public void 일반_결과는_입력을_막지_않는다()
+    {
+        EnhancePresentationPlan plan = Plan(Result("success", 10, 11));
+
+        Assert.That(plan.ResultType, Is.EqualTo(EnhanceResultType.Success));
+        Assert.That(plan.IsBlocking, Is.False);
+    }
+
+    [Test]
+    public void 처음_도달한_외형은_진화_연출로_막는다()
+    {
+        EnhanceResultDto result = Result("success", 14, 15);
+        result.Evolution.FirstReachedIndices = new[] { 3 };
+
+        EnhancePresentationPlan plan = Plan(result);
+
+        Assert.That(plan.EquipmentEffect, Is.EqualTo(EquipmentEffect.Evolution));
+        Assert.That(plan.IsSpecial, Is.True);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 특수_구간은_도전하면_타격_전에_뛰어넘으면_결과에서_재생한다(bool isPreStrike)
+    {
+        EnhanceResultDto result = Result("great_success", isPreStrike ? 9 : 8, 11);
+        result.Evolution.FirstReachedIndices = new[] { 2 };
+        result.Special = new EnhanceSpecialDto { Boundaries = new[] { 10 }, IsPreStrike = isPreStrike };
+
+        EnhancePresentationPlan plan = Plan(result);
+
+        Assert.That(plan.HasSpecialBeforeStrike, Is.EqualTo(isPreStrike));
+        Assert.That(plan.HasSpecialOnReveal, Is.EqualTo(!isPreStrike));
+        Assert.That(plan.EquipmentEffect, Is.EqualTo(EquipmentEffect.None));
+    }
+
+    [Test]
+    public void 최종_강화는_10단위_연출_대신_최종_진화를_쓴다()
+    {
+        EnhanceResultDto result = Result("success", 99, 100);
+        result.IsFinal = true;
+        result.Special.Boundaries = new[] { 100 };
+        result.Evolution.FirstReachedIndices = new[] { 20 };
+
+        EnhancePresentationPlan plan = Plan(result);
+
+        Assert.That(plan.HasSpecialOnReveal, Is.False);
+        Assert.That(plan.EquipmentEffect, Is.EqualTo(EquipmentEffect.FinalEvolution));
+    }
+
+    [Test]
+    public void 파괴와_자동_보관은_새_장비_연출을_쓰고_자동_판매는_판매_연출에_맡긴다()
+    {
+        EnhanceResultDto broken = Result("destroy", 20, 20);
+        broken.IsDestroyed = true;
+        EnhanceResultDto stored = Result("success", 14, 15);
+        stored.Evolution.FirstReachedIndices = new[] { 3 };
+        stored.AutoAction = new EnhanceAutoActionDto { Type = "stored" };
+        EnhanceResultDto sold = Result("success", 14, 15);
+        sold.AutoAction = new EnhanceAutoActionDto { Type = "sold", Sale = new SellResponseDto() };
+
+        Assert.That(Plan(broken).EquipmentEffect, Is.EqualTo(EquipmentEffect.NewEquipment));
+        Assert.That(Plan(stored).EquipmentEffect, Is.EqualTo(EquipmentEffect.NewEquipment));
+        Assert.That(Plan(sold).EquipmentEffect, Is.EqualTo(EquipmentEffect.None));
+        Assert.That(Plan(sold).IsBlocking, Is.True);
+    }
+
+    [TestCase("full", ProtectionKind.FullProtection)]
+    [TestCase("replace_drop", ProtectionKind.DropReplacement)]
+    [TestCase("drop_nullify", ProtectionKind.DropNullified)]
+    public void 방어한_결과를_구분한다(string type, ProtectionKind expected)
+    {
+        EnhanceResultDto result = Result("destroy", 20, 20);
+        result.Protection = new EnhanceProtectionDto { Type = type };
+
+        Assert.That(Plan(result).Protection, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void 일반_강화는_응답_뒤_바로_반영하고_다른_입력을_막지_않는다()
+    {
+        var strike = new UniTaskCompletionSource();
+        var states = new List<EnhanceState>();
+        _enhanceManager.Changed += () => states.Add(_enhanceManager.State);
+        _repository.Response = Response(Result("success", 10, 11), 11, 4);
+
+        var task = _enhanceManager.EnhanceAsync(_ => strike.Task, _ => UniTask.CompletedTask);
+        Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.Unavailable));
+        // 응답이 300ms 뒤에 왔으므로 더 기다리지 않는다.
+        _nowMs = 300;
+        _repository.Complete();
+        task.GetAwaiter().GetResult();
+
+        // 타격 연출이 끝나지 않아도 다음 강화를 할 수 있다.
+        Assert.That(_equipmentManager.Active.CurrentLevel, Is.EqualTo(11));
+        Assert.That(_enhanceManager.GetDisplay().Combo, Is.EqualTo(4));
+        Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.None));
+        Assert.That(states.Distinct(), Is.EqualTo(new[] { EnhanceState.Requesting, EnhanceState.Cooldown, EnhanceState.Idle }));
+    }
+
+    [Test]
+    public void 진화_연출은_타격_뒤에_반영하고_끝날_때까지_입력과_B02를_멈춘다()
+    {
+        var strike = new UniTaskCompletionSource();
+        var reveal = new UniTaskCompletionSource();
+        EnhanceResultDto result = Result("success", 14, 15);
+        result.Evolution.FirstReachedIndices = new[] { 3 };
+        _repository.Response = Response(result, 15, 4);
+
+        var task = _enhanceManager.EnhanceAsync(_ => strike.Task, _ => reveal.Task);
+        _nowMs = 300;
+        _repository.Complete();
+
+        Assert.That(_enhanceManager.State, Is.EqualTo(EnhanceState.SpecialAnimating));
+        Assert.That(_equipmentManager.Active.CurrentLevel, Is.EqualTo(10));
+        strike.TrySetResult();
+        Assert.That(_equipmentManager.Active.CurrentLevel, Is.EqualTo(15));
+        Assert.That(_sellManager.CanSell, Is.False);
+        Assert.That(_buffManager.IsTimerPaused, Is.True);
+        reveal.TrySetResult();
+        task.GetAwaiter().GetResult();
+
+        Assert.That(_enhanceManager.State, Is.EqualTo(EnhanceState.Idle));
+        Assert.That(_sellManager.CanSell, Is.True);
+        Assert.That(_buffManager.IsTimerPaused, Is.False);
+    }
+
+    [Test]
+    public void 거절되면_연출_없이_다시_강화할_수_있다()
+    {
+        _repository.Response = new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.InsufficientGold };
+        var task = _enhanceManager.EnhanceAsync(
+            _ => throw new AssertionException("연출하면 안 된다."), _ => throw new AssertionException("연출하면 안 된다."));
+        _nowMs = 300;
+        _repository.Complete();
+
+        Assert.That(task.GetAwaiter().GetResult().ErrorCode, Is.EqualTo(RpcErrorCode.InsufficientGold));
+        Assert.That(_enhanceManager.State, Is.EqualTo(EnhanceState.Idle));
+    }
+
+    [Test]
+    public void 미리보기만_온_응답은_콤보와_목표를_지우지_않는다()
+    {
+        _enhanceManager.ApplyStateChanges(Parse(@"{""enhance"":{""preview"":{""cost"":999,""is_affordable"":false,
+            ""probabilities"":{},""steps"":[]}}}"));
+
+        Assert.That(_enhanceManager.GetDisplay().Combo, Is.EqualTo(3));
+        Assert.That(_enhanceManager.Cost, Is.EqualTo(999));
+        Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.InsufficientGold));
+    }
+
+    [Test]
+    public void 보관함_응답은_콤보와_정지만_바꾸고_목표는_그대로_둔다()
+    {
+        _enhanceManager.ApplyStateChanges(Parse($@"{{""enhance"":{{""combo"":0,""paused_equipment_id"":""{ActiveId}"",""preview"":null}}}}"));
+
+        Assert.That(_enhanceManager.GetDisplay().Combo, Is.Zero);
+        Assert.That(_enhanceManager.State, Is.EqualTo(EnhanceState.TargetReached));
+        Assert.That(_enhanceManager.TargetLevel, Is.EqualTo(15));
+    }
+
+    [Test]
+    public void B02_표본은_접수할_때의_경과_시간이다()
+    {
+        Assert.That(_buffManager.TimerSample, Is.Null);
+        Guid id = Guid.NewGuid();
+        _buffManager.ApplyStateChanges(Parse($@"{{""buffs"":[{{""source_id"":""B02"",""instance_id"":""{id}"",
+            ""duration_ms"":30000,""remaining_ms"":25000}}]}}"));
+
+        _nowMs = 1000;
+        Assert.That(_buffManager.TimerSample.InstanceId, Is.EqualTo(id));
+        Assert.That(_buffManager.TimerSample.ElapsedMs, Is.EqualTo(6000));
+        _nowMs = 99000;
+        Assert.That(_buffManager.TimerSample.ElapsedMs, Is.EqualTo(30000));
+    }
+
+    private static EnhancePresentationPlan Plan(EnhanceResultDto result)
+    {
+        return new EnhancePresentationPlan(
+            result, new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), result.LevelBefore, result.LevelAfter), 0);
+    }
+
+    private static EnhanceResultDto Result(string type, int before, int after)
+    {
+        return new EnhanceResultDto
+        {
+            InitialResult = type,
+            LevelBefore = before,
+            LevelAfter = after,
+            Evolution = new EnhanceEvolutionDto { FirstReachedIndices = Array.Empty<int>() },
+            Special = new EnhanceSpecialDto { Boundaries = Array.Empty<int>() }
+        };
+    }
+
+    private static RpcResponseDto<EnhanceResultDto> Response(EnhanceResultDto result, int level, int combo)
+    {
+        string changes = EquipmentState(level).TrimEnd('}') + "}," + EnhanceChange(combo, true).TrimStart('{');
+        return new RpcResponseDto<EnhanceResultDto> { Success = true, Result = result, StateChanges = Parse(changes) };
+    }
+
+    private static string EquipmentState(int level)
+    {
+        return $@"{{""storage"":[null,null,null,null,null],""active_equipment"":{{""instance_id"":""{ActiveId}"",""current_level"":{level}}}}}";
+    }
+
+    private static string EnhanceChange(int combo, bool isAffordable)
+    {
+        return $@"{{""enhance"":{{""combo"":{combo},""target_level"":15,""target_enabled"":true,
+            ""preview"":{{""cost"":26,""is_affordable"":{(isAffordable ? "true" : "false")},""probabilities"":{{}},""steps"":[]}}}}}}";
+    }
+
+    private static EquipmentInstance Equipment(int level)
+    {
+        return new EquipmentInstance(new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = level });
+    }
+
+    private static JsonElement Parse(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    private static IEnumerable<EnhanceComboTierDto> CreateTiers()
+    {
+        return new[] { 0, 3, 5, 7, 10 }.Select((combo, tier) => new EnhanceComboTierDto { MinCombo = combo, Tier = tier });
+    }
+
+    // 장비 규칙에 강화 규칙을 더한 기획 데이터
+    private static MasterDataManager CreateMasterData()
+    {
+        MasterDataManager masterData = EquipmentTestData.CreateMasterData();
+        string[] equipmentIds = { EquipmentConfigDto.ContentId, EquipmentDefinitionDto.ContentId, EquipmentGradeDto.ContentId };
+        IEnumerable<BalanceRuleDto> rules = equipmentIds
+            .SelectMany(id => masterData.Rules.GetAll(EquipmentConfigDto.SystemType, id))
+            .Concat(CreateTiers().Select(tier => Rule(EnhanceComboTierDto.ContentId, tier.Tier, tier)))
+            .Append(Rule(EnhanceConfigDto.ContentId, 0, Config));
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .GetSetMethod(true).Invoke(masterData, new object[] { new BalanceRuleSet("test", rules.ToList()) });
+        return masterData;
+    }
+
+    private static BalanceRuleDto Rule<T>(string contentId, int level, T data)
+    {
+        return new BalanceRuleDto
+        {
+            SystemType = EnhanceConfigDto.SystemType,
+            ContentId = contentId,
+            RuleLevel = level,
+            RuleData = JsonSerializer.SerializeToElement(data)
+        };
+    }
+
+    // 시험이 정한 때에 정한 응답을 돌려준다.
+    private class FakeRepository : EnhanceRepository
+    {
+        private readonly UniTaskCompletionSource<RpcResponseDto<EnhanceResultDto>> _completion = new();
+
+        public FakeRepository() : base(null)
+        {
+        }
+
+        public RpcResponseDto<EnhanceResultDto> Response { get; set; }
+
+        public void Complete()
+        {
+            _completion.TrySetResult(Response);
+        }
+
+        public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(Guid equipmentId, BuffTimerSampleDto buffTimer)
+        {
+            return _completion.Task;
+        }
+    }
+}

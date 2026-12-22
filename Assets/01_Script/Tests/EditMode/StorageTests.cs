@@ -29,7 +29,7 @@ public class StorageTests
         var buffs = new BuffManager(status, new BuffTimer(() => 0));
         var equipment = new EquipmentManager(master);
         var shop = new ShopManager(null, master, status, null, null, null, buffs);
-        var sell = new SellManager(null, master, status, null, equipment, null, null, buffs, shop);
+        var sell = new SellManager(null, master, status, null, equipment, null, buffs, shop, null);
         // 거절 경로는 저장소에 도달하면 안 된다.
         var manager = new StorageManager(null, master, equipment, buffs, sell, shop, null, null, null);
         var swap = new SwapEquipmentUseCase(manager);

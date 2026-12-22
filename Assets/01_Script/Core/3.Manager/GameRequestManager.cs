@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using Cysharp.Threading.Tasks;
 
 // 게임 상태를 바꾸는 요청을 보내고 세션과 저장 버전을 관리한다.
@@ -20,6 +21,9 @@ public class GameRequestManager
         _runVersion = runVersion;
     }
 
+    // 성공한 응답의 state_changes. 여러 기능의 응답에 실려 오는 상태(강화 미리보기)를 받을 때 쓴다.
+    public event Action<JsonElement> StateChangesReceived;
+
     // 화면이 서버 상태와 어긋났을 때 load_game으로 다시 맞춘다. load_game을 만드는 CORE-09에서 연결한다.
     public Func<UniTask> ReloadState { get; set; }
 
@@ -32,7 +36,13 @@ public class GameRequestManager
         await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
         if (response.Success)
         {
-            return _runVersion.TryAdvance(request.RunId, response.SaveVersion) ? response : null;
+            if (!_runVersion.TryAdvance(request.RunId, response.SaveVersion))
+            {
+                return null;
+            }
+
+            StateChangesReceived?.Invoke(response.StateChanges);
+            return response;
         }
 
         await ReloadIfNeededAsync(rpcName, response.ErrorCode);
