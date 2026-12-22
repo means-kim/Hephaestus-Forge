@@ -9,6 +9,9 @@ using UnityEngine.Networking;
 // WebGL에서는 기본 HttpClient 전송을 쓸 수 없어 UnityWebRequest로 대신 보낸다.
 public class UnityWebRequestHandler : HttpMessageHandler
 {
+    // 기다리기를 멈춘 요청이 계속 남지 않게 끊는다. 가장 긴 제한 시간(15초)보다 길어야 한다.
+    private const int AbortSeconds = 20;
+
     // HttpMessageHandler가 정한 형식이라 여기서만 Task를 반환한다.
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -43,6 +46,7 @@ public class UnityWebRequestHandler : HttpMessageHandler
         byte[] body = request.Content == null ? null : await request.Content.ReadAsByteArrayAsync();
         using var webRequest = new UnityWebRequest(request.RequestUri, request.Method.Method);
         webRequest.downloadHandler = new DownloadHandlerBuffer();
+        webRequest.timeout = AbortSeconds;
         if (body != null)
         {
             webRequest.uploadHandler = new UploadHandlerRaw(body);

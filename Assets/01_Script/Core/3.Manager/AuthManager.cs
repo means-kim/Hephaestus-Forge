@@ -9,41 +9,64 @@ public class AuthManager
 
     private readonly AuthRepository _authRepository;
     private readonly PlayerRepository _playerRepository;
+    private readonly RequestManager _requestManager;
 
-    public AuthManager(AuthRepository authRepository, PlayerRepository playerRepository)
+    public AuthManager(AuthRepository authRepository, PlayerRepository playerRepository, RequestManager requestManager)
     {
         _authRepository = authRepository;
         _playerRepository = playerRepository;
+        _requestManager = requestManager;
     }
 
     // 로그인하지 않았으면 null이다.
     public PlayerStateDto Player { get; private set; }
 
-    public async UniTask SignInAsync(string loginId, string password)
+    public UniTask SignInAsync(string loginId, string password)
     {
-        await _authRepository.SignInAsync(LoginId.ToAuthIdentifier(loginId), password);
-        await InitializePlayerAsync();
+        string authIdentifier = LoginId.ToAuthIdentifier(loginId);
+        return StartSessionAsync(() => _authRepository.SignInAsync(authIdentifier, password));
     }
 
     // 가입하면 바로 로그인된 상태가 된다.
-    public async UniTask SignUpAsync(string loginId, string password)
+    public UniTask SignUpAsync(string loginId, string password)
     {
-        await _authRepository.SignUpAsync(LoginId.ToAuthIdentifier(loginId), password, loginId);
-        await InitializePlayerAsync();
+        string authIdentifier = LoginId.ToAuthIdentifier(loginId);
+        return StartSessionAsync(() => _authRepository.SignUpAsync(authIdentifier, password, loginId));
     }
 
     public async UniTask SignOutAsync()
     {
         Player = null;
-        await _authRepository.SignOutAsync();
+        try
+        {
+            await RequestManager.LimitAsync(RequestPolicy.AuthLimit, async () =>
+            {
+                await _authRepository.SignOutAsync();
+                return true;
+            });
+        }
+        catch (RequestFailedException)
+        {
+            // 서버에 알리지 못해도 이 실행에서는 로그아웃한 것으로 본다.
+        }
     }
 
-    // 서버를 호출하기 전에 부른다. 만료가 가까울 때만 갱신한다.
-    public async UniTask RefreshSessionIfNeededAsync()
+    // 로그인이 필요한 호출을 감싼다. 만료가 가까우면 미리 갱신하고, 토큰이 거절되면 갱신해 한 번 더 부른다.
+    public async UniTask<T> CallWithSessionAsync<T>(Func<UniTask<T>> call)
     {
         if (_authRepository.SessionExpiresAt - DateTime.UtcNow < RefreshMargin)
         {
-            await _authRepository.RefreshSessionAsync();
+            await RefreshSessionAsync();
+        }
+
+        try
+        {
+            return await call();
+        }
+        catch (RequestFailedException exception) when (exception.Failure == RequestFailure.Unauthorized)
+        {
+            await RefreshSessionAsync();
+            return await call();
         }
     }
 
@@ -65,9 +88,29 @@ public class AuthManager
         throw new AuthFailureException(failure.Value);
     }
 
-    private async UniTask InitializePlayerAsync()
+    private async UniTask RefreshSessionAsync()
     {
-        RpcResponseDto<PlayerStateDto> response = await _playerRepository.InitializeAsync(Guid.NewGuid().ToString());
+        try
+        {
+            await _authRepository.RefreshSessionAsync();
+        }
+        catch (AuthFailureException exception)
+        {
+            // 갱신이 거절되면 다시 로그인해야 한다. 통신 실패는 여기로 오지 않는다.
+            Player = null;
+            throw new AuthFailureException(AuthFailure.SessionExpired, exception);
+        }
+    }
+
+    // 인증하고 계정 상태를 받는다. 제한 시간이 지난 뒤 늦게 끝나도 로그인되지 않도록 Player는 마지막에 정한다.
+    private async UniTask StartSessionAsync(Func<UniTask> authenticate)
+    {
+        string requestId = Guid.NewGuid().ToString();
+        RpcResponseDto<PlayerStateDto> response = await _requestManager.ExecuteOnceAsync(RequestPolicy.AuthLimit, async () =>
+        {
+            await authenticate();
+            return await _playerRepository.InitializeAsync(requestId);
+        });
         if (response.Success)
         {
             Player = response.Result;

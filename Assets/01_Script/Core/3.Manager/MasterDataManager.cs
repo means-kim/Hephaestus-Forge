@@ -7,11 +7,14 @@ public class MasterDataManager
 {
     private readonly MasterDataRepository _masterDataRepository;
     private readonly AuthManager _authManager;
+    private readonly RequestManager _requestManager;
 
-    public MasterDataManager(MasterDataRepository masterDataRepository, AuthManager authManager)
+    public MasterDataManager(
+        MasterDataRepository masterDataRepository, AuthManager authManager, RequestManager requestManager)
     {
         _masterDataRepository = masterDataRepository;
         _authManager = authManager;
+        _requestManager = requestManager;
     }
 
     // 회차에 들어가기 전에는 null이다. 회차마다 바뀌므로 다른 객체에 보관하지 않고 여기서 읽는다.
@@ -25,8 +28,9 @@ public class MasterDataManager
             return;
         }
 
-        await _authManager.RefreshSessionIfNeededAsync();
-        List<BalanceRuleDto> rules = await _masterDataRepository.LoadRulesAsync(balanceVersionId);
+        List<BalanceRuleDto> rules = await _requestManager.ExecuteAsync(
+            MasterDataRepository.LoadRulesRpc,
+            () => _authManager.CallWithSessionAsync(() => _masterDataRepository.LoadRulesAsync(balanceVersionId)));
         // 최신 버전으로 대신하면 진행 중인 회차의 규칙이 바뀌므로 멈춘다.
         if (rules.Count == 0)
         {

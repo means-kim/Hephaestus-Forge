@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Supabase;
 using Supabase.Gotrue;
@@ -26,54 +28,65 @@ public class AuthRepository
         }
     }
 
-    public async UniTask SignInAsync(string authIdentifier, string password)
+    public UniTask SignInAsync(string authIdentifier, string password)
     {
-        try
-        {
-            await _client.Auth.SignInWithPassword(authIdentifier, password);
-        }
-        catch (GotrueException exception)
-        {
-            throw new AuthFailureException(ToFailure(exception), exception);
-        }
+        return CallAsync(() => _client.Auth.SignInWithPassword(authIdentifier, password));
     }
 
     // 최초 표기(loginId)는 서버가 프로필을 만들 때 읽는다.
-    public async UniTask SignUpAsync(string authIdentifier, string password, string loginId)
+    public UniTask SignUpAsync(string authIdentifier, string password, string loginId)
     {
         var options = new SignUpOptions { Data = new Dictionary<string, object> { { "login_id", loginId } } };
-        try
-        {
-            await _client.Auth.SignUp(authIdentifier, password, options);
-        }
-        catch (GotrueException exception)
-        {
-            throw new AuthFailureException(ToFailure(exception), exception);
-        }
+        return CallAsync(() => _client.Auth.SignUp(authIdentifier, password, options));
     }
 
     public async UniTask SignOutAsync()
     {
         try
         {
-            await _client.Auth.SignOut(Constants.SignOutScope.Local);
+            await CallAsync(() => _client.Auth.SignOut(Constants.SignOutScope.Local));
         }
-        catch (GotrueException)
+        catch (AuthFailureException)
         {
             // 서버에서 이미 끝난 세션이면 로그아웃 요청이 거절된다. 이 실행에서는 로그아웃한 것으로 본다.
         }
     }
 
-    public async UniTask RefreshSessionAsync()
+    public UniTask RefreshSessionAsync()
+    {
+        return CallAsync(() => _client.Auth.RefreshSession());
+    }
+
+    // 서버가 거절하면 AuthFailureException, 통신에 실패하면 RequestFailedException을 던진다.
+    private static async UniTask CallAsync(Func<Task> call)
     {
         try
         {
-            await _client.Auth.RefreshSession();
+            await call();
+        }
+        catch (GotrueException exception) when (IsTransient(exception))
+        {
+            throw new RequestFailedException(RequestFailure.Transient, exception);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new RequestFailedException(RequestFailure.Transient, exception);
         }
         catch (GotrueException exception)
         {
             throw new AuthFailureException(ToFailure(exception), exception);
         }
+    }
+
+    private static bool IsTransient(GotrueException exception)
+    {
+        return exception.Reason switch
+        {
+            FailureHint.Reason.Offline => true,
+            FailureHint.Reason.NetworkError => true,
+            FailureHint.Reason.CloudflareNetworkError => true,
+            _ => exception.StatusCode >= 500
+        };
     }
 
     private static AuthFailure ToFailure(GotrueException exception)

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using Supabase;
 
@@ -13,7 +12,7 @@ public class GameRpcRepository
         _client = client;
     }
 
-    public async UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+    public UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
     {
         var parameters = new Dictionary<string, object>
         {
@@ -23,7 +22,6 @@ public class GameRpcRepository
             { "p_expected_version", request.ExpectedVersion },
             { "p_payload", request.Payload }
         };
-        var response = await _client.Rpc(rpcName, parameters);
-        return JsonSerializer.Deserialize<RpcResponseDto<TResult>>(response.Content);
+        return SupabaseRpc.CallAsync<RpcResponseDto<TResult>>(_client, rpcName, parameters);
     }
 }

@@ -5,6 +5,11 @@ public static class AuthMessage
 {
     public static string From(Exception exception)
     {
+        if (exception is RequestFailedException)
+        {
+            return "Connection failed. Try again";
+        }
+
         AuthFailure failure = exception is AuthFailureException authFailure ? authFailure.Failure : AuthFailure.Unknown;
         return failure switch
         {

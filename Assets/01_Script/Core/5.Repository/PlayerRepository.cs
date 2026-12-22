@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using Supabase;
 
@@ -13,10 +12,9 @@ public class PlayerRepository
         _client = client;
     }
 
-    public async UniTask<RpcResponseDto<PlayerStateDto>> InitializeAsync(string requestId)
+    public UniTask<RpcResponseDto<PlayerStateDto>> InitializeAsync(string requestId)
     {
         var parameters = new Dictionary<string, object> { { "p_request_id", requestId } };
-        var response = await _client.Rpc("initialize_player", parameters);
-        return JsonSerializer.Deserialize<RpcResponseDto<PlayerStateDto>>(response.Content);
+        return SupabaseRpc.CallAsync<RpcResponseDto<PlayerStateDto>>(_client, "initialize_player", parameters);
     }
 }

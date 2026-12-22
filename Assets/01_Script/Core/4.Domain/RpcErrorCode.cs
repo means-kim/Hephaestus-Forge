@@ -15,4 +15,19 @@ public static class RpcErrorCode
     public const string ShopChanged = "SHOP_CHANGED";
     public const string EnhanceCooldown = "ENHANCE_COOLDOWN";
     public const string AccessDenied = "ACCESS_DENIED";
+
+    // 화면이 서버 상태와 어긋났다는 뜻의 거절인지 확인한다.
+    public static bool NeedsReload(string errorCode)
+    {
+        return errorCode switch
+        {
+            VersionConflict => true,
+            RequestConflict => true,
+            InvalidEquipment => true,
+            InvalidRelic => true,
+            InvalidGameState => true,
+            ShopChanged => true,
+            _ => false
+        };
+    }
 }
