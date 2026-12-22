@@ -43,6 +43,22 @@
 
 사용자 표는 본인 조회만 허용하고 쓰기는 인증 전용 RPC에 한정한다. `auth.uid()`로 사용자를 결정하고 `security definer`의 스키마·`search_path`를 고정한다. 내부 함수의 PUBLIC·anon·authenticated 실행 권한은 회수한다.
 
+### 2.1 4단계 호출 규약
+
+공개 도감 등록 RPC를 추가하지 않는다. 아래 호출은 공통 요청이 사용자와 저장을 잠근 뒤 원인 거래 안에서 실행한다. 버전은 현재 저장의 회차를 따르며 회차가 없는 타이틀에서는 활성 규칙을 읽는다.
+
+| 호출 시점 | 내부 함수와 반환값 |
+| --- | --- |
+| 새 회차 | `_codex_init_currency(user)`가 보너스를 전달하고 재화 스냅샷을 반환한다. 동일 회차에 `_currency_init_run`을 다시 부르지 않는다. 최초 장비에만 `_codex_register_equipment(user,0,0,0,true)`를 사용한다. |
+| 직접 강화 직후 | `_codex_register_equipment(user,before,initial,final,false)`가 새 ID 배열을 반환한다. 장비 이동이나 재지급 때는 호출하지 않는다. |
+| 파괴 버프 추첨 완료 | `_codex_register_buffs(user,drawn,level)`에 buff_id를 가진 전체 추첨 배열과 드롭 규칙 레벨을 전달한다. |
+| 최종 상품·구매 | 상점이 최종 목록 저장 후 `_codex_discover_relics(user)`를 호출한다. 구매한 유물을 장착하고 시너지 기록을 갱신한 후 `_codex_register_purchase(user,relic_id,synergy_result)`를 한 번 호출한다. |
+| 등록 일괄 확정 | `_codex_finalize(user,new_ids)`에 이 거래에서 새로 등록한 text[]만 전달한다. 응답의 codex는 state_changes에, codex_events는 result에 넣는다. 버프 지급은 codex.growth.buff_bonus를 사용한다. 무료 횟수가 변하면 최신 상점 스냅샷도 전달한다. |
+| 조회 | `_codex_snapshot(user)`만 사용한다. 재생할 이벤트는 없다. 판매에서 자동 갱신한 뒤에도 최신 도감 상태를 반환한다. |
+| 읽음 저장 | `_codex_apply_progress(user,seen,last,cover)`는 표시한 ID 배열, 바뀐 카테고리 또는 null, 표지 확인 여부만 받는다. update_play_state의 공개 필드 형식은 API-01에서 정한다. |
+
+CodexRepository의 저장 콜백은 서버가 해당 변경분을 확정했을 때만 true를 반환한다. 실패 시 다음 주기까지 보류하고 복원한 스냅샷에는 미확정 변경분을 덧씌운다. 로그아웃·계정 전환 때는 이전 계정의 관리자와 대기 중인 변경분을 폐기한다.
+
 ## 3. 발견과 등록 계약
 
 | 원인 | 처리 |
@@ -112,6 +128,15 @@ B02는 기본 지속 시간에 `(1 + 성장률)`을 곱한다. B01·B03·B05·B0
 미발견은 실루엣·???·번호·획득 힌트다. 발견 유물은 이름·등급·가격·정확한 효과·관련 시너지를 공개하되 이미지·세계관은 숨긴다. 발견 시너지는 조합 힌트·진행도·효과 설명을 공개하고 정확한 수치·세계관은 등록 후 공개한다. 등록 버프는 Lv.1~5 전체 효과를 보여주되 실제 획득 레벨만 정상 색상, 최고 레벨을 강조한다. 연관 링크·툴팁에도 같은 공개 정책을 적용하고 이동 자체는 발견시키지 않는다.
 
 수집률은 등록 수 / 목표 수를 정수 반올림해 표시하고 완성은 실제 개수로만 판정한다. 보유·활성 표시는 현재 회차 스냅샷을 사용한다. 성장 현황에 현재·최대 증가량, 적용 후 값, 보상 출처와 이번 회차 적용 여부를 표시한다.
+
+### 6.1 화면 연결
+
+- CodexPageEffectsView는 책 내부에 붙인다. 책장 회전 기준점은 책등에 두고 문양은 장비·유물·시너지·버프 순으로 지정한다. 표지의 미세 입자는 루프, 자동 재생 끄기, 정지 시 제거 없음으로 설정한다. 화면에 배치된 입자와 음원 하나씩을 재사용하고 닫을 때 비운다. 완성 연출 패널의 일회성 입자·음원과 분리한다.
+
+- CodexView에 카테고리 순서대로 장비·유물·시너지·버프 탭과 문양 4개, 카드 12개, 연관 링크 3개를 연결한다. CodexGrowthView의 라벨과 게이지 6개는 골드·에테르·희귀·전설·무료 갱신·버프 순서다. Bind 이후 이어하기와 최고 단계 갱신 시 UpdateHighestLevel에 회차 최고 단계를 전달한다. 확률은 후보 제외 전의 값이다.
+- 이어하기는 CodexManager.Resume으로 기존 등록과 완성 이력을 복원하고 연출을 생략한다. 일반 행동 응답은 Restore로 먼저 반영한다. 계정을 바꾸면 관리자를 새로 만든다.
+- CodexPresentationView.ShowAsync를 PlayCodexEventsUseCase 생성자에 전달한다. ShopEffectView.CompleteCodex에는 이 UseCase의 ExecuteAsync를 연결한다. 강화·파괴 처리도 선행 연출 뒤 같은 메서드에 result.codex_events를 넘긴다. 전달한 이벤트가 없으면 재생하지 않는다.
+- 연출 패널은 도감 팝업이 닫혀 있을 때도 사용할 수 있는 별도 CanvasGroup에 둔다. 배지와 아이콘은 같은 순서·개수로 설정한다. ResolveIcon에는 등록 ID에 맞는 아이콘 조회 함수를 연결한다. Animator의 Registration, Category, Complete 상태와 효과음·파티클은 씬에서 연결한다. 일반 등록은 입력을 막지 않고 완성은 CompletionChanged로 공용 입력을 차단한다.
 
 ## 7. 연출과 시간
 

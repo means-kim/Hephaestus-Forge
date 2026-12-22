@@ -1,0 +1,379 @@
+using System;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// 닫힌 상태에서도 단축키와 진행 저장을 받도록 상시 활성 객체에 연결한다.
+public class CodexView : MonoBehaviour
+{
+    private static readonly string[] Categories = { "equipment", "relic", "synergy", "buff" };
+
+    [SerializeField] private GameObject _book;
+    [SerializeField] private GameObject _cover;
+    [SerializeField] private InputActionReference _toggle;
+    [SerializeField] private InputActionReference _cancel;
+    [SerializeField] private InputActionReference _navigate;
+    [SerializeField] private InputActionReference _wheel;
+    [SerializeField] private TMP_Text _unread;
+    [SerializeField] private TMP_Text[] _tabs;
+    [SerializeField] private Button[] _cards;
+    [SerializeField] private TMP_Text _detail;
+    [SerializeField] private TMP_Text _title;
+    [SerializeField] private TMP_Text _growth;
+    [SerializeField] private CodexGrowthView _growthPanel;
+    [SerializeField] private GameObject[] _seals = Array.Empty<GameObject>();
+    [SerializeField] private GameObject _goldCover;
+    [SerializeField] private CodexPageEffectsView _effects;
+    private int _highest;
+    [SerializeField] private CodexLinkView[] _links = Array.Empty<CodexLinkView>();
+    private NavigateCodexLinkUseCase _navigateLink;
+    private OpenCodexUseCase _open;
+    private EnterCodexCategoryUseCase _enter;
+    private GetCodexViewUseCase _get;
+    private CodexPage _page;
+    private double _nextSave;
+    private bool _showingCover;
+    private bool _listening;
+    private int _session;
+
+    public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get,
+        NavigateCodexLinkUseCase navigateLink)
+    {
+        if (_open != null)
+        {
+            throw new InvalidOperationException("이미 연결된 도감 화면입니다.");
+        }
+
+        _open = open;
+        _enter = enter;
+        _get = get;
+        _navigateLink = navigateLink;
+        _book.SetActive(false);
+        _cover.SetActive(false);
+        for (int i = 0; i < _cards.Length; i++)
+        {
+            int index = i;
+            _cards[i].onClick.AddListener(() => Select(index));
+        }
+
+        if (isActiveAndEnabled)
+        {
+            Listen();
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (_open != null)
+        {
+            Listen();
+        }
+    }
+
+    private void Listen()
+    {
+        if (_listening)
+        {
+            return;
+        }
+
+        _listening = true;
+        _toggle.action.performed += ToggleKey;
+        _cancel.action.performed += Cancel;
+        _navigate.action.performed += Navigate;
+        _wheel.action.performed += Wheel;
+        _get.Changed += Redraw;
+        Redraw();
+    }
+
+    public void Toggle()
+    {
+        if (!_listening)
+        {
+            return;
+        }
+
+        if (_open.IsOpen)
+        {
+            Close();
+            return;
+        }
+
+        OpenAsync().Forget();
+    }
+
+    public void UpdateHighestLevel(int highest)
+    {
+        _highest = highest;
+        Redraw();
+    }
+
+    public void Close()
+    {
+        if (_showingCover || !_open.IsOpen)
+        {
+            return;
+        }
+
+        EndSession();
+    }
+
+    private void EndSession()
+    {
+        ++_session;
+        _page = null;
+        _showingCover = false;
+        _open.Close();
+        _effects?.Stop();
+        _cover.SetActive(false);
+        _book.SetActive(false);
+    }
+
+    public void Bookmark(int index)
+    {
+        if (_open.IsOpen && !_showingCover)
+        {
+            DisplayAsync(Categories[index]).Forget();
+        }
+    }
+
+    public void Turn(int step)
+    {
+        if (step == 0 || _page == null)
+        {
+            return;
+        }
+
+        int next = Math.Clamp(_page.Index + step, 0, _page.Pages - 1);
+        if (next != _page.Index && !_showingCover)
+        {
+            DrawAsync(_page.Category, next).Forget();
+        }
+    }
+
+    private async UniTask OpenAsync()
+    {
+        if (!await _open.ExecuteAsync())
+        {
+            return;
+        }
+
+        int session = ++_session;
+        _book.SetActive(true);
+        _effects?.SetComplete(_get.Growth.IsComplete);
+        if (!_open.CoverSeen)
+        {
+            _showingCover = true;
+            _cover.SetActive(true);
+            _open.MarkCover();
+            await UniTask.Delay(TimeSpan.FromSeconds(_open.CoverSeconds), ignoreTimeScale: true,
+                cancellationToken: destroyCancellationToken);
+            if (session != _session)
+            {
+                return;
+            }
+
+            _cover.SetActive(false);
+            _showingCover = false;
+        }
+
+        await DisplayAsync(_open.LastCategory);
+    }
+
+    private async UniTask DisplayAsync(string category)
+    {
+        await DrawAsync(category, 0);
+        if (_book.activeInHierarchy)
+        {
+            _enter.Display(category);
+        }
+    }
+
+    private void Redraw()
+    {
+        _unread.text = _get.Unread > 0 ? $"NEW {_get.Unread}" : "";
+        if (_get.Growth != null)
+        {
+            if (_book.activeInHierarchy)
+            {
+                _effects?.SetComplete(_get.Growth.IsComplete);
+            }
+
+            _goldCover.SetActive(_get.Growth.IsComplete);
+            for (int i = 0; i < _seals.Length; i++)
+            {
+                _seals[i].SetActive(_get.Growth.CompletedCategories.Contains(Categories[i]));
+            }
+        }
+
+        if (_page != null)
+        {
+            DrawAsync(_page.Category, _page.Index).Forget();
+        }
+    }
+
+    private async UniTask DrawAsync(string category, int page)
+    {
+        Render(await _get.ExecuteAsync(category, page));
+    }
+
+    private void Render(CodexPage page)
+    {
+        if (_page != null && _effects != null)
+        {
+            int category = Array.IndexOf(Categories, page.Category);
+            int offset = category - Array.IndexOf(Categories, _page.Category);
+            _effects.Turn(offset == 0 ? page.Index - _page.Index : offset, category);
+        }
+
+        _page = page;
+        var g = _page.Growth;
+        _growthPanel.Show(_get.GrowthRows(_highest));
+        _title.text = $"신화의 서  {g.Registered}/{g.Target} ({_page.Percent}%)    {_page.Index + 1}/{_page.Pages}";
+        _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
+            + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
+        _detail.text = "";
+        if (_page.Category == "buff" && _page.AllBuffLevels)
+        {
+            _title.text += " · 모든 버프 Lv.5 획득";
+        }
+
+        HideLinks();
+        string[] names = { "장비", "유물", "시너지", "버프" };
+        var config = _get.Config;
+        for (int i = 0; i < Categories.Length; i++)
+        {
+            string key = Categories[i];
+            _page.Unread.TryGetValue(key, out int unread);
+            _tabs[i].text = $"{names[i]} {g.Counts[key]} ({_page.CategoryPercent(key, config)}%)"
+                + (unread > 0 ? $" NEW {unread}" : "");
+        }
+
+        for (int i = 0; i < _cards.Length; i++)
+        {
+            bool visible = i < _page.Cards.Length;
+            _cards[i].gameObject.SetActive(visible);
+            if (visible)
+            {
+                var card = _page.Cards[i];
+                _cards[i].GetComponentInChildren<TMP_Text>().text = $"{card.Number}  {card.Name}" + (card.IsNew ? " NEW" : "");
+            }
+        }
+    }
+
+    private void Select(int index)
+    {
+        var card = _page.Cards[index];
+        HideLinks();
+        var targets = _navigateLink.Related(card.ContentId);
+        for (int i = 0; i < Math.Min(_links.Length, targets.Length); i++)
+        {
+            var target = targets[i];
+            _links[i].Show(target, () => FollowAsync(card.ContentId, target.ContentId).Forget());
+        }
+
+        _detail.text = $"{card.Name}  {card.Loadout}\n{card.Detail}\n{card.Description}";
+        if (card.Highest.HasValue)
+        {
+            _detail.text += $"\n획득 레벨 {string.Join(", ", card.Levels)} · 최고 Lv.{card.Highest}";
+        }
+
+        foreach (var level in card.BuffLevels)
+        {
+            string color = card.Levels.Contains(level.Level) ? "#FFFFFF" : "#949494";
+            string marker = card.Highest == level.Level ? "★ " : "";
+            _detail.text += $"\n<color={color}>{marker}Lv.{level.Level}  {LevelText(level)}</color>";
+        }
+    }
+
+    private static string LevelText(CodexBuffLevelDto level)
+    {
+        string value = "";
+        if (level.EffectValue.HasValue)
+        {
+            value = level.BuffId switch
+            {
+                "B06" or "B07" => $"+{level.EffectValue}단계",
+                "B01" or "B02" => $"+{level.EffectValue * 100:0.##}%p",
+                _ => $"{level.EffectValue * 100:0.##}% 감소"
+            };
+        }
+
+        if (level.DurationMs.HasValue)
+        {
+            return $"{value}  {level.DurationMs / 1000m:0.##}초";
+        }
+
+        return level.Uses.HasValue ? $"{value}  {level.Uses}회" : value;
+    }
+
+    private void HideLinks()
+    {
+        foreach (var link in _links)
+        {
+            link.gameObject.SetActive(false);
+        }
+    }
+
+    private async UniTask FollowAsync(string origin, string target)
+    {
+        var page = await _navigateLink.ExecuteAsync(origin, target);
+        if (!_book.activeInHierarchy)
+        {
+            return;
+        }
+
+        Render(page);
+        _enter.Display(page.Category);
+        Select(Array.FindIndex(_page.Cards, c => c.ContentId == target));
+    }
+
+    private void ToggleKey(InputAction.CallbackContext context) => Toggle();
+    private void Cancel(InputAction.CallbackContext context) => Close();
+    private void Navigate(InputAction.CallbackContext context) => Turn(Math.Sign(context.ReadValue<Vector2>().x));
+    private void Wheel(InputAction.CallbackContext context) => Turn(-Math.Sign(context.ReadValue<Vector2>().y));
+
+    private void Update()
+    {
+        if (_enter != null && Time.unscaledTimeAsDouble >= _nextSave)
+        {
+            _nextSave = Time.unscaledTimeAsDouble + 5;
+            _enter.FlushAsync().Forget();
+        }
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused && _enter != null)
+        {
+            _enter.FlushAsync().Forget();
+        }
+    }
+
+    private void OnApplicationQuit()
+    {
+        if (_enter != null)
+        {
+            _enter.FlushAsync().Forget();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (!_listening)
+        {
+            return;
+        }
+
+        _listening = false;
+        _toggle.action.performed -= ToggleKey;
+        _cancel.action.performed -= Cancel;
+        _navigate.action.performed -= Navigate;
+        _wheel.action.performed -= Wheel;
+        _get.Changed -= Redraw;
+        EndSession();
+    }
+}

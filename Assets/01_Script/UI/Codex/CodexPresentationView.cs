@@ -1,0 +1,133 @@
+using System;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class CodexPresentationView : MonoBehaviour
+{
+    [SerializeField] private CanvasGroup _panel;
+    [SerializeField] private GameObject _shade;
+    [SerializeField] private TMP_Text _title;
+    [SerializeField] private TMP_Text _reward;
+    [SerializeField] private TMP_Text[] _badges;
+    [SerializeField] private Image[] _icons;
+    [SerializeField] private GameObject[] _seals;
+    [SerializeField] private GameObject _goldCover;
+    [SerializeField] private Animator _book;
+    [SerializeField] private ParticleSystem _sparks;
+    [SerializeField] private AudioSource _audio;
+    [SerializeField] private AudioClip _registration;
+    [SerializeField] private AudioClip _category;
+    [SerializeField] private AudioClip _complete;
+    private int _sequence;
+
+    public Func<string, Sprite> ResolveIcon { get; set; }
+
+    private void Awake()
+    {
+        _book.updateMode = AnimatorUpdateMode.UnscaledTime;
+        var main = _sparks.main;
+        main.useUnscaledTime = true;
+        Hide();
+    }
+
+    public async UniTask ShowAsync(CodexPresentation item)
+    {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        int sequence = ++_sequence;
+        try
+        {
+            // 앞선 일반 등록이 끝나기 전에 완성 연출이 들어와도 같은 슬롯과 음원을 재사용한다.
+            Hide();
+            _panel.alpha = 1;
+            _panel.blocksRaycasts = item.Blocking;
+            _shade.SetActive(item.Blocking);
+            _goldCover.SetActive(item.Complete);
+            string[] keys = { "equipment", "relic", "synergy", "buff" };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                _seals[i].SetActive(item.Complete || item.Categories.Contains(keys[i]));
+            }
+
+            _title.text = item.Complete ? "신화의 서 완성" : item.Blocking ? "카테고리 완성" : "도감 등록";
+            var g = item.Growth;
+            _reward.text = $"누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
+                + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
+            _book.enabled = true;
+            _book.Play(item.Complete ? "Complete" : item.Blocking ? "Category" : "Registration", 0, 0);
+            _sparks.Play();
+            _audio.clip = item.Complete ? _complete : item.Blocking ? _category : _registration;
+            _audio.Play();
+            int count = Math.Min(Math.Min(_badges.Length, _icons.Length), item.RegisteredIds.Length);
+            int visible = 0;
+            double start = Time.unscaledTimeAsDouble;
+            while (sequence == _sequence)
+            {
+                float fraction = (float)((Time.unscaledTimeAsDouble - start) / item.Seconds);
+                if (fraction >= 1)
+                {
+                    break;
+                }
+
+                while (visible < count && visible <= fraction * count * 2)
+                {
+                    string id = item.RegisteredIds[visible];
+                    _badges[visible].text = id;
+                    _badges[visible].gameObject.SetActive(true);
+                    _icons[visible].sprite = ResolveIcon?.Invoke(id);
+                    _icons[visible].enabled = _icons[visible].sprite != null;
+                    visible++;
+                }
+
+                _panel.alpha = Mathf.Clamp01((1 - fraction) * 6);
+                await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
+            }
+        }
+        finally
+        {
+            if (this != null && sequence == _sequence)
+            {
+                Hide();
+            }
+        }
+    }
+
+    private void Hide()
+    {
+        _panel.alpha = 0;
+        _panel.blocksRaycasts = false;
+        _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        _audio.Stop();
+        _audio.clip = null;
+        _book.enabled = false;
+        _shade.SetActive(false);
+        _goldCover.SetActive(false);
+        foreach (var seal in _seals)
+        {
+            seal.SetActive(false);
+        }
+
+        foreach (var badge in _badges)
+        {
+            badge.gameObject.SetActive(false);
+        }
+
+        foreach (var icon in _icons)
+        {
+            icon.enabled = false;
+            icon.sprite = null;
+        }
+    }
+
+    private void OnDisable()
+    {
+        ++_sequence;
+        Hide();
+    }
+}
