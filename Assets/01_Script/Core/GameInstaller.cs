@@ -17,6 +17,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private NewEquipmentEffectView _newEquipmentEffectView;
     [SerializeField] private EvolutionEffectView _evolutionEffectView;
     [SerializeField] private FinalEvolutionCinematicView _finalEvolutionCinematicView;
+    [SerializeField] private ForgeStageView _forgeStageView;
 
     private void Awake()
     {
@@ -88,5 +89,7 @@ public class GameInstaller : MonoBehaviour
         _newEquipmentEffectView.Initialize(playEquipmentEffectUseCase);
         _evolutionEffectView.Initialize(playEquipmentEffectUseCase);
         _finalEvolutionCinematicView.Initialize(playEquipmentEffectUseCase);
+        // 새 게임과 이어하기, 최고 단계 상승 연결은 게임 진행(FLW-51)에서 한다.
+        _forgeStageView.ShowStage(1);
     }
 }
