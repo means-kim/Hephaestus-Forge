@@ -38,6 +38,7 @@ public class GameInstaller : MonoBehaviour
         var currencyManager = new CurrencyManager(masterDataManager);
         var equipmentManager = new EquipmentManager(masterDataManager);
         var relicManager = new RelicManager(masterDataManager, gameRequestManager, requestStatusManager);
+        var synergyManager = new SynergyManager(masterDataManager, relicManager);
         var buffManager = new BuffManager(
             requestStatusManager, new BuffTimer(() => Time.realtimeSinceStartupAsDouble * 1000));
 
@@ -56,6 +57,10 @@ public class GameInstaller : MonoBehaviour
         var getRelicMovePreviewUseCase = new GetRelicMovePreviewUseCase(relicManager);
         var getRelicReplacePreviewUseCase = new GetRelicReplacePreviewUseCase(relicManager);
         var getRelicSummaryUseCase = new GetRelicSummaryUseCase(relicManager);
+        // 시너지 화면(SYN-15)과 상점 화면을 만들면 아래 세 객체를 넘긴다.
+        var getSynergyStatusUseCase = new GetSynergyStatusUseCase(synergyManager);
+        var getSynergyCandidatesUseCase = new GetSynergyCandidatesUseCase(synergyManager);
+        var previewSynergyChangeUseCase = new PreviewSynergyChangeUseCase(synergyManager);
         // 버프 화면(BUF-22)을 만들면 넘긴다.
         var buffUseCase = new BuffUseCase(buffManager);
 
