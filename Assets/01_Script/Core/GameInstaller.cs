@@ -37,6 +37,7 @@ public class GameInstaller : MonoBehaviour
         var gameRequestManager = new GameRequestManager(gameRpcRepository, authManager, requestManager, new RunVersion());
         var currencyManager = new CurrencyManager(masterDataManager);
         var equipmentManager = new EquipmentManager(masterDataManager);
+        var relicManager = new RelicManager(masterDataManager, gameRequestManager, requestStatusManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -48,6 +49,11 @@ public class GameInstaller : MonoBehaviour
         var getRunCurrencyStatisticsUseCase = new GetRunCurrencyStatisticsUseCase(currencyManager);
         var getActiveEquipmentDisplayUseCase = new GetActiveEquipmentDisplayUseCase(equipmentManager);
         var playEquipmentEffectUseCase = new PlayEquipmentEffectUseCase(equipmentManager);
+        // 유물 화면(REL-16)을 만들면 아래 네 객체를 넘긴다.
+        var moveRelicUseCase = new MoveRelicUseCase(relicManager);
+        var getRelicMovePreviewUseCase = new GetRelicMovePreviewUseCase(relicManager);
+        var getRelicReplacePreviewUseCase = new GetRelicReplacePreviewUseCase(relicManager);
+        var getRelicSummaryUseCase = new GetRelicSummaryUseCase(relicManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
