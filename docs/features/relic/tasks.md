@@ -44,8 +44,8 @@
 - [ ] REL-12 R11·R18에 S03의 `preserve_protection`을 반영하고 R18·R19의 사용·충전·장비 이력을 갱신한다. 최종 강화는 주기를 진행하지 않는다. 시너지 지급 후 실제 소진된 유물만 지우고 발동·제거 내역을 반환한다.
   - R11·R18 미소모, 충전·최종 강화 제한, 사용한 소모형 제거와 이벤트를 구현했다. R19는 미소모 대상에서 제외하고 장비 이력과 충전을 함께 갱신한다. v3에서 R19 차감과 이력을 확인했다. 시너지 commit과 실제 재접속 검증이 남았다.
   - 조건(REL-18): R08·R11 마지막 사용, R12 적립 후 재접속, R18 미소모와 충전, R16과 S04 중복 방어를 검증한다.
-- [ ] REL-13 [유물 시너지](../relic-synergy/tasks.md) 함수가 준비되면 `_synergy_active` 결과를 별도 필드로 연결한다. 장비 생성 보너스는 현재 0이고 유물과 시너지 보정이 중복 합산되지 않는지 검사한다.
-  - 강화·최종 강화 응답에만 `synergy`를 추가했다. 장비 생성 보너스 0과 R15 옆의 R01 +8.75%p, S01 +10%p 분리는 [시너지 시험 SQL](../relic-synergy/verify.sql) 결과를 기다린다.
+- [x] REL-13 [유물 시너지](../relic-synergy/tasks.md) 함수가 준비되면 `_synergy_active` 결과를 별도 필드로 연결한다. 장비 생성 보너스는 현재 0이고 유물과 시너지 보정이 중복 합산되지 않는지 검사한다.
+  - 강화·최종 강화 응답에만 `synergy`를 추가했다. [시너지 시험 결과](https://github.com/means-kim/Hephaestus-Forge/pull/8#issuecomment-7942740275)에서 장비 생성 보너스 0과 R15 옆 R01 +8.75%p, S01 +10%p가 각각 한 번 계산됨을 확인했다.
 
 ## 클라이언트와 화면
 
@@ -66,7 +66,7 @@
 - 이 워크트리의 Unity 6000.3.22f1 배치 컴파일 성공. 기존 분석기 버전 및 Core API 경고가 있다. 재화·장비를 포함한 main(7f295ab) 통합 후 EditMode 47개 통과(유물 11개), 실패·건너뜀 0개. lint 통과. 추가 에셋·폴더 25개와 고유 메타 25개를 대조했다.
 - REL-01·05·15는 마이그레이션 JSON으로 ID·가격·플래그, R11 9회, R12 주기 2회, R19 비용 +78.75%와 +50 하락 10, 교체 성장 손실, 재배치 충전 제한을 확인했다. 저장 복원은 DTO 시험이며 실제 재접속은 미확인이다.
 - [클로드의 PR #3 댓글](https://github.com/means-kim/Hephaestus-Forge/pull/3#issuecomment-7941026511)에서 마이그레이션 3개 적용과 ce7e2fb 기준 시험 통과(`RELIC_OK rollback`)를 확인했다. [클로드의 후속 댓글](https://github.com/means-kim/Hephaestus-Forge/pull/3#issuecomment-7941804663)에서 7e3e329의 R19 마이그레이션 적용과 v2를 포함한 [v3 시험](./verify.sql) 전체 통과(`RELIC_OK rollback (v3)`)를 확인했다. R17·R20 보정 합산까지 확인했고 최종 확률 합계 검사는 강화 연동 이후다. PlayMode와 WebGL 빌드는 실행하지 않았다.
-- 공통 획득 순번은 `play_state.effect_order`를 1씩 증가시킨다. [EQ-01~03 병합 확인](https://github.com/means-kim/Hephaestus-Forge/pull/3#issuecomment-7941173567) 후 `20261222163000_relic_contract.sql`에서 장비 `used_effects` 문자열 배열에 R19를 연결했다. 클로드가 유물 병합 뒤 GameInstaller를 연결하고 CORE-09·10에서 저장 복원을 연결한다.
+- 공통 획득 순번은 `play_state.effect_order`를 1씩 증가시킨다. [EQ-01~03 병합 확인](https://github.com/means-kim/Hephaestus-Forge/pull/3#issuecomment-7941173567) 후 `20261222163000_relic_contract.sql`에서 장비 `used_effects` 문자열 배열에 R19를 연결했다. 클로드가 PR #9에서 유물 GameInstaller를 연결했다. CORE-09·10에서 저장 복원을 연결한다.
 
 ## 후속 기획
 
