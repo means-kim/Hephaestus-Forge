@@ -1,7 +1,10 @@
 -- 강화 거래의 서버 시험. 마지막에 항상 오류를 던져 모든 변경을 되돌린다. 성공하면 메시지가 ENHANCE_OK rollback이다.
+-- 기대와 다른 항목은 모아 두었다가 마지막에 FAIL로 한꺼번에 알린다.
 create function pg_temp.ok(p_is_ok boolean, p_name text, p_detail jsonb default null) returns void language plpgsql as $f$
 begin
-  if p_is_ok is not true then raise exception 'FAIL % %', p_name, p_detail; end if;
+  if p_is_ok is not true then
+    perform set_config('test.failures', concat(current_setting('test.failures', true), E'\n', p_name, ' ', left(coalesce(p_detail -> 'result', p_detail)::text, 1500)), true);
+  end if;
 end $f$;
 
 create function pg_temp.buff(p_id text, p_level int, p_extra jsonb default '{}') returns jsonb language sql as $f$
@@ -109,8 +112,9 @@ begin
   perform pg_temp.prep(u, 60, 0, array['R19'], '[]');
   v := pg_temp.go(u, 'destroy');
   perform pg_temp.ok(v -> 'result' @> '{"level_after":48,"new_combo":0,"final_result":"replaced_drop","is_destroyed":false,"protection":{"source_id":"R19","type":"replace_drop","drop_level":12}}', 'R19', v);
+  -- 버프 기획 §3.3: +30~+49 파괴는 Lv.3 버프 1개를 준다.
   v := pg_temp.go(u, 'destroy');
-  perform pg_temp.ok(v #> '{result,is_destroyed}' = 'true' and v #> '{state_changes,active_equipment,current_level}' = '0' and jsonb_array_length(v #> '{state_changes,buffs}') = 3
+  perform pg_temp.ok(v #> '{result,is_destroyed}' = 'true' and v #> '{state_changes,active_equipment,current_level}' = '0' and jsonb_array_length(v #> '{state_changes,buffs}') = 1 and v #> '{state_changes,buffs,0,level}' = '3'
     and v #> '{result,new_equipment_id}' = v #> '{state_changes,active_equipment,instance_id}' and v #> '{state_changes,codex}' is not null, 'BREAK', v);
   -- 최초 지급 단계에서는 보상이 없고, 이전 버프는 지운다.
   perform pg_temp.prep(u, 40, 40, null, jsonb_build_array(pg_temp.buff('B03', 5)));
@@ -223,9 +227,10 @@ begin
   v := pg_temp.go(u, 'great_success', 5);
   perform pg_temp.ok(v -> 'result' @> '{"level_after":99,"auto_action":{"type":"paused"}}' and v #> '{state_changes,enhance,paused_equipment_id}' = v #> '{result,equipment_id}', 'PAUSE', v);
   perform pg_temp.ok(pg_temp.err(u, false) = 'ENHANCE_PAUSED', 'PAUSED_REJECT');
+  -- R11은 5회까지 막으므로 한 번 막은 뒤에는 1회만 소모하고 남는다.
   perform pg_temp.prep(u, 99, 0, array['R11'], '[]', 4, 0);
   v := pg_temp.go(u, 'destroy', null, true);
-  perform pg_temp.ok(v -> 'result' @> '{"level_after":99,"free_source":"final_enhance","protection":{"source_id":"R11"},"auto_action":{"type":"paused"},"new_combo":4}' and v #> '{state_changes,relics}' = '[]', 'FINAL_PROTECT', v);
+  perform pg_temp.ok(v -> 'result' @> '{"level_after":99,"free_source":"final_enhance","protection":{"source_id":"R11"},"auto_action":{"type":"paused"},"new_combo":4}' and jsonb_array_length(v #> '{state_changes,relics}') = 1 and v #> '{state_changes,relics,0,consumed_uses}' = '1', 'FINAL_PROTECT', v);
   perform pg_temp.prep(u, 99, 0, array['R08', 'R14', 'R17'], jsonb_build_array(pg_temp.buff('B05', 1)));
   v := pg_temp.go(u, 'destroy', null, true);
   perform pg_temp.ok(v #> '{result,inherited_level}' = '49' and (select count(*) from jsonb_array_elements(v #> '{state_changes,buffs}') x where x ->> 'source_type' = 'destruction') = 4
@@ -256,5 +261,6 @@ begin
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), 'GRANTS');
   perform pg_temp.ok(not has_function_privilege('anon', 'public.enhance_equipment(uuid,uuid,uuid,bigint,jsonb)', 'execute')
     and has_function_privilege('authenticated', 'public.enhance_final(uuid,uuid,uuid,bigint,jsonb)', 'execute'), 'GRANTS_PUBLIC');
+  if current_setting('test.failures', true) <> '' then raise exception 'FAIL %', current_setting('test.failures'); end if;
   raise exception 'ENHANCE_OK rollback';
 end $t$;
