@@ -8,6 +8,10 @@ declare
   protection jsonb;
   paid jsonb := '{"result":"great_success","paid_gold":100}';
   rejected boolean := false;
+  first_id uuid := gen_random_uuid();
+  second_id uuid := gen_random_uuid();
+  first_item jsonb;
+  second_item jsonb;
 begin
   -- 진행 중인 회차와 저장이 없는 기존 시험 프로필 한 건만 사용한다.
   select p.player_id into u from public.profiles p
@@ -183,6 +187,80 @@ begin
   if not public._relic_modifiers(u,'enhance') @> '{"cost_reductions":[0.15],"cost_increases":[0.7875],"additional_level":9}'
     or not public._relic_modifiers(u,'equipment_create') @> '{"initial_level_bonus":0}'
     then raise exception 'costs and level'; end if;
+
+  -- v3: 장비별 계약, 충전, 교체와 보관. 표시 이력과 다른 효과는 그대로 둔다.
+  perform public._relic_reset_run(u);
+  first_item := jsonb_build_object('instance_id',first_id,'equipment_id','EQ-011',
+    'initial_level',0,'current_level',50,'highest_level',50,'created_at',now(),'updated_at',now(),
+    'evolution_history','[]'::jsonb,'special_attempt_history','[]'::jsonb,
+    'protection_history','["R11"]'::jsonb,'used_effects','["other"]'::jsonb);
+  second_item := first_item || jsonb_build_object('instance_id',second_id,'used_effects','[]'::jsonb);
+  update public.game_saves set equipment_state=first_item where player_id=u;
+  perform public._relic_equip(u,'R19',0,10);
+  snap := public._relic_snapshot(u);
+  protection := public._relic_protect(u,'break',first_id,50,false);
+  if not snap @> '[{"relic_id":"R19","current_charges":1,"max_charges":1,"interval":10}]'
+    or not protection @> '{"protected":true,"relic_id":"R19","type":"replace_drop","drop_level":10}'
+    or not public._relic_protect(u,'break',first_id,1,false) @> '{"drop_level":1}'
+    or not public._relic_protect(u,'break',first_id,99,true) @> '{"protected":false}'
+    or not public._relic_protect(u,'break',first_id,99,false) @> '{"protected":false}'
+    or not public._relic_protect(u,'break',second_id,50,false) @> '{"protected":false}'
+    or not public._relic_protect(u,'drop',first_id,50,false) @> '{"protected":false}'
+    or snap is distinct from public._relic_snapshot(u)
+    or first_item is distinct from (select equipment_state from public.game_saves where player_id=u)
+    then raise exception 'contract preview %',protection; end if;
+
+  rejected := false;
+  begin
+    perform public._relic_after_action(u,'enhance',jsonb_build_object('equipment_id',second_id,'protection',protection));
+  exception when sqlstate 'P0001' then rejected := sqlerrm = 'INVALID_EQUIPMENT';
+  end;
+  if not rejected or snap is distinct from public._relic_snapshot(u) then raise exception 'wrong equipment'; end if;
+  answer := public._relic_after_action(u,'enhance',jsonb_build_object('equipment_id',first_id,
+    'result','destroy','is_real_break',false,'preserve_protection',true,'protection',protection));
+  if not answer @> '{"events":[{"relic_id":"R19","type":"protect"},{"relic_id":"R19","type":"consume"}],
+       "changed":[{"relic_id":"R19","current_charges":0,"trigger_progress":1}]}'
+    or (select equipment_state from public.game_saves where player_id=u)
+      is distinct from (first_item || '{"used_effects":["other","R19"]}'::jsonb)
+    then raise exception 'contract settlement %',answer; end if;
+  perform public._relic_after_action(u,'enhance','{"is_final":true}');
+  for i in 1..8 loop perform public._relic_after_action(u,'enhance',paid); end loop;
+  if not public._relic_snapshot(u) @> '[{"relic_id":"R19","current_charges":0,"trigger_progress":9}]'
+    then raise exception 'contract final progress'; end if;
+  perform public._relic_after_action(u,'enhance',paid);
+  if not public._relic_snapshot(u) @> '[{"relic_id":"R19","current_charges":1,"trigger_progress":0}]'
+    or not public._relic_protect(u,'break',first_id,50,false) @> '{"protected":false}'
+    then raise exception 'contract recharge'; end if;
+
+  perform public._relic_remove(u,0,'replace');
+  perform public._relic_equip(u,'R15',1,4);
+  perform public._relic_equip(u,'R19',0,10);
+  perform public._relic_equip(u,'R11',2,4);
+  snap := public._relic_snapshot(u);
+  if not snap @> '[{"relic_id":"R19","current_charges":2,"max_charges":2,"interval":6}]'
+    or not public._relic_protect(u,'break',first_id,50,false) @> '{"relic_id":"R11"}'
+    then raise exception 'contract repurchase'; end if;
+  rejected := false;
+  begin
+    perform public._relic_after_action(u,'enhance',jsonb_build_object('equipment_id',first_id,'protection',protection));
+  exception when sqlstate 'P0001' then rejected := sqlerrm = 'INVALID_EQUIPMENT';
+  end;
+  if not rejected or snap is distinct from public._relic_snapshot(u) then raise exception 'contract replay'; end if;
+
+  update public.game_saves set inventory_state=jsonb_build_array(equipment_state || '{"slot_index":0,"stored_order":1}'::jsonb),
+    equipment_state=second_item where player_id=u;
+  protection := public._relic_protect(u,'break',second_id,50,false);
+  if not protection @> '{"relic_id":"R19","drop_level":10,"type":"replace_drop"}'
+    or not public._relic_protect(u,'break',second_id,99,true) @> '{"relic_id":"R11"}'
+    then raise exception 'amplified contract %',protection; end if;
+  perform public._relic_after_action(u,'enhance',jsonb_build_object('equipment_id',second_id,'protection',protection));
+  update public.game_saves set equipment_state=(inventory_state->0) - 'slot_index' - 'stored_order',
+    inventory_state=jsonb_build_array(equipment_state || '{"slot_index":0,"stored_order":2}'::jsonb) where player_id=u;
+  if not public._relic_protect(u,'break',first_id,50,false) @> '{"relic_id":"R11"}'
+    or not public._relic_snapshot(u) @> '[{"relic_id":"R19","current_charges":1}]'
+    or not (select inventory_state @> '[{"used_effects":["R19"]}]' from public.game_saves where player_id=u)
+    then raise exception 'contract storage'; end if;
+  set constraints public.check_equipment immediate;
   if (select save_version from public.game_saves where player_id=u) <> 1 then raise exception 'version'; end if;
-  raise exception 'RELIC_OK rollback (v2)';
+  raise exception 'RELIC_OK rollback (v3)';
 end $$;
