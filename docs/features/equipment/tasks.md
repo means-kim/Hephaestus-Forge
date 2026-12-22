@@ -13,10 +13,14 @@
 
 ## 기획 데이터와 인스턴스
 
-- [ ] EQ-01 `balance_rules`의 `equipment` 규칙으로 `equipment_definitions`에 EQ-001~021, `equipment_grades`에 7개 등급, `equipment_config`에 시작 단계·표시 계수를 등록한다. 0~100강 각 단계에 외형과 등급이 하나씩 대응하는지 확인한다.
-- [ ] EQ-02 `equipment_state`와 `inventory_state`에 장비 UUID, 종류, 최초·현재·최고 단계, 진화·도전·보호·장비별 발동 이력을 넣는다. `game_saves.current_level`과 활성 단계를 대조한다.
+- [x] EQ-01 `balance_rules`의 `equipment` 규칙으로 `equipment_definitions`에 EQ-001~021, `equipment_grades`에 7개 등급, `equipment_config`에 시작 단계·표시 계수를 등록한다. 0~100강 각 단계에 외형과 등급이 하나씩 대응하는지 확인한다.
+  - 결과(2026-12-22): 밸런스 `0.1.0`에 21종·7등급·설정 1건을 등록했다. 외형 인덱스를 `rule_level`로 쓴다. 0~100강 101단계 모두 외형과 등급이 하나씩 대응하고, 외형의 등급이 구간의 등급과 같다. `display_scale`과 `base_emission`은 임시값이다. EQ-021은 EQ-001과 같은 `asset_key`를 쓴다.
+- [x] EQ-02 `equipment_state`와 `inventory_state`에 장비 UUID, 종류, 최초·현재·최고 단계, 진화·도전·보호·장비별 발동 이력을 넣는다. `game_saves.current_level`과 활성 단계를 대조한다.
   - 약속: `game_saves`에 `highest_level >= current_level` 제약이 있다. `current_level`을 올릴 때는 같은 `update`에서 `highest_level = greatest(highest_level, 새 단계)`도 쓴다.
-- [ ] EQ-03 진행 중 활성 1개, 보관 최대 5개, 슬롯 0~4와 전체 UUID 유일성을 거래 완료 전에 검사한다. 교환 성공 뒤 이력을 대조하고 중복 장비·잘못된 슬롯은 전체 원복한다.
+  - 결과(2026-12-22): 장비 객체의 모양을 `20261222120000_equipment_data.sql` 머리말에 적었다. 활성 장비의 단계가 `game_saves.current_level`과 다르면 저장을 거절한다.
+  - 약속: `used_effects`는 효과 ID 문자열 배열이다(예: `["R19"]`). 활성·보관 장비의 모양이 같고, 보관 장비에만 `slot_index`와 `stored_order`가 더 있다.
+- [x] EQ-03 진행 중 활성 1개, 보관 최대 5개, 슬롯 0~4와 전체 UUID 유일성을 거래 완료 전에 검사한다. 교환 성공 뒤 이력을 대조하고 중복 장비·잘못된 슬롯은 전체 원복한다.
+  - 결과(2026-12-22): `game_saves`의 지연 제약 트리거가 커밋 직전에 최종 상태를 검사한다. 거래 중간에 활성 장비가 잠시 없어도 된다. 잘못된 상태 17종과 보관 6개가 거절됨을 확인했다. 활성·보관 교환 뒤 여섯 장비의 ID와 이력이 같았다. 종료된 회차는 활성 장비가 없어도 된다. 교환은 시험 SQL로 직접 바꿔 확인했고 `_equipment_move`는 EQ-07에서 만든다. 시험 데이터는 롤백했다.
 
 ## 장비 내부 함수
 
