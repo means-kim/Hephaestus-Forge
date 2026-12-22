@@ -38,6 +38,12 @@ public class SellInputView : MonoBehaviour
 
     private void Sell()
     {
+        // 다른 창이 열려 이 입력을 끈 동안에는 버튼도 막는다.
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
         SellAsync().Forget();
     }
 

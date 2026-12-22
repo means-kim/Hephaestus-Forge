@@ -22,6 +22,8 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private SellPriceView _sellPriceView;
     [SerializeField] private SellConfirmPopup _sellConfirmPopup;
     [SerializeField] private SellEffectView _sellEffectView;
+    [SerializeField] private RelicBarView _relicBarView;
+    [SerializeField] private RelicBarBinder _relicBarBinder;
 
     private void Awake()
     {
@@ -63,11 +65,11 @@ public class GameInstaller : MonoBehaviour
         var getRunCurrencyStatisticsUseCase = new GetRunCurrencyStatisticsUseCase(currencyManager);
         var getActiveEquipmentDisplayUseCase = new GetActiveEquipmentDisplayUseCase(equipmentManager);
         var playEquipmentEffectUseCase = new PlayEquipmentEffectUseCase(equipmentManager);
-        // 유물 화면(REL-16)을 만들면 아래 네 객체를 넘긴다.
         var moveRelicUseCase = new MoveRelicUseCase(relicManager);
         var getRelicMovePreviewUseCase = new GetRelicMovePreviewUseCase(relicManager);
         var getRelicReplacePreviewUseCase = new GetRelicReplacePreviewUseCase(relicManager);
         var getRelicSummaryUseCase = new GetRelicSummaryUseCase(relicManager);
+        var getRelicInfoUseCase = new GetRelicInfoUseCase(masterDataManager, synergyManager);
         // 시너지 화면(SYN-15)을 만들면 아래 세 객체를 넘긴다.
         var getSynergyStatusUseCase = new GetSynergyStatusUseCase(synergyManager);
         var getSynergyCandidatesUseCase = new GetSynergyCandidatesUseCase(synergyManager);
@@ -111,5 +113,10 @@ public class GameInstaller : MonoBehaviour
         _sellPriceView.Initialize(getSalePreviewUseCase);
         _sellConfirmPopup.Initialize();
         _sellEffectView.Initialize(playSaleEffectUseCase);
+        _relicBarView.Initialize(
+            requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
+            _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
+            getRelicInfoUseCase.GetActiveSynergies);
+        _relicBarBinder.Initialize(getSalePreviewUseCase, getShopViewUseCase);
     }
 }
