@@ -1,0 +1,214 @@
+using System;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// 닫힌 상태에서도 단축키와 진행 저장을 받도록 상시 활성 객체에 연결한다.
+public class CodexView : MonoBehaviour
+{
+    private static readonly string[] Categories = { "equipment", "relic", "synergy", "buff" };
+
+    [SerializeField] private GameObject _book;
+    [SerializeField] private GameObject _cover;
+    [SerializeField] private InputActionReference _toggle;
+    [SerializeField] private InputActionReference _cancel;
+    [SerializeField] private InputActionReference _navigate;
+    [SerializeField] private InputActionReference _wheel;
+    [SerializeField] private TMP_Text _unread;
+    [SerializeField] private TMP_Text[] _tabs;
+    [SerializeField] private Button[] _cards;
+    [SerializeField] private TMP_Text _detail;
+    [SerializeField] private TMP_Text _title;
+    [SerializeField] private TMP_Text _growth;
+    private OpenCodexUseCase _open;
+    private EnterCodexCategoryUseCase _enter;
+    private GetCodexViewUseCase _get;
+    private CodexPage _page;
+    private double _nextSave;
+    private bool _showingCover;
+
+    public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get)
+    {
+        _open = open;
+        _enter = enter;
+        _get = get;
+        _book.SetActive(false);
+        _cover.SetActive(false);
+        _toggle.action.performed += ToggleKey;
+        _cancel.action.performed += Cancel;
+        _navigate.action.performed += Navigate;
+        _wheel.action.performed += Wheel;
+        _get.Changed += Redraw;
+        for (int i = 0; i < _cards.Length; i++)
+        {
+            int index = i;
+            _cards[i].onClick.AddListener(() => Select(index));
+        }
+
+        Redraw();
+    }
+
+    public void Toggle()
+    {
+        if (_open.IsOpen)
+        {
+            Close();
+            return;
+        }
+
+        OpenAsync().Forget();
+    }
+
+    public void Close()
+    {
+        if (_showingCover || !_open.IsOpen)
+        {
+            return;
+        }
+
+        _page = null;
+        _book.SetActive(false);
+        _open.Close();
+    }
+
+    public void Bookmark(int index)
+    {
+        if (_open.IsOpen && !_showingCover)
+        {
+            DisplayAsync(Categories[index]).Forget();
+        }
+    }
+
+    public void Turn(int step)
+    {
+        if (_page != null && !_showingCover)
+        {
+            DrawAsync(_page.Category, _page.Index + step).Forget();
+        }
+    }
+
+    private async UniTask OpenAsync()
+    {
+        if (!await _open.ExecuteAsync())
+        {
+            return;
+        }
+
+        _book.SetActive(true);
+        if (!_open.CoverSeen)
+        {
+            _showingCover = true;
+            _cover.SetActive(true);
+            _open.MarkCover();
+            await UniTask.Delay(TimeSpan.FromSeconds(_open.CoverSeconds), ignoreTimeScale: true,
+                cancellationToken: destroyCancellationToken);
+            _cover.SetActive(false);
+            _showingCover = false;
+        }
+
+        await DisplayAsync(_open.LastCategory);
+    }
+
+    private async UniTask DisplayAsync(string category)
+    {
+        await DrawAsync(category, 0);
+        if (_book.activeInHierarchy)
+        {
+            _enter.Display(category);
+        }
+    }
+
+    private void Redraw()
+    {
+        _unread.text = _get.Unread > 0 ? $"NEW {_get.Unread}" : "";
+        if (_page != null)
+        {
+            DrawAsync(_page.Category, _page.Index).Forget();
+        }
+    }
+
+    private async UniTask DrawAsync(string category, int page)
+    {
+        _page = await _get.ExecuteAsync(category, page);
+        var g = _page.Growth;
+        _title.text = $"신화의 서  {g.Registered}/{g.Target} ({_page.Percent}%)    {_page.Index + 1}/{_page.Pages}";
+        _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
+            + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
+        _detail.text = "";
+        string[] names = { "장비", "유물", "시너지", "버프" };
+        for (int i = 0; i < Categories.Length; i++)
+        {
+            string key = Categories[i];
+            _page.Unread.TryGetValue(key, out int unread);
+            _tabs[i].text = $"{names[i]} {g.Counts[key]}" + (unread > 0 ? $" NEW {unread}" : "");
+        }
+
+        for (int i = 0; i < _cards.Length; i++)
+        {
+            bool visible = i < _page.Cards.Length;
+            _cards[i].gameObject.SetActive(visible);
+            if (visible)
+            {
+                var card = _page.Cards[i];
+                _cards[i].GetComponentInChildren<TMP_Text>().text = $"{card.Number}  {card.Name}" + (card.IsNew ? " NEW" : "");
+            }
+        }
+    }
+
+    private void Select(int index)
+    {
+        var card = _page.Cards[index];
+        _detail.text = $"{card.Name}\n{card.Detail}\n{card.Description}";
+        if (card.Highest.HasValue)
+        {
+            _detail.text += $"\n획득 레벨 {string.Join(", ", card.Levels)} · 최고 Lv.{card.Highest}";
+        }
+    }
+
+    private void ToggleKey(InputAction.CallbackContext context) => Toggle();
+    private void Cancel(InputAction.CallbackContext context) => Close();
+    private void Navigate(InputAction.CallbackContext context) => Turn(Math.Sign(context.ReadValue<Vector2>().x));
+    private void Wheel(InputAction.CallbackContext context) => Turn(-Math.Sign(context.ReadValue<Vector2>().y));
+
+    private void Update()
+    {
+        if (_enter != null && Time.unscaledTimeAsDouble >= _nextSave)
+        {
+            _nextSave = Time.unscaledTimeAsDouble + 5;
+            _enter.FlushAsync().Forget();
+        }
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused && _enter != null)
+        {
+            _enter.FlushAsync().Forget();
+        }
+    }
+
+    private void OnApplicationQuit()
+    {
+        if (_enter != null)
+        {
+            _enter.FlushAsync().Forget();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_open == null)
+        {
+            return;
+        }
+
+        _toggle.action.performed -= ToggleKey;
+        _cancel.action.performed -= Cancel;
+        _navigate.action.performed -= Navigate;
+        _wheel.action.performed -= Wheel;
+        _get.Changed -= Redraw;
+        _open.Close();
+    }
+}

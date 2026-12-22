@@ -43,6 +43,22 @@
 
 사용자 표는 본인 조회만 허용하고 쓰기는 인증 전용 RPC에 한정한다. `auth.uid()`로 사용자를 결정하고 `security definer`의 스키마·`search_path`를 고정한다. 내부 함수의 PUBLIC·anon·authenticated 실행 권한은 회수한다.
 
+### 2.1 4단계 호출 규약
+
+공개 도감 등록 RPC를 추가하지 않는다. 아래 호출은 공통 요청이 사용자와 저장을 잠근 뒤 원인 거래 안에서 실행한다. 버전은 현재 저장의 회차를 따르며 회차가 없는 타이틀에서는 활성 규칙을 읽는다.
+
+| 호출 시점 | 내부 함수와 반환값 |
+| --- | --- |
+| 새 회차 | `_codex_init_currency(user)`가 보너스를 전달하고 재화 스냅샷을 반환한다. 동일 회차에 `_currency_init_run`을 다시 부르지 않는다. 최초 장비에만 `_codex_register_equipment(user,0,0,0,true)`를 사용한다. |
+| 직접 강화 직후 | `_codex_register_equipment(user,before,initial,final,false)`가 새 ID 배열을 반환한다. 장비 이동이나 재지급 때는 호출하지 않는다. |
+| 파괴 버프 추첨 완료 | `_codex_register_buffs(user,drawn,level)`에 buff_id를 가진 전체 추첨 배열과 드롭 규칙 레벨을 전달한다. |
+| 최종 상품·구매 | 상점이 최종 목록 저장 후 `_codex_discover_relics(user)`를 호출한다. 구매한 유물을 장착하고 시너지 기록을 갱신한 후 `_codex_register_purchase(user,relic_id,synergy_result)`를 한 번 호출한다. |
+| 등록 일괄 확정 | `_codex_finalize(user,new_ids)`에 이 거래에서 새로 등록한 text[]만 전달한다. 응답의 codex는 state_changes에, codex_events는 result에 넣는다. 버프 지급은 codex.growth.buff_bonus를 사용한다. 무료 횟수가 변하면 최신 상점 스냅샷도 전달한다. |
+| 조회 | `_codex_snapshot(user)`만 사용한다. 재생할 이벤트는 없다. 판매에서 자동 갱신한 뒤에도 최신 도감 상태를 반환한다. |
+| 읽음 저장 | `_codex_apply_progress(user,seen,last,cover)`는 표시한 ID 배열, 바뀐 카테고리 또는 null, 표지 확인 여부만 받는다. update_play_state의 공개 필드 형식은 API-01에서 정한다. |
+
+CodexRepository의 저장 콜백은 서버가 해당 변경분을 확정했을 때만 true를 반환한다. 실패 시 다음 주기까지 보류하고 복원한 스냅샷에는 미확정 변경분을 덧씌운다. 로그아웃·계정 전환 때는 이전 계정의 관리자와 대기 중인 변경분을 폐기한다.
+
 ## 3. 발견과 등록 계약
 
 | 원인 | 처리 |
