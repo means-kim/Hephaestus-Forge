@@ -1,17 +1,20 @@
 # ADR-005. 보관함 시스템
 
-- 상태: 기획 결정 반영 완료 (2026-12-21, 구현 전)
-- 날짜: 2026-12-21
+> [SYS-12 확정본](../data-save/spec-fixed.md) · [DB-01](../data-save/db-fixed.md) · [API-01](../data-save/api-fixed.md) · [LOG-01](../analytics/spec-fixed.md)
+> 저장·통신·복구·시간 계산과 분석은 위 확정본을 우선한다. 기존 기능 확정본과 원문 QA에서 다른 기대값은 이 문서의 검증 기준으로 대체한다.
+
+- 상태: SYS-12와 분석 명세 반영. 구현 및 검증 상태는 [작업 목록](./tasks.md)에서 관리한다.
+- 개정일: 2026-12-22
 - 원본 기획서: [spec-original.md](./spec-original.md) (SYS-05 v1.0) · [확정 기획서](./spec-fixed.md)
 - 관련 ADR: [ADR-001. 강화](../enhance/adr.md) · [ADR-002. 장비](../equipment/adr.md) · [ADR-003. 판매](../sell/adr.md) · [ADR-004. 재화](../currency/adr.md) · [ADR-006. 유물](../relic/adr.md) · [ADR-007. 유물 시너지](../relic-synergy/adr.md) · [ADR-008. 상점](../shop/adr.md) · [ADR-009. 버프](../buff/adr.md)
 
 ## 0. 공통 결정
 
-> SYS-01~08의 ADR은 이 절을 동일하게 유지한다. [버프 ADR](../buff/adr.md)도 이 결정을 참조한다. 각 기능의 원문과 다른 규칙은 해당 `spec-fixed.md`를 따른다.
+> SYS-01~08의 공통 결정이다. 이 절의 I 번호는 기존 기능 인터뷰를 가리킨다. 저장 인터뷰는 SYS-12 I-01~08로 구분한다.
 
 ### 0-1. 맥락
 
-- 8개 상세 기획서(`spec-original.md`)는 로컬 저장과 클라이언트 판정을 전제로 쓰였다. 저장 방식은 아직 없는 "데이터 저장 시스템" 기획서로 미뤄져 있다.
+- SYS-12와 DB-01은 저장 위치를, API-01은 공개 호출을, LOG-01과 QA-01은 분석 대상을 정한다.
 - CLAUDE.md는 Supabase 2티어 구조, 서버 RPC 검증, 5계층 구조를 요구한다.
 - 배포 대상은 itch.io 웹 빌드(WebGL)다.
 - 기능 사이 의존이 강하다. 강화 1회가 판매, 보관, 상점, 유물, 시너지, 장비 생성, 버프에 모두 영향을 준다.
@@ -22,12 +25,12 @@
 | --- | --- | --- |
 | I-01 | 플랫폼 | itch.io WebGL 빌드 |
 | I-02 | 확률 판정 | 모든 확률 판정과 유물·시너지 효과 계산은 서버(Postgres RPC)가 한다 |
-| I-03 | 강화 응답 지연 | 응답 대기 연출. 망치를 들어 올리는 동안 응답을 기다리고, 응답이 오면 내려치며 결과를 공개한다. 입력 간격 0.2초는 응답 시점부터 센다 |
-| I-04 | 구현 범위 | 기존 8개 기능과 SYS-09 버프·SYS-10 도감(P0~P2) 전체 |
+| I-03 | 강화 입력 | 접수 후 200ms와 응답 처리가 모두 끝나야 다음 입력이 가능하다. 대기 입력은 버린다. 타격 연출은 응답 후 시작한다. |
+| I-04 | 구현 범위 | SYS-01~11과 SYS-12 저장·분석 연동. 구현 상태와 기획 범위를 구분한다. |
 | I-05 | 빈 수치 | 확률표, M(L), R(L), S(L)은 기획서 예시 기반 임시값으로 넣고 나중에 테이블 값만 바꾼다 |
-| I-06 | 후속 기획 | 게임 진행(게임 오버 판정·엔딩)과 데이터 저장의 미정 사항은 SYS-11~12에서 다룬다. 버프는 ADR-009, 도감은 ADR-010에 따라 구현한다 |
-| I-07 | 네트워크 | 온라인 전용. RPC 실패 시 입력을 막고 "재시도 / 타이틀로" 팝업. 같은 요청 ID로 재시도한다 |
-| I-08 | 회차 종료 | 게임 오버·클리어 모두 결과 화면 후 새 회차. 장비·보관함·유물·상점·재화·임시 효과는 초기화하고 도감·시너지 기록·누적 통계·클리어 횟수는 유지한다. 결과 화면에서 종료하면 재접속 시 결과 화면부터 시작한다 |
+| I-06 | 연동 | 버프·도감·게임 진행은 ADR-009~011, 데이터 저장은 SYS-12를 따른다. |
+| I-07 | 네트워크 | 온라인 전용. 일시 오류는 같은 ID와 인자로 1·2·4초 뒤 재시도하고 세 번 실패하면 진행을 멈추고 수동 재시도를 제공한다. |
+| I-08 | 회차 종료 | 결과 미확인 시 결과 화면, 확인 후 타이틀로 복귀한다. 새 회차는 진행 상태를 초기화하고 도감·누적 기록·목표를 유지한다. |
 | I-09 | 100강 도달 | 99강 최종 강화로만. 일반 강화(대성공 포함)는 최대 99강 |
 | I-10 | 99강 입력 정지 | 도달·보관함에서 재장착·최종 파괴 방어로 99강 유지 시마다 입력을 멈춘다. 자동 보관·판매는 없고 ‘최종 강화 도전’을 다시 선택해야 한다 |
 | I-11 | 상점 확률표 | 상점 기획서 §5.2 표를 쓴다 |
@@ -70,7 +73,9 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 유물 시너지 | `relic-synergy` | `RelicSynergy/` | `UI/RelicSynergy/` |
 | 상점 | `shop` | `Shop/` | `UI/Shop/` |
 | 버프 | `buff` | `Buff/` | `UI/Buff/` |
-| 공통 기반 | (따로 없음, 각 `adr.md` §0) | `Core/` (Supabase 연결, 인증, 회차, 기획 데이터 로딩, Installer) | `UI/Core/` |
+| 도감 | `codex` | `Codex/` | `UI/Codex/` |
+| 게임 진행 | `game-flow` | `GameFlow/` | `UI/GameFlow/` |
+| 공통 기반 | `data-save` 및 재화 작업표의 CORE | `Core/` | `UI/Core/` |
 
 - 기능 사이 참조는 같은 계층 또는 아래 계층으로만 한다. 예: `EnhanceUseCase`가 `EquipmentManager`를 쓰는 것은 허용, `EquipmentManager`가 `EnhanceUseCase`를 쓰는 것은 금지.
 - Domain은 순수 C#이다. Unity API, Supabase, UniTask를 참조하지 않는다.
@@ -80,95 +85,81 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 - 값이 바뀌는 모든 행동(강화, 판매, 보관, 교체, 구매, 새로고침, 잠금, 유물 이동, 새 회차)은 공개 RPC 하나로 처리한다. RPC 하나가 한 트랜잭션이다.
 - 확률(난수)은 Postgres 안에서만 굴린다. 클라이언트는 결과를 받아서 보여 주기만 한다.
 - 클라이언트 Domain은 판매가, 반환액, 시너지 변화 등을 미리 보여 주고 버튼 활성화 여부를 판단한다. 서버 결과와 다르면 서버 상태를 다시 불러온다.
-- 강화 확률과 비용은 서버의 `_enhance_preview`가 계산한다. 진행 중인 회차를 읽거나 다음 시도 조건이 바뀌면 공개 RPC가 모든 처리를 마친 뒤 `state.enhance.preview`에 담는다. 종료된 회차는 `preview = null`이다.
+- 강화 확률과 비용은 서버의 `_enhance_preview`가 계산한다. 진행 중인 회차를 읽거나 다음 시도 조건이 바뀌면 공개 RPC가 모든 처리를 마친 뒤 `state_changes.enhance.preview`에 담는다. 종료된 회차는 `preview = null`이다.
 - 반올림: 기획서의 "0.5 이상 올림"을 지킨다. C#은 `MidpointRounding.AwayFromZero`, Postgres는 `numeric` 타입의 `round()`를 쓴다(`double precision` 금지).
 
 #### 0-3.3 RPC 규칙
 
-- 이름은 `snake_case` 동사형이다. 공개 RPC는 `authenticated` 역할만 실행할 수 있고 `security definer`로 만들며 `auth.uid()`로 유저를 정한다. 클라이언트가 user_id를 넘기지 않는다.
+- 이름은 `snake_case` 동사형이다. 공개 RPC는 `authenticated` 역할만 실행할 수 있고 `security definer`로 만들며 `auth.uid()`로 유저를 정한다. 요청 본문으로 플레이어 ID를 지정하지 않는다.
 - 내부 함수는 이름 앞에 `_`를 붙이고 `PUBLIC`·`anon`·`authenticated`의 실행 권한을 회수한다. 공개 RPC도 기본 실행 권한을 회수한 후 `authenticated`에만 부여한다. `security definer` 함수는 `search_path`를 고정하고 객체 이름에 스키마를 명시한다.
-- 모든 공개 RPC의 첫 인자는 `p_request_id uuid`다. 쓰기 요청은 유저별로 직렬화한다. 첫 회차도 잠글 수 있도록 `user_profiles` 행을 확보해 `for update`로 잠근 뒤, 회차 검사보다 먼저 `rpc_requests`를 조회한다.
-- `rpc_requests`의 기본 키는 `(user_id, request_id)`다. RPC 이름, 입력 인자, 응답 JSON, 생성 시각을 기록한다. 동일 요청은 저장한 응답을 반환하고 다른 요청이 같은 키를 쓰면 `REQUEST_ID_CONFLICT`로 거절한다. 새 회차에서도 이전 요청을 다시 실행하지 않는다. 조회 전용 `get_game_state`는 매번 현재 상태를 읽는다.
-- 응답은 `jsonb` 하나다. 공통 형식: `{ "ok": bool, "error": string|null, "state": {...변경된 상태...}, "result": {...행동별 결과...} }`. 클라이언트 DTO는 이 모양 그대로 받는다.
-- 실패 코드는 `UPPER_SNAKE` 문자열이다. 공개 RPC는 모든 게임 상태 변경을 하나의 예외 처리 블록 안에서 수행한다. 내부 함수의 `P0001` 오류가 나면 블록 안의 변경을 모두 되돌리고, 블록 밖에서 허용한 오류 코드와 빈 `state`, `result`를 담아 `ok: false` 응답을 기록한다. 성공 시에는 변경과 응답을 함께 커밋한다. 예기치 않은 오류는 트랜잭션 전체를 취소한다.
-- 응답 수신 여부가 불명확하면 동일 ID와 인자로 재시도한다(I-07). 확정된 거절을 받은 뒤 조건을 고쳐 새로 시도할 때는 새 ID를 쓴다. 재접속하거나 지난 회차의 응답을 받으면 `get_game_state`로 복원한다.
-- 새로고침·게임 재실행·타이틀 재입장은 `begin_buff_session`을 한 번 호출한 뒤 상태를 조회한다. 탭 복귀·통신 재시도·단순 조회는 기존 세션을 사용한다. 버프 상태에 영향을 주는 진행 중 행동은 중복 확인 후 `p_session_id`를 검증한다. 이전 세션의 신규 요청은 `STALE_STATE`로 거절하고 오래된 응답은 화면에 적용하지 않는다.
+- 요청 필드는 `request_id`, `run_id`, `session_id`, `expected_version`, `payload`다. 기존 회차가 없는 호출은 API-01의 예외를 따른다. 아래 기능별 요청 표기는 payload의 의미를 설명한다.
+- 인증·활성 세션·소유자 확인 후 `profiles` 행으로 직렬화한다. `processed_requests`에서 UUID와 소유자·유형·내용을 대조한다. 동일 요청은 버전 검사 전에 확정 응답을 돌려주고 다른 내용은 `REQUEST_CONFLICT`로 거절한다.
+- 신규 요청은 현재 저장을 잠그고 회차·상태·대상·버전을 확인한다. 교체된 세션은 `SESSION_REPLACED`로 종료하고 `VERSION_CONFLICT`는 입력 차단 후 `load_game`으로 재동기화한다. 이전 회차·낮은 버전의 응답은 적용하지 않는다.
+- 공통 응답은 `success`, `request_id`, `save_version`, `result`, `state_changes`, `error_code`, `message`다. 변경과 새 버전·필수 기록·확정 응답을 함께 커밋한다. 내부 오류 코드는 API-01 §8의 공개 오류로 변환한다. 업무 거절은 변경을 되돌리고 오류 응답만 기록하며 예기치 않은 실패는 거래를 취소한다.
+- 입력·잔액·권한 오류는 자동 재시도하지 않는다. 응답 유실 시 최초 인자와 시간 표본을 유지한다. 확정 거절 후 조건을 바꾸면 새 ID를 쓴다.
+- 제약별 세부 명칭은 내부 사유다. 외부에는 API-01 §8에 따라 인자 오류는 `INVALID_REQUEST`, 진행 조건 위반은 `INVALID_GAME_STATE`, 장비·유물 불일치는 `INVALID_EQUIPMENT`·`INVALID_RELIC`으로 보낸다. 재화 부족·보관함 만석·상품 변경·강화 간격 위반은 각각의 전용 코드를 사용한다.
 
-#### 0-3.4 기능별 서버 소유권
+#### 0-3.4 기능별 저장 위치와 공개 호출
 
-| 기능 | 소유 테이블 (유저 데이터) | 소유 내부 함수 | 공개 RPC |
-| --- | --- | --- | --- |
-| Core | `user_runs`, `user_profiles`, `rpc_requests` | `_run_assert_in_progress`, `_run_record_enhance` | `start_new_run`, `get_game_state` |
-| 재화 | `user_currency`, `user_currency_lifetime` | `_currency_earn`, `_currency_spend`, `_currency_init_run`, `_currency_snapshot` | 없음 |
-| 장비 | `equipment_instances` | `_equipment_create`, `_equipment_delete`, `_equipment_is_profitable`, `_equipment_apply_enhance`, `_equipment_move`, `_equipment_snapshot`, `_equipment_initial_level`, `_equipment_init_run` | 없음 |
-| 보관함 | 장비의 위치 컬럼 사용 | `_storage_first_empty_slot`, `_storage_store_active` | `store_equipment`, `swap_equipment`, `move_storage_slot` |
-| 유물 | `user_relics`, `user_relic_contract_uses` | `_relic_modifiers`, `_relic_after_action`, `_relic_amplify_multipliers`, `_relic_protect`, `_relic_equip`, `_relic_remove`, `_relic_refund_amount`, `_relic_recalculate`, `_relic_reset_run` | `move_relic` |
-| 유물 시너지 | `user_synergy_records`, `user_pending_effects` | `_synergy_active`, `_synergy_apply`, `_synergy_record`, `_synergy_init_run` | 없음 |
-| 상점 | `user_shop_state`, `user_shop_slots` | `_shop_generate`, `_shop_auto_refresh` | `shop_refresh`, `shop_toggle_lock`, `shop_purchase`, `shop_clear_new` |
-| 판매 | 없음 | `_sell_core` | `sell_equipment` |
-| 강화 | `user_enhance_state` | `_enhance_probabilities`, `_enhance_reset_combo`, `_enhance_preview`, `_enhance_init_run` | `enhance_equipment`, `set_enhance_target`, `resume_enhance` |
-| 버프 | `user_buff_sessions`, `user_buffs`, `user_buff_seen`, `user_buff_stats` | `_buff_init_run`, `_buff_modifiers`, `_buff_consume`, `_buff_clear_destruction`, `_buff_generate`, `_buff_on_equipment_left`, `_buff_snapshot` | `begin_buff_session`, `sync_buff_time`, `mark_buff_seen` |
+| 기능 | 담당 상태 | 공개 RPC |
+| --- | --- | --- |
+| Core | `profiles`, `active_sessions`, `game_runs`, `game_saves`, `save_backups`, `processed_requests` | `initialize_player`, `start_game`, `load_game`, `reset_game_data` |
+| 재화 | `current_gold`, `current_ether`, 회차 통계 | 원인 거래에서 내부 함수 호출 |
+| 장비·보관함 | `equipment_state`, `inventory_state` | `store_equipment`, `swap_equipment` |
+| 유물·시너지 | `relic_state`, `pending_effects`, 도감 기록 | `move_relic`, 교체는 상점 구매에 포함 |
+| 상점 | `shop_state` | `refresh_shop`, `toggle_shop_lock`, `purchase_relic` |
+| 판매 | 장비 제거·보상·자동 갱신 | `sell_equipment`, `sell_equipment_batch` |
+| 강화 | 단계·콤보·정지 상태, `player_progress`의 목표 | `enhance_equipment`, `enhance_final`, `update_target_level` |
+| 버프·도감 | `destruction_buffs`, `codex_entries`, `player_progress` | 원인 거래 및 진행 정보 저장 |
+| 게임 진행 | `play_state`, `ending_phase`, `game_runs`, `player_statistics` | `check_recovery`, `finish_run`, `update_play_state` |
+| 분석 | `analytics_preferences` 및 DB-01 분석 7개 표 | 서버 직접 기록 및 `submit_events` |
 
-- 다른 기능의 테이블은 그 기능의 내부 함수로만 바꾼다.
-- 마이그레이션 파일은 소유 기능의 커밋에 넣는다. 다른 기능의 RPC가 새 내부 함수를 부르게 바꾸는 변경은 호출하는 기능의 커밋에 넣는다.
-
-도감은 [ADR-010](../codex/adr.md)의 영구 표와 내부 등록·성장 함수를 소유한다. 시너지 기록은 시너지, 회차 무료 새로고침은 상점이 소유한다. `get_game_state`와 관련 행동 응답에 도감 스냅샷·이벤트를 포함한다. 도감 등록·보상·발견·레벨 변경은 원인 행동과 같은 트랜잭션이며 UI 확인 상태도 즉시 저장한다. 새 회차 첫 상품 생성에서 무료 횟수 초기화와 최종 상품 발견을 처리한다.
+기능별 내부 함수는 같은 거래의 최신 상태에서 담당 필드만 갱신한다. 다른 기능이 바꾼 JSONB를 오래된 사본으로 덮지 않는다. 유물 단독 제거·환급은 허용하지 않는다. 미정인 UI 동작과 슬롯 이동의 요청 형식은 API-01 후속 설계로 관리한다.
 
 #### 0-3.5 기획 데이터
 
-- 모든 기획 데이터 테이블은 RLS를 켜고 `select`만 허용한다(`anon`, `authenticated`).
-- 게임 시작 시 `Core`의 `MasterDataManager`가 `MasterDataRepository`를 통해 기획 테이블을 한 번 읽는다. Installer가 DTO를 각 기능의 Manager에 생성자로 넘기고 게임 도중에는 다시 받지 않는다.
-- Unity 에셋(Sprite, 프리팹, VFX, SFX)은 서버에 두지 않는다. 기획 테이블에 `asset_key` 문자열을 두고, 클라이언트는 기능별 ScriptableObject 카탈로그(`Assets/07_Data/`)에서 `asset_key`로 찾는다. 카탈로그는 에셋 참조만 담고 수치는 담지 않는다.
-- 클라이언트 전용 연출 수치(연출 시간, 입력 간격 등)는 기획 테이블에 두되 서버 판정에는 쓰지 않는다.
-- 임시값(I-05)으로 채운 행은 테이블에 `is_placeholder boolean` 컬럼을 두어 표시한다.
+- 기획표 이름은 `balance_rules.rule_data`의 논리적 묶음과 DTO 구분이다. 아래 키·타입·행 수는 규칙 검증 기준이다. 물리 테이블은 DB-01을 따르고 기능별 테이블은 생성하지 않는다.
+- `balance_version_id`, `system_type`, `content_id`, `rule_level` 조합으로 구분한다. 임시값 표시와 `asset_key`는 규칙에 둔다. 클라이언트는 읽기만 한다. 리소스는 `Assets/07_Data/` 카탈로그로 연결한다.
+- `MasterDataManager`가 회차 진입 시 적용 버전을 확인하고 `MasterDataRepository`에서 해당 버전을 한 번 로드한다. 진행 중에는 변경하지 않는다. 이어하기는 기존 버전, 새 게임은 최신 활성 버전을 사용한다.
 
-#### 0-3.6 유저 데이터와 저장 시점
+#### 0-3.6 저장과 복구
 
-- 유저 데이터 테이블은 RLS를 켜고 `select`만 자기 행(`user_id = auth.uid()`)에 허용한다. `insert/update/delete`는 클라이언트에 열지 않는다. 모든 쓰기는 `security definer` RPC가 한다.
-- 저장 시점은 각 기획서를 따른다. 기획서의 "즉시 저장"은 "그 행동의 RPC 트랜잭션 안에서 확정"으로 바꿔 읽는다. 기획서의 "데이터 확정 후 연출"은 "RPC 응답을 `await`한 뒤 연출"로 구현한다.
-- 회차 데이터에는 `run_id`를 두지 않고 유저당 현재 회차 한 벌만 둔다. 새 회차 시작 시 `start_new_run`이 회차 데이터를 지우고 다시 만든다. 영구 데이터(도감·버프 획득 레벨·시너지 기록, 누적 통계, 클리어 횟수)는 별도 테이블에 둔다.
-- 새 플레이 진입 시 B01~B08과 SB01~SB04를 초기화한다. 계승 장비, 재화, R12 적립분·진행도, 시너지 발견·완성 및 계정별 연출 시청 기록은 유지한다. `state.buffs`는 각 소유 기능의 상태를 통합 표시한다. 버프를 변경한 행동은 다음 미리보기와 함께 갱신한다.
+- 계정당 현재 저장은 `game_saves` 한 건이다. 일반 플레이어는 검증된 RPC로 접근한다. 중요 행동은 서버 확정 즉시 저장하고 시간·UI·튜토리얼·도감 읽음은 변경분만 5초마다 모아 저장한다. 탭 이탈·타이틀 이동·종료 시 추가 전송을 시도한다.
+- 같은 회차에서 SB01~04, 계승 장비, 유물과 R12 적립분을 유지한다. 완전 재실행·새로고침은 B01~08만 제거한다. 같은 실행의 타이틀 복귀·탭 전환·재시도는 B와 SB 모두 유지한다. 새 회차와 게임 오버에서는 회차 효과를 초기화한다.
+- 응답 대기 중 B02와 실제 시간은 정지한다. 진행이 멈춘 응답 대기는 전체·엔딩 시간에 최초 1초까지만 넣는다. 비활성·일시정지·+100 확정 이후는 제외한다.
+- 선택적 분석은 참여 상태에서만 생성한다. 서버 결과는 서버에서, 클라이언트 전용 이벤트는 30건씩 전송한다. 분석 실패가 필수 저장을 취소하지 않게 한다.
 
-#### 0-3.7 회차 상태 (Core)
+#### 0-3.7 회차 상태
 
-- `user_runs(user_id pk, status, started_at, ended_at, highest_level)`에 현재 회차를 둔다. 상태는 `in_progress / game_over / cleared`다. 누적 클리어 횟수는 `user_profiles.clear_count`에 남긴다.
-- 진행 중 행동은 요청 중복 검사 후 `_run_assert_in_progress`로 검증한다. `get_game_state`는 회차가 없어도, 종료됐어도 허용한다. 종료된 회차는 결과 화면을 복원하고 새 회차 시작 전까지 유지한다.
-- `start_new_run`은 첫 시작 또는 종료 후에만 허용한다. 한 트랜잭션에서 회차를 열고 `_buff_init_run`, `_synergy_init_run`, `_relic_reset_run`, `_currency_init_run`, `_enhance_init_run`, `_equipment_init_run`을 호출한다. 도감 영구 기록으로 시작 재화 보너스를 계산하고 최초 +0을 등록한다. 첫 장비 단계로 최고 단계를 초기화한 뒤 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출한다.
-- `_run_record_enhance(p_user, p_level, p_cleared)`가 자동 판매 전에 회차 최고 단계를 갱신한다. 100강이면 `cleared`와 종료 시각을 기록하고 누적 클리어 횟수를 한 번 늘린다. 게임 오버 판정은 SYS-11까지 보류한다(I-06).
+- `game_runs`는 회차별 UUID와 시작·종료 요약을 보존한다. 이어하기는 같은 ID, 새 회차는 새 ID다. 기존 진행 회차 교체는 확인한 ID·버전을 다시 검사하고 한 거래에서 마감과 생성을 처리한다.
+- `start_game`은 도감 기반 성장 적용, 장비·재화·상점·효과 초기화와 첫 발견을 함께 처리한다. `_run_record_enhance`가 자동 판매 전에 최고 단계를 갱신한다. 모든 정산 후 ADR-011의 `_flow_evaluate`와 `_run_finish`가 종료와 통계를 한 번만 확정한다.
+- `save_backups`에 직전 정상 상태 한 건을 유지한다. 계정 데이터 초기화 시 이전 세션·백업 복구를 차단한다.
 
 #### 0-3.8 클라이언트 구조
 
-- **Supabase 연결**은 NuGet Supabase C# 라이브러리를 사용한다. WebGL 전송 호환성은 첫 빌드에서 확인한다. 필요하면 `Core`에 UnityWebRequest 기반 전송 어댑터를 둔다. Realtime은 쓰지 않는다.
-  - 첫 구현 작업은 WebGL 빌드에서 로그인과 RPC 1회 호출을 확인하는 검증이다. 라이브러리가 WebGL에서 쓸 수 없으면 구현을 멈추고 대안(REST 직접 호출)을 기획자와 다시 정한다.
-- **인증**은 `Core`에서 이메일 회원가입·로그인과 세션 복원을 맡는다. 클라이언트에는 anon key만 넣는다. 브라우저 세션 보관 방식은 WebGL 검증 때 정한다.
+- CORE-01에서 NuGet Supabase C#과 UnityWebRequest 전송으로 WebGL 인증 및 테스트 호출을 확인했다. 게임 RPC에는 §0-3.3을 적용한다.
+- `Core`는 영문·숫자 4~16자 ID를 내부 인증 식별자로 변환한다. 가입 직후 로그인, 재실행 시 재인증, 실행 중 만료 갱신을 적용한다. 공개 설정은 CLAUDE.md의 `SupabaseApi.cs`와 publishable 키 규칙을 따른다.
 - **비동기**: 모든 Repository·UseCase 메서드는 `UniTask`를 반환한다. UniTask는 OpenUPM/Git URL로 설치한다.
 - **입력 잠금**: RPC 대기 중에는 해당 화면 입력을 막는다. 연출 중 입력 차단과 같은 장치를 쓴다.
 - **Installer**: `GameScene`에 `GameInstaller` 하나. Repository → Manager → UseCase 순서로 만들고 UI에 주입한다. 로그인 씬을 따로 두면 `LoginInstaller`를 만든다.
 
 #### 0-3.9 구현 순서
 
-공통 기반 → 재화 → 장비 → 강화 선행 함수 → 유물 → 유물 시너지 → 버프 기반 → 상점 → 판매 → 보관함 → 강화·버프·도감 통합. 도감 데이터·등록·성장 함수는 상점·강화 통합 전에 준비한다.
+공통 기반 → 재화·장비·강화 선행 함수와 유물·시너지 → 버프·상점 → 판매·보관함·강화·도감 → 게임 진행과 통합 검증. 도감 데이터·등록·성장 함수는 상점·강화 통합 전에 준비한다.
 강화 RPC가 다른 기능을 호출하므로 마지막에 통합한다. 판매와 보관함이 참조하는 강화 초기화·콤보 함수처럼 먼저 필요한 의존성은 소유 기능의 별도 선행 커밋으로 준비한다. 전체 기능 연결 후 새 회차와 미리보기를 검증한다.
 
 ### 0-4. 결과
 
-- 좋은 점: 확률과 재화를 조작할 수 없다. 강제 종료나 재시도에도 결과가 한 번만 적용된다. 기획서의 "확정 후 연출" 순서를 그대로 지킨다.
-- 나쁜 점: 유물 20종과 시너지 6종의 효과 로직이 Postgres 함수에 들어가 작업량이 크다. 표시용 C# 계산과 서버 SQL 계산이 둘 다 생겨 어긋날 수 있다. 강화 1회마다 네트워크 왕복이 생긴다.
-- 위험: NuGet Supabase 라이브러리의 WebGL 호환성. §0-3.8의 첫 검증 작업으로 확인한다.
-
-### 0-5. 보류 (I-06)
-
-| 보류 항목 | 대기 중인 기획서 | 지금 하는 것 |
-| --- | --- | --- |
-| 게임 오버 판정, 긴급 구제, 엔딩 연출 | 게임 진행 (SYS-11) | `user_runs.status`만 둔다 |
-| 로컬 저장 형식, 도감 외 미정 저장 빈도 | 데이터 저장 (SYS-12) | §0-3.6을 적용하고 기획서가 나오면 대조한다 |
+- 서버가 확률과 재화를 검증한다. 요청 ID와 확정 응답을 함께 보관해 중복 소비·지급을 막는다.
+- 유물 20종과 시너지 6종의 효과 로직이 Postgres 함수에 들어가 작업량이 크다. 표시용 C# 계산과 서버 SQL 계산이 둘 다 생겨 어긋날 수 있다. 강화 1회마다 네트워크 왕복이 생긴다.
+- WebGL에서 재시도와 지연, 탭 비활성화, 새로고침을 검증한다. 지연 원본은 플레이 시간 상한과 별개로 측정한다.
 
 ## 1. 맥락
 
 - 보관함은 활성 장비 1개 외에 장비 5개를 더 들고 있게 하는 회차 한정 공간이다(§2.1). 보관, 교체, 슬롯 이동, 보관 장비 판매, 자동 보관이 있다.
 - 보관 한 번에 장비 위치, 신규 장비 생성, 강화 콤보가 함께 바뀐다(§4.5). 판매 후 보관은 판매 보상까지 한 처리 단위로 묶여 있다(§7.3).
 - 기획서는 로컬에서 0.00초에 확정하고 0.2초(보관)·0.3초(교체) 연출을 하는 처리를 전제한다(§12.3, §12.5). §0은 모든 값 변경을 서버 RPC 한 트랜잭션으로 처리하도록 정했다(§0-3.2).
-- 장비 데이터는 장비 기능이 소유한다(§0-3.4). 보관함은 별도 테이블 없이 `equipment_instances`의 위치 컬럼을 쓴다.
+- 보관함은 `game_saves.inventory_state`에 장비 객체를 보존한다. 활성 장비는 `equipment_state`에만 둔다.
 - 기획서 일부(§5.5~§5.7, §16.5)는 대성공으로 100강에 도달하는 경우를 다룬다. 인터뷰에서 100강은 99강 최종 강화로만 도달하도록 확정했다(I-09).
 
 ## 2. 결정
@@ -182,9 +173,9 @@ CLAUDE.md 구조를 그대로 따른다. 기능 폴더 이름은 다음으로 �
 | 구현 | 공간 부족 관리 화면(교체, 판매 후 보관, 취소), 판매 후 보관 단일 트랜잭션 |
 | 구현 | 자동 보관용 내부 함수(강화 RPC가 호출), 첫 번째 빈 슬롯 탐색 |
 | 구현 | 메인 슬롯 바, 상세 팝업(Tab), 선택·전체 선택, 보관 0.2초·교체 0.3초 연출, 입력 잠금 |
-| 연동 | 보관 장비 개별·일괄 판매는 판매 기능의 `sell_equipment`(`stored`, `bulk`)를 그대로 쓴다. 보관함은 UI와 선택 상태만 맡는다 |
+| 연동 | 보관 장비 개별·일괄 판매는 판매 기능의 `sell_equipment`와 `sell_equipment_batch`를 그대로 쓴다. 보관함은 UI와 선택 상태만 맡는다 |
 | 구현 | B04·B07 귀속 해제와 경고, +99 재장착 시 입력 정지, 보관함 이용 중 B02 정지 |
-| 보류 (I-06) | 게임 진행 가능 여부 확인(§4.5-12, §6.6-12, §13.3, SYS-11) |
+| SYS-11 연동 | 게임 진행 가능 여부 확인(§4.5-12, §6.6-12, §13.3, SYS-11) |
 | 제외 | 로컬 저장, `InventoryData` 직렬화(§15.3, §17) → §0-3.6으로 대체. 100강 장비 보관(I-09로 일어나지 않음) |
 
 ### 2.2 도메인 모델
@@ -214,11 +205,13 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 ### 2.3 기획 데이터
 
+`balance_rules`의 `equipment` 규칙을 회차 버전으로 읽는다. 아래의 키·타입은 `rule_data` 및 DTO 검증 기준이다.
+
 `storage_config` (1행) → `StorageConfigDto`
 
 | 컬럼 | 타입 | 값 | 비고 |
 | --- | --- | --- | --- |
-| `id` | int pk | 1 | |
+| `id` | int 키 | 1 | |
 | `slot_count` | int | 5 | 서버 검증과 UI 슬롯 수. 확장 미지원(§2.1) |
 | `store_duration` | numeric | 0.2 | 클라이언트 전용 (§0-3.5, §12.2) |
 | `swap_duration` | numeric | 0.3 | 클라이언트 전용 (§12.4) |
@@ -231,19 +224,10 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 ### 2.4 유저 데이터
 
-보관함은 장비 기능의 `equipment_instances` 위치 컬럼을 사용한다(ADR-002 §2.4). 별도 보관함 테이블은 없다.
+`game_saves`의 `inventory_state` 배열에 슬롯 0~4와 보관 순서, 장비 UUID·종류·최초/현재/최고 단계, 외형·도전·보호 이력을 저장한다. 화면 단축키는 1~5다. 판매 후 빈 슬롯을 당기지 않는다.
 
-| 컬럼 | 타입 | 설명 |
-| --- | --- | --- |
-| `location` | text not null | `active` / `storage` |
-| `slot_index` | smallint not null | `storage`이면 0~4, `active`이면 항상 0 |
-
-- 제약: `unique (user_id, location, slot_index) deferrable initially deferred`. 활성 장비의 `slot_index`를 0으로 고정해 같은 제약이 "활성 장비 1개"(§2.2)도 지킨다. 교환은 트랜잭션 안에서 두 행을 바꾸므로 지연 검사가 필요하다.
-- 체크 제약: `(location = 'active' and slot_index = 0) or (location = 'storage' and slot_index between 0 and 4)`.
-- 같은 장비가 활성과 보관함에 동시에 있을 수 없다(§2.2, §17.4). 한 장비가 한 행이라 구조적으로 보장된다.
-- 위치 컬럼 변경은 장비 내부 함수 `_equipment_move(p_user, p_equipment_id, p_location, p_slot_index)`로 한다. 판매로 장비를 지우면 슬롯이 빈다. 다른 장비는 당겨지지 않는다(§2.3).
-- 장비 고유 ID, 최초 지급 단계, 최고 단계, 외형 진화·특수 강화 도전·파괴 보호 이력(§6.7, §15.2)은 장비 행에 있으므로 이동해도 그대로다.
-- 새 회차(I-08): `start_new_run`이 장비 기능의 초기화로 `equipment_instances`를 지우면 보관함도 함께 빈다(§0-3.6). 보관함 전용 초기화는 없다.
+- `_equipment_move`가 잠근 현재 저장에서 원본과 대상을 확인하고 두 위치를 함께 갱신한다. 각 UUID는 활성과 보관을 합쳐 한 번만 존재해야 한다. 보관은 최대 5개이고 슬롯 중복을 허용하지 않는다.
+- 교환 중간 상태는 저장하지 않는다. 장비별 사용 이력을 유지하며 활성 장비 변경 시 `current_level`을 맞춘다. `start_game`은 빈 배열로 시작한다.
 
 | 바뀌는 데이터 | 소유 기능 | 쓰는 내부 함수 |
 | --- | --- | --- |
@@ -258,40 +242,34 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 #### 공개 RPC `store_equipment`
 
-```sql
-store_equipment(p_request_id uuid, p_session_id uuid, p_slot_index int, p_sell_equipment_id uuid default null) returns jsonb
-```
+요청 payload에는 활성 장비 UUID, 대상 슬롯과 선택적인 선판매 장비 UUID를 포함한다.
 
 - 수동 보관(§4.5)과 판매 후 보관(§7.3)을 함께 처리한다. `p_sell_equipment_id`가 있으면 판매 후 보관이다.
 - 처리 순서
-  1. `rpc_requests`에 같은 요청 ID가 있으면 저장된 응답을 돌려준다(§0-3.3).
+  1. §0-3.3에 따라 인증·세션·소유자를 확인하고 `processed_requests`에서 내용까지 일치하는 요청만 기존 결과를 반환한다.
   2. `_run_assert_in_progress`.
   3. `p_slot_index`가 0~4인지 확인한다.
-  4. 활성 장비를 `for update`로 잠그고 `_equipment_is_profitable(p_user, id)`로 `initial_level < current_level < 100`을 확인한다(§4.1).
+  4. 잠근 현재 저장의 활성 장비 ID를 대조하고 `_equipment_is_profitable`로 최초 지급 단계 초과·100 미만을 확인한다.
   5. 판매 후 보관이면 대상 슬롯의 장비가 `p_sell_equipment_id`인지 확인하고 `_sell_core(auth.uid(), 'stored', array[p_sell_equipment_id])`를 호출한다. 판매 검증이 실패하면 전체를 롤백한다(§7.3 "판매 실패 시 보관 안 함").
   6. 일반 보관이면 대상 슬롯이 비었는지 확인한다.
   7. `_storage_store_active(auth.uid(), p_slot_index)` 호출.
-  8. 응답을 `rpc_requests`에 저장하고 돌려준다.
+  8. 응답을 `processed_requests`에 저장하고 돌려준다.
 
 #### 공개 RPC `swap_equipment`
 
-```sql
-swap_equipment(p_request_id uuid, p_session_id uuid, p_slot_index int, p_equipment_id uuid) returns jsonb
-```
+요청 payload에는 보관 슬롯과 기대 장비 UUID를 담는다.
 
 - `p_equipment_id`는 클라이언트가 확인 팝업에서 본 보관 장비 ID다. 슬롯의 장비가 바뀌었으면 `EQUIPMENT_CHANGED`로 실패한다(§6.6-5, §18 "처리 대상 장비가 변경됨").
 - 처리 순서
   1. 요청 ID 확인, `_run_assert_in_progress`.
-  2. 활성 장비와 대상 장비를 `for update`로 잠근다. 활성 장비가 `_equipment_is_profitable(p_user, id)`를 만족해야 한다(§6.2).
+  2. 현재 저장의 두 위치와 대상 UUID를 확인한다. 활성 장비가 `_equipment_is_profitable`을 만족해야 한다.
   3. `_buff_on_equipment_left`로 활성 장비의 B04·B07만 해제한다. `_equipment_move`로 활성 장비를 `storage, p_slot_index`로, 대상 장비를 `active, 0`으로 바꾼다.
   4. `_enhance_reset_combo(auth.uid())`로 콤보와 이전 장비의 입력 정지를 해제한다(§14.1). 새 활성 장비가 +99라면 같은 함수가 해당 ID로 입력 정지를 다시 설정한다. ‘최종 강화 도전’을 선택해야 강화할 수 있다(I-10).
   5. 신규 장비는 만들지 않는다(§6.1). 응답 저장 후 반환.
 
-#### 공개 RPC `move_storage_slot`
+#### 보관함 내부 이동
 
-```sql
-move_storage_slot(p_request_id uuid, p_from_slot int, p_to_slot int) returns jsonb
-```
+서버가 출발·도착 슬롯과 장비 UUID를 검증한다. API-01에서 공개 호출 경로를 확정한 뒤 연결한다. 클라이언트가 배열 전체를 제출할 수 없다.
 
 - `p_from_slot`에 장비가 있어야 한다. `p_to_slot`이 비었으면 이동, 장비가 있으면 두 장비 위치를 교환한다(§9.3).
 - 같은 슬롯이면 `SAME_SLOT`. 클라이언트는 같은 슬롯 드롭을 RPC 없이 복귀 처리한다(§9.1).
@@ -324,31 +302,31 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 
 | 위치 | 필드 | 설명 |
 | --- | --- | --- |
-| `result` | `action` | `store` \| `sell_and_store` \| `swap` \| `move` |
+| `result` | `action` | `store`, `sell_and_store`, `swap`, `move` |
 | `result` | `stored_equipment_id`, `slot_index` | 보관된 장비와 슬롯 |
 | `result` | `new_equipment_id` | 신규 활성 장비 ID 또는 null |
 | `result` | `is_combo_reset` | 콤보 초기화 여부 |
 | `result` | `sale` | 판매 후 보관일 때 `_sell_core` 결과(판매 ADR 응답의 `result`와 같은 모양) |
-| `state` | `active_equipment`, `storage` | 활성 장비와 슬롯 5칸 |
-| `state` | `enhance` | 활성 장비 변경 시 콤보, `paused_equipment_id`, 다음 강화 `preview` |
-| `state` | `buffs` | 활성 장비 변경 후 남은 효과 |
+| `state_changes` | `active_equipment`, `storage` | 활성 장비와 슬롯 5칸 |
+| `state_changes` | `enhance` | 활성 장비 변경 시 콤보, `paused_equipment_id`, 다음 강화 `preview` |
+| `state_changes` | `buffs` | 활성 장비 변경 후 남은 효과 |
 | `result` | `buff_events[]` | 보관·교체로 종료된 귀속 효과 |
-| `state` | `currency`, `relics`, `shop` | 판매 후 보관일 때만 |
+| `state_changes` | `currency`, `relics`, `shop` | 판매 후 보관일 때만 |
 
-#### 실패 코드
+#### 내부 판정 사유와 공개 오류
 
 | 코드 | 조건 |
 | --- | --- |
-| `RUN_NOT_IN_PROGRESS` | 회차가 진행 중이 아님 |
+| `INVALID_GAME_STATE` | 회차가 진행 중이 아님 |
 | `INVALID_SLOT_INDEX` | 슬롯 번호가 0~4가 아님 (§18 "존재하지 않는 슬롯") |
 | `SAME_SLOT` | 이동 출발과 도착이 같음 |
-| `ACTIVE_EQUIPMENT_NOT_FOUND` | 활성 장비가 없음 |
+| `NO_ACTIVE_EQUIPMENT` | 활성 장비가 없음 |
 | `NOT_STORABLE` | 활성 장비가 `current_level <= initial_level`이거나 100강(§4.6, §6.2) |
 | `LEVEL_NOT_STORABLE` | 100강 (방어용, I-09로 정상 흐름에서는 없음) |
 | `SLOT_OCCUPIED` | 보관 대상 슬롯에 장비가 있음 |
 | `SLOT_EMPTY` | 교체·이동 출발 슬롯이 비어 있음 (§18 "빈 슬롯 교체 요청") |
 | `EQUIPMENT_CHANGED` | 교체 대상 또는 판매 대상이 슬롯의 장비와 다름 |
-| 판매 실패 코드 | 판매 후 보관에서 `_sell_core`가 돌려준 코드를 그대로 전달 (ADR-003) |
+| 판매 실패 코드 | 판매 후 보관에서도 `_sell_core`의 내부 사유를 API-01 오류로 변환한다. |
 
 ### 2.6 저장 시점
 
@@ -356,11 +334,11 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 | --- | --- |
 | §17.2 수동 보관, 교체, 슬롯 이동 | 각 RPC 트랜잭션 하나 |
 | §17.2 자동 보관 | `enhance_equipment` 트랜잭션 안의 `_storage_store_active`. 강화 결과와 함께 확정 |
-| §17.2 보관 장비 판매, 일괄 판매 | `sell_equipment` 트랜잭션 (ADR-003) |
+| §17.2 보관 장비 판매, 일괄 판매 | `sell_equipment` 또는 `sell_equipment_batch` 거래 (ADR-003) |
 | §7.3, §17.2 판매 후 보관 통합 저장 | `store_equipment(p_sell_equipment_id)` 트랜잭션 하나 |
 | §17.2 보관 취소, 드래그 취소, 팝업 열고 닫기 | RPC를 부르지 않는다 |
 | §17.3 저장 제외(선택, 드래그, 팝업 상태) | 클라이언트 메모리에만 둔다 |
-| §17.4 확정 후 연출, 강제 종료 복구 | 응답 `await` 후 연출. 재접속 시 `get_game_state`로 복원. 재시도는 같은 요청 ID(I-07) |
+| §17.4 확정 후 연출, 강제 종료 복구 | 응답 `await` 후 연출. 재접속 시 `load_game`으로 복원. 재시도는 같은 요청 ID(I-07) |
 
 ### 2.7 클라이언트 계층 설계
 
@@ -380,16 +358,16 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 | UseCase | `ResolveStorageInputUseCase` | 버튼, 숫자키, 드롭 입력을 `StorageAction`으로 바꿈(Domain 정책 호출) |
 | Manager | `StorageManager` | 슬롯 상태와 `StorageState` 보관, `StorageConfigDto` 보관, Domain 호출, `StorageRepository` 호출, 서버 상태 반영 |
 | Domain | 2.2의 클래스와 DTO | `StorageConfigDto`, `StorageResponseDto`, `StorageResultDto` |
-| Repository | `StorageRepository` | `store_equipment`, `swap_equipment`, `move_storage_slot` 호출과 응답 역직렬화 |
+| Repository | `StorageRepository` | `store_equipment`, `swap_equipment` 및 명세 확정 후 슬롯 이동을 연결한다. |
 
-- 응답 반영: UseCase가 응답의 `state`를 `EquipmentManager`, `StorageManager`, `EnhanceManager`에 넘긴다. 판매 후 보관이면 `CurrencyManager`, `RelicManager`, `ShopManager`에도 넘기고, 판매 연출은 `SellManager`로 `SaleSummary`를 만들어 요청한다.
+- 응답 반영: UseCase가 응답의 `state_changes`를 `EquipmentManager`, `StorageManager`, `EnhanceManager`에 넘긴다. 판매 후 보관이면 `CurrencyManager`, `RelicManager`, `ShopManager`에도 넘기고, 판매 연출은 `SellManager`로 `SaleSummary`를 만들어 요청한다.
 - 자동 보관 결과는 `EnhanceUseCase`가 강화 응답 안의 보관 결과를 `StorageManager`에 반영하고 `StorageEffectView`에 연출을 요청한다.
 - 보관 장비 개별·일괄 판매 버튼은 판매 기능의 `SellStoredEquipmentUseCase`, `BulkSellUseCase`를 호출한다(ADR-003).
 - 입력 잠금: `StorageState`가 `Requesting` 또는 `Animating`이면 강화, 판매, 보관, 교체, 드래그, 보관함 팝업, 상점, 유물, 목표 강화 설정 입력을 막는다(§12.7, §0-3.8). `Dragging` 중에는 강화와 판매 입력을 막는다(§9.2). 입력 예약은 하지 않는다.
 - 입력 범위: 메인 화면과 상세 팝업은 다른 Action Map을 쓴다(§11). 팝업이 열린 동안 메인 화면의 강화·판매 입력을 막는다(§10.3).
 - `InputSystem_Actions`에 `StorageSlot1`~`StorageSlot5`(숫자키), `Store`, `OpenStorage`(Tab) 액션을 추가한다.
 - 응답 대기 중에는 입력만 막고, 응답을 받은 뒤 연출을 시작한다(보관 0.2초, 교체 0.3초는 응답 시점부터).
-- RPC 실패는 I-07 팝업으로 처리한다. 검증 실패 코드(`NOT_STORABLE` 등)는 안내 문구를 띄우고 `get_game_state`로 상태를 다시 받는다.
+- 일시 오류에만 I-07을 적용한다. 보관 자격 거절은 안내하고 장비 불일치는 `load_game`으로 상태를 다시 받는다.
 - 참조 방향: `UI/Storage` → `Storage` UseCase → `StorageManager`, `EquipmentManager`, `EnhanceManager`, `SellManager`, `CurrencyManager`, `RelicManager`, `ShopManager` → 각 Domain. `StorageRepository`는 `StorageManager`만 부른다.
 
 ### 2.8 기획서와 다르게 구현하는 부분
@@ -401,11 +379,11 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 | §16.5 | `afterLevel >= 100`이면 `EnterEnding()` | 자동 보관 판정에서 100강 분기를 두지 않는다. 100강은 최종 강화 성공으로만 생기고, 그때 강화 RPC가 회차를 `cleared`로 바꾼다 | I-09, §0-3.7 |
 | §4.2, §7.4, §18 | 100강 보관 불가, 엔딩 우선 | 서버에 `LEVEL_NOT_STORABLE` 방어 검사만 둔다. 클리어 후에는 `_run_assert_in_progress`가 먼저 막는다 | I-09 |
 | §4.5-5, §6.5, §6.6-6 | 장비 귀속 일시 버프 제거와 경고 문구 | 기존 확인창에 실제 해제 대상만 표시한다. 취소·실패 시 보존한다 | 확정본 §3 |
-| §4.5-12, §6.6-12, §13.3 | 게임 진행 가능 여부 확인 | 하지 않는다 | I-06 (SYS-11) |
+| §4.5-12, §6.6-12, §13.3 | 게임 진행 가능 여부 | 보관·교체 거래의 최종 상태에서 확인 | ADR-011 |
 | §4.5-9, §12.3, §12.5 | 0.00초에 확정·저장 후 연출 | RPC 응답을 기다린 뒤 연출. 대기 중 입력 잠금 | §0-3.6, I-03과 같은 방식 |
 | §7.3 | 판매 후 보관을 하나의 처리 단위로 | `store_equipment`에 `p_sell_equipment_id`를 넘겨 한 트랜잭션으로 처리. 판매 계산은 `_sell_core`를 재사용 | 판매 규칙을 한곳에 둠 |
 | §6.6-5, §18 | 확인 후 상태 재확인, 대상 변경 시 취소 | `swap_equipment`에 `p_equipment_id`를 넘겨 서버가 비교. 다르면 `EQUIPMENT_CHANGED` 후 상태 재수신 | 서버가 원본 |
-| §15.1, §15.3 | `InventoryData.Slots` 배열 저장 | `equipment_instances.location`, `slot_index` 컬럼. 선택·드래그·팝업 상태는 저장하지 않음 | §0-3.4, §0-3.6 |
+| §15.1, §15.3 | 슬롯 저장 | `inventory_state`에 슬롯과 장비를 저장한다. 선택·드래그·팝업은 제외한다. | DB-01 |
 | §15.4 | `AutoStoreEquipment`, `SellAndStore` 등 클라이언트 기능 | 자동 보관은 강화 RPC 안의 `_storage_store_active`, 판매 후 보관은 `store_equipment` | 판정을 서버로 이동 |
 | §17 | 로컬 저장 | Supabase RPC 트랜잭션만 사용 | §0-3.6, I-01 |
 
@@ -417,7 +395,7 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 | 99강 도달·재장착 | 자동 보관·자동 판매 모두 하지 않고 강화 입력을 멈춘다. 수동 보관·교체·개별 판매(특별 경고)는 허용 | I-10, §5.5 |
 | 보관·교체 응답 지연 | 응답을 기다린 뒤 연출. 대기 중 입력 잠금 | I-03 방식, §0-3.8 |
 | B02 | 보관함 이용·교체 확인·보관 및 교체 연출 중 정지한다. 마지막 정지 사유 해제 후 재개한다 | 확정본 §3 |
-| 네트워크 실패 | "재시도 / 타이틀로" 팝업, 같은 요청 ID로 재시도 | I-07 |
+| 네트워크 실패 | 일시 오류만 동일 ID로 최대 3회 재시도 후 수동 복구 | I-07 |
 | 회차 종료 | 새 회차 시작 시 보관함은 장비와 함께 비워진다 | I-08 |
 | 장비 귀속 버프 | 보관·교체로 떠난 장비의 B04·B07은 다시 꺼내도 복구하지 않는다. 보관 슬롯 이동에는 영향이 없다 | 확정본 §3 |
 | 드래그 복귀 시간, 감지 거리 | 임시값(0.15초, 8px), `is_placeholder = true` | §22 구현안 |
@@ -426,14 +404,14 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 ## 3. 결과
 
 - 장점
-  - 장비 복제와 유실이 구조적으로 막힌다. 장비 한 개가 한 행이고, 위치 유일성은 DB 제약이 지킨다(§17.4, §20.7).
+  - 이동 직후 UUID와 슬롯 중복을 서버에서 검사하므로 실패 시 전체 교환을 되돌릴 수 있다.
   - 수동 보관과 자동 보관이 `_storage_store_active` 하나를 쓴다. 신규 장비 생성·콤보 초기화 규칙이 한곳에 있다.
   - 판매 후 보관이 한 트랜잭션이라 "판매만 되고 보관이 안 된" 상태가 생기지 않는다(§7.3).
 - 단점
   - 보관·교체·슬롯 이동마다 네트워크 왕복이 생긴다. 슬롯 이동처럼 값이 안 바뀌는 조작도 RPC를 거친다.
-  - 보관함 자체 테이블이 없어 장비 기능의 컬럼과 내부 함수에 의존한다. 구현 순서상 장비 다음, 강화 전이다(§0-3.9).
+  - 보관 배열과 활성 장비가 같은 형식을 쓰므로 장비 기능의 검증 함수를 먼저 구현한다.
 - 위험
-  - 지연 검사 유일 제약(`deferrable initially deferred`)은 트랜잭션 끝에서 검사한다. 함수 안에서 일시적으로 위치가 겹쳐도 바로 실패하지 않으므로, 커밋 전에 오류가 나는 경우를 테스트로 확인한다.
+  - 임시 교환 결과는 공개하지 않는다. 최종 장비 UUID·슬롯 중복 검사 실패 시 전체 원복을 확인한다.
   - 드래그 중 서버 상태가 바뀌는 일(다른 탭 등)은 응답의 실패 코드로만 알 수 있다. 실패 시 상태를 다시 받는 처리를 빠뜨리면 UI가 어긋난다.
 
 ## 4. 보류·후속 과제
@@ -450,3 +428,9 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 
 - 보관·꺼내기·교체·슬롯 이동은 도감 등록을 발생시키지 않으며 기존 영구 기록을 보존한다. 신규 지급과 계승 장비도 최초 +0 예외 외에는 자동 등록하지 않는다.
 - 직접 강화 후 자동 보관·판매가 발생하면 강화 결과에 대한 도감 등록을 먼저 같은 거래에서 확정한다. 보관 취소·실패와 장비 재장착에 따른 중복 보상이 없는지 검증한다.
+
+## LOG-01 분석 연동
+
+서버가 보관·교체·자동 보관을 확정하고 클라이언트는 열람·체류를 전송한다. 취소한 드래그는 거래로 집계하지 않는다.
+
+선택적 기록은 참여자에 한정한다. 이벤트 ID로 중복을 제거하고 분석 전송 실패와 관계없이 게임 저장은 완료한다.
