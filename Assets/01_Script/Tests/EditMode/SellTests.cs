@@ -37,7 +37,8 @@ public class SellTests
         _buffManager = new BuffManager(status, new BuffTimer(() => 0));
         var shop = new ShopManager(null, masterData, status, currency, _relicManager, synergy, _buffManager);
         _sellManager = new SellManager(
-            null, masterData, status, currency, _equipmentManager, _relicManager, synergy, _buffManager, shop);
+            null, masterData, status, currency, _equipmentManager, _relicManager, _buffManager, shop,
+            new RunStateManager(currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
     }
 
     [TestCase(0, false, SaleConfirmLevel.None)]
