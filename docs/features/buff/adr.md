@@ -196,6 +196,6 @@ SQL은 `supabase/migrations/20261222175000_buff_base.sql`과 `20261222185000_buf
 - 규칙의 `rule_level`은 정의가 버프 번호, 레벨이 버프 번호 × 10 + 레벨, 드롭 규칙이 구간의 시작 단계다.
 - `check_buffs` 지연 제약이 커밋 직전에 §2.1의 개수·중복·귀속·값을 검사한다.
 - 시너지 대기 효과는 `_synergy_active`의 `pending`에서 읽는다. 보관 중인 장비의 SB04는 표시하지 않는다.
-- 적용 불가 사유는 `FINAL_ENHANCE`(99강에 적용되지 않음)와 `REPLACED`(대성공·성공 보장이 대신함)다.
+- 적용 불가 사유는 `FINAL_ENHANCE`(99강에 적용되지 않음), `REPLACED`(대성공·성공 보장이 대신함)와 `STORED`(보관 장비에 남은 SB04)다. `STORED`는 `20261222200200_buff_snapshot_stored.sql`에서 더했고 버프 화면에는 표시하지 않는다.
 - 도감 함수가 없어 지급 성장률은 0이다. CDX-12에서 `_buff_generate`의 `v_growth`를 바꾼다.
 - 클라이언트는 응답마다 `BuffManager.ApplyStateChanges`를 부른다. 화면과 연출은 `BuffUseCase.PauseTimer`가 돌려준 토큰을 끝날 때 Dispose한다.
