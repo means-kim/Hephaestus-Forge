@@ -7,6 +7,7 @@ using System.Text.Json;
 public class BuffManager
 {
     private const string StateKey = "buffs";
+    private const string StoredReason = "STORED";
 
     private readonly BuffTimer _timer;
     private List<BuffStateDto> _buffs = new();
@@ -22,8 +23,8 @@ public class BuffManager
     // 목록이 바뀌거나 B02가 만료되면 알린다.
     public event Action Changed;
 
-    // 표시 순서대로 돌려준다. 만료된 B02는 서버가 지우기 전에도 뺀다.
-    public IReadOnlyList<BuffStateDto> Buffs => BuffDisplayOrder.Sort(_buffs.Where(IsActive));
+    // 표시 순서대로 돌려준다. 만료된 B02는 서버가 지우기 전에도 빼고, 보관 장비의 효과도 뺀다.
+    public IReadOnlyList<BuffStateDto> Buffs => BuffDisplayOrder.Sort(_buffs.Where(IsShown));
 
     public double RemainingMs => _timer.RemainingMs;
 
@@ -41,6 +42,12 @@ public class BuffManager
         SyncTimer();
         _isExpiryNotified = _timer.IsExpired;
         Changed?.Invoke();
+    }
+
+    // 장비를 팔거나 옮기면 영향을 받는 B04, B07, SB04. 보관 장비의 SB04도 돌려준다.
+    public IEnumerable<BuffStateDto> GetBoundEffects(Guid equipmentId)
+    {
+        return _buffs.Where(buff => buff.EquipmentInstanceId == equipmentId);
     }
 
     // 화면이나 연출이 B02를 멈출 때 부르고, 끝나면 받은 토큰을 Dispose한다.
@@ -66,8 +73,13 @@ public class BuffManager
         return buff.DurationMs.HasValue;
     }
 
-    private bool IsActive(BuffStateDto buff)
+    private bool IsShown(BuffStateDto buff)
     {
+        if (buff.Reason == StoredReason)
+        {
+            return false;
+        }
+
         return !IsTimed(buff) || !_timer.IsExpired;
     }
 

@@ -59,7 +59,7 @@ public class BuffStateDto
     [JsonPropertyName("applicable")]
     public bool IsApplicable { get; set; }
 
-    // 적용할 수 없는 이유. FINAL_ENHANCE 또는 REPLACED
+    // 적용할 수 없는 이유. FINAL_ENHANCE, REPLACED 또는 STORED(보관 장비의 SB04)
     [Preserve]
     [JsonPropertyName("reason")]
     public string Reason { get; set; }
