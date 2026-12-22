@@ -41,6 +41,9 @@ public class GameInstaller : MonoBehaviour
         var synergyManager = new SynergyManager(masterDataManager, relicManager);
         var buffManager = new BuffManager(
             requestStatusManager, new BuffTimer(() => Time.realtimeSinceStartupAsDouble * 1000));
+        var shopManager = new ShopManager(
+            new ShopRepository(gameRequestManager), masterDataManager, requestStatusManager,
+            currencyManager, relicManager, synergyManager, buffManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -57,12 +60,19 @@ public class GameInstaller : MonoBehaviour
         var getRelicMovePreviewUseCase = new GetRelicMovePreviewUseCase(relicManager);
         var getRelicReplacePreviewUseCase = new GetRelicReplacePreviewUseCase(relicManager);
         var getRelicSummaryUseCase = new GetRelicSummaryUseCase(relicManager);
-        // 시너지 화면(SYN-15)과 상점 화면을 만들면 아래 세 객체를 넘긴다.
+        // 시너지 화면(SYN-15)을 만들면 아래 세 객체를 넘긴다.
         var getSynergyStatusUseCase = new GetSynergyStatusUseCase(synergyManager);
         var getSynergyCandidatesUseCase = new GetSynergyCandidatesUseCase(synergyManager);
         var previewSynergyChangeUseCase = new PreviewSynergyChangeUseCase(synergyManager);
         // 버프 화면(BUF-22)을 만들면 넘긴다.
         var buffUseCase = new BuffUseCase(buffManager);
+        // 상점 화면 프리팹을 만들면 ShopPopupView.Bind에 넘긴다.
+        var openShopUseCase = new OpenShopUseCase(shopManager);
+        var getShopViewUseCase = new GetShopViewUseCase(
+            shopManager, getSynergyCandidatesUseCase, previewSynergyChangeUseCase);
+        var refreshShopUseCase = new RefreshShopUseCase(shopManager);
+        var purchaseRelicUseCase = new PurchaseRelicUseCase(shopManager);
+        var toggleShopLockUseCase = new ToggleShopLockUseCase(shopManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
