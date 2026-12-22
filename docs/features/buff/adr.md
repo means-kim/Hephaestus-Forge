@@ -178,3 +178,24 @@ WebGL 탭 비활성화와 화면 전환을 서버 시계만으로 판별할 수 
 획득량과 유효 사용량, 미사용 종료 사유를 구분한다. 복구 시 B 제거는 발동이 아니다. 도감 레벨은 분석 참여 여부와 무관한 필수 기록이다.
 
 선택적 기록은 참여자에 한정한다. 이벤트 ID로 중복을 제거하고 분석 전송 실패와 관계없이 게임 저장은 완료한다.
+
+## 구현 계약 (버프 기반)
+
+SQL은 `supabase/migrations/20261222175000_buff_base.sql`과 `20261222185000_buff_snapshot_pending.sql`에 있다. 모두 `_run_request` 안에서 부르는 내부 함수이며 클라이언트는 실행할 수 없다.
+
+| 함수 | 부르는 곳과 시점 | 반환 |
+| --- | --- | --- |
+| `_buff_init_run(p_user)` | `start_game` | 없음 |
+| `_buff_clear_destruction(p_user, p_reason)` | 실제 파괴(`destroyed`), 게임 오버(`run_ended`), 재실행·새로고침(`restarted`) | 종료 이벤트 배열 |
+| `_buff_generate(p_user, p_break_level, p_initial_level, p_is_s04_active)` | 이전 버프를 지우고 새 장비를 만든 뒤 | 획득 이벤트 배열. 자격이 없으면 `[]` |
+| `_buff_on_equipment_left(p_user, p_equipment_id)` | 활성 장비를 판매·보관·교체하기 전 | 종료 이벤트 배열 |
+| `_buff_consume(p_user, p_used_ids, p_result_level)` | 장비 단계를 반영한 뒤. 실제 파괴이면 결과 단계에 null | 소모·종료 이벤트 배열 |
+| `_buff_snapshot(p_user)` | 버프가 바뀐 응답의 `state_changes.buffs` | §2.1의 배열에 `duration_ms`를 더한 것 |
+
+- 이벤트는 `type`(`acquire`·`consume`·`end`), `instance_id`, `buff_id`, `level`, `before_uses`, `after_uses`, `reason`이다. 배열 순서가 표시 순서다. 발동 이벤트는 강화 RPC가 더한다.
+- 규칙의 `rule_level`은 정의가 버프 번호, 레벨이 버프 번호 × 10 + 레벨, 드롭 규칙이 구간의 시작 단계다.
+- `check_buffs` 지연 제약이 커밋 직전에 §2.1의 개수·중복·귀속·값을 검사한다.
+- 시너지 대기 효과는 `_synergy_active`의 `pending`에서 읽는다. 보관 중인 장비의 SB04는 표시하지 않는다.
+- 적용 불가 사유는 `FINAL_ENHANCE`(99강에 적용되지 않음)와 `REPLACED`(대성공·성공 보장이 대신함)다.
+- 도감 함수가 없어 지급 성장률은 0이다. CDX-12에서 `_buff_generate`의 `v_growth`를 바꾼다.
+- 클라이언트는 응답마다 `BuffManager.ApplyStateChanges`를 부른다. 화면과 연출은 `BuffUseCase.PauseTimer`가 돌려준 토큰을 끝날 때 Dispose한다.
