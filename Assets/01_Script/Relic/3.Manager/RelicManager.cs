@@ -61,4 +61,9 @@ public class RelicManager
     {
         return new RelicSlots(_items, _master.Rules);
     }
+
+    public string[] GetEquippedIds()
+    {
+        return Array.ConvertAll(_items, item => item.RelicId);
+    }
 }

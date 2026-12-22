@@ -212,6 +212,8 @@ Domain 클래스 (순수 C#, 표시용, §0-3.2)
 
 `balance_rules`의 `synergy` 규칙을 회차 버전으로 읽는다. 아래의 키·타입은 `rule_data` 및 DTO 검증 기준이다.
 
+- `content_id`는 아래 세 그룹의 이름이며 `rule_level`은 설정 0, 조합 순번 1~6, 효과 ID 1~14다. 클라이언트는 요청 시점의 `MasterDataManager.Rules`에서 읽는다.
+
 `synergies` (6행) → `SynergyDto`
 
 | 컬럼 | 타입 | 설명 |
@@ -315,6 +317,14 @@ _synergy_apply(p_user uuid, p_phase text, p_context jsonb) returns jsonb
 - 일반·최종 강화가 `pre_roll` → `resolve` → `commit` 순서로 호출한다. `_enhance_preview`는 상태 변경과 난수가 없는 `pre_roll`만 사용한다.
 - `p_context`는 행동 시작 시점의 `synergy` 스냅샷, 최종 강화 여부, B05 적용 가능 여부, 판정 전 콤보, 비용과 R12 보유 여부로 시작한다. 판정 후에는 결과·실제 방어 원천·보호 유물·파괴 직전 단계·기본 지급 단계를, 장비 반영 후에는 신규 장비 ID를 추가한다.
 
+| 단계 | 이전 입력을 유지하며 추가하는 JSON 필드 |
+| --- | --- |
+| `pre_roll` | `synergy`는 `_relic_modifiers`의 하위 객체다. `is_final`, `b05_available`, `combo_before`, `cost`(할인 후 비용), `has_r12`(적립분 사용 가능)를 전달한다. `is_free`는 SB02를 쓸 때만 참이다. `max_success_rate_override`가 null이면 강화 기본 상한을 유지한다. |
+| `resolve` | `result`는 유물 행동 결과와 같다. `protection`은 유물 보호 응답이며 `drop_source`는 R16·B08 등 실제 방어 원천이다. `is_real_break`, `level_before`, `base_initial_level`을 전달한다. `grant_ids`는 이번에 지급할 SB ID 목록이다. |
+| `commit` | `resolution`에 한 번 판정한 resolve 결과를 그대로 넣는다. 계승 시 `new_equipment_id`는 방금 생성한 활성 장비 UUID다. `consumed`는 ID 배열, `granted`는 신규 효과 배열, `pending_effects`는 보관 장비 귀속분도 포함한 전체 저장 배열이다. |
+
+이 입력은 서버 처리 함수가 구성한다. 행동 중에는 스냅샷을 교체하지 않는다. 재시도 중복 처리는 호출 RPC의 `_run_request`가 맡는다. `commit`은 소비할 효과의 획득 순번까지 대조하고 새 효과마다 `play_state.effect_order`를 1씩 올린다. B05·B06 등 버프의 실제 차감은 버프 담당이다.
+
 | phase | 시점 (§10.2) | 처리 | 반환 |
 | --- | --- | --- | --- |
 | `pre_roll` | 3단계, 차감 전 | +99는 일회성 효과를 쓰지 않는다. 일반 강화에서 SB04는 B05·SB01·SB03을 보존하고, B05는 SB01만 적용하고 SB03을 남긴다. 보장이 없으면 SB01·SB03 모두 적용한다. SB02는 R12 처리 후 비용이 남으면 보장과 독립적으로 쓴다 | `use_effects[]`, `is_guaranteed_great`, `is_free`, `success_add`, `great_success_add`, `break_add` |
@@ -357,6 +367,8 @@ _synergy_init_run(p_user uuid) returns void
 ```
 
 - `start_game`이 새 회차에 빈 대기 효과 목록을 만든다. 같은 회차의 타이틀 복귀·탭 이동·재실행·새로고침에서는 호출하지 않는다. 게임 오버 시 활성 효과를 종료하되 도감 등록은 유지한다.
+- 회차 종료 시 `_synergy_end_run(p_user)`을 호출한다. 장비 판매·파괴 거래에서는 `_synergy_remove_equipment(p_user, p_equipment_id)`로 해당 UUID의 SB04만 만료시킨다. 보관·교환 때는 만료시키지 않는다.
+- `_synergy_record`는 `codex_entries.category='synergy'`와 `game_runs.run_statistics.synergy_activations`(해당 회차에 완성했던 ID 배열)를 사용한다. 도감 읽음과 보상 확정은 도감 기능에서 연결한다.
 
 #### 실패 처리
 
