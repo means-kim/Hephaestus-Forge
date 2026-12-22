@@ -17,6 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 3. 그다음에 코드 구현을 시작한다.
 4. `tasks.md`의 작업을 하나 끝낼 때마다 그 항목에 체크 표시(`- [x]`)를 한다.
 5. 커밋과 푸시는 기능별로 나눠서 한다. 서로 다른 기능의 변경을 한 커밋에 섞지 않는다.
+6. 플레이어 빌드(WebGL 등)는 기능 하나가 완료됐을 때만 한다. `docs/features/<기능명>/tasks.md`에서 빌드가 필요한 확인 항목만 남은 상태를 완료로 본다. 그 전에는 작업(예: CORE-02)을 끝내거나 코드를 고칠 때마다 빌드하지 않고, lint, Unity 컴파일, 에디터 플레이 모드로 확인한다.
 
 ## 병렬 작업 규칙 (클로드·코덱스)
 
@@ -73,7 +74,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 클라이언트가 DB에 직접 접근하는 2티어 구조라서, 보안은 Supabase 쪽에서 지킨다.
 
 - 모든 테이블에 RLS(행 단위 접근 권한)를 켠다. 유저 데이터 테이블은 로그인한 유저가 자기 행만 읽고 쓰게 한다. 기획 데이터 테이블은 읽기만 허용한다.
-- 클라이언트에는 anon key만 넣는다. service_role key는 절대 넣지 않는다.
+- Supabase URL과 공개 키는 `Assets/01_Script/Core/5.Repository/SupabaseApi.cs`에서만 관리한다. 다른 파일에 직접 적지 않고, `.env`로 빼지 않는다.
+- 클라이언트에는 publishable key(`sb_publishable_...`)만 넣는다. secret key와 service_role key는 절대 넣지 않는다.
 - 재화 사용, 강화처럼 값이 바뀌는 작업은 클라이언트가 값을 직접 덮어쓰지 않는다. Supabase RPC(Postgres 함수)를 호출하고, 서버가 비용과 조건을 확인한 뒤 처리한다.
 
 ## 폴더 구조
