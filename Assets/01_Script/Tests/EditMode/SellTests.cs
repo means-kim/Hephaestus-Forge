@@ -1,0 +1,221 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine;
+
+public class SellTests
+{
+    private static readonly SellConfigDto Config = new()
+    {
+        SaleDuration = 0.2f,
+        ConfirmLevel = 50,
+        SpecialConfirmLevel = 99,
+        MaxSellLevel = 99,
+        MaxSaleMultiplier = 3,
+        MaxBulkSaleCount = 5
+    };
+
+    private EquipmentManager _equipmentManager;
+    private BuffManager _buffManager;
+    private RelicManager _relicManager;
+    private SellManager _sellManager;
+
+    [SetUp]
+    public void SetUp()
+    {
+        MasterDataManager masterData = CreateMasterData();
+        var status = new RequestStatusManager();
+        var currency = new CurrencyManager(masterData);
+        _equipmentManager = new EquipmentManager(masterData);
+        _relicManager = new RelicManager(masterData, null, status);
+        var synergy = new SynergyManager(masterData, _relicManager);
+        _buffManager = new BuffManager(status, new BuffTimer(() => 0));
+        var shop = new ShopManager(null, masterData, status, currency, _relicManager, synergy, _buffManager);
+        _sellManager = new SellManager(
+            null, masterData, status, currency, _equipmentManager, _relicManager, synergy, _buffManager, shop);
+    }
+
+    [TestCase(0, false, SaleConfirmLevel.None)]
+    [TestCase(49, false, SaleConfirmLevel.None)]
+    [TestCase(0, true, SaleConfirmLevel.Confirm)]
+    [TestCase(50, false, SaleConfirmLevel.Confirm)]
+    [TestCase(98, true, SaleConfirmLevel.Confirm)]
+    [TestCase(99, true, SaleConfirmLevel.SpecialWarning)]
+    [TestCase(100, false, SaleConfirmLevel.Blocked)]
+    public void 단계와_사라질_효과로_확인_방식을_정한다(int level, bool hasLostEffect, SaleConfirmLevel expected)
+    {
+        Assert.That(SaleConfirmPolicy.Judge(Config, level, hasLostEffect), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void 표시_가격은_세_배로_제한하고_반올림한다()
+    {
+        Assert.That(SalePriceCalculator.Calculate(525, 1.25m, 3), Is.EqualTo(656));
+        Assert.That(SalePriceCalculator.Calculate(10, 1.25m, 3), Is.EqualTo(13));
+        Assert.That(SalePriceCalculator.Calculate(100, 4.5m, 3), Is.EqualTo(300));
+    }
+
+    [Test]
+    public void 추가_에테르는_기본_지급_대상에만_더한다()
+    {
+        Assert.That(EtherRewardCalculator.Calculate(0, 2), Is.Zero);
+        Assert.That(EtherRewardCalculator.Calculate(1, 2), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void 일괄_판매는_다섯_개까지_고르고_99강은_고르지_않는다()
+    {
+        var selection = new BulkSaleSelection();
+        EquipmentInstance[] items = Enumerable.Range(0, 6).Select(slot => Equipment(10, 0, slot)).ToArray();
+
+        Assert.That(selection.Toggle(Equipment(99, 0, 0), Config), Is.False);
+        Assert.That(items.Select(item => selection.Toggle(item, Config)),
+            Is.EqualTo(new[] { true, true, true, true, true, false }));
+        Assert.That(selection.Toggle(items[0], Config), Is.True);
+        Assert.That(selection.Toggle(items[5], Config), Is.True);
+        Assert.That(selection.Ids, Is.EqualTo(items.Skip(1).Select(item => item.InstanceId)));
+    }
+
+    [Test]
+    public void 미리보기는_무상_장비를_빼고_유물_배율과_에테르를_더한다()
+    {
+        // R03(+25%)과 R13(+75%, 에테르 +2)
+        _relicManager.Apply(new RelicChangesDto { Relics = new[] { Relic("R03", 0), Relic("R13", 1) } });
+
+        SalePreview preview = _sellManager.Preview(
+            new[] { Equipment(15, 0, 0), Equipment(14, 0, 1), Equipment(20, 20, 2) });
+
+        Assert.That(preview.Gold, Is.EqualTo(1148 + 809));
+        Assert.That(preview.Ether, Is.EqualTo(3));
+        Assert.That(preview.ConfirmLevel, Is.EqualTo(SaleConfirmLevel.None));
+    }
+
+    [Test]
+    public void 판매_대상에_묶인_효과만_안내한다()
+    {
+        EquipmentInstance stored = Equipment(40, 40, 0);
+        EquipmentInstance other = Equipment(10, 0, 1);
+        _buffManager.ApplyStateChanges(Parse($@"{{""buffs"":[
+            {{""source_id"":""SB04"",""equipment_instance_id"":""{stored.InstanceId}"",""applicable"":false,""reason"":""STORED""}},
+            {{""source_id"":""B04"",""equipment_instance_id"":""{Guid.NewGuid()}"",""applicable"":true}},
+            {{""source_id"":""SB02"",""applicable"":true}}]}}"));
+
+        SalePreview preview = _sellManager.Preview(new[] { stored });
+
+        Assert.That(preview.LostEffectIds, Is.EqualTo(new[] { "SB04" }));
+        Assert.That(preview.ConfirmLevel, Is.EqualTo(SaleConfirmLevel.Confirm));
+        Assert.That(_sellManager.Preview(new[] { other }).LostEffectIds, Is.Empty);
+        // 보관 장비의 효과는 버프 화면에 나오지 않는다.
+        Assert.That(_buffManager.Buffs.Select(buff => buff.SourceId), Is.EqualTo(new[] { "SB02", "B04" }));
+    }
+
+    [Test]
+    public void 취소하면_요청_없이_끝나고_확인하는_동안_B02를_멈춘다()
+    {
+        var states = new List<SaleState>();
+        _sellManager.StateChanged += states.Add;
+        bool isPausedWhileConfirming = false;
+        bool canSellWhileConfirming = true;
+
+        var response = _sellManager.SellAsync(Equipment(50, 0, null), _ =>
+        {
+            isPausedWhileConfirming = _buffManager.IsTimerPaused;
+            canSellWhileConfirming = _sellManager.CanSell;
+            return UniTask.FromResult(false);
+        }, _ => throw new AssertionException("연출을 재생하면 안 된다.")).GetAwaiter().GetResult();
+
+        Assert.That(response, Is.Null);
+        Assert.That(isPausedWhileConfirming, Is.True);
+        Assert.That(canSellWhileConfirming, Is.False);
+        Assert.That(_buffManager.IsTimerPaused, Is.False);
+        Assert.That(states, Is.EqualTo(new[] { SaleState.AwaitingConfirmation, SaleState.Idle }));
+    }
+
+    [Test]
+    public void 백강은_확인창도_열지_않는다()
+    {
+        var response = _sellManager.SellAsync(Equipment(100, 0, null),
+            _ => throw new AssertionException("확인창을 열면 안 된다."), null).GetAwaiter().GetResult();
+
+        Assert.That(response, Is.Null);
+        Assert.That(_sellManager.CanSell, Is.True);
+    }
+
+    [Test]
+    public void 서버_응답으로_연출_값과_재화_변동을_만든다()
+    {
+        var response = Parse(@"{""sold"":[{""equipment_id"":""a6eb2a92-276d-46e8-85ab-8e8b608e1f7b"",""level"":20,""kind"":""normal"",
+            ""base_price"":1500,""bonus_multiplier"":2.1875,""extra_triggered"":false,""gold"":3281,""ether"":4,""consumed_relic_ids"":[]}],
+            ""sale_type"":""active"",""total_gold"":3281,""gold_overflow"":0,""total_ether"":1,""ether_overflow"":3,""is_shop_refreshed"":true,
+            ""new_legendary_count"":1,""new_equipment_id"":null,""is_combo_reset"":false,""buff_events"":[]}").Deserialize<SellResponseDto>();
+        var balance = new CurrencyBalance(new CurrencySnapshotDto { Gold = 5000, Ether = 999 });
+
+        var summary = new SaleSummary(response, balance);
+
+        Assert.That(response.Sold[0].BonusMultiplier, Is.EqualTo(2.1875m));
+        Assert.That(summary.HasNewEquipment, Is.False);
+        Assert.That(summary.IsShopRefreshed, Is.True);
+        Assert.That(summary.Changes[0].Previous, Is.EqualTo(1719));
+        Assert.That(summary.Changes[1].Requested, Is.EqualTo(4));
+        Assert.That(summary.Changes[1].Overflow, Is.EqualTo(3));
+        // 재화 알림이 이 값을 읽을 수 있어야 연출이 이어진다.
+        Assert.That(new CurrencyChange(summary.Changes[0]).Reason, Is.EqualTo(CurrencyReason.EquipmentSale));
+    }
+
+    private static EquipmentInstance Equipment(int level, int initialLevel, int? slot)
+    {
+        return new EquipmentInstance(new EquipmentInstanceDto
+        {
+            InstanceId = Guid.NewGuid(),
+            CurrentLevel = level,
+            InitialLevel = initialLevel,
+            HighestLevel = level,
+            SlotIndex = slot
+        });
+    }
+
+    private static UserRelicDto Relic(string id, int slot)
+    {
+        return new UserRelicDto { RelicId = id, SlotIndex = slot };
+    }
+
+    private static JsonElement Parse(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    // 장비와 유물 규칙에 판매 규칙을 더한 기획 데이터
+    private static MasterDataManager CreateMasterData()
+    {
+        MasterDataManager masterData = EquipmentTestData.CreateMasterData();
+        string[] equipmentIds =
+            { EquipmentConfigDto.ContentId, EquipmentDefinitionDto.ContentId, EquipmentGradeDto.ContentId };
+        List<BalanceRuleDto> rules = equipmentIds
+            .SelectMany(id => masterData.Rules.GetAll(EquipmentConfigDto.SystemType, id)).ToList();
+        string relicSql = File.ReadAllText(
+            Path.Combine(Application.dataPath, "../supabase/migrations/20261222153000_relic_rules.sql"));
+        rules.AddRange(Regex.Matches(relicSql, @"'relic', '(\w+)', (\d+), '(\{.*\})'").Select(match =>
+            Rule("relic", match.Groups[1].Value, int.Parse(match.Groups[2].Value), Parse(match.Groups[3].Value))));
+        rules.Add(Rule(SellConfigDto.SystemType, SellConfigDto.ContentId, 0, JsonSerializer.SerializeToElement(Config)));
+        foreach ((int level, long gold, int ether) in new[] { (10, 230L, 0), (14, 370L, 0), (15, 525L, 1), (50, 38405L, 8) })
+        {
+            var price = new SellPriceDto { Level = level, BaseSellPrice = gold, BaseEtherReward = ether };
+            rules.Add(Rule(SellConfigDto.SystemType, SellPriceDto.ContentId, level, JsonSerializer.SerializeToElement(price)));
+        }
+
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .GetSetMethod(true).Invoke(masterData, new object[] { new BalanceRuleSet("test", rules) });
+        return masterData;
+    }
+
+    private static BalanceRuleDto Rule(string systemType, string contentId, int level, JsonElement data)
+    {
+        return new BalanceRuleDto { SystemType = systemType, ContentId = contentId, RuleLevel = level, RuleData = data };
+    }
+}

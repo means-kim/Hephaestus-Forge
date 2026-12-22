@@ -18,6 +18,10 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private EvolutionEffectView _evolutionEffectView;
     [SerializeField] private FinalEvolutionCinematicView _finalEvolutionCinematicView;
     [SerializeField] private ForgeStageView _forgeStageView;
+    [SerializeField] private SellInputView _sellInputView;
+    [SerializeField] private SellPriceView _sellPriceView;
+    [SerializeField] private SellConfirmPopup _sellConfirmPopup;
+    [SerializeField] private SellEffectView _sellEffectView;
 
     private void Awake()
     {
@@ -45,6 +49,9 @@ public class GameInstaller : MonoBehaviour
         var shopManager = new ShopManager(
             new ShopRepository(gameRequestManager), masterDataManager, requestStatusManager,
             currencyManager, relicManager, synergyManager, buffManager);
+        var sellManager = new SellManager(
+            new SellRepository(gameRequestManager), masterDataManager, requestStatusManager, currencyManager,
+            equipmentManager, relicManager, synergyManager, buffManager, shopManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -74,6 +81,15 @@ public class GameInstaller : MonoBehaviour
         var refreshShopUseCase = new RefreshShopUseCase(shopManager);
         var purchaseRelicUseCase = new PurchaseRelicUseCase(shopManager);
         var toggleShopLockUseCase = new ToggleShopLockUseCase(shopManager);
+        var playSaleEffectUseCase = new PlaySaleEffectUseCase(
+            sellManager, showCurrencyChangesUseCase, playEquipmentEffectUseCase);
+        var getSalePreviewUseCase = new GetSalePreviewUseCase(sellManager, equipmentManager, currencyManager);
+        var sellActiveEquipmentUseCase = new SellActiveEquipmentUseCase(
+            sellManager, equipmentManager, playSaleEffectUseCase);
+        // 보관함 화면(STO)을 만들면 아래 두 객체를 넘긴다.
+        var sellStoredEquipmentUseCase = new SellStoredEquipmentUseCase(
+            sellManager, equipmentManager, playSaleEffectUseCase);
+        var bulkSellUseCase = new BulkSellUseCase(sellManager, equipmentManager, playSaleEffectUseCase);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
@@ -91,5 +107,9 @@ public class GameInstaller : MonoBehaviour
         _finalEvolutionCinematicView.Initialize(playEquipmentEffectUseCase);
         // 새 게임과 이어하기, 최고 단계 상승 연결은 게임 진행(FLW-51)에서 한다.
         _forgeStageView.ShowStage(1);
+        _sellInputView.Initialize(sellActiveEquipmentUseCase);
+        _sellPriceView.Initialize(getSalePreviewUseCase);
+        _sellConfirmPopup.Initialize();
+        _sellEffectView.Initialize(playSaleEffectUseCase);
     }
 }

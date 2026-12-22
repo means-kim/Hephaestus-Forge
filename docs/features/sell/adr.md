@@ -425,3 +425,24 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 판매한 장비별로 `sale_logs`에 원천·가격·비용을 남긴다. 일괄 판매는 공통 묶음 ID를 부여하고 재화 변동 합계를 두 번 세지 않는다.
 
 선택적 기록은 참여자에 한정한다. 이벤트 ID로 중복을 제거하고 분석 전송 실패와 관계없이 게임 저장은 완료한다.
+
+## 구현 계약
+
+SQL은 `supabase/migrations/20261222200000_sale_rules.sql`과 `20261222200100_sell_transactions.sql`에 있다. §2.5를 아래처럼 구체화했다.
+
+| 함수 | 역할 |
+| --- | --- |
+| `sell_equipment` | `p_payload`는 `{"equipment_id"}`. 활성인지 보관인지는 서버가 정한다. |
+| `sell_equipment_batch` | `p_payload`는 `{"equipment_ids": [...]}` |
+| `_sell_core(p_user, p_sale_type, p_equipment_ids)` | 응답과 같은 `{"result", "state_changes"}`를 돌려준다. 강화는 `auto`, 판매 후 보관은 `stored`로 부른다. |
+| `_sell_prices(p_items, p_modifiers, p_max_multiplier)` | 정상 판매의 정렬, 배율, 추첨만 계산한다. 저장은 바꾸지 않는다. |
+
+- 강화와 판매 후 보관은 `_sell_core` 뒤에 상태를 더 바꾸면 스냅샷을 다시 만들어 합친다.
+- `consumable_sales`의 원소는 `{relic_id, value, remaining_uses}`로 정했다. 현재 해당하는 유물은 없다.
+- `result`에는 §2.5의 필드에 `sale_type`, `new_legendary_count`, `sold[].consumed_relic_ids`를 더한다.
+- `state_changes`에는 `pending_effects` 대신 상점 응답과 같은 `synergy`(`_synergy_active` 결과)를 넣는다. `relics`는 유물 상태가 바뀐 때만, `shop`은 갱신한 때만 넣는다.
+- 보관 장비의 SB04는 `state_changes.buffs`에 `reason = 'STORED'`로 온다. 버프 화면에는 표시하지 않고 판매 확인창에만 쓴다.
+- 응답 반영은 세 UseCase가 같은 순서를 되풀이하지 않도록 `SellManager`가 맡는다(§2.7 변경). 강화 콤보와 정지 상태는 `EnhanceManager`를 만들 때 더한다.
+- 판매 연출은 `PlaySaleEffectUseCase`를 거친다. 강화의 자동 판매도 `SellManager.CreateSummary`의 결과를 이 UseCase에 넘긴다.
+- 표시 가격은 장비나 재화가 바뀔 때 다시 계산한다. 유물 이동만으로 배율이 바뀌면 유물 화면 쪽에서 갱신을 알려야 한다.
+- 회생 판정, 도감 발견, `sale_logs`는 해당 기능을 만들 때 `_sell_core`에 더한다.
