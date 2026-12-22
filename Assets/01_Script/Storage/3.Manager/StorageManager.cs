@@ -1,0 +1,182 @@
+using System;
+using System.Linq;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+public class StorageManager
+{
+    private readonly StorageRepository _repository;
+    private readonly MasterDataManager _master;
+    private readonly EquipmentManager _equipment;
+    private readonly BuffManager _buffs;
+    private readonly SellManager _sell;
+    private readonly ShopManager _shop;
+    private readonly CurrencyManager _currency;
+    private readonly RelicManager _relics;
+    private readonly SynergyManager _synergy;
+
+    public StorageManager(StorageRepository repository, MasterDataManager master, EquipmentManager equipment,
+        BuffManager buffs, SellManager sell, ShopManager shop, CurrencyManager currency,
+        RelicManager relics, SynergyManager synergy)
+    {
+        _repository = repository;
+        _master = master;
+        _equipment = equipment;
+        _buffs = buffs;
+        _sell = sell;
+        _shop = shop;
+        _currency = currency;
+        _relics = relics;
+        _synergy = synergy;
+    }
+
+    public event Action Changed
+    {
+        add => _equipment.Changed += value;
+        remove => _equipment.Changed -= value;
+    }
+
+    public event Action<JsonElement> EnhanceChanged;
+
+    public bool Busy { get; private set; }
+
+    public bool Available => !Busy && _sell.CanSell;
+
+    public bool Ready => _equipment.Storage.Count == 5;
+
+    public StorageConfigDto Config => _master.Rules.Get<StorageConfigDto>("equipment", "storage_config");
+
+    public StorageSlots Slots => new(_equipment.Active, _equipment.Storage, Config.SlotCount);
+
+    public StorageViewModel View => new(Slots, _equipment.GetDisplay, _buffs.Buffs);
+
+    public IDisposable Pause() => _buffs.PauseTimer();
+
+    public SalePreview Preview(int index) => _sell.Preview(new[] { _equipment.Storage[index] });
+
+    public SaleSummary Summary(SellResponseDto sale) => _sell.CreateSummary(sale);
+
+    public UniTask<RpcResponseDto<StorageResponseDto>> StoreAsync(int index, Func<StorageResponseDto, UniTask> play)
+    {
+        return RunAsync(index, StorageAction.Store, null, play);
+    }
+
+    public UniTask<RpcResponseDto<StorageResponseDto>> SwapAsync(int index,
+        Func<StorageViewModel, UniTask<bool>> confirm, Func<StorageResponseDto, UniTask> play)
+    {
+        return RunAsync(index, StorageAction.ConfirmSwap, confirm, play);
+    }
+
+    public UniTask<RpcResponseDto<StorageResponseDto>> SellAndStoreAsync(int index,
+        Func<SalePreview, UniTask<bool>> confirm, Func<StorageResponseDto, UniTask> play)
+    {
+        return RunAsync(index, StorageAction.OpenFullManagement, view => ConfirmSaleAsync(index, view, confirm), play);
+    }
+
+    private UniTask<bool> ConfirmSaleAsync(int index, StorageViewModel view, Func<SalePreview, UniTask<bool>> confirm)
+    {
+        SalePreview sale = Preview(index);
+        var lost = sale.LostEffectIds.Union(view.LostEffects).ToArray();
+        SaleConfirmLevel level = SaleConfirmPolicy.Judge(_sell.Config, view.Items[index].Level, lost.Length > 0);
+        return level switch
+        {
+            SaleConfirmLevel.Blocked => UniTask.FromResult(false),
+            SaleConfirmLevel.None => UniTask.FromResult(true),
+            _ => confirm(new SalePreview(sale.Equipments, sale.Gold, sale.Ether, level, lost))
+        };
+    }
+
+    private async UniTask<RpcResponseDto<StorageResponseDto>> RunAsync(int index, StorageAction action,
+        Func<StorageViewModel, UniTask<bool>> confirm, Func<StorageResponseDto, UniTask> play)
+    {
+        if (!Available || !Ready)
+        {
+            return null;
+        }
+
+        StorageViewModel view = View;
+        StorageSlots slots = view.Slots;
+        if (!slots.CanStore || !slots.Contains(index))
+        {
+            return null;
+        }
+
+        EquipmentInstance target = slots[index];
+        if ((target == null) != (action == StorageAction.Store))
+        {
+            return null;
+        }
+
+        using IDisposable pause = Pause();
+        Busy = true;
+        try
+        {
+            if (confirm != null && !await confirm(view))
+            {
+                return null;
+            }
+
+            // 복구나 다른 거래로 스냅샷이 바뀌었다면 이전 확인은 무효다.
+            if (!_sell.CanSell || _equipment.Active != slots.Active)
+            {
+                return null;
+            }
+
+            if (!Ready || _equipment.Storage[index] != target)
+            {
+                return null;
+            }
+
+            // 장비가 같아도 확인창에 없던 귀속 효과가 사라질 수 있다.
+            if (confirm != null && !view.MatchesEffects(_buffs.Buffs))
+            {
+                return new RpcResponseDto<StorageResponseDto>
+                {
+                    ErrorCode = RpcErrorCode.VersionConflict,
+                    Message = "장비에 적용된 효과가 바뀌었습니다. 다시 확인해 주세요."
+                };
+            }
+
+            var response = action == StorageAction.ConfirmSwap
+                ? await _repository.SwapAsync(target.InstanceId, index)
+                : await _repository.StoreAsync(slots.Active.InstanceId, index, target?.InstanceId);
+            if (response?.Success == true)
+            {
+                Apply(response.StateChanges);
+                await play(response.Result);
+            }
+
+            return response;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private void Apply(JsonElement changes)
+    {
+        if (changes.TryGetProperty("relics", out _))
+        {
+            _relics.Apply(changes.Deserialize<RelicChangesDto>());
+        }
+
+        if (changes.TryGetProperty("shop", out JsonElement shop))
+        {
+            _shop.Restore(shop.Deserialize<ShopStateDto>());
+        }
+
+        _synergy.ApplyPending(changes.GetProperty("synergy").GetProperty("pending").Deserialize<PendingEffectDto[]>());
+        _buffs.ApplyStateChanges(changes);
+        _currency.ApplyStateChanges(changes);
+        JsonElement enhance = changes.GetProperty("enhance");
+        JsonElement preview = enhance.GetProperty("preview");
+        if (preview.ValueKind == JsonValueKind.Object)
+        {
+            _currency.SetEnhanceCost(preview.GetProperty("cost").GetInt64(), preview.GetProperty("is_free").GetBoolean());
+        }
+
+        EnhanceChanged?.Invoke(enhance);
+        _equipment.ApplyStateChanges(changes);
+    }
+}

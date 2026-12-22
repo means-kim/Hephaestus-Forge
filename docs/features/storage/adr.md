@@ -242,7 +242,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 #### 공개 RPC `store_equipment`
 
-요청 payload에는 활성 장비 UUID, 대상 슬롯과 선택적인 선판매 장비 UUID를 포함한다.
+요청 payload에는 활성 장비 UUID(`equipment_id`), 대상 슬롯(`slot_index`)과 선택적인 선판매 장비 UUID(`sell_equipment_id`)를 포함한다.
 
 - 수동 보관(§4.5)과 판매 후 보관(§7.3)을 함께 처리한다. `p_sell_equipment_id`가 있으면 판매 후 보관이다.
 - 처리 순서
@@ -257,13 +257,13 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 #### 공개 RPC `swap_equipment`
 
-요청 payload에는 보관 슬롯과 기대 장비 UUID를 담는다.
+요청 payload에는 보관 슬롯(`slot_index`)과 기대 보관 장비 UUID(`equipment_id`)를 담는다.
 
 - `p_equipment_id`는 클라이언트가 확인 팝업에서 본 보관 장비 ID다. 슬롯의 장비가 바뀌었으면 `EQUIPMENT_CHANGED`로 실패한다(§6.6-5, §18 "처리 대상 장비가 변경됨").
 - 처리 순서
   1. 요청 ID 확인, `_run_assert_in_progress`.
   2. 현재 저장의 두 위치와 대상 UUID를 확인한다. 활성 장비가 `_equipment_is_profitable`을 만족해야 한다.
-  3. `_buff_on_equipment_left`로 활성 장비의 B04·B07만 해제한다. `_equipment_move`로 활성 장비를 `storage, p_slot_index`로, 대상 장비를 `active, 0`으로 바꾼다.
+    3. `_buff_on_equipment_left`로 활성 장비의 B04·B07만 해제한다. `_equipment_move`에 활성 장비와 점유된 `storage, p_slot_index`를 전달하면 장비 함수가 한 번에 두 위치를 맞바꾼다.
   4. `_enhance_reset_combo(auth.uid())`로 콤보와 이전 장비의 입력 정지를 해제한다(§14.1). 새 활성 장비가 +99라면 같은 함수가 해당 ID로 입력 정지를 다시 설정한다. ‘최종 강화 도전’을 선택해야 강화할 수 있다(I-10).
   5. 신규 장비는 만들지 않는다(§6.1). 응답 저장 후 반환.
 
