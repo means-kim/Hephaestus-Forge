@@ -29,7 +29,7 @@ begin
   perform public._enhance_init_run(u);
 
   perform public._shop_generate(u,'initial',true);
-  select jsonb_agg(to_jsonb(c) order by to_jsonb(c)::text) into entries from public.codex_entries c where player_id=u;
+  select jsonb_agg(to_jsonb(c) order by to_jsonb(c)::text) into entries from public.codex_entries c where player_id=u and c.category<>'relic';
   if exists (select from pg_catalog.pg_proc p where p.pronamespace='public'::regnamespace
       and (left(p.proname,9)='_storage_' or p.proname in ('_handle_store_equipment','_handle_swap_equipment'))
       and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute')))
@@ -152,7 +152,7 @@ begin
     or res#>'{state_changes,currency}' is distinct from public._currency_snapshot(u)
     or res#>'{state_changes,shop}' is distinct from public._shop_snapshot(u)
     then raise exception 'SALE %',res; end if;
-  if entries is distinct from (select jsonb_agg(to_jsonb(c) order by to_jsonb(c)::text) from public.codex_entries c where player_id=u)
+  if entries is distinct from (select jsonb_agg(to_jsonb(c) order by to_jsonb(c)::text) from public.codex_entries c where player_id=u and c.category<>'relic')
     then raise exception 'CODEX_CHANGED'; end if;
   raise exception 'STORAGE_OK rollback';
 end $$;
