@@ -126,8 +126,16 @@ public class CodexManager
 
         _playPause = _pausePlay?.Invoke();
         _buffPause = _buffs.PauseTimer();
-        OpenChanged?.Invoke(true);
-        return true;
+        try
+        {
+            OpenChanged?.Invoke(true);
+            return IsOpen;
+        }
+        catch
+        {
+            Close();
+            throw;
+        }
     }
 
     public void Close()
@@ -137,11 +145,21 @@ public class CodexManager
             return;
         }
 
-        _buffPause.Dispose();
+        var buff = _buffPause;
+        var play = _playPause;
         _buffPause = null;
-        _playPause?.Dispose();
         _playPause = null;
-        OpenChanged?.Invoke(false);
+        try
+        {
+            using (buff)
+            {
+                play?.Dispose();
+            }
+        }
+        finally
+        {
+            OpenChanged?.Invoke(false);
+        }
     }
 
     public void MarkCover()

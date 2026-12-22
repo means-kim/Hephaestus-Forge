@@ -131,6 +131,8 @@ B02는 기본 지속 시간에 `(1 + 성장률)`을 곱한다. B01·B03·B05·B0
 
 ### 6.1 화면 연결
 
+- CodexPageEffectsView는 책 내부에 붙인다. 책장 회전 기준점은 책등에 두고 문양은 장비·유물·시너지·버프 순으로 지정한다. 표지의 미세 입자는 루프, 자동 재생 끄기, 정지 시 제거 없음으로 설정한다. 화면에 배치된 입자와 음원 하나씩을 재사용하고 닫을 때 비운다. 완성 연출 패널의 일회성 입자·음원과 분리한다.
+
 - CodexView에 카테고리 순서대로 장비·유물·시너지·버프 탭과 문양 4개, 카드 12개, 연관 링크 3개를 연결한다. CodexGrowthView의 라벨과 게이지 6개는 골드·에테르·희귀·전설·무료 갱신·버프 순서다. Bind 이후 이어하기와 최고 단계 갱신 시 UpdateHighestLevel에 회차 최고 단계를 전달한다. 확률은 후보 제외 전의 값이다.
 - 이어하기는 CodexManager.Resume으로 기존 등록과 완성 이력을 복원하고 연출을 생략한다. 일반 행동 응답은 Restore로 먼저 반영한다. 계정을 바꾸면 관리자를 새로 만든다.
 - CodexPresentationView.ShowAsync를 PlayCodexEventsUseCase 생성자에 전달한다. ShopEffectView.CompleteCodex에는 이 UseCase의 ExecuteAsync를 연결한다. 강화·파괴 처리도 선행 연출 뒤 같은 메서드에 result.codex_events를 넘긴다. 전달한 이벤트가 없으면 재생하지 않는다.

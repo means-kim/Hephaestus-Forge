@@ -396,6 +396,122 @@ public class CodexTests
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
+    [Test]
+    public void RepeatedTurnsReusePageAndRestoreOriginalPose()
+    {
+        var root = new GameObject("Codex test");
+        try
+        {
+            var sheet = new GameObject("Sheet", typeof(RectTransform)).GetComponent<RectTransform>();
+            var seal = new GameObject("Seal", typeof(RectTransform)).GetComponent<RectTransform>();
+            sheet.SetParent(root.transform);
+            seal.SetParent(root.transform);
+            var scale = new Vector3(1.2f, 0.8f, 1);
+            var rotation = Quaternion.Euler(0, 0, 12);
+            sheet.localScale = scale;
+            sheet.localRotation = rotation;
+            seal.localScale = scale;
+            var effects = root.AddComponent<CodexPageEffectsView>();
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(CodexPageEffectsView).GetField("_sheet", Fields).SetValue(effects, sheet);
+            typeof(CodexPageEffectsView).GetField("_seals", Fields).SetValue(effects, new[] { seal });
+            for (int i = 0; i < 100; i++)
+            {
+                effects.Turn(1, 0);
+                Assert.Less(sheet.localScale.x, scale.x);
+                effects.Turn(-1, 0);
+                effects.Stop();
+                effects.Stop();
+                Assert.AreEqual(scale, sheet.localScale);
+                Assert.AreEqual(scale, seal.localScale);
+                Assert.Less(Quaternion.Angle(rotation, sheet.localRotation), 0.1f);
+            }
+
+            Assert.AreEqual(2, root.transform.childCount);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void OpeningFailureAndRepeatedCloseReleaseOnlyOwnedPauses()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var clock = new BuffTimer(() => 0);
+        var manager = new CodexManager(_master, null, buffs, status, clock.Pause);
+        manager.Restore(State());
+        bool fail = true;
+        int closeCount = 0;
+        manager.OpenChanged += open =>
+        {
+            if (open && fail)
+            {
+                throw new InvalidOperationException();
+            }
+
+            if (!open)
+            {
+                closeCount++;
+            }
+        };
+        Assert.Throws<InvalidOperationException>(() => manager.Open());
+        Assert.IsFalse(manager.IsOpen);
+        Assert.IsFalse(clock.IsPaused);
+        Assert.IsFalse(buffs.IsTimerPaused);
+        fail = false;
+        using (buffs.PauseTimer())
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                Assert.IsTrue(manager.Open());
+                Assert.IsTrue(clock.IsPaused);
+                manager.Close();
+                manager.Close();
+                Assert.IsFalse(clock.IsPaused);
+                Assert.IsTrue(buffs.IsTimerPaused);
+            }
+        }
+
+        Assert.AreEqual(101, closeCount);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void QueuedCompletionsKeepTimePausedAcrossHandoff()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var clock = new BuffTimer(() => 0);
+        var manager = new CodexManager(_master, null, buffs, status, clock.Pause);
+        manager.Restore(State());
+        var first = new UniTaskCompletionSource();
+        var second = new UniTaskCompletionSource();
+        var shown = new List<string>();
+        UniTask Show(CodexPresentation item)
+        {
+            shown.Add(item.Categories.Single());
+            return shown.Count == 1 ? first.Task : second.Task;
+        }
+
+        var purchase = manager.PlayAsync(new[] { new CodexEventDto { CompletedCategories = new[] { "relic" } } }, Show);
+        var ending = manager.PlayAsync(new[] { new CodexEventDto { CompletedCategories = new[] { "equipment" }, IsComplete = true } }, Show);
+        Assert.AreEqual(1, shown.Count);
+        first.TrySetResult();
+        purchase.GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "relic", "equipment" }, shown);
+        Assert.IsTrue(clock.IsPaused);
+        Assert.IsTrue(buffs.IsTimerPaused);
+        Assert.IsTrue(manager.Completing);
+        second.TrySetResult();
+        ending.GetAwaiter().GetResult();
+        Assert.IsFalse(clock.IsPaused);
+        Assert.IsFalse(buffs.IsTimerPaused);
+        Assert.IsFalse(manager.Completing);
+    }
+
     private static CodexStateDto State()
     {
         return new CodexStateDto

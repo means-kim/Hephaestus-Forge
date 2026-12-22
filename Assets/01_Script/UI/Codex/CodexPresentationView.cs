@@ -35,9 +35,16 @@ public class CodexPresentationView : MonoBehaviour
 
     public async UniTask ShowAsync(CodexPresentation item)
     {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
         int sequence = ++_sequence;
         try
         {
+            // 앞선 일반 등록이 끝나기 전에 완성 연출이 들어와도 같은 슬롯과 음원을 재사용한다.
+            Hide();
             _panel.alpha = 1;
             _panel.blocksRaycasts = item.Blocking;
             _shade.SetActive(item.Blocking);
@@ -52,16 +59,12 @@ public class CodexPresentationView : MonoBehaviour
             var g = item.Growth;
             _reward.text = $"누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
                 + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
-            for (int i = 0; i < _badges.Length; i++)
-            {
-                _badges[i].gameObject.SetActive(false);
-            }
-
+            _book.enabled = true;
             _book.Play(item.Complete ? "Complete" : item.Blocking ? "Category" : "Registration", 0, 0);
             _sparks.Play();
             _audio.clip = item.Complete ? _complete : item.Blocking ? _category : _registration;
             _audio.Play();
-            int count = Math.Min(_badges.Length, item.RegisteredIds.Length);
+            int count = Math.Min(Math.Min(_badges.Length, _icons.Length), item.RegisteredIds.Length);
             int visible = 0;
             double start = Time.unscaledTimeAsDouble;
             while (sequence == _sequence)
@@ -101,6 +104,25 @@ public class CodexPresentationView : MonoBehaviour
         _panel.blocksRaycasts = false;
         _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         _audio.Stop();
+        _audio.clip = null;
+        _book.enabled = false;
+        _shade.SetActive(false);
+        _goldCover.SetActive(false);
+        foreach (var seal in _seals)
+        {
+            seal.SetActive(false);
+        }
+
+        foreach (var badge in _badges)
+        {
+            badge.gameObject.SetActive(false);
+        }
+
+        foreach (var icon in _icons)
+        {
+            icon.enabled = false;
+            icon.sprite = null;
+        }
     }
 
     private void OnDisable()
