@@ -1,0 +1,206 @@
+using System;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// 항상 활성인 상점 버튼 쪽에 붙이고 팝업 루트만 켜고 끈다.
+public class ShopPopupView : MonoBehaviour
+{
+    [SerializeField] private GameObject _popup;
+    [SerializeField] private GameObject _newBadge;
+    [SerializeField] private ShopCardView[] _cards;
+    [SerializeField] private ShopReplaceView _replace;
+    [SerializeField] private ShopEffectView _effects;
+    [SerializeField] private TMP_Text _probability;
+    [SerializeField] private TMP_Text _cost;
+    [SerializeField] private TMP_Text _error;
+    [SerializeField] private Button _refresh;
+    [SerializeField] private AudioSource _music;
+    [SerializeField] private InputActionReference _cancel;
+    private OpenShopUseCase _open;
+    private GetShopViewUseCase _view;
+    private RefreshShopUseCase _redraw;
+    private PurchaseRelicUseCase _buy;
+    private ToggleShopLockUseCase _toggle;
+    private ShopViewData _data;
+    private float _volume;
+    private int _highest;
+    private int _combo;
+
+    public event Action<long> Displayed;
+
+    public void Bind(OpenShopUseCase open, GetShopViewUseCase view, RefreshShopUseCase redraw,
+        PurchaseRelicUseCase buy, ToggleShopLockUseCase toggle)
+    {
+        _open = open;
+        _view = view;
+        _redraw = redraw;
+        _buy = buy;
+        _toggle = toggle;
+        _view.Changed += Redraw;
+        _cancel.action.performed += Cancel;
+        _refresh.onClick.AddListener(() => RefreshAsync().Forget());
+        for (int i = 0; i < _cards.Length; ++i)
+        {
+            int slot = i;
+            _cards[i].Bind(() => Select(slot), () => ToggleAsync(slot).Forget());
+        }
+
+        _popup.SetActive(false);
+        _replace.gameObject.SetActive(false);
+    }
+
+    public void UpdateContext(int highest, int combo)
+    {
+        _highest = highest;
+        _combo = combo;
+        Redraw();
+    }
+
+    // 상점 버튼과 축소 슬롯 공통 진입점
+    public void Open()
+    {
+        OpenAsync().Forget();
+    }
+
+    // 닫기, 바깥 클릭, UI/Cancel 공통 진입점
+    public void Close()
+    {
+        CloseAsync().Forget();
+    }
+
+    private void Cancel(InputAction.CallbackContext context)
+    {
+        if (_popup.activeSelf)
+        {
+            Close();
+        }
+    }
+
+    private async UniTask OpenAsync()
+    {
+        if (_data == null || !await _open.ExecuteAsync(true))
+        {
+            return;
+        }
+
+        _volume = _music.volume;
+        _music.volume *= 0.5f;
+        _popup.SetActive(true);
+        _error.text = "";
+        await DrawAsync();
+        if (_data.HasNew)
+        {
+            Displayed?.Invoke(_data.Version);
+        }
+    }
+
+    private async UniTask CloseAsync()
+    {
+        if (!_open.CanInteract)
+        {
+            return;
+        }
+
+        if (_replace.gameObject.activeSelf)
+        {
+            _replace.gameObject.SetActive(false);
+            return;
+        }
+
+        if (await _open.ExecuteAsync(false))
+        {
+            _popup.SetActive(false);
+            _music.volume = _volume;
+        }
+    }
+
+    private void Redraw()
+    {
+        DrawAsync().Forget();
+    }
+
+    private async UniTask DrawAsync()
+    {
+        _data = await _view.ExecuteAsync(_highest, _combo);
+        _replace.gameObject.SetActive(false);
+        _newBadge.SetActive(_data.HasNew);
+        for (int i = 0; i < _cards.Length; ++i)
+        {
+            _cards[i].Show(_data.Cards[i]);
+        }
+
+        var p = _data.Probability;
+        _probability.text = $"첫 새 상품 · 일반 {p.CommonWeight:F1}% / 희귀 {p.RareWeight:F1}% / 전설 {p.LegendaryWeight:F1}%";
+        _cost.text = _data.Free > 0 ? $"무료 {_data.Free}회" : $"{_data.Cost} 에테르";
+        _refresh.interactable = _data.Ether >= _data.Cost;
+    }
+
+    private void Select(int index)
+    {
+        if (!_open.CanInteract)
+        {
+            return;
+        }
+
+        var card = _data.Cards[index];
+        long version = _data.Version;
+        if (card.State == ShopPurchaseState.ReplaceAvailable)
+        {
+            _replace.Show(card, target => PurchaseAsync(version, card.Slot, target).Forget());
+        }
+        else if (card.State == ShopPurchaseState.Available)
+        {
+            PurchaseAsync(version, card.Slot, null).Forget();
+        }
+    }
+
+    private async UniTask PurchaseAsync(long version, ShopSlotDto slot, int? target)
+    {
+        ShowResult(await _buy.ExecuteAsync(version, slot, target, _effects.PurchaseAsync));
+    }
+
+    private async UniTask RefreshAsync()
+    {
+        if (!_replace.gameObject.activeSelf)
+        {
+            ShowResult(await _redraw.ExecuteAsync(_data.Version, r => _effects.RefreshAsync(_view.Config, r)));
+        }
+    }
+
+    private async UniTask ToggleAsync(int index)
+    {
+        if (!_replace.gameObject.activeSelf)
+        {
+            ShowResult(await _toggle.ExecuteAsync(_data.Version, _data.Cards[index].Slot));
+        }
+    }
+
+    private void ShowResult(RpcResponseDto<ShopResponseDto> response)
+    {
+        if (response != null)
+        {
+            _error.text = response.Success ? "" : response.Message;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_view != null)
+        {
+            _view.Changed -= Redraw;
+            _cancel.action.performed -= Cancel;
+            if (_popup != null && _popup.activeSelf)
+            {
+                if (_music != null)
+                {
+                    _music.volume = _volume;
+                }
+
+                _open.ExecuteAsync(false).Forget();
+            }
+        }
+    }
+}

@@ -1,0 +1,49 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class ShopReplaceView : MonoBehaviour
+{
+    [SerializeField] private Button[] _slots;
+    [SerializeField] private TMP_Text _detail;
+    [SerializeField] private Button _confirm;
+    private Action<int> _buy;
+    private int _selected;
+
+    private void Awake()
+    {
+        _confirm.onClick.AddListener(() => _buy(_selected));
+    }
+
+    public void Show(ShopCard card, Action<int> buy)
+    {
+        _buy = buy;
+        gameObject.SetActive(true);
+        _confirm.interactable = false;
+        _detail.text = "교체할 유물을 선택하세요.";
+        foreach (var button in _slots)
+        {
+            button.interactable = false;
+            button.onClick.RemoveAllListeners();
+        }
+
+        foreach (var option in card.Choices)
+        {
+            var button = _slots[option.Move.Removed.SlotIndex];
+            button.interactable = true;
+            button.onClick.AddListener(() => Select(option));
+        }
+    }
+
+    private void Select(ShopReplacement option)
+    {
+        var move = option.Move;
+        _selected = move.Removed.SlotIndex;
+        _confirm.interactable = option.Missing == 0;
+        _detail.text = $"{move.Removed.RelicId} 반환 {move.Refund} · 잔액 {option.Balance} · 초과 {option.Overflow}\n"
+            + $"성공 보정 {move.Before.SuccessAdd:P1} → {move.After.SuccessAdd:P1} · 성장 손실 {move.LostGrowthBonus:P1}\n"
+            + $"완성 {string.Join(", ", option.Synergy.Activated)} / 해제 {string.Join(", ", option.Synergy.Deactivated)}"
+            + (option.Missing > 0 ? $"\n{option.Missing} 에테르 부족" : "");
+    }
+}
