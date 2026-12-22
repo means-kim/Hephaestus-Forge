@@ -96,6 +96,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Enhance",
+                    "type": "Button",
+                    "id": "3f6c1d92-84ab-4e07-b5c1-6d2e9a70f418",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "OpenRelic",
                     "type": "Button",
                     "id": "8e4d2a61-7b3c-4f15-a0d9-1c6e5b72f380",
@@ -499,6 +508,28 @@
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Sell",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "7a5e2b13-c0d8-4f96-8e21-b49d3f60a7c5",
+                    "path": "<Mouse>/leftButton",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Enhance",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "e91c4d70-2b6f-45a3-9d58-0f7a1c83e6b2",
+                    "path": "<Keyboard>/space",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Enhance",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

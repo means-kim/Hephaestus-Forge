@@ -1,0 +1,76 @@
+using System;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+// 좌클릭과 Space로 강화한다. 같은 프레임의 입력은 한 번으로 치고, 누르고 있는 동안에는 반복하지 않는다.
+public class EnhanceInputView : MonoBehaviour
+{
+    [SerializeField] private InputActionReference _enhanceAction;
+
+    private EnhanceUseCase _enhanceUseCase;
+    private bool _isKeyPressed;
+    private bool _isPointerPressed;
+
+    public void Initialize(EnhanceUseCase enhanceUseCase)
+    {
+        _enhanceUseCase = enhanceUseCase;
+    }
+
+    private void OnEnable()
+    {
+        _enhanceAction.action.performed += OnPerformed;
+        _enhanceAction.action.Enable();
+    }
+
+    private void OnDisable()
+    {
+        _enhanceAction.action.performed -= OnPerformed;
+        _enhanceAction.action.Disable();
+        ClearInput();
+    }
+
+    // UI 위인지는 입력 콜백 안에서 정확히 알 수 없어 프레임마다 확인한다.
+    private void Update()
+    {
+        bool isPointerValid = _isPointerPressed && !EventSystem.current.IsPointerOverGameObject();
+        bool isPressed = _isKeyPressed || isPointerValid;
+        ClearInput();
+        if (isPressed)
+        {
+            EnhanceAsync().Forget();
+        }
+    }
+
+    private void OnPerformed(InputAction.CallbackContext context)
+    {
+        if (context.control.device is Pointer)
+        {
+            _isPointerPressed = true;
+        }
+        else
+        {
+            _isKeyPressed = true;
+        }
+    }
+
+    private void ClearInput()
+    {
+        _isKeyPressed = false;
+        _isPointerPressed = false;
+    }
+
+    private async UniTaskVoid EnhanceAsync()
+    {
+        try
+        {
+            await _enhanceUseCase.ExecuteAsync();
+        }
+        catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
+        {
+            // 요청 실패 안내와 로그인 화면 이동은 공통 화면이 맡는다.
+            Debug.LogWarning(exception);
+        }
+    }
+}

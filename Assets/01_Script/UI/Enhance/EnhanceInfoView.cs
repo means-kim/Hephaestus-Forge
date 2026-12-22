@@ -1,0 +1,46 @@
+using TMPro;
+using UnityEngine;
+
+// 다음 강화의 비용과 확률, 콤보와 목표를 보여 준다. 단계와 이름은 장비 이름표가 맡는다.
+public class EnhanceInfoView : MonoBehaviour
+{
+    [SerializeField] private TMP_Text _costText;
+    [SerializeField] private TMP_Text _probabilityText;
+    [SerializeField] private TMP_Text _comboText;
+    [SerializeField] private TMP_Text _targetText;
+    [SerializeField] private Color _normalColor = Color.white;
+    [SerializeField] private Color _shortageColor = new Color32(0xF0, 0x32, 0x54, 0xFF);
+
+    private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
+
+    public void Initialize(GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
+    {
+        _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
+        _getEnhanceDisplayUseCase.Changed += Show;
+        gameObject.SetActive(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (_getEnhanceDisplayUseCase != null)
+        {
+            _getEnhanceDisplayUseCase.Changed -= Show;
+        }
+    }
+
+    private void Show()
+    {
+        EnhanceDisplay display = _getEnhanceDisplayUseCase.Execute();
+        gameObject.SetActive(display.Preview != null);
+        if (display.Preview == null)
+        {
+            return;
+        }
+
+        _costText.text = EnhanceText.GetCost(display.Preview);
+        _costText.color = display.Preview.IsAffordable ? _normalColor : _shortageColor;
+        _probabilityText.text = EnhanceText.GetProbabilities(display.Breakdown.Final, display.Preview.IsFinal);
+        _comboText.text = EnhanceText.GetCombo(display.Combo);
+        _targetText.text = EnhanceText.GetTarget(display.TargetLevel);
+    }
+}

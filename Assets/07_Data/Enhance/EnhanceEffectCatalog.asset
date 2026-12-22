@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83398f892dabaa349a77d02389a08465, type: 3}
+  m_Name: EnhanceEffectCatalog
+  m_EditorClassIdentifier: HephaestusForge::EnhanceEffectCatalog
+  _results:
+  - Type: 0
+    Sprite: {fileID: 21300000, guid: 215d52032b744ba46bff2aff9b16085b, type: 3}
+    Color: {r: 1, g: 0.8235294, b: 0.2901961, a: 1}
+    Scale: 2.2
+    Seconds: 0.55
+    Shake: 0.1
+    ParticleCount: 14
+    Sound: {fileID: 0}
+  - Type: 1
+    Sprite: {fileID: 21300000, guid: 07e3c30fb562bee4d96d50e73a6de1cc, type: 3}
+    Color: {r: 1, g: 0.94509804, b: 0.7607843, a: 1}
+    Scale: 1.2
+    Seconds: 0.32
+    Shake: 0.04
+    ParticleCount: 5
+    Sound: {fileID: 0}
+  - Type: 2
+    Sprite: {fileID: 21300000, guid: 07e3c30fb562bee4d96d50e73a6de1cc, type: 3}
+    Color: {r: 0.54901963, g: 0.5764706, b: 0.6392157, a: 1}
+    Scale: 0.7
+    Seconds: 0.28
+    Shake: 0.02
+    ParticleCount: 2
+    Sound: {fileID: 0}
+  - Type: 3
+    Sprite: {fileID: 21300000, guid: 24ac0bf64ad74e145af2804355ab8a09, type: 3}
+    Color: {r: 0.9411765, g: 0.3529412, b: 0.41568628, a: 1}
+    Scale: 1
+    Seconds: 0.36
+    Shake: 0.05
+    ParticleCount: 4
+    Sound: {fileID: 0}
+  - Type: 4
+    Sprite: {fileID: 21300000, guid: 3620c1a5a75ef9e419c0b4379bb109e8, type: 3}
+    Color: {r: 0.9411765, g: 0.19607843, b: 0.32941177, a: 1}
+    Scale: 1.4
+    Seconds: 0.45
+    Shake: 0.1
+    ParticleCount: 8
+    Sound: {fileID: 0}
+  - Type: 5
+    Sprite: {fileID: 21300000, guid: 3620c1a5a75ef9e419c0b4379bb109e8, type: 3}
+    Color: {r: 1, g: 0.41568628, b: 0.23529412, a: 1}
+    Scale: 2
+    Seconds: 0.6
+    Shake: 0.16
+    ParticleCount: 18
+    Sound: {fileID: 0}
+  _protection:
+    Type: 0
+    Sprite: {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
+    Color: {r: 0.49803922, g: 0.84705883, b: 1, a: 1}
+    Scale: 1.6
+    Seconds: 0.55
+    Shake: 0.06
+    ParticleCount: 6
+    Sound: {fileID: 0}

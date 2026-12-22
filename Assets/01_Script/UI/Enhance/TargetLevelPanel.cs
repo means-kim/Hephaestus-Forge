@@ -1,0 +1,90 @@
+using System;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+// 자동 보관 목표를 고르고 켜거나 끈다. 켜기 전에는 고른 숫자를 저장하지 않는다.
+public class TargetLevelPanel : MonoBehaviour
+{
+    private const int DefaultLevel = 15;
+
+    [SerializeField] private Button _openButton;
+    [SerializeField] private Button _closeButton;
+    [SerializeField] private StepButton[] _stepButtons;
+    [SerializeField] private Button _enableButton;
+    [SerializeField] private Button _disableButton;
+    [SerializeField] private TMP_Text _levelText;
+    [SerializeField] private GameObject _autoSaleNotice;
+
+    private SetEnhanceTargetUseCase _setEnhanceTargetUseCase;
+    private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
+    private int _level;
+
+    public void Initialize(
+        SetEnhanceTargetUseCase setEnhanceTargetUseCase, GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
+    {
+        _setEnhanceTargetUseCase = setEnhanceTargetUseCase;
+        _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
+        _openButton.onClick.AddListener(Toggle);
+        _closeButton.onClick.AddListener(Close);
+        _enableButton.onClick.AddListener(() => ApplyAsync(() => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget());
+        _disableButton.onClick.AddListener(() => ApplyAsync(_setEnhanceTargetUseCase.DisableAsync).Forget());
+        foreach (StepButton step in _stepButtons)
+        {
+            step.Button.onClick.AddListener(() => Select(_level + step.Amount));
+        }
+
+        Close();
+    }
+
+    private void Toggle()
+    {
+        if (gameObject.activeSelf || _getEnhanceDisplayUseCase.Execute().Preview == null)
+        {
+            Close();
+            return;
+        }
+
+        gameObject.SetActive(true);
+        _disableButton.interactable = _getEnhanceDisplayUseCase.Execute().TargetLevel.HasValue;
+        Select(_setEnhanceTargetUseCase.TargetLevel ?? DefaultLevel);
+    }
+
+    private void Close()
+    {
+        gameObject.SetActive(false);
+    }
+
+    private void Select(int level)
+    {
+        (int min, int max) = _setEnhanceTargetUseCase.Range;
+        _level = Mathf.Clamp(level, min, max);
+        _levelText.text = $"+{_level}";
+        _autoSaleNotice.SetActive(_setEnhanceTargetUseCase.WarnsAutoSale(_level));
+    }
+
+    // 저장되면 닫는다. 다른 행동 중이라 저장하지 못하면 열어 둔다.
+    private async UniTaskVoid ApplyAsync(Func<UniTask<bool>> apply)
+    {
+        try
+        {
+            if (await apply())
+            {
+                Close();
+            }
+        }
+        catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
+        {
+            // 요청 실패 안내와 로그인 화면 이동은 공통 화면이 맡는다.
+            Debug.LogWarning(exception);
+        }
+    }
+
+    [Serializable]
+    private class StepButton
+    {
+        public Button Button;
+        public int Amount;
+    }
+}

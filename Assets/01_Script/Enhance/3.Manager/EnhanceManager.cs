@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+// 강화 상태와 서버 미리보기를 보관하고 요청, 상태 반영, 연출, 대기를 차례로 진행한다.
+public class EnhanceManager
+{
+    private const string StateKey = "enhance";
+    private const string PreviewKey = "preview";
+    private const string ComboKey = "combo";
+    private const string TargetKey = "target_level";
+
+    private readonly EnhanceRepository _enhanceRepository;
+    private readonly MasterDataManager _masterDataManager;
+    private readonly RequestStatusManager _requestStatusManager;
+    private readonly CurrencyManager _currencyManager;
+    private readonly EquipmentManager _equipmentManager;
+    private readonly BuffManager _buffManager;
+    private readonly SellManager _sellManager;
+    private readonly RunStateManager _runStateManager;
+    private readonly Func<double> _getNowMs;
+    private readonly EnhanceStateMachine _stateMachine = new();
+    private EnhanceStateDto _data = new();
+
+    public EnhanceManager(
+        EnhanceRepository enhanceRepository, MasterDataManager masterDataManager, GameRequestManager gameRequestManager,
+        RequestStatusManager requestStatusManager, CurrencyManager currencyManager, EquipmentManager equipmentManager,
+        BuffManager buffManager, SellManager sellManager, RunStateManager runStateManager, Func<double> getNowMs)
+    {
+        _enhanceRepository = enhanceRepository;
+        _masterDataManager = masterDataManager;
+        _requestStatusManager = requestStatusManager;
+        _currencyManager = currencyManager;
+        _equipmentManager = equipmentManager;
+        _buffManager = buffManager;
+        _sellManager = sellManager;
+        _runStateManager = runStateManager;
+        _getNowMs = getNowMs;
+        gameRequestManager.StateChangesReceived += ReceiveStateChanges;
+        _stateMachine.Changed += Notify;
+        _equipmentManager.Changed += Notify;
+        _buffManager.Changed += Notify;
+    }
+
+    // 진행 단계, 미리보기, 콤보나 목표가 바뀌면 알린다.
+    public event Action Changed;
+
+    public EnhanceState State => _stateMachine.GetState(_equipmentManager.Active, _data.PausedEquipmentId);
+
+    public EnhanceConfigDto Config =>
+        _masterDataManager.Rules.Get<EnhanceConfigDto>(EnhanceConfigDto.SystemType, EnhanceConfigDto.ContentId);
+
+    public int? TargetLevel => _data.TargetLevel;
+
+    public long Cost => _data.Preview?.Cost ?? 0;
+
+    public EnhanceDisplay GetDisplay()
+    {
+        ProbabilityBreakdown breakdown =
+            _data.Preview == null ? null : new ProbabilityBreakdown(_data.Preview, _buffManager.IsTimerExpired);
+        return new EnhanceDisplay(State, _data, breakdown);
+    }
+
+    public EnhanceBlock Judge(bool isFinal)
+    {
+        EnhanceState required = isFinal ? EnhanceState.TargetReached : EnhanceState.Idle;
+        return EnhanceGate.Judge(State, required, _data.Preview, !_sellManager.CanSell);
+    }
+
+    public bool WarnsAutoSale(int level)
+    {
+        return TargetLevelRule.WarnsAutoSale(Config, level, _equipmentManager.Storage);
+    }
+
+    // 다른 기능의 응답과 load_game에도 온다. 기능마다 일부 값만 보내므로 오지 않은 값은 그대로 둔다.
+    public void ApplyStateChanges(JsonElement stateChanges)
+    {
+        if (!stateChanges.TryGetProperty(StateKey, out JsonElement enhance) || !enhance.TryGetProperty(PreviewKey, out _))
+        {
+            return;
+        }
+
+        Merge(enhance);
+        if (_data.Preview != null)
+        {
+            _currencyManager.SetEnhanceCost(_data.Preview.Cost, _data.Preview.IsFree);
+        }
+
+        Notify();
+    }
+
+    // Judge가 None일 때만 부른다. strike는 타격까지, reveal은 결과 공개부터의 연출이다.
+    public UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
+        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+    {
+        Guid equipmentId = _equipmentManager.Active.InstanceId;
+        return RunAsync(() => _enhanceRepository.EnhanceAsync(equipmentId, _buffManager.TimerSample), strike, reveal);
+    }
+
+    public UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
+        Guid attemptId, Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+    {
+        Guid equipmentId = _equipmentManager.Active.InstanceId;
+        return RunAsync(
+            () => _enhanceRepository.EnhanceFinalAsync(equipmentId, attemptId, _buffManager.TimerSample), strike, reveal);
+    }
+
+    // 다른 요청이나 연출 중이면 null을 돌려준다.
+    public async UniTask<RpcResponseDto<JsonElement>> SetTargetAsync(int? targetLevel, bool isEnabled)
+    {
+        return _requestStatusManager.IsInputLocked
+            ? null
+            : await _enhanceRepository.UpdateTargetAsync(targetLevel, isEnabled);
+    }
+
+    private async UniTask<RpcResponseDto<EnhanceResultDto>> RunAsync(
+        Func<UniTask<RpcResponseDto<EnhanceResultDto>>> send,
+        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+    {
+        double acceptedMs = _getNowMs();
+        _stateMachine.Enter(EnhanceState.Requesting);
+        try
+        {
+            RpcResponseDto<EnhanceResultDto> response = await send();
+            if (response?.Success == true)
+            {
+                await PresentAsync(response, strike, reveal);
+            }
+
+            _stateMachine.Enter(EnhanceState.Cooldown);
+            double remainingMs = EnhanceCooldownPolicy.GetRemainingMs(acceptedMs, Config.InputCooldown, _getNowMs());
+            if (remainingMs > 0)
+            {
+                await UniTask.Delay(TimeSpan.FromMilliseconds(remainingMs), DelayType.Realtime);
+            }
+
+            return response;
+        }
+        finally
+        {
+            _stateMachine.Enter(EnhanceState.Idle);
+        }
+    }
+
+    private async UniTask PresentAsync(
+        RpcResponseDto<EnhanceResultDto> response,
+        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+    {
+        EnhancePresentationPlan plan = CreatePlan(response.Result);
+        if (!plan.IsBlocking)
+        {
+            // 일반 결과는 바로 반영하고 연출은 다음 입력과 겹쳐 재생한다.
+            Apply(response.StateChanges);
+            StrikeAndRevealAsync(plan, strike, reveal).Forget();
+            return;
+        }
+
+        using IDisposable inputLock = _requestStatusManager.LockInput();
+        using IDisposable pause = _buffManager.PauseTimer();
+        _stateMachine.Enter(plan.IsSpecial ? EnhanceState.SpecialAnimating : EnhanceState.Animating);
+        try
+        {
+            // 타격하기 전에 결과가 보이지 않게 한다.
+            await strike(plan);
+        }
+        finally
+        {
+            Apply(response.StateChanges);
+        }
+
+        await reveal(plan);
+    }
+
+    private static async UniTask StrikeAndRevealAsync(
+        EnhancePresentationPlan plan, Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+    {
+        await strike(plan);
+        await reveal(plan);
+    }
+
+    private EnhancePresentationPlan CreatePlan(EnhanceResultDto result)
+    {
+        IEnumerable<EnhanceComboTierDto> tiers = _masterDataManager.Rules
+            .GetAll(EnhanceConfigDto.SystemType, EnhanceComboTierDto.ContentId).Select(BalanceRuleSet.Read<EnhanceComboTierDto>);
+        return new EnhancePresentationPlan(
+            result, _equipmentManager.Compare(result.LevelBefore, result.LevelAfter), ComboTier.Get(tiers, result.NewCombo));
+    }
+
+    private void Apply(JsonElement stateChanges)
+    {
+        ApplyStateChanges(stateChanges);
+        _runStateManager.Apply(stateChanges);
+    }
+
+    private void Merge(JsonElement enhance)
+    {
+        var received = enhance.Deserialize<EnhanceStateDto>();
+        if (enhance.TryGetProperty(TargetKey, out _))
+        {
+            _data = received;
+            return;
+        }
+
+        _data.Preview = received.Preview;
+        if (enhance.TryGetProperty(ComboKey, out _))
+        {
+            _data.Combo = received.Combo;
+            _data.PausedEquipmentId = received.PausedEquipmentId;
+        }
+    }
+
+    // 강화 응답은 연출 순서에 맞춰 직접 반영한다.
+    private void ReceiveStateChanges(JsonElement stateChanges)
+    {
+        bool hasState = stateChanges.ValueKind == JsonValueKind.Object;
+        if (hasState && State != EnhanceState.Requesting)
+        {
+            ApplyStateChanges(stateChanges);
+        }
+    }
+
+    private void Notify()
+    {
+        Changed?.Invoke();
+    }
+}
