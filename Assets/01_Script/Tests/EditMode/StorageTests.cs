@@ -208,6 +208,94 @@ public class StorageTests
     }
 
     [Test]
+    public void RestoreAndReplaySwapPreserveGapsAndEquipmentHistory()
+    {
+        var equipment = new EquipmentManager(null);
+        Guid active = Guid.NewGuid();
+        Guid final = Guid.NewGuid();
+        Guid other = Guid.NewGuid();
+        var remaining = new { instance_id = other, current_level = 20, slot_index = 3, stored_order = 8 };
+        var stored = new
+        {
+            instance_id = final,
+            current_level = 99,
+            highest_level = 99,
+            slot_index = 1,
+            stored_order = 4,
+            used_effects = new[] { "R19" },
+            special_attempt_history = new[] { 10, 20 }
+        };
+        var restored = JsonSerializer.SerializeToElement(new
+        {
+            active_equipment = new { instance_id = active, current_level = 12 },
+            storage = new object[] { null, stored, null, remaining, null }
+        });
+        equipment.ApplyStateChanges(restored);
+        var slots = new StorageSlots(equipment.Active, equipment.Storage, 5);
+        Assert.AreEqual(0, slots.FirstEmpty);
+        Assert.AreEqual(3, slots.EmptyCount);
+        Assert.AreEqual(4, slots[1].StoredOrder);
+        CollectionAssert.AreEqual(new[] { other }, slots.BulkCandidates);
+        Assert.AreEqual(StorageAction.ConfirmSwap, StoreButtonPolicy.Shortcut(slots, 2));
+
+        var swapped = JsonSerializer.SerializeToElement(new
+        {
+            active_equipment = new
+            {
+                instance_id = final,
+                current_level = 99,
+                highest_level = 99,
+                used_effects = stored.used_effects,
+                special_attempt_history = stored.special_attempt_history
+            },
+            storage = new object[]
+            {
+                null, new { instance_id = active, current_level = 12, slot_index = 1, stored_order = 9 },
+                null, remaining, null
+            }
+        });
+        // 같은 확정 응답을 다시 받아도 클라이언트가 두 위치를 재교환하면 안 된다.
+        for (int i = 0; i < 2; i++)
+        {
+            equipment.ApplyStateChanges(swapped);
+            var current = new StorageSlots(equipment.Active, equipment.Storage, 5);
+            Assert.AreEqual(final, current.Active.InstanceId);
+            Assert.AreEqual(99, current.Active.CurrentLevel);
+            CollectionAssert.AreEqual(slots[1].UsedEffects, current.Active.UsedEffects);
+            CollectionAssert.AreEqual(new[] { "R19" }, current.Active.UsedEffects);
+            CollectionAssert.AreEqual(new[] { 10, 20 }, current.Active.SpecialAttemptHistory);
+            Assert.AreEqual(active, current[1].InstanceId);
+            Assert.AreEqual(9, current[1].StoredOrder);
+            Assert.AreEqual(other, current[3].InstanceId);
+            Assert.AreEqual(8, current[3].StoredOrder);
+            Assert.IsNull(current[0]);
+            Assert.IsNull(current[2]);
+            Assert.IsNull(current[4]);
+        }
+
+        equipment.ApplyStateChanges(JsonSerializer.SerializeToElement(new
+        {
+            active_equipment = new { instance_id = Guid.NewGuid(), current_level = 0 },
+            storage = new object[5]
+        }));
+        var nextRun = new StorageSlots(equipment.Active, equipment.Storage, 5);
+        Assert.AreEqual(5, nextRun.EmptyCount);
+        Assert.IsFalse(nextRun.CanStore);
+        Assert.IsEmpty(nextRun.BulkCandidates);
+    }
+
+    [Test]
+    public void RejectMissingIdsAndStoredMetadataOnActiveEquipment()
+    {
+        var empty = new EquipmentInstance[5];
+        Assert.Throws<ArgumentException>(() => new StorageSlots(Item(null, id: Guid.Empty), empty, 5));
+        Assert.Throws<ArgumentException>(() => new StorageSlots(Item(0), empty, 5));
+        Assert.Throws<ArgumentException>(() => new StorageSlots(Item(null, order: 0), empty, 5));
+        empty[0] = Item(0, id: Guid.Empty);
+        Assert.Throws<ArgumentException>(() => new StorageSlots(Item(null), empty, 5));
+    }
+
+    [Test]
     public void InvalidSnapshotsAreRejected()
     {
         var active = Item(null);
