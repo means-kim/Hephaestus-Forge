@@ -11,6 +11,9 @@ public class AuthManager
     private readonly PlayerRepository _playerRepository;
     private readonly RequestManager _requestManager;
 
+    // 제한 시간이 지나 화면은 풀렸지만 아직 끝나지 않은 로그인도 포함한다.
+    private bool _isAuthenticating;
+
     public AuthManager(AuthRepository authRepository, PlayerRepository playerRepository, RequestManager requestManager)
     {
         _authRepository = authRepository;
@@ -105,11 +108,25 @@ public class AuthManager
     // 인증하고 계정 상태를 받는다. 제한 시간이 지난 뒤 늦게 끝나도 로그인되지 않도록 Player는 마지막에 정한다.
     private async UniTask StartSessionAsync(Func<UniTask> authenticate)
     {
+        // 앞선 로그인이 늦게 끝나면 새 세션을 덮어쓰므로 완전히 끝날 때까지 받지 않는다.
+        if (_isAuthenticating)
+        {
+            throw new RequestFailedException(RequestFailure.Transient, null);
+        }
+
         string requestId = Guid.NewGuid().ToString();
         RpcResponseDto<PlayerStateDto> response = await _requestManager.ExecuteOnceAsync(RequestPolicy.AuthLimit, async () =>
         {
-            await authenticate();
-            return await _playerRepository.InitializeAsync(requestId);
+            _isAuthenticating = true;
+            try
+            {
+                await authenticate();
+                return await _playerRepository.InitializeAsync(requestId);
+            }
+            finally
+            {
+                _isAuthenticating = false;
+            }
         });
         if (response.Success)
         {
