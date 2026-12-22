@@ -217,6 +217,9 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 `balance_rules`의 `relic` 규칙을 회차 버전으로 읽는다. 아래의 키·타입은 `rule_data` 및 DTO 검증 기준이다.
 
+- `content_id`는 아래 네 그룹 이름이다. `rule_level`은 설정 0, 등급 1~3, 유물 1~20, 효과는 유물 번호 × 10 + 효과 순번(1부터)이다.
+- `RelicSlots`는 미리보기 요청마다 회차 규칙을 읽어 이동 전후 상태를 계산한다. 미리보기에서 바뀐 충전량·성장량은 저장 상태에 반영하지 않는다.
+
 `relic_config` (1행) → `RelicConfigDto`
 
 | 컬럼 | 타입 | 값 | 비고 |
@@ -336,12 +339,12 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 요청 payload에는 출발 슬롯과 대상 슬롯을 담는다. 잠근 현재 저장의 장착 상태에서 검증한다.
 
 - 처리 순서
-  1. 요청 ID 확인(§0-3.3), `_run_assert_in_progress`.
+  1. `_run_request`에서 요청 ID와 진행 중인 회차를 확인한다.
   2. 두 슬롯이 0~4이고 다른지, 출발 슬롯에 유물이 있는지 확인한다.
   3. 도착 슬롯이 비었으면 이동, 유물이 있으면 교환한다(§21.1).
   4. `_relic_recalculate(auth.uid())`로 충전량을 새 최대치로 깎는다.
   5. 누적 소모, 성장, 진행 횟수, 적립 무료 강화는 바꾸지 않는다(§21.2). 최초 충전량을 다시 주지 않는다(§18.3).
-- 실패 코드: `VERSION_CONFLICT`, `INVALID_GAME_STATE`, `INVALID_SLOT_INDEX`, `SAME_SLOT`, `SLOT_EMPTY`.
+- 실패 코드: `VERSION_CONFLICT`, `INVALID_GAME_STATE`, `INVALID_REQUEST`(범위·동일 슬롯), `INVALID_RELIC`(빈 출발 슬롯·중복).
 
 #### 내부 함수 `_relic_amplify_multipliers`
 
@@ -374,6 +377,7 @@ _relic_modifiers(p_user uuid, p_context text, p_combo int default 0) returns jso
 | `applied[]` | 효과를 준 유물 `relic_id`, `slot_index`, `multiplier` | 연출용 |
 
 - 반환 (`sell`): `sale_bonuses[]`(R03, R13), `extra_chances[]`(R09: 확률, 보상 배율), `extra_ether`(R13), `consumable_sales[]`(현재 해당 유물 없음). 판매 쪽 사용법은 ADR-003.
+- `extra_chances`의 원소는 `relic_id`, `chance`, `amount`다. 에테르 지급 조건과 확률 추첨은 판매가 처리한다. `free_sources`는 사용 가능한 유물 ID 문자열 배열이다. R12를 R08보다 먼저 반환한다.
 - 상한(성공 95%, 파괴 20%, 최종 강화 파괴 최소 5%, 비용 감소 80%, 판매 3배)과 확률 재분배는 호출하는 강화·판매 쪽이 마지막에 적용한다(§12.1 "최종 상한은 마지막에").
 - 강화 시 `_synergy_active(p_user)` 결과를 별도의 `synergy` 필드에 넣는다. 위 유물 수치에는 시너지 보정을 합치지 않는다. 강화가 이 스냅샷을 `_synergy_apply`에 넘겨 한 번만 반영한다. 현재 S01~S06에는 판매 효과가 없다.
 - R20은 `p_combo`(판정 직전 콤보)로 계산한다(§11 R20).
@@ -418,6 +422,7 @@ _relic_after_action(p_user uuid, p_context text, p_payload jsonb) returns jsonb
 - 주기 도달 판정은 이 함수에서만 한다. 위치 변경으로 주기가 줄어도 다음 강화 때 한 번만 지급한다(§12.3).
 - `sell` 페이로드: 장비별 적용 내역. 현재 소모성 판매 유물이 없어 바뀌는 상태가 없다(ADR-003 2.8).
 - 반환: `changed[]`(바뀐 유물 행), `removed[]`(`relic_id`, `slot_index`, `reason`), `events[]`(연출용: `growth`, `charge`, `consume`, `protect`, `free_enhance`).
+- R12의 적립분이 0에서 양수가 될 때 잠긴 저장의 `play_state.effect_order`를 1 올려 `free_stock_order`에 기록한다. 시너지·버프도 같은 순번을 공유하도록 연결해야 한다.
 
 #### 상점용 내부 함수
 
@@ -427,7 +432,7 @@ _relic_after_action(p_user uuid, p_context text, p_payload jsonb) returns jsonb
 | --- | --- |
 | `_relic_refund_amount(p_user, p_slot_index) returns int` | 2.9의 반환 공식. 빈 슬롯이면 0 |
 | `_relic_remove(p_user, p_slot_index, p_reason) returns jsonb` | 객체와 성장·적립 기록을 삭제하고 제거 정보를 반환한다. 교체(`replace`) 중에는 최종 장착까지 `_relic_recalculate`를 미룬다. |
-| `_relic_equip(p_user, p_relic_id, p_slot_index, p_price) returns jsonb` | 보유 중이면 `RELIC_ALREADY_OWNED`. `p_slot_index`가 null이면 첫 번째 빈 슬롯, 없으면 `RELIC_SLOT_FULL`. 장착 객체 생성 후 초기 상태 설정, `_relic_recalculate` 호출 |
+| `_relic_equip(p_user, p_relic_id, p_slot_index, p_price) returns jsonb` | 보유 중이면 `INVALID_RELIC`. `p_slot_index`가 null이면 첫 번째 빈 슬롯, 없으면 `INVALID_RELIC`. 장착 객체 생성 후 초기 상태 설정, `_relic_recalculate` 호출 |
 
 - 초기 상태: 소모·성장·진행·적립 0. R18·R19 충전량은 장착한 슬롯의 배율로 `least(현재 최대, round(initial × 배율))`(§11 R18 "구매 시점 기준").
 - 반환액 계산, 에테르 증감(`min(999, 보유 + 반환 - 가격)`, §6.5), 구매 가능 판정, 구매 실패 시 롤백은 `purchase_relic`이 한다. 에테르는 재화 내부 함수로만 바꾼다.
@@ -476,9 +481,9 @@ _relic_after_action(p_user uuid, p_context text, p_payload jsonb) returns jsonb
 | UseCase | `GetRelicMovePreviewUseCase` | 드래그 중 이동 전후 수치 비교 |
 | UseCase | `GetRelicSummaryUseCase` | 종합 능력치, 툴팁 값 |
 | UseCase | `GetRelicReplacePreviewUseCase` | 교체 대상의 반환액, 사라지는 성장량, 바뀌는 증폭 효과. 상점 교체 팝업이 호출(§22.1) |
-| Manager | `RelicManager` | 기획 DTO와 유저 유물 상태 보관, `RelicState` 관리, Domain 호출, `RelicRepository` 호출, 서버 상태 반영 |
+| Manager | `RelicManager` | 회차별 `MasterDataManager.Rules` 조회, 입력 잠금 확인, Domain 호출, `GameRequestManager.SendAsync` 호출과 성공 응답 반영 |
 | Domain | 2.2의 클래스와 DTO | `RelicConfigDto`, `RelicGradeDto`, `RelicDto`, `RelicEffectDto`, `UserRelicDto`, `RelicEventDto`, `MoveRelicResponseDto` |
-| Repository | `RelicRepository` | `move_relic` 호출과 응답 역직렬화 |
+| 공통 Repository | `GameRpcRepository` | `GameRequestManager`를 통해 `move_relic` 호출과 공통 응답 역직렬화 |
 
 - `RelicAssetCatalog`는 Unity 에셋 참조라 Domain에 둘 수 없다. UI 폴더(`UI/Relic/`)에 둔다. MonoBehaviour가 아니라 ScriptableObject다.
 - 강화·판매 응답의 `relic_events`는 `EnhanceUseCase`, 판매 UseCase가 `RelicManager`에 상태를 반영한 뒤 `RelicEffectView`에 넘긴다. 일반 효과 연출은 강화·판매 연출 안에서 동시에 재생하고, 파괴 방지만 별도 입력 잠금을 쓴다(§23.9).
@@ -486,7 +491,7 @@ _relic_after_action(p_user uuid, p_context text, p_payload jsonb) returns jsonb
 - 입력 잠금: `RelicState`가 `Requesting` 또는 `Animating`이면 강화, 판매, 보관함, 상점, 유물 입력을 막는다. 강화·판매 연출 중에는 유물 드래그를 막는다(§21.1, §0-3.8). 상세 팝업이 열린 동안 강화·판매 입력을 막는다(§20.2).
 - `InputSystem_Actions`에 `OpenRelic`(R키) 액션을 추가한다.
 - 일시적인 통신 실패만 I-07로 처리하고, 드래그한 유물은 원래 슬롯으로 되돌린다.
-- 참조 방향: `UI/Relic` → `Relic` UseCase → `RelicManager`, `EnhanceManager` → 각 Domain. `RelicRepository`는 `RelicManager`만 부른다. 상점 UseCase가 `RelicManager`를 쓰는 것은 허용(§0-3.1).
+- 참조 방향: `UI/Relic` → `Relic` UseCase → `RelicManager`, `EnhanceManager` → 각 Domain. 유물 전용 저장소는 두지 않는다. 거절·지난 응답(null)은 배치에 적용하지 않는다. 상점 UseCase가 `RelicManager`를 쓰는 것은 허용(§0-3.1).
 
 ### 2.8 기획서와 다르게 구현하는 부분
 

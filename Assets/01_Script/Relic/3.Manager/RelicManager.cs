@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+public class RelicManager
+{
+    private readonly MasterDataManager _master;
+    private readonly GameRequestManager _requests;
+    private readonly RequestStatusManager _status;
+    private UserRelicDto[] _items = Array.Empty<UserRelicDto>();
+
+    public JsonElement EnhancePreview { get; private set; }
+
+    public RelicManager(MasterDataManager master, GameRequestManager requests, RequestStatusManager status)
+    {
+        _master = master;
+        _requests = requests;
+        _status = status;
+    }
+
+    public void Apply(RelicChangesDto changes)
+    {
+        if (changes?.Relics == null)
+        {
+            throw new JsonException("유물 상태가 없습니다.");
+        }
+
+        _items = changes.Relics;
+        EnhancePreview = changes.Enhance;
+    }
+
+    public async UniTask<RpcResponseDto<MoveRelicResponseDto>> MoveAsync(int from, int to)
+    {
+        if (_status.IsInputLocked)
+        {
+            return null;
+        }
+
+        var payload = new Dictionary<string, int> { { "from_slot", from }, { "to_slot", to } };
+        var response = await _requests.SendAsync<MoveRelicResponseDto>("move_relic", payload);
+        if (response?.Success == true)
+        {
+            Apply(response.StateChanges.Deserialize<RelicChangesDto>());
+        }
+
+        return response;
+    }
+
+    public RelicDto GetRelic(int number)
+    {
+        return _master.Rules.Get<RelicDto>("relic", "relics", number);
+    }
+
+    public RelicGradeDto GetGrade(int number)
+    {
+        return _master.Rules.Get<RelicGradeDto>("relic", "relic_grades", number);
+    }
+
+    public RelicSlots GetSlots()
+    {
+        return new RelicSlots(_items, _master.Rules);
+    }
+}
