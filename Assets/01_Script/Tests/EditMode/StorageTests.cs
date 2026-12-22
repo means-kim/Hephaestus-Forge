@@ -237,6 +237,36 @@ public class StorageTests
     }
 
     [Test]
+    public void StoredGuaranteeInvalidatesOnlyTheConfirmedSale()
+    {
+        StorageSlots slots = Sample();
+        var buffs = new BuffManager(new RequestStatusManager(), new BuffTimer(() => 0));
+        var active = new BuffStateDto { SourceId = "B04", EquipmentInstanceId = slots.Active.InstanceId };
+        var guarantee = new BuffStateDto
+        {
+            SourceId = "SB04",
+            EquipmentInstanceId = slots[0].InstanceId,
+            Reason = "STORED"
+        };
+
+        string[] Bound(int slot) => buffs.GetBoundEffects(slots[slot].InstanceId).Select(item => item.SourceId).ToArray();
+
+        buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new { buffs = new[] { active } }));
+        var before = new StorageViewModel(slots, _ => null, buffs.Buffs, Bound(0));
+        buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new { buffs = new[] { active, guarantee } }));
+        CollectionAssert.AreEqual(new[] { "B04" }, buffs.Buffs.Select(item => item.SourceId));
+        Assert.IsFalse(before.MatchesEffects(buffs.Buffs, Bound(0)));
+        Assert.IsTrue(before.MatchesEffects(buffs.Buffs, Bound(4)));
+        Assert.IsTrue(before.MatchesEffects(buffs.Buffs));
+
+        var sale = new StorageViewModel(slots, _ => null, buffs.Buffs, Bound(0));
+        CollectionAssert.AreEquivalent(new[] { "B04", "SB04" }, sale.LostEffects);
+        Assert.IsTrue(sale.MatchesEffects(buffs.Buffs, Bound(0)));
+        buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new { buffs = new[] { active } }));
+        Assert.IsFalse(sale.MatchesEffects(buffs.Buffs, Bound(0)));
+    }
+
+    [Test]
     public void CombinedResultKeepsSaleAndSlot()
     {
         var result = JsonSerializer.Deserialize<StorageResponseDto>(

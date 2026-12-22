@@ -48,7 +48,19 @@ public class StorageManager
 
     public StorageSlots Slots => new(_equipment.Active, _equipment.Storage, Config.SlotCount);
 
-    public StorageViewModel View => new(Slots, _equipment.GetDisplay, _buffs.Buffs);
+    public StorageViewModel View => CreateView(Slots, null);
+
+    private StorageViewModel CreateView(StorageSlots slots, EquipmentInstance sold)
+    {
+        // 보관 중인 SB04는 화면용 Buffs에서 숨겨지지만 판매하면 사라진다.
+        return new StorageViewModel(slots, _equipment.GetDisplay, _buffs.Buffs, SaleEffects(sold));
+    }
+
+    private string[] SaleEffects(EquipmentInstance sold)
+    {
+        return sold == null ? Array.Empty<string>()
+            : _buffs.GetBoundEffects(sold.InstanceId).Select(effect => effect.SourceId).ToArray();
+    }
 
     public IDisposable Pause() => _buffs.PauseTimer();
 
@@ -76,8 +88,8 @@ public class StorageManager
     private UniTask<bool> ConfirmSaleAsync(int index, StorageViewModel view, Func<SalePreview, UniTask<bool>> confirm)
     {
         SalePreview sale = Preview(index);
-        var lost = sale.LostEffectIds.Union(view.LostEffects).ToArray();
-        SaleConfirmLevel level = SaleConfirmPolicy.Judge(_sell.Config, view.Items[index].Level, lost.Length > 0);
+        var lost = view.LostEffects;
+        SaleConfirmLevel level = SaleConfirmPolicy.Judge(_sell.Config, view.Items[index].Level, lost.Count > 0);
         return level switch
         {
             SaleConfirmLevel.Blocked => UniTask.FromResult(false),
@@ -94,8 +106,7 @@ public class StorageManager
             return null;
         }
 
-        StorageViewModel view = View;
-        StorageSlots slots = view.Slots;
+        StorageSlots slots = Slots;
         if (!slots.CanStore || !slots.Contains(index))
         {
             return null;
@@ -107,6 +118,8 @@ public class StorageManager
             return null;
         }
 
+        EquipmentInstance sold = action == StorageAction.OpenFullManagement ? target : null;
+        StorageViewModel view = CreateView(slots, sold);
         using IDisposable pause = Pause();
         Busy = true;
         try
@@ -128,7 +141,7 @@ public class StorageManager
             }
 
             // 장비가 같아도 확인창에 없던 귀속 효과가 사라질 수 있다.
-            if (confirm != null && !view.MatchesEffects(_buffs.Buffs))
+            if (confirm != null && !view.MatchesEffects(_buffs.Buffs, SaleEffects(sold)))
             {
                 return new RpcResponseDto<StorageResponseDto>
                 {
