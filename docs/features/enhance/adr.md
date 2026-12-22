@@ -271,6 +271,8 @@ Domain 클래스 (순수 C#, §0-3.2)
 
 `enhance_level_deltas` (8행) → `EnhanceLevelDeltaDto` (기획서 §20.4 초기 데이터 그대로)
 
+- `rule_level`은 `enhance_probabilities`와 `enhance_costs`에서 강화 단계이고, `enhance_level_deltas`에서는 0~7의 순번, `enhance_combo_tiers`에서는 `tier`다.
+
 | 컬럼 | 타입 | 설명 |
 | --- | --- | --- |
 | `result_type` | text | `great_success` / `great_failure` |
@@ -288,7 +290,7 @@ Domain 클래스 (순수 C#, §0-3.2)
 | 위치 | 필드와 제약 |
 | --- | --- |
 | `game_saves` | `current_level`, `highest_level`, `current_combo`. 활성 장비 단계와 일치하며 최고 단계는 하락하지 않는다. |
-| `game_saves.play_state` | `paused_equipment_id`는 +99 도달·재장착·방어 시 활성 장비 UUID다. 연속 실패 수는 실패·미끄러짐·대실패 중 방어되지 않은 경우 증가하고 성공·대성공·실제 파괴 시 0이다. |
+| `game_saves.play_state` | `paused_equipment_id`와 `consecutive_failure_count`. `paused_equipment_id`는 +99 도달·재장착·방어 시 활성 장비 UUID다. 연속 실패 수는 실패·미끄러짐·대실패 중 방어되지 않은 경우 증가하고 성공·대성공·실제 파괴 시 0이다. |
 | `game_runs.run_statistics` | `attempt_count`와 `free_attempt_count`는 회차 누계다. |
 | `player_progress` | `target_level`은 1~99 또는 null, `target_enabled`는 활성 여부다. 새 회차에도 유지한다. |
 

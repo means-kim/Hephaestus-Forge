@@ -14,10 +14,15 @@ ENH-01~04는 [공통 기반](../currency/tasks.md#core)과 장비 기본 함수�
 <a id="enhance-base"></a>
 ## 선행 작업
 
-- [ ] ENH-01 `balance_rules`의 `enhancement` 규칙으로 `enhance_config`, `enhance_probabilities`, `enhance_level_deltas`, `enhance_combo_tiers`를 만든다. 0~98강은 ADR §2.3의 기준점 보간값으로 표시하고 99강은 성공 80%·파괴 20%로 고정한다.
-- [ ] ENH-02 `enhance_costs`에 0~98강 비용과 단계별 누적 비용을 정수로 넣는다. 임시 M(L)=1에서 +0은 10, +50은 1,174, +98은 113,889골드다. +99는 무료이며 [판매](../sell/tasks.md)가 같은 누적 비용을 사용한다.
-- [ ] ENH-03 `_enhance_init_run`으로 `game_saves`의 콤보·정지·연속 실패와 `game_runs.run_statistics`의 시도·무료 수를 초기화한다. `player_progress`의 목표 설정은 유지한다.
+- [x] ENH-01 `balance_rules`의 `enhancement` 규칙으로 `enhance_config`, `enhance_probabilities`, `enhance_level_deltas`, `enhance_combo_tiers`를 만든다. 0~98강은 ADR §2.3의 기준점 보간값으로 표시하고 99강은 성공 80%·파괴 20%로 고정한다.
+  - 결과(2026-12-22): 100행 모두 합계가 1이고 음수가 없다. 0~98강은 성공 계열 40~95%, 파괴 20% 이내이며 99강은 80%·20%다. 0~98강 확률은 임시값이다.
+- [x] ENH-02 `enhance_costs`에 0~98강 비용과 단계별 누적 비용을 정수로 넣는다. 임시 M(L)=1에서 +0은 10, +50은 1,174, +98은 113,889골드다. +99는 무료이며 [판매](../sell/tasks.md)가 같은 누적 비용을 사용한다.
+  - 결과(2026-12-22): +0 10, +10 26, +50 1,174, +98 113,889, +99 0골드이고 100행의 누적 비용이 앞 단계 비용의 합과 같다. +99까지의 누적 비용은 1,252,683골드다.
+- [x] ENH-03 `_enhance_init_run`으로 `game_saves`의 콤보·정지·연속 실패와 `game_runs.run_statistics`의 시도·무료 수를 초기화한다. `player_progress`의 목표 설정은 유지한다.
+  - 결과(2026-12-22): 콤보·정지·연속 실패·시도·무료 수만 초기화되고 유물의 `effect_order`, 다른 회차 통계, 목표 설정은 그대로였다(모두 롤백). `start_game`에서 부르는 연결은 게임 진행(CORE-09)에서 한다.
 - [ ] ENH-04 `_enhance_reset_combo`로 콤보와 정지 장비 ID를 함께 지운다. 활성 판매·보관·교체에서 호출하고 보관 장비 판매와 슬롯 이동에서는 기존 값을 유지하는지 검사한다. 교체 후 활성 장비가 +99면 해당 ID로 다시 정지한다.
+  - 끝난 범위(2026-12-22): `_enhance_reset_combo`. +99 장비를 보관하면 정지가 풀리고, 다시 꺼내면 그 ID로 정지한다. 보관 장비의 이동과 삭제만으로는 콤보와 정지가 바뀌지 않는다. 연속 실패 수는 유지한다.
+  - 남은 범위: 활성 판매·보관·교체 RPC가 아직 없어 호출 연결은 판매와 보관함 작업에서 확인한다.
 
 ## 확률과 비용
 
