@@ -107,9 +107,35 @@ public class RelicTests
         var shield = Item(11, 2);
         shield.ConsumedUses = 2;
         var slots = Slots(growth, Item(15, 1), shield);
-        Assert.AreEqual(0.035m, slots.Replace(0, Relic(1), 0).LostGrowthBonus);
+        var preview = slots.Replace(0, Relic(1), 0);
+        Assert.AreEqual(0.035m, preview.LostGrowthBonus);
+        Assert.AreEqual(0.0875m, preview.After.SuccessAdd);
+        Assert.AreEqual(0, preview.After.Slots[0].GrowthCount);
+        Assert.AreEqual(14, growth.GrowthCount);
         Assert.AreEqual(1, slots.Replace(2, Relic(1), 0).Refund);
         Assert.AreEqual(0, slots.Replace(0, Relic(1), 0).Refund);
+    }
+
+    [Test]
+    public void RefundUsesPaidPriceAndBaseLimitWhileAmplified()
+    {
+        var shield = Item(11, 2);
+        shield.ConsumedUses = 3;
+        shield.PurchasePrice = 7;
+        var wings = Item(12, 0);
+        wings.FreeStock = 2;
+        wings.FreeStockOrder = 1;
+        wings.TriggerProgress = 1;
+        var slots = Slots(wings, Item(15, 1), shield);
+        var preview = slots.Replace(2, Relic(1), 0);
+        Assert.AreEqual(9, preview.Removed.MaxUses);
+        Assert.AreEqual(1, preview.Refund);
+        var replaceWings = slots.Replace(0, Relic(4), 0);
+        Assert.AreEqual(2, replaceWings.Refund);
+        Assert.AreEqual(2, replaceWings.Removed.FreeStock);
+        Assert.AreEqual(0, replaceWings.After.Slots[0].FreeStock);
+        Assert.IsNull(replaceWings.After.Slots[0].FreeStockOrder);
+        Assert.AreEqual(0, replaceWings.After.Slots[0].TriggerProgress);
     }
 
     [Test]

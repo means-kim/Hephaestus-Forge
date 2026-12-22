@@ -132,6 +132,57 @@ begin
   answer := public._relic_modifiers(u,'sell');
   if not answer @> '{"sale_bonuses":[0.25,1.3125],"extra_chances":[{"chance":0.35,"amount":0.875}],"extra_ether":4}'
     then raise exception 'sale %',answer; end if;
+
+  -- REL-04·15: EditMode의 교체 미리보기와 같은 배치에서 성장 손실과 반환 기준을 대조한다.
+  perform public._relic_reset_run(u);
+  perform public._relic_equip(u,'R07',0,1);
+  perform public._relic_equip(u,'R15',1,4);
+  perform public._relic_equip(u,'R11',2,4);
+  for i in 1..14 loop
+    perform public._relic_after_action(u,'enhance','{"result":"failure","paid_gold":100}');
+  end loop;
+  protection := public._relic_protect(u,'break',gen_random_uuid(),50,false);
+  for i in 1..2 loop
+    perform public._relic_after_action(u,'enhance',jsonb_build_object('protection',protection));
+  end loop;
+  snap := public._relic_snapshot(u);
+  if not public._relic_modifiers(u,'enhance') @> '{"success_add":0.035}'
+    or public._relic_refund_amount(u,0) <> 0 or public._relic_refund_amount(u,2) <> 1
+    or public._relic_refund_amount(u,4) <> 0 or snap is distinct from public._relic_snapshot(u)
+    then raise exception 'preview %',snap; end if;
+  answer := public._relic_remove(u,0,'replace');
+  perform public._relic_equip(u,'R01',0,1);
+  if not answer @> '{"relic_id":"R07","growth_count":14}'
+    or not public._relic_snapshot(u) @> '[{"relic_id":"R01","growth_count":0}]'
+    or not public._relic_modifiers(u,'enhance') @> '{"success_add":0.0875}'
+    then raise exception 'growth replacement %',answer; end if;
+
+  -- 시험 구매가 7, 누적 3회. 증폭 최대 9 대신 기본 최대 5를 쓰면 반환액은 1이다.
+  perform public._relic_reset_run(u);
+  perform public._relic_equip(u,'R12',0,4);
+  perform public._relic_equip(u,'R15',1,4);
+  perform public._relic_equip(u,'R11',2,7);
+  for i in 1..3 loop
+    protection := public._relic_protect(u,'break',gen_random_uuid(),50,false);
+    perform public._relic_after_action(u,'enhance',jsonb_build_object('protection',protection));
+  end loop;
+  for i in 1..3 loop perform public._relic_after_action(u,'enhance',paid); end loop;
+  if public._relic_refund_amount(u,2) <> 1 or public._relic_refund_amount(u,0) <> 2
+    then raise exception 'paid price refund'; end if;
+  answer := public._relic_remove(u,0,'replace');
+  perform public._relic_equip(u,'R04',0,1);
+  if not answer @> '{"relic_id":"R12","free_stock":2,"trigger_progress":1}'
+    or not public._relic_snapshot(u) @> '[{"relic_id":"R04","free_stock":0,"free_stock_order":null,"trigger_progress":0}]'
+    or not public._relic_modifiers(u,'enhance') @> '{"great_success_add":0.0525}'
+    then raise exception 'stock replacement %',answer; end if;
+  perform public._relic_reset_run(u);
+  perform public._relic_equip(u,'R02',0,1);
+  perform public._relic_equip(u,'R19',1,10);
+  perform public._relic_equip(u,'R15',2,4);
+  perform public._relic_equip(u,'R10',3,4);
+  if not public._relic_modifiers(u,'enhance') @> '{"cost_reductions":[0.15],"cost_increases":[0.7875],"additional_level":9}'
+    or not public._relic_modifiers(u,'equipment_create') @> '{"initial_level_bonus":0}'
+    then raise exception 'costs and level'; end if;
   if (select save_version from public.game_saves where player_id=u) <> 1 then raise exception 'version'; end if;
-  raise exception 'RELIC_OK rollback';
+  raise exception 'RELIC_OK rollback (v2)';
 end $$;
