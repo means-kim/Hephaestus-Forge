@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+
+// 서버가 확정한 일시 효과 목록을 보관하고 B02의 시간을 관리한다.
+public class BuffManager
+{
+    private const string StateKey = "buffs";
+
+    private readonly BuffTimer _timer;
+    private List<BuffStateDto> _buffs = new();
+    private IDisposable _requestPause;
+    private bool _isExpiryNotified;
+
+    public BuffManager(RequestStatusManager requestStatusManager, BuffTimer timer)
+    {
+        _timer = timer;
+        requestStatusManager.Changed += PauseWhileRequesting;
+    }
+
+    // 목록이 바뀌거나 B02가 만료되면 알린다.
+    public event Action Changed;
+
+    // 표시 순서대로 돌려준다. 만료된 B02는 서버가 지우기 전에도 뺀다.
+    public IReadOnlyList<BuffStateDto> Buffs => BuffDisplayOrder.Sort(_buffs.Where(IsActive));
+
+    public double RemainingMs => _timer.RemainingMs;
+
+    public bool IsTimerPaused => _timer.IsPaused;
+
+    // 각 기능은 응답의 state_changes를 그대로 넘긴다. 버프가 바뀌지 않은 응답이면 무시한다.
+    public void ApplyStateChanges(JsonElement stateChanges)
+    {
+        if (!stateChanges.TryGetProperty(StateKey, out JsonElement buffs))
+        {
+            return;
+        }
+
+        _buffs = buffs.Deserialize<List<BuffStateDto>>();
+        SyncTimer();
+        _isExpiryNotified = _timer.IsExpired;
+        Changed?.Invoke();
+    }
+
+    // 화면이나 연출이 B02를 멈출 때 부르고, 끝나면 받은 토큰을 Dispose한다.
+    public IDisposable PauseTimer()
+    {
+        return _timer.Pause();
+    }
+
+    // 화면이 매 프레임 부른다. 만료된 순간에 한 번만 알린다.
+    public void RefreshTimer()
+    {
+        if (_timer.IsExpired == _isExpiryNotified)
+        {
+            return;
+        }
+
+        _isExpiryNotified = _timer.IsExpired;
+        Changed?.Invoke();
+    }
+
+    private static bool IsTimed(BuffStateDto buff)
+    {
+        return buff.DurationMs.HasValue;
+    }
+
+    private bool IsActive(BuffStateDto buff)
+    {
+        return !IsTimed(buff) || !_timer.IsExpired;
+    }
+
+    private void SyncTimer()
+    {
+        BuffStateDto timed = _buffs.FirstOrDefault(IsTimed);
+        if (timed == null)
+        {
+            _timer.Clear();
+            return;
+        }
+
+        int durationMs = timed.DurationMs.Value;
+        _timer.Sync(timed.InstanceId.Value, durationMs, durationMs - timed.RemainingMs.Value);
+    }
+
+    // 강화 외의 요청을 포함해 모든 서버 응답 대기 중에는 B02를 멈춘다.
+    private void PauseWhileRequesting(RequestStatus status)
+    {
+        if (status == RequestStatus.Idle)
+        {
+            _requestPause?.Dispose();
+            _requestPause = null;
+            return;
+        }
+
+        _requestPause ??= _timer.Pause();
+    }
+}
