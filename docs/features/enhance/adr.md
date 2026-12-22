@@ -540,3 +540,21 @@ _enhance_preview(p_user uuid) returns jsonb
 일반·최종 시도를 `enhancement_logs`에서 구분한다. 입력 간격·실제 지연은 요청 ID로 연결한다. `destruction_logs`는 실제 파괴마다 새로 시작하며 방어는 파괴 수에서 제외한다.
 
 선택적 기록은 참여자에 한정한다. 이벤트 ID로 중복을 제거하고 분석 전송 실패와 관계없이 게임 저장은 완료한다.
+
+## 구현 계약 (확률과 비용)
+
+SQL은 `supabase/migrations/20261222190000_enhance_probability.sql`에 있다. 모두 내부 함수이고 난수·차감·저장이 없다. §2.5의 함수 모양을 아래처럼 구체화했다.
+
+| 함수 | 역할 |
+| --- | --- |
+| `_enhance_plan(p_user, p_is_timed_active)` | 강화 한 번의 입력(유물, `pre_roll`, 버프, 확률, 비용, 무료 원천)을 모두 정한다. §2.5의 5~7·9단계다. 강화 RPC와 미리보기가 같이 쓴다. |
+| `_enhance_preview(p_user)` | `_enhance_plan`에서 화면에 필요한 값만 뽑는다. 활성 장비가 없거나 회차가 끝났으면 null이다. |
+| `_enhance_probabilities(p_base, p_config, p_relic, p_synergy, p_buffs)` | `final`, `steps`, `used_buff_ids`를 돌려준다. 회차 버전의 규칙은 호출자가 읽어 넘긴다. S01 상한은 `p_synergy`의 `max_success_rate_override`를 쓴다. |
+| `_buff_modifiers(p_user, p_is_final, p_is_timed_active)` | 쓸 수 있는 버프를 `{"B01": {"instance_id", "value"}}`로 돌려준다. B06·B07·B08의 값도 여기에 있다. |
+
+- 강화 RPC는 저장을 잠근 뒤 `_enhance_plan`을 한 번만 부른다. `is_affordable`이 false면 `INSUFFICIENT_GOLD`로 거절하고, `actual_cost`가 양수일 때만 결제한다.
+- `used_buff_ids`에는 확률에 쓴 B01·B03·B05만 있다. B06과 B08은 판정 결과에 따라 RPC가 더해 `_buff_consume`에 넘긴다.
+- `steps`의 단계는 `base`, `relic`, `synergy`, `buff`이고 마지막 단계가 최종 확률과 같다. 별도의 `final` 단계는 두지 않는다.
+- 미리보기에는 §2.5의 필드에 `equipment_id`, `level`, `is_final`, `is_affordable`, `without_timed`(B02 제외 확률. B02가 없으면 null)를 더한다. `cost`는 무료여도 원래 비용이다.
+- 성공 증가분은 상한까지 실제로 적용할 만큼만 실패 계열에서 뺀다(원문 §6.7). S01이 있을 때 95%를 넘는 몫은 파괴까지 포함해 비례해서 뺀다.
+- T01 최초 무료 성공은 아직 반영하지 않았다. 게임 진행 작업에서 `_enhance_plan`에 더한다.
