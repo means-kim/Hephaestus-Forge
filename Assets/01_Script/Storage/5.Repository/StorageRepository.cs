@@ -22,7 +22,7 @@ public class StorageRepository
         return _requests.SendAsync<StorageResponseDto>("store_equipment", payload);
     }
 
-    public UniTask<RpcResponseDto<StorageResponseDto>> SwapAsync(Guid target, int slot)
+    public virtual UniTask<RpcResponseDto<StorageResponseDto>> SwapAsync(Guid target, int slot)
     {
         return _requests.SendAsync<StorageResponseDto>("swap_equipment", Payload(target, slot));
     }

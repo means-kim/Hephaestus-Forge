@@ -14,10 +14,11 @@ public class StorageManager
     private readonly CurrencyManager _currency;
     private readonly RelicManager _relics;
     private readonly SynergyManager _synergy;
+    private readonly RequestStatusManager _status;
 
     public StorageManager(StorageRepository repository, MasterDataManager master, EquipmentManager equipment,
         BuffManager buffs, SellManager sell, ShopManager shop, CurrencyManager currency,
-        RelicManager relics, SynergyManager synergy)
+        RelicManager relics, SynergyManager synergy, RequestStatusManager status)
     {
         _repository = repository;
         _master = master;
@@ -28,6 +29,7 @@ public class StorageManager
         _currency = currency;
         _relics = relics;
         _synergy = synergy;
+        _status = status;
     }
 
     public event Action Changed
@@ -124,9 +126,14 @@ public class StorageManager
         Busy = true;
         try
         {
-            if (confirm != null && !await confirm(view))
+            if (confirm != null)
             {
-                return null;
+                // 확인이 끝나면 이 잠금만 풀고, 다른 요청이 시작됐는지 다시 검사한다.
+                using IDisposable confirmation = _status.LockInput();
+                if (!await confirm(view))
+                {
+                    return null;
+                }
             }
 
             // 복구나 다른 거래로 스냅샷이 바뀌었다면 이전 확인은 무효다.
@@ -155,6 +162,7 @@ public class StorageManager
                 : await _repository.StoreAsync(slots.Active.InstanceId, index, target?.InstanceId);
             if (response?.Success == true)
             {
+                using IDisposable animation = _status.LockInput();
                 Apply(response.StateChanges);
                 await play(response.Result);
             }

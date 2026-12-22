@@ -31,7 +31,7 @@ public class StorageTests
         var shop = new ShopManager(null, master, status, null, null, null, buffs);
         var sell = new SellManager(null, master, status, null, equipment, null, buffs, shop, null);
         // 거절 경로는 저장소에 도달하면 안 된다.
-        var manager = new StorageManager(null, master, equipment, buffs, sell, shop, null, null, null);
+        var manager = new StorageManager(null, master, equipment, buffs, sell, shop, null, null, null, status);
         var swap = new SwapEquipmentUseCase(manager);
         var target = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), SlotIndex = 2, StoredOrder = 0, CurrentLevel = 2 };
         var snapshot = new EquipmentSnapshotDto
@@ -58,6 +58,8 @@ public class StorageTests
 
         var pending = swap.ExecuteAsync(2, Confirm, Play);
         Assert.IsTrue(manager.Busy);
+        Assert.IsTrue(status.IsInputLocked);
+        Assert.IsFalse(sell.CanSell);
         Assert.IsTrue(buffs.IsTimerPaused);
         Assert.IsNull(swap.ExecuteAsync(2, Confirm, Play).GetAwaiter().GetResult());
         Assert.AreEqual(1, confirmations);
@@ -98,6 +100,7 @@ public class StorageTests
             Assert.IsNull(response);
         }
         Assert.IsFalse(manager.Busy);
+        Assert.AreEqual(otherRequest, status.IsInputLocked);
         Assert.AreEqual(otherRequest, buffs.IsTimerPaused);
         Assert.AreEqual(0, animations);
         Assert.AreEqual(target.InstanceId, equipment.Storage[2].InstanceId);
@@ -142,7 +145,7 @@ public class StorageTests
     {
         var status = new RequestStatusManager();
         var buffs = new BuffManager(status, new BuffTimer(() => 0));
-        var manager = new StorageManager(null, null, null, buffs, null, null, null, null, null);
+        var manager = new StorageManager(null, null, null, buffs, null, null, null, null, null, status);
         var input = new ResolveStorageInputUseCase(manager);
         using (input.Pause())
         {
