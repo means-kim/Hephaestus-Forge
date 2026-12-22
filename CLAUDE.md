@@ -25,11 +25,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 | 단계 | 클로드 | 코덱스 |
 | --- | --- | --- |
-| 1. 기반 | CORE-01~08 | 클로드의 변경 리뷰 |
+| 1. 기반 | CORE-01~08 | - |
 | 2. 첫 병렬 | 재화 → 장비 → ENH-01~04 | 유물 → 유물 시너지 |
 | 3. 연결 | 버프 기반 → 강화 확률과 비용 | 상점 |
 | 4. 핵심 거래 | 판매 → 보관함 → 강화 RPC | 도감 |
-| 5. 통합 | 게임 진행, CORE-09~12 | 테스트, 리뷰, 버그 수정 |
+| 5. 통합 | 게임 진행, CORE-09~12 | 테스트, 버그 수정 |
 
 - 단계가 끝나면 양쪽 브랜치를 `main`에 합치고, 최신 `main`에서 다음 단계를 시작한다. 2단계의 유물 작업 중 장비 테이블이 필요한 것은 EQ-01~03이 `main`에 합쳐진 뒤에 한다.
 - 자기가 맡은 기능의 코드 폴더(`<기능명>/`, `UI/<기능명>/`)와 `docs/features/<기능명>/`만 수정한다.
@@ -38,7 +38,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`
 - DB는 브랜치를 나눠도 하나를 함께 쓴다. 둘 다 마이그레이션 SQL을 `supabase/migrations/`에 파일로 남기고, Supabase 적용은 클로드만 한다.
 - 다른 기능의 함수는 직접 고치지 않는다. 그 기능의 ADR에 적힌 이름과 입출력대로 호출하고, 바꿔야 하면 담당 에이전트에게 요청한다.
-- `main`에 합치기 전에 상대 에이전트가 PR을 리뷰한다.
+- 에이전트끼리 PR을 리뷰하지 않는다. 담당 에이전트가 lint, Unity 컴파일, EditMode 테스트를 확인한 뒤 상대의 리뷰를 기다리지 않고 `main`에 합친다.
 - PR이 `main`에 합쳐지면 그 브랜치를 원격과 로컬에서 지운다. 사용자에게 다시 묻지 않아도 된다.
   - 지우기 전에 PR 상태가 `MERGED`인지, 커밋하지 않은 변경과 푸시하지 않은 커밋이 없는지 확인한다. 하나라도 있으면 지우지 않고 사용자에게 알린다.
   - 로컬 브랜치는 `git branch -d`로만 지운다. 거절되면 `-D`로 강제하지 않는다.
