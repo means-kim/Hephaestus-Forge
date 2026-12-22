@@ -1,0 +1,147 @@
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UI;
+
+// 100강 달성 때 초심이 드러나는 7초 연출을 화면 전체에 재생한다. 끝나면 요청한 쪽이 결과 화면을 연다.
+public class FinalEvolutionCinematicView : MonoBehaviour
+{
+    private const float DarkAlpha = 0.85f;
+    private const float ShakePixels = 14;
+    private const float GrownScale = 2.5f;
+
+    [SerializeField] private EquipmentVisualCatalog _catalog;
+    [SerializeField] private RectTransform _shakeRoot;
+    [SerializeField] private Image _dark;
+    [SerializeField] private Image _light;
+    [SerializeField] private Image _sword;
+    [SerializeField] private Image _distortion;
+    [SerializeField] private Image _whiteFlash;
+    [SerializeField] private AudioSource _strikeSound;
+    [SerializeField] private Color _platinumColor = new Color32(0xFF, 0xF3, 0xC4, 0xFF);
+
+    private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
+    private Sprite _beforeSprite;
+    private Sprite _afterSprite;
+    private float _originalVolume;
+
+    public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
+    {
+        _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
+        _playEquipmentEffectUseCase.Requested += PlayAsync;
+    }
+
+    private void OnDestroy()
+    {
+        if (_playEquipmentEffectUseCase != null)
+        {
+            _playEquipmentEffectUseCase.Requested -= PlayAsync;
+        }
+    }
+
+    private async UniTask PlayAsync(EquipmentEffect effect)
+    {
+        if (effect != EquipmentEffect.FinalEvolution)
+        {
+            return;
+        }
+
+        (string beforeKey, string afterKey) = _playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys();
+        _beforeSprite = _catalog.GetEquipment(beforeKey)?.Sprite;
+        _afterSprite = _catalog.GetEquipment(afterKey)?.Sprite;
+        _originalVolume = AudioListener.volume;
+        gameObject.SetActive(true);
+        try
+        {
+            var previous = FinalEvolutionPhase.Gather;
+            for (float elapsed = 0; elapsed < FinalEvolutionTimeline.TotalSeconds; elapsed += Time.unscaledDeltaTime)
+            {
+                (FinalEvolutionPhase phase, float progress) = FinalEvolutionTimeline.Get(elapsed);
+                if (phase == FinalEvolutionPhase.Strike && previous != phase)
+                {
+                    _strikeSound.Play();
+                }
+
+                previous = phase;
+                Pose(phase, progress);
+                await UniTask.Yield(destroyCancellationToken);
+            }
+        }
+        finally
+        {
+            // 도중에 씬이 바뀌어도 소리를 되돌린다.
+            AudioListener.volume = _originalVolume;
+        }
+
+        gameObject.SetActive(false);
+    }
+
+    private void Pose(FinalEvolutionPhase phase, float progress)
+    {
+        bool isRevealed = phase >= FinalEvolutionPhase.Return;
+        // 백색 섬광 뒤에는 모든 소리를 멈추고 초심이 나타날 때 되돌린다.
+        AudioListener.volume = phase == FinalEvolutionPhase.Silence ? 0 : _originalVolume;
+        SetAlpha(_dark, DarkAlpha * (phase == FinalEvolutionPhase.Gather ? progress : 1));
+        _shakeRoot.anchoredPosition = Random.insideUnitCircle * GetShake(phase, progress);
+
+        _sword.sprite = isRevealed ? _afterSprite : _beforeSprite;
+        SetAlpha(_sword, GetSwordAlpha(phase, progress));
+        _sword.transform.localScale = Vector3.one * (phase == FinalEvolutionPhase.Grow ? Mathf.Lerp(1, GrownScale, progress) : 1);
+
+        SetAlpha(_whiteFlash, GetFlash(phase, progress));
+        _light.color = isRevealed ? _platinumColor : Color.white;
+        SetAlpha(_light, GetLight(phase, progress));
+        SetAlpha(_distortion, phase == FinalEvolutionPhase.Shine ? progress * 0.4f : 0);
+        _distortion.transform.localScale = Vector3.one * (1 + (0.08f * Mathf.Sin(progress * Mathf.PI * 4)));
+    }
+
+    private static float GetShake(FinalEvolutionPhase phase, float progress)
+    {
+        return phase switch
+        {
+            FinalEvolutionPhase.Charge => ShakePixels * progress,
+            FinalEvolutionPhase.Strike => ShakePixels * 2 * (1 - progress),
+            _ => 0
+        };
+    }
+
+    private static float GetSwordAlpha(FinalEvolutionPhase phase, float progress)
+    {
+        return phase switch
+        {
+            FinalEvolutionPhase.Silence => 0,
+            FinalEvolutionPhase.Return => progress,
+            _ => 1
+        };
+    }
+
+    // 거대화 끝에서 화면이 하얗게 되고 정적 동안 걷힌다.
+    private static float GetFlash(FinalEvolutionPhase phase, float progress)
+    {
+        return phase switch
+        {
+            FinalEvolutionPhase.Grow => progress * progress,
+            FinalEvolutionPhase.Silence => 1 - progress,
+            _ => 0
+        };
+    }
+
+    private static float GetLight(FinalEvolutionPhase phase, float progress)
+    {
+        return phase switch
+        {
+            FinalEvolutionPhase.Gather => progress * 0.6f,
+            FinalEvolutionPhase.Charge => 0.6f + (progress * 0.4f),
+            FinalEvolutionPhase.Strike => 1,
+            FinalEvolutionPhase.Grow => 1,
+            FinalEvolutionPhase.Shine => progress * 0.35f,
+            _ => 0
+        };
+    }
+
+    private static void SetAlpha(Graphic graphic, float alpha)
+    {
+        Color color = graphic.color;
+        color.a = alpha;
+        graphic.color = color;
+    }
+}

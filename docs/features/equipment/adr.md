@@ -193,8 +193,9 @@ Domain 클래스 (순수 C#)
 | `EquipmentInstance` | 인스턴스 값(ID, 위치, 슬롯, 최초·현재·최고 단계, 기록 목록). 서버 DTO에서 만든다. 변경 메서드 없음(서버 응답으로 교체) |
 | `EquipmentAppearanceResolver` | 단계 → 외형 인덱스 `L / 5`(정수 나눗셈, 100 → 20), 정의, 등급(§6.2, §7.1) |
 | `EquipmentGlowCalculator` | `Progress = (L mod 5) / 4`, `Emission = Base × (1 + 0.4 × Progress)`, `AuraScale = Base × (1 + 0.2 × Progress)`(§10.2). 희귀 이상에만 적용, 초월 제외. 계수는 기획 데이터 |
-| `EquipmentEvolutionDiff` | 강화 전후 단계로 외형 변경·등급 변경 여부 계산(연출 예고용). 최초 도달 여부는 서버 응답을 따른다 |
+| `EquipmentEvolutionDiff` | 강화 전후 단계로 외형 변경·등급 변경 여부 계산(연출 예고용). 최초 도달 여부는 서버 응답을 따른다. 서버의 첫 도달·특수 경계 목록을 받아 `EquipmentEffect`를 고른다 |
 | `EquipmentActionPolicy` | 상태별 행동 가능 여부(§4.3): 100강은 강화·판매·보관·교체 불가, 보관 장비는 강화 불가 |
+| `FinalEvolutionTimeline` | 최종 진화 7초를 구간과 진행률로 나눈다(§14.5) |
 
 - 정상 판매 판정(`CurrentLevel > InitialLevel`, §11.1)은 판매 Domain의 `SaleKindJudge`가 맡는다(ADR-003). 장비 Domain에 같은 계산을 두지 않는다.
 
@@ -250,6 +251,7 @@ Domain 클래스 (순수 C#)
 에셋 카탈로그 (§0-3.5)
 
 - `EquipmentVisualCatalog` (ScriptableObject, `Assets/07_Data/Equipment/EquipmentVisualCatalog.asset`): `asset_key` → 스프라이트, 오라 프리팹, 파티클 프리팹. `frame_asset_key` → 테두리 스프라이트. 초심 전용 공간 왜곡·최종 진화 연출 프리팹도 여기에 둔다(§19.3).
+- 최종 아트가 나올 때까지 스프라이트, 오라, 파티클, 공간 왜곡, 테두리는 임시 그림이다. 공간 왜곡은 화면을 실제로 일그러뜨리지 않고 고리와 빛으로 대신한다. 효과음은 `AudioSource`만 두고 비워 둔다.
 - 카탈로그에는 수치를 넣지 않는다. 크기·발광 수치는 `equipment_definitions`에서 온다.
 - 카탈로그 클래스는 UI만 쓰므로 `Assets/01_Script/UI/Equipment/`에 둔다(2.9).
 
@@ -274,7 +276,7 @@ Domain 클래스 (순수 C#)
 - 진행 중 활성 장비는 1개이고 보관은 최대 5개다. 잠긴 현재 저장에서 두 위치 간 UUID 중복, 슬롯 범위·중복, 0~100 단계와 최고 단계의 일관성을 최종 검증한다. `game_saves`의 지연 제약 트리거 `check_equipment`가 커밋 직전에 검사하고, 어긋나면 거래 전체를 취소한다.
 - 위치는 저장된 곳으로 구분하므로 `location`을 따로 저장하지 않는다. 활성 장비가 잠시 없을 때 `equipment_state`는 `{}`이다.
 - 장비 위치를 바꿀 때 `_equipment_move`가 귀속 효과와 이력을 보존한다. 판매·파괴 시에는 제거된 UUID에 속한 R19 사용 기록과 SB04를 같은 거래에서 정리한다. 장비의 `used_effects`는 기능별 사용 기록을 보존한다.
-- 새 회차에 `start_game`이 `_equipment_init_run(p_user)`을 호출한다. 이 함수는 이전 회차의 장비(클리어 장비 포함)를 정리하고 `_equipment_create(p_user, null)`로 첫 장비를 만든다. 진행 중 장비 삭제와 구분한다(I-08).
+- 새 회차에 `start_game`이 `_equipment_init_run(p_user)`을 호출한다. 이 함수는 이전 회차의 장비(클리어 장비 포함)를 정리하고 `_equipment_create(p_user, null)`로 첫 장비를 만든다. `run_statistics.is_equipment_initialized`로 회차당 한 번만 실행하고, 다시 부르면 `EQUIPMENT_ALREADY_INITIALIZED`로 거절한다. 진행 중 장비 삭제와 구분한다(I-08).
 
 ### 2.5 서버 RPC / 내부 함수
 
@@ -327,11 +329,14 @@ _equipment_snapshot(p_user uuid) returns jsonb
   - 상승이면 `p_from_level / 5 + 1` ~ `p_to_level / 5` 인덱스 중 `evolution_history`에 없는 것을 추가하고 `first_reached_indices`로 돌려준다(§6.1, §10.2, EQ-TC-15). 하락은 기록하지 않는다.
   - 10단위 경계: 시도 전 단계가 `10k − 1`이면 경계 `10k`를, 상승으로 통과한 경계도 함께 `special_attempt_history`에 없을 때 추가하고 돌려준다(강화 §10.3).
   - `p_protection_relic`이 있으면 표시 이력에 추가한다. R19 사용 여부는 같은 UUID의 `used_effects`에서 확인한다.
-  - 반환: `appearance_changed`, `grade_changed`, `first_reached_indices[]`, `special_boundaries[]`, 장비 스냅샷.
+  - 활성 장비만 받는다. `p_from_level`이 저장된 단계와 다르거나 99강이 아닌 장비를 100강으로 올리면 `INVALID_ENHANCE_LEVEL`로 거절한다.
+  - 반환: `appearance_changed`, `grade_changed`, `first_reached_indices[]`, `special_boundaries[]`, `snapshot`(`_equipment_snapshot` 형식).
 - `_equipment_move`는 보관·교체 및 보관함 내부 이동 처리에서 호출한다.
   - 위치와 슬롯만 바꾼다. 단계·기록은 그대로다(§12.3). 100강은 보관 불가(예외 `LEVEL_NOT_STORABLE`, §12.1).
-  - 교체할 때는 두 장비에 대해 한 번씩 목적지를 지정한다. 활성 장비는 대상 슬롯으로, 보관 장비는 `active, 0`으로 이동한다. 보관 슬롯 간 교환도 같은 방식이다. 보관·교체 호출자가 이동 전 활성 장비의 B04·B07을 해제한다. 보관 슬롯끼리 이동할 때는 해제하지 않는다.
-- `_equipment_snapshot`: 활성 장비와 보관함 장비 목록을 응답 `state_changes.active_equipment`, `state_changes.storage` 형식으로 만든다. 모든 RPC가 같은 모양을 쓴다(§0-3.3).
+  - 목적지에 다른 장비가 있으면 한 번의 호출로 두 장비의 자리를 바꾼다. 활성 자리와 슬롯, 슬롯과 슬롯이 모두 같다. 보관 배열은 최대 5개라 한 장비씩 옮길 수 없다. 이미 목적지에 있는 장비는 그대로 두므로 두 장비를 한 번씩 지정해도 결과가 같다.
+  - 빈 슬롯에만 보관해야 하면 부르는 기능이 먼저 확인한다. 활성 자리에서 온 장비는 `stored_order`의 맨 뒤가 되고, 슬롯끼리 옮길 때는 순서를 유지한다. `active`이면 `p_slot_index`는 쓰지 않는다.
+  - 보관·교체 호출자가 이동 전 활성 장비의 B04·B07을 해제한다. 보관 슬롯끼리 이동할 때는 해제하지 않는다.
+- `_equipment_snapshot`: 활성 장비와 보관함 장비 목록을 응답 `state_changes.active_equipment`, `state_changes.storage` 형식으로 만든다. `active_equipment`는 장비 객체 또는 null이고, `storage`는 슬롯 0~4 순서의 5칸 배열이며 빈 칸은 null이다. 두 값은 늘 함께 보낸다. 모든 RPC가 같은 모양을 쓴다(§0-3.3).
 
 ### 2.6 저장 시점
 
@@ -356,12 +361,13 @@ _equipment_snapshot(p_user uuid) returns jsonb
 | UI | `EquipmentVisualCatalog` | ScriptableObject. `asset_key` → 에셋 |
 | UseCase | `GetActiveEquipmentDisplayUseCase` | 활성 장비 표시 값(정의, 등급, 발광·오라 배율, 에셋 키) |
 | UseCase | `GetStoredEquipmentDisplayUseCase` | 보관함 슬롯별 표시 값. 보관함 UI가 쓴다 |
+| UseCase | `PlayEquipmentEffectUseCase` | 다른 기능이 고른 `EquipmentEffect`를 장비 화면에 요청하고 끝날 때까지 기다린다 |
 | Manager | `EquipmentManager` | 기획 DTO 3종 보관, 현재 활성·보관 인스턴스 보관, 응답 `state_changes`의 장비 스냅샷 반영, 변경 이벤트 발행 |
 | Domain | 2.2의 클래스와 DTO | `EquipmentDefinitionDto`, `EquipmentGradeDto`, `EquipmentConfigDto`, `EquipmentInstanceDto`, `EquipmentSnapshotDto` |
 | Repository | 없음 | 장비 전용 RPC가 없다. 기획 데이터는 Core `MasterDataManager`, 인스턴스는 다른 기능 응답과 `load_game`으로 받는다 |
 
 - `EquipmentManager`는 다른 기능 UseCase(강화, 판매, 보관함, Core)가 응답 `state_changes.active_equipment`, `state_changes.storage`를 넘겨 주면 갱신한다(§0-3.1 허용 방향).
-- 연출 트리거는 강화·판매·보관함 UseCase가 만든 연출 계획이 정한다. 장비 UI는 요청받은 연출만 재생한다.
+- 연출 트리거는 강화·판매·보관함 UseCase가 만든 연출 계획이 정한다. 장비 UI는 요청받은 연출만 재생한다. 응답을 `EquipmentManager`에 적용한 뒤 `await PlayEquipmentEffectUseCase.ExecuteAsync(effect)`를 부른다. `FinalEvolution`은 7초 연출이 끝나면 돌아오므로 그다음에 결과 화면을 연다.
 - 등급 색상은 `color_hex`를 `ColorUtility.TryParseHtmlString`으로 UI에서 바꾼다(Domain은 문자열만 다룬다).
 - 참조 방향: `UI/Equipment` → `Equipment` UseCase → `EquipmentManager` → Domain.
 
@@ -406,7 +412,7 @@ _equipment_snapshot(p_user uuid) returns jsonb
   - 이름·등급·색상·문구는 테이블만 바꾸면 되고, 스프라이트 교체는 카탈로그만 바꾸면 된다.
 - 단점
   - 장비에 공개 RPC가 없어서 장비 기능 단독으로는 동작을 확인할 수 없다. 새 회차·강화·판매가 구현돼야 검증된다.
-  - 표시용 이름·등급은 클라이언트가 `appearance_index`로 다시 찾는다. 기획 테이블과 카탈로그의 `asset_key`가 어긋나면 빈 스프라이트가 나온다. 로딩 시 모든 키를 검사한다.
+  - 표시용 이름·등급은 클라이언트가 `appearance_index`로 다시 찾는다. 기획 테이블과 카탈로그의 `asset_key`가 어긋나면 빈 스프라이트가 나온다. EditMode 테스트가 모든 키를 검사하고, 실행 중 없는 키를 찾으면 오류를 남긴다.
 - 위험
   - 교체 시 unique 제약 충돌. `deferrable` 제약으로 해결하되 보관함 구현 때 테스트한다.
   - 시작 단계 상승 유물이 현재 유물 목록(R01~R20)에 없다. 그래서 `L_relic`은 항상 0이고 일반 신규 장비는 모두 +0으로 시작한다. 유물이 추가되면 `_relic_modifiers`의 `initial_level_bonus`만 채우면 된다.
