@@ -25,7 +25,7 @@ public class ShopPopupView : MonoBehaviour
     private PurchaseRelicUseCase _buy;
     private ToggleShopLockUseCase _toggle;
     private ShopViewData _data;
-    private float _volume;
+    private float? _volume;
     private int _highest;
     private int _combo;
 
@@ -113,7 +113,8 @@ public class ShopPopupView : MonoBehaviour
         if (await _open.ExecuteAsync(false))
         {
             _popup.SetActive(false);
-            _music.volume = _volume;
+            _music.volume = _volume.Value;
+            _volume = null;
         }
     }
 
@@ -157,7 +158,7 @@ public class ShopPopupView : MonoBehaviour
         }
     }
 
-    private async UniTask PurchaseAsync(long version, ShopSlotDto slot, int? target)
+    private async UniTask PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement target)
     {
         ShowResult(await _buy.ExecuteAsync(version, slot, target, _effects.PurchaseAsync));
     }
@@ -180,7 +181,7 @@ public class ShopPopupView : MonoBehaviour
 
     private void ShowResult(RpcResponseDto<ShopResponseDto> response)
     {
-        if (response != null)
+        if (this != null && response != null)
         {
             _error.text = response.Success ? "" : response.Message;
         }
@@ -192,14 +193,13 @@ public class ShopPopupView : MonoBehaviour
         {
             _view.Changed -= Redraw;
             _cancel.action.performed -= Cancel;
-            if (_popup != null && _popup.activeSelf)
+            if (_volume.HasValue)
             {
+                _open.DetachView();
                 if (_music != null)
                 {
-                    _music.volume = _volume;
+                    _music.volume = _volume.Value;
                 }
-
-                _open.ExecuteAsync(false).Forget();
             }
         }
     }

@@ -10,7 +10,7 @@ public class PurchaseRelicUseCase
         _shop = shop;
     }
 
-    public UniTask<RpcResponseDto<ShopResponseDto>> ExecuteAsync(long version, ShopSlotDto slot, int? replace,
+    public UniTask<RpcResponseDto<ShopResponseDto>> ExecuteAsync(long version, ShopSlotDto slot, ShopReplacement replace,
         Func<ShopResponseDto, UniTask> play = null)
     {
         return _shop.PurchaseAsync(version, slot, replace, play);

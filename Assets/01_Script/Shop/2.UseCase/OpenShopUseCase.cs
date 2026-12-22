@@ -11,6 +11,11 @@ public class OpenShopUseCase
 
     public bool CanInteract => _shop.CanInteract;
 
+    public void DetachView()
+    {
+        _shop.DetachView();
+    }
+
     public UniTask<bool> ExecuteAsync(bool open)
     {
         return UniTask.FromResult(_shop.SetOpen(open));

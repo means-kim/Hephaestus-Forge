@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
@@ -34,6 +33,17 @@ public class ShopManager
     public ShopConfigDto Config => _master.Rules.Get<ShopConfigDto>("shop", "shop_config");
     public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
     public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
+
+    // 화면 파괴는 일반 닫기와 달리 요청 중에도 상점 소유 토큰을 회수해야 한다.
+    public void DetachView()
+    {
+        _pause?.Dispose();
+        _pause = null;
+        if (State == ShopState.Idle)
+        {
+            SetState(ShopState.Closed);
+        }
+    }
 
     public bool SetOpen(bool open)
     {
@@ -108,10 +118,31 @@ public class ShopManager
         return RunAsync(version, () => _repository.ToggleAsync(version, slot), play);
     }
 
-    public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, int? replace,
+    public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement replace,
         Func<ShopResponseDto, UniTask> play)
     {
-        return RunAsync(version, () => _repository.PurchaseAsync(version, slot, replace), play);
+        if (replace != null && CanInteract)
+        {
+            // 인접 증폭까지 달라질 수 있으므로 선택한 칸 외의 이동도 다시 확인한다.
+            var current = _relics.GetSlots().Summary(0).Slots;
+            if (!current.Select(Identity).SequenceEqual(replace.Move.Before.Slots.Select(Identity)))
+            {
+                Changed?.Invoke();
+                return UniTask.FromResult(new RpcResponseDto<ShopResponseDto>
+                {
+                    ErrorCode = RpcErrorCode.InvalidRelic,
+                    Message = "유물 배치가 변경되었습니다. 교체 대상을 다시 선택하세요."
+                });
+            }
+        }
+
+        int? target = replace?.Move.Removed.SlotIndex;
+        return RunAsync(version, () => _repository.PurchaseAsync(version, slot, target), play);
+    }
+
+    private static (int, string, string) Identity(UserRelicDto item)
+    {
+        return (item.SlotIndex, item.InstanceId, item.RelicId);
     }
 
     private ShopCard Card(ShopSlotDto slot, RelicDto relic, RelicSlots slots, bool owned, int ether, int combo)
@@ -169,7 +200,7 @@ public class ShopManager
 
             _buffs.ApplyStateChanges(changes);
             Restore(changes.GetProperty("shop").Deserialize<ShopStateDto>());
-            if (play != null)
+            if (play != null && _pause != null)
             {
                 SetState(ShopState.Animating);
                 await play(response.Result);
@@ -179,7 +210,7 @@ public class ShopManager
         }
         finally
         {
-            SetState(ShopState.Idle);
+            SetState(_pause == null ? ShopState.Closed : ShopState.Idle);
         }
     }
 

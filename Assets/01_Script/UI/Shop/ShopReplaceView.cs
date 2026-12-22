@@ -8,15 +8,15 @@ public class ShopReplaceView : MonoBehaviour
     [SerializeField] private Button[] _slots;
     [SerializeField] private TMP_Text _detail;
     [SerializeField] private Button _confirm;
-    private Action<int> _buy;
-    private int _selected;
+    private Action<ShopReplacement> _buy;
+    private ShopReplacement _selected;
 
     private void Awake()
     {
         _confirm.onClick.AddListener(() => _buy(_selected));
     }
 
-    public void Show(ShopCard card, Action<int> buy)
+    public void Show(ShopCard card, Action<ShopReplacement> buy)
     {
         _buy = buy;
         gameObject.SetActive(true);
@@ -39,7 +39,7 @@ public class ShopReplaceView : MonoBehaviour
     private void Select(ShopReplacement option)
     {
         var move = option.Move;
-        _selected = move.Removed.SlotIndex;
+        _selected = option;
         _confirm.interactable = option.Missing == 0;
         _detail.text = $"{move.Removed.RelicId} 반환 {move.Refund} · 잔액 {option.Balance} · 초과 {option.Overflow}\n"
             + $"성공 보정 {move.Before.SuccessAdd:P1} → {move.After.SuccessAdd:P1} · 성장 손실 {move.LostGrowthBonus:P1}\n"

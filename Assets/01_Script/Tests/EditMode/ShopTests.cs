@@ -110,6 +110,32 @@ public class ShopTests
         CollectionAssert.DoesNotContain(card.Choices[0].Synergy.Activated, "S01");
         CollectionAssert.Contains(relics.GetEquippedIds(), "R17");
         Assert.AreEqual(0, currency.Balance.Ether);
+
+        Assert.IsTrue(shop.SetOpen(true));
+        relics.Apply(new RelicChangesDto { Relics = relics.GetSlots().Move(2, 3, 0).After.Slots });
+        var purchase = new PurchaseRelicUseCase(shop);
+        var response = purchase.ExecuteAsync(7, card.Slot, card.Choices[2]).GetAwaiter().GetResult();
+        Assert.AreEqual(RpcErrorCode.InvalidRelic, response.ErrorCode);
+        Assert.AreEqual(ShopState.Idle, shop.State);
+        Assert.AreEqual(3, relics.GetSlots().Summary(0).Slots.Last().SlotIndex);
+        shop.SetOpen(false);
+    }
+
+    [Test]
+    public void DestroyingViewDuringRequestReleasesOnlyShopPause()
+    {
+        _shop.Restore(_snapshot);
+        var open = new OpenShopUseCase(_shop);
+        Assert.IsTrue(_shop.SetOpen(true));
+        _status.Begin();
+        open.DetachView();
+        open.DetachView();
+        Assert.AreEqual(ShopState.Closed, _shop.State);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        _status.End();
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        Assert.IsTrue(_shop.SetOpen(true));
+        Assert.IsTrue(_shop.SetOpen(false));
     }
 
     [TestCase(0, 14, 70, 25, 5)]
