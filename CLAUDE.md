@@ -18,6 +18,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 4. `tasks.md`의 작업을 하나 끝낼 때마다 그 항목에 체크 표시(`- [x]`)를 한다.
 5. 커밋과 푸시는 기능별로 나눠서 한다. 서로 다른 기능의 변경을 한 커밋에 섞지 않는다.
 
+## 병렬 작업 규칙 (클로드·코덱스)
+
+클로드와 코덱스는 각자 다른 git worktree와 브랜치에서 작업한다. 공통 기반(CORE-01~08)이 `main`에 합쳐진 뒤에 병렬 작업을 시작한다.
+
+| 단계 | 클로드 | 코덱스 |
+| --- | --- | --- |
+| 1. 기반 | CORE-01~08 | 클로드의 변경 리뷰 |
+| 2. 첫 병렬 | 재화 → 장비 → ENH-01~04 | 유물 → 유물 시너지 |
+| 3. 연결 | 버프 기반 → 강화 확률과 비용 | 상점 |
+| 4. 핵심 거래 | 판매 → 보관함 → 강화 RPC | 도감 |
+| 5. 통합 | 게임 진행, CORE-09~12 | 테스트, 리뷰, 버그 수정 |
+
+- 단계가 끝나면 양쪽 브랜치를 `main`에 합치고, 최신 `main`에서 다음 단계를 시작한다. 2단계의 유물 작업 중 장비 테이블이 필요한 것은 EQ-01~03이 `main`에 합쳐진 뒤에 한다.
+- 자기가 맡은 기능의 코드 폴더(`<기능명>/`, `UI/<기능명>/`)와 `docs/features/<기능명>/`만 수정한다.
+- 다음 공용 파일은 클로드만 수정한다. 코덱스는 필요한 변경을 PR 설명에 적는다.
+  - `CLAUDE.md`, `AGENTS.md`, `GameScene.unity`, `GameInstaller`, `Assets/01_Script/Core/`, `Assets/01_Script/UI/Core/`
+  - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`
+- DB는 브랜치를 나눠도 하나를 함께 쓴다. 둘 다 마이그레이션 SQL을 `supabase/migrations/`에 파일로 남기고, Supabase 적용은 클로드만 한다.
+- 다른 기능의 함수는 직접 고치지 않는다. 그 기능의 ADR에 적힌 이름과 입출력대로 호출하고, 바꿔야 하면 담당 에이전트에게 요청한다.
+- `main`에 합치기 전에 상대 에이전트가 PR을 리뷰한다.
+- 새 worktree에서는 첫 커밋 전에 `dotnet tool restore`와 `dotnet husky install`을 실행한다.
+
 ## 코드 작성 규칙
 
 - 코드는 간결하게 작성한다.
