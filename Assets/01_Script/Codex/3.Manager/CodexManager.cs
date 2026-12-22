@@ -15,16 +15,19 @@ public class CodexManager
     private IDisposable _buffPause;
     private IDisposable _playPause;
     private CodexStateDto _state;
-    private bool _saving;
+    private readonly RelicManager _relics;
+    private UniTaskCompletionSource _saving;
+    private bool _flushAgain;
 
     public CodexManager(MasterDataManager master, CodexRepository repository, BuffManager buffs,
-        RequestStatusManager status, Func<IDisposable> pausePlay)
+        RequestStatusManager status, Func<IDisposable> pausePlay, RelicManager relics = null)
     {
         _master = master;
         _repository = repository;
         _buffs = buffs;
         _status = status;
         _pausePlay = pausePlay;
+        _relics = relics;
     }
 
     public event Action Changed;
@@ -109,32 +112,106 @@ public class CodexManager
             Index = index,
             Pages = pages,
             Cards = items.Skip(index * CodexPage.Size).Take(CodexPage.Size)
-                .Select(i => CodexCard.Create(i, entries.GetValueOrDefault(i.ContentId), definitions[i.ContentId])).ToArray(),
+                .Select(i => Card(i, entries.GetValueOrDefault(i.ContentId), definitions[i.ContentId])).ToArray(),
+            AllBuffLevels = _state.Entries.Count(e => e.Category == "buff" && e.HighestLevel == 5) == Config.BuffTarget,
             Unread = _state.Entries.Where(e => e.IsNew).GroupBy(e => e.Category).ToDictionary(g => g.Key, g => g.Count()),
             Growth = _state.Growth
         };
     }
 
-    public async UniTask FlushAsync()
+    private CodexCard Card(CodexItemDto item, CodexEntryDto entry, JsonElement source)
     {
-        if (_saving || !_progress.HasChanges)
+        var card = CodexCard.Create(item, entry, source);
+        if (entry == null)
         {
+            return card;
+        }
+
+        if (item.Category == "buff" && card.Registered)
+        {
+            card.BuffLevels = _master.Rules.GetAll("buff", "buff_levels")
+                .Where(r => r.RuleData.GetProperty("buff_id").GetString() == item.ContentId)
+                .Select(BalanceRuleSet.Read<CodexBuffLevelDto>).OrderBy(l => l.Level).ToArray();
+        }
+
+        card.SetLoadout(source, _relics?.GetEquippedIds());
+        return card;
+    }
+
+    public CodexCard[] Related(string id)
+    {
+        var origin = _state.Entries.FirstOrDefault(e => e.ContentId == id);
+        if (origin == null || !IsOpen)
+        {
+            return Array.Empty<CodexCard>();
+        }
+
+        bool fromRelic = origin.Category == "relic";
+        if (!fromRelic && origin.Category != "synergy")
+        {
+            return Array.Empty<CodexCard>();
+        }
+
+        var rules = _master.Rules.GetAll("synergy", "synergies").Select(BalanceRuleSet.Read<SynergyDto>);
+        var ids = fromRelic ? rules.Where(s => s.RequiredRelicIds.Contains(id)).Select(s => s.SynergyId)
+            : rules.Single(s => s.SynergyId == id).RequiredRelicIds;
+        string category = fromRelic ? "synergy" : "relic";
+        var targets = Definitions(category);
+        return Items(category).Where(i => ids.Contains(i.ContentId))
+            .Select(i => Card(i, _state.Entries.FirstOrDefault(e => e.ContentId == i.ContentId), targets[i.ContentId])).ToArray();
+    }
+
+    public CodexPage Follow(string origin, string target)
+    {
+        var card = Related(origin).Single(c => c.ContentId == target);
+        int index = Items(card.Category).TakeWhile(i => i.ContentId != target).Count();
+        return Page(card.Category, index / CodexPage.Size);
+    }
+
+    public UniTask FlushAsync()
+    {
+        if (_saving != null)
+        {
+            _flushAgain = true;
+            return _saving.Task;
+        }
+
+        if (!_progress.HasChanges)
+        {
+            return UniTask.CompletedTask;
+        }
+
+        var completion = new UniTaskCompletionSource();
+        _saving = completion;
+        SaveAsync(completion).Forget();
+        return completion.Task;
+    }
+
+    // 주기 저장 중 타이틀 이동이나 탭 이탈이 겹치면 마지막 변경분까지 보낸 뒤 반환한다.
+    private async UniTask SaveAsync(UniTaskCompletionSource completion)
+    {
+        try
+        {
+            do
+            {
+                _flushAgain = false;
+                var changes = _progress.Capture();
+                if (await _repository.SaveAsync(changes))
+                {
+                    _progress.Confirm(changes);
+                }
+            }
+            while (_flushAgain && _progress.HasChanges);
+        }
+        catch (Exception error)
+        {
+            _saving = null;
+            completion.TrySetException(error);
             return;
         }
 
-        _saving = true;
-        try
-        {
-            var changes = _progress.Capture();
-            if (await _repository.SaveAsync(changes))
-            {
-                _progress.Confirm(changes);
-            }
-        }
-        finally
-        {
-            _saving = false;
-        }
+        _saving = null;
+        completion.TrySetResult();
     }
 
     private IEnumerable<CodexItemDto> Items(string category)

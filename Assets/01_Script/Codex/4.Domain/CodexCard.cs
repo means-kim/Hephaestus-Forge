@@ -1,9 +1,13 @@
 using System;
+using System.Linq;
 using System.Text.Json;
 
 public class CodexCard
 {
     public string ContentId { get; private set; }
+    public string Category { get; private set; }
+    public string Loadout { get; private set; }
+    public CodexBuffLevelDto[] BuffLevels { get; internal set; } = Array.Empty<CodexBuffLevelDto>();
     public string Number { get; private set; }
     public string Name { get; private set; }
     public string Detail { get; private set; }
@@ -20,6 +24,7 @@ public class CodexCard
         var card = new CodexCard
         {
             ContentId = item.ContentId,
+            Category = item.Category,
             Number = item.DisplayId,
             Name = "???",
             Detail = item.Hint,
@@ -31,13 +36,15 @@ public class CodexCard
             return card;
         }
 
+        card.Name = Text(source, "name");
         if (!card.Registered && item.Category == "synergy")
         {
-            card.Detail = Text(source, "discovery_hint") ?? item.Hint;
+            card.AssetKey = Text(source, "asset_key");
+            string hint = Text(source, "discovery_hint") ?? item.Hint;
+            card.Detail = $"{hint}\n{SynergyHint(Text(source, "synergy_type"))}";
             return card;
         }
 
-        card.Name = Text(source, "name");
         if (item.Category == "relic")
         {
             card.Detail = $"{Text(source, "grade")} · {source.GetProperty("price").GetInt32()} 에테르\n{Text(source, "effect_text")}";
@@ -62,6 +69,39 @@ public class CodexCard
         }
 
         return card;
+    }
+
+    internal void SetLoadout(JsonElement source, string[] owned)
+    {
+        if (owned == null)
+        {
+            return;
+        }
+
+        if (Category == "relic")
+        {
+            Loadout = owned.Contains(ContentId) ? "장착 중" : "미장착";
+        }
+        else if (Category == "synergy")
+        {
+            string[] required = source.GetProperty("required_relic_ids").Deserialize<string[]>();
+            int count = required.Count(owned.Contains);
+            Loadout = $"구성 유물 {count}/{required.Length} · " + (count == required.Length ? "활성" : "비활성");
+        }
+    }
+
+    private static string SynergyHint(string type)
+    {
+        return type switch
+        {
+            "Success" => "강화 성공 확률을 높입니다.",
+            "GreatSuccess" => "대성공 확률을 높입니다.",
+            "Protection" => "보호 횟수를 아낄 기회가 생깁니다.",
+            "DropPrevention" => "미끄러짐과 대실패를 막습니다.",
+            "Rebirth" => "파괴된 장비의 강화 단계를 일부 계승합니다.",
+            "Combo" => "일반 실패 뒤에도 콤보를 일부 유지합니다.",
+            _ => ""
+        };
     }
 
     private static string Text(JsonElement source, string key)

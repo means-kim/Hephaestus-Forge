@@ -50,6 +50,22 @@ public class CodexTests
             });
         }
 
+        string synergy = Path.Combine(Application.dataPath, "../supabase/migrations/20261222180000_synergy_rules.sql");
+        foreach (string line in File.ReadLines(synergy))
+        {
+            var match = Regex.Match(line, @"'synergy','synergies',(\d+),'(\{.*\})'");
+            if (match.Success)
+            {
+                rows.Add(new BalanceRuleDto
+                {
+                    SystemType = "synergy",
+                    ContentId = "synergies",
+                    RuleLevel = int.Parse(match.Groups[1].Value),
+                    RuleData = JsonSerializer.Deserialize<JsonElement>(match.Groups[2].Value)
+                });
+            }
+        }
+
         _master = new MasterDataManager(null, null, null);
         typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
             .GetSetMethod(true).Invoke(_master, new object[] { new BalanceRuleSet("0.1.0", rows) });
@@ -168,6 +184,99 @@ public class CodexTests
         var synergy = CodexCard.Create(_items.Single(i => i.ContentId == "S01"), entry, source);
         StringAssert.DoesNotContain("효과", synergy.Detail);
         Assert.IsNull(synergy.Description);
+    }
+
+    [Test]
+    public void ExitDuringSaveWaitsForNewBookmarkAndReadIds()
+    {
+        var first = new UniTaskCompletionSource<bool>();
+        var sent = new List<CodexProgressDto>();
+        var repo = new CodexRepository(delta =>
+        {
+            sent.Add(delta);
+            return sent.Count == 1 ? first.Task : UniTask.FromResult(true);
+        });
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, repo, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        manager.Restore(State());
+        manager.Open();
+        manager.Display("relic");
+        var periodic = manager.FlushAsync();
+        manager.Display("synergy");
+        var exit = manager.FlushAsync();
+        Assert.AreEqual(UniTaskStatus.Pending, exit.Status);
+        Assert.AreEqual(1, sent.Count);
+        first.TrySetResult(true);
+        periodic.GetAwaiter().GetResult();
+        exit.GetAwaiter().GetResult();
+        Assert.AreEqual(2, sent.Count);
+        CollectionAssert.AreEqual(new[] { "R20" }, sent[0].Seen);
+        CollectionAssert.AreEqual(new[] { "S01" }, sent[1].Seen);
+        Assert.AreEqual("synergy", sent[1].LastCategory);
+        manager.Close();
+    }
+
+    [Test]
+    public void LostResponseRetriesOnlyWithinOriginalAccount()
+    {
+        int attempts = 0;
+        var repo = new CodexRepository(delta =>
+        {
+            CollectionAssert.AreEqual(new[] { "R20" }, delta.Seen);
+            return ++attempts == 1 ? UniTask.FromException<bool>(new TimeoutException()) : UniTask.FromResult(true);
+        });
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var original = new CodexManager(_master, repo, buffs, status, null);
+        original.Restore(State());
+        original.Open();
+        original.Display("relic");
+        Assert.Throws<TimeoutException>(() => original.FlushAsync().GetAwaiter().GetResult());
+        original.Close();
+        var other = new CodexManager(_master, repo, buffs, status, null);
+        other.Restore(State());
+        other.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(1, attempts);
+        Assert.AreEqual(2, other.Unread);
+        original.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(2, attempts);
+    }
+
+    [Test]
+    public void LinkUsesSameDisclosureAndOnlyDisplayedCategoryIsRead()
+    {
+        var status = new RequestStatusManager();
+        var relics = new RelicManager(_master, null, status);
+        relics.Apply(new RelicChangesDto { Relics = new[] { new UserRelicDto { RelicId = "R01" } } });
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null, relics);
+        var state = State();
+        state.Entries = state.Entries.Append(new CodexEntryDto
+        {
+            Category = "synergy",
+            ContentId = "S06",
+            Status = "discovered"
+        }).ToArray();
+        manager.Restore(state);
+        manager.Open();
+        var navigation = new NavigateCodexLinkUseCase(manager);
+        var tooltip = navigation.Related("R20").Single();
+        Assert.AreEqual("S06", tooltip.Number);
+        Assert.AreEqual("영원의 망치질", tooltip.Name);
+        StringAssert.Contains("1/3", tooltip.Loadout);
+        StringAssert.DoesNotContain("%", tooltip.Detail);
+        Assert.IsNull(tooltip.Description);
+        var hidden = navigation.Related("S06").Single(c => c.Number == "R16");
+        Assert.AreEqual("???", hidden.Name);
+        Assert.IsNull(hidden.AssetKey);
+        Assert.IsEmpty(navigation.Related("R16"));
+        var page = navigation.ExecuteAsync("S06", "R16").GetAwaiter().GetResult();
+        Assert.AreEqual(1, page.Index);
+        Assert.AreEqual(2, manager.Unread);
+        manager.Display(page.Category);
+        Assert.AreEqual(1, manager.Unread);
+        Assert.AreEqual(3, state.Entries.Length);
+        Assert.Throws<InvalidOperationException>(() => manager.Follow("S06", "R02"));
+        manager.Close();
     }
 
     private static CodexStateDto State()

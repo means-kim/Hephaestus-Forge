@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,8 @@ public class CodexView : MonoBehaviour
     [SerializeField] private TMP_Text _detail;
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _growth;
+    [SerializeField] private CodexLinkView[] _links = Array.Empty<CodexLinkView>();
+    private NavigateCodexLinkUseCase _navigateLink;
     private OpenCodexUseCase _open;
     private EnterCodexCategoryUseCase _enter;
     private GetCodexViewUseCase _get;
@@ -29,11 +32,13 @@ public class CodexView : MonoBehaviour
     private double _nextSave;
     private bool _showingCover;
 
-    public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get)
+    public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get,
+        NavigateCodexLinkUseCase navigateLink)
     {
         _open = open;
         _enter = enter;
         _get = get;
+        _navigateLink = navigateLink;
         _book.SetActive(false);
         _cover.SetActive(false);
         _toggle.action.performed += ToggleKey;
@@ -83,6 +88,11 @@ public class CodexView : MonoBehaviour
 
     public void Turn(int step)
     {
+        if (step == 0)
+        {
+            return;
+        }
+
         if (_page != null && !_showingCover)
         {
             DrawAsync(_page.Category, _page.Index + step).Forget();
@@ -131,12 +141,23 @@ public class CodexView : MonoBehaviour
 
     private async UniTask DrawAsync(string category, int page)
     {
-        _page = await _get.ExecuteAsync(category, page);
+        Render(await _get.ExecuteAsync(category, page));
+    }
+
+    private void Render(CodexPage page)
+    {
+        _page = page;
         var g = _page.Growth;
         _title.text = $"신화의 서  {g.Registered}/{g.Target} ({_page.Percent}%)    {_page.Index + 1}/{_page.Pages}";
         _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
             + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
         _detail.text = "";
+        if (_page.Category == "buff" && _page.AllBuffLevels)
+        {
+            _title.text += " · 모든 버프 Lv.5 획득";
+        }
+
+        HideLinks();
         string[] names = { "장비", "유물", "시너지", "버프" };
         for (int i = 0; i < Categories.Length; i++)
         {
@@ -160,11 +181,68 @@ public class CodexView : MonoBehaviour
     private void Select(int index)
     {
         var card = _page.Cards[index];
-        _detail.text = $"{card.Name}\n{card.Detail}\n{card.Description}";
+        HideLinks();
+        var targets = _navigateLink.Related(card.ContentId);
+        for (int i = 0; i < Math.Min(_links.Length, targets.Length); i++)
+        {
+            var target = targets[i];
+            _links[i].Show(target, () => FollowAsync(card.ContentId, target.ContentId).Forget());
+        }
+
+        _detail.text = $"{card.Name}  {card.Loadout}\n{card.Detail}\n{card.Description}";
         if (card.Highest.HasValue)
         {
             _detail.text += $"\n획득 레벨 {string.Join(", ", card.Levels)} · 최고 Lv.{card.Highest}";
         }
+
+        foreach (var level in card.BuffLevels)
+        {
+            string color = card.Levels.Contains(level.Level) ? "#FFFFFF" : "#949494";
+            string marker = card.Highest == level.Level ? "★ " : "";
+            _detail.text += $"\n<color={color}>{marker}Lv.{level.Level}  {LevelText(level)}</color>";
+        }
+    }
+
+    private static string LevelText(CodexBuffLevelDto level)
+    {
+        string value = "";
+        if (level.EffectValue.HasValue)
+        {
+            value = level.BuffId switch
+            {
+                "B06" or "B07" => $"+{level.EffectValue}단계",
+                "B01" or "B02" => $"+{level.EffectValue * 100:0.##}%p",
+                _ => $"{level.EffectValue * 100:0.##}% 감소"
+            };
+        }
+
+        if (level.DurationMs.HasValue)
+        {
+            return $"{value}  {level.DurationMs / 1000m:0.##}초";
+        }
+
+        return level.Uses.HasValue ? $"{value}  {level.Uses}회" : value;
+    }
+
+    private void HideLinks()
+    {
+        foreach (var link in _links)
+        {
+            link.gameObject.SetActive(false);
+        }
+    }
+
+    private async UniTask FollowAsync(string origin, string target)
+    {
+        var page = await _navigateLink.ExecuteAsync(origin, target);
+        if (!_book.activeInHierarchy)
+        {
+            return;
+        }
+
+        Render(page);
+        _enter.Display(page.Category);
+        Select(Array.FindIndex(_page.Cards, c => c.ContentId == target));
     }
 
     private void ToggleKey(InputAction.CallbackContext context) => Toggle();
