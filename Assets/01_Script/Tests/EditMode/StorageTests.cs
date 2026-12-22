@@ -1,11 +1,101 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 
 public class StorageTests
 {
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void SwapStopsOnCancelReloadOrConcurrentRequest(bool reload, bool otherRequest)
+    {
+        var rows = new List<BalanceRuleDto>
+        {
+            Rule("storage_config", "{\"slot_count\":5}"),
+            Rule("equipment_config", "{\"appearance_interval\":5}"),
+            Rule("equipment_definitions", "{\"appearance_index\":0}"),
+            Rule("equipment_grades", "{\"grade\":\"common\",\"min_level\":0}")
+        };
+        var master = new MasterDataManager(null, null, null);
+        var rules = new BalanceRuleSet("0.1.0", rows);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).SetValue(master, rules);
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var equipment = new EquipmentManager(master);
+        var shop = new ShopManager(null, master, status, null, null, null, buffs);
+        var sell = new SellManager(null, master, status, null, equipment, null, null, buffs, shop);
+        // 거절 경로는 저장소에 도달하면 안 된다.
+        var manager = new StorageManager(null, master, equipment, buffs, sell, shop, null, null, null);
+        var swap = new SwapEquipmentUseCase(manager);
+        var target = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), SlotIndex = 2, StoredOrder = 0, CurrentLevel = 2 };
+        var snapshot = new EquipmentSnapshotDto
+        {
+            ActiveEquipment = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = 3 },
+            Storage = new List<EquipmentInstanceDto> { null, null, target, null, null }
+        };
+        equipment.ApplySnapshot(snapshot);
+        var choice = new UniTaskCompletionSource<bool>();
+        int confirmations = 0;
+        int animations = 0;
+        UniTask<bool> Confirm(StorageViewModel view)
+        {
+            confirmations++;
+            Assert.AreEqual(target.InstanceId, view.Items[2].InstanceId);
+            return choice.Task;
+        }
+
+        UniTask Play(StorageResponseDto result)
+        {
+            animations++;
+            return UniTask.CompletedTask;
+        }
+
+        var pending = swap.ExecuteAsync(2, Confirm, Play);
+        Assert.IsTrue(manager.Busy);
+        Assert.IsTrue(buffs.IsTimerPaused);
+        Assert.IsNull(swap.ExecuteAsync(2, Confirm, Play).GetAwaiter().GetResult());
+        Assert.AreEqual(1, confirmations);
+        if (reload)
+        {
+            target.InstanceId = Guid.NewGuid();
+            equipment.ApplySnapshot(snapshot);
+        }
+
+        if (otherRequest)
+        {
+            status.Begin();
+        }
+
+        choice.TrySetResult(reload || otherRequest);
+        Assert.IsNull(pending.GetAwaiter().GetResult());
+        Assert.IsFalse(manager.Busy);
+        Assert.AreEqual(otherRequest, buffs.IsTimerPaused);
+        Assert.AreEqual(0, animations);
+        Assert.AreEqual(target.InstanceId, equipment.Storage[2].InstanceId);
+        Assert.AreEqual(snapshot.ActiveEquipment.InstanceId, equipment.Active.InstanceId);
+        if (otherRequest)
+        {
+            status.End();
+        }
+
+        Assert.IsTrue(manager.Available);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    private static BalanceRuleDto Rule(string key, string json)
+    {
+        return new BalanceRuleDto
+        {
+            SystemType = "equipment",
+            ContentId = key,
+            RuleData = JsonSerializer.Deserialize<JsonElement>(json)
+        };
+    }
+
     [Test]
     public void ReadsStorageRuleFromMigration()
     {
