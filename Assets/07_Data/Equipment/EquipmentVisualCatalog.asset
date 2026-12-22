@@ -14,83 +14,83 @@ MonoBehaviour:
   m_EditorClassIdentifier: HephaestusForge::EquipmentVisualCatalog
   _equipments:
   - _assetKey: equipment_001
-    _sprite: {fileID: 21300000, guid: 1a971b3c5beab8a4abdd9196954b616e, type: 3}
+    _sprite: {fileID: 21300000, guid: 1b800d89a0d68d34d94ba7db11ae3c44, type: 3}
     _auraPrefab: {fileID: 0}
     _particlePrefab: {fileID: 0}
   - _assetKey: equipment_002
-    _sprite: {fileID: 21300000, guid: 6f441550093d0c54390f3aea1156d76f, type: 3}
+    _sprite: {fileID: 21300000, guid: e83050de7e7d4e54eaf190be56e0e575, type: 3}
     _auraPrefab: {fileID: 0}
     _particlePrefab: {fileID: 0}
   - _assetKey: equipment_003
-    _sprite: {fileID: 21300000, guid: 412cb2b44afc13a43b13b3d359a5e711, type: 3}
+    _sprite: {fileID: 21300000, guid: d18891b92fd653948b57c25bce0f092b, type: 3}
     _auraPrefab: {fileID: 0}
     _particlePrefab: {fileID: 0}
   - _assetKey: equipment_004
-    _sprite: {fileID: 21300000, guid: 4c11989dcc2ba7e44acbf586d8d70293, type: 3}
+    _sprite: {fileID: 21300000, guid: 86314f9895f4a8744afab8c15b5312ce, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_005
-    _sprite: {fileID: 21300000, guid: c1497c35700671e4ea150356cb20eb16, type: 3}
+    _sprite: {fileID: 21300000, guid: 732900c269c07c247ad2bad0a8f292d2, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_006
-    _sprite: {fileID: 21300000, guid: 08370e0b16e1ca3488537c37b7a2b7ab, type: 3}
+    _sprite: {fileID: 21300000, guid: 61b04e00851a2134c9a4439196d99bf2, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_007
-    _sprite: {fileID: 21300000, guid: 4017bc99b2e423c45a8e61aa98771e59, type: 3}
+    _sprite: {fileID: 21300000, guid: f90f4560cbda9fc4bbb751c7bbdf7783, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_008
-    _sprite: {fileID: 21300000, guid: 60fc5f75d6f31a042a71938a85e9f41d, type: 3}
+    _sprite: {fileID: 21300000, guid: f3df41523ce08dc48ac7cf636fffd6ec, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_009
-    _sprite: {fileID: 21300000, guid: 2bed0ec261328ed488b86a61743394e5, type: 3}
+    _sprite: {fileID: 21300000, guid: a25e102838a6128488a6b6f1415a75ca, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_010
-    _sprite: {fileID: 21300000, guid: 97404e478ae696f4c9b52c56dc46f34b, type: 3}
+    _sprite: {fileID: 21300000, guid: b212e326028b22848bd7ec171d4f5449, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_011
-    _sprite: {fileID: 21300000, guid: 081624d1fd26fb945822596ee6372cd5, type: 3}
+    _sprite: {fileID: 21300000, guid: 9683e79003b235f489622331ce5e85c6, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_012
-    _sprite: {fileID: 21300000, guid: 1832bb3cce1e394488f97f7c2ad83dc1, type: 3}
+    _sprite: {fileID: 21300000, guid: b5679b246360cc140b3ee89fff12fee8, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_013
-    _sprite: {fileID: 21300000, guid: 8237dc891bc888346bd8461c5825f09e, type: 3}
+    _sprite: {fileID: 21300000, guid: c5d7adf5e367fac48b4d3cee65dff59a, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_014
-    _sprite: {fileID: 21300000, guid: 29490df268929114e985d467cca012be, type: 3}
+    _sprite: {fileID: 21300000, guid: d6d45481c933c2740adcb96c4f61d356, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_015
-    _sprite: {fileID: 21300000, guid: 81e58b2835d58624dbaaba342336366f, type: 3}
+    _sprite: {fileID: 21300000, guid: e8af9d6d13931694bbc013db4b16cb28, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_016
-    _sprite: {fileID: 21300000, guid: a76b1c30c8d63144799e15b134725b99, type: 3}
+    _sprite: {fileID: 21300000, guid: cb644d089a6b14147933246194632bca, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_017
-    _sprite: {fileID: 21300000, guid: a1805c2b953ddcb4087687bd51ba6f39, type: 3}
+    _sprite: {fileID: 21300000, guid: eadf39f9c1614284ca29b040cc711978, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_018
-    _sprite: {fileID: 21300000, guid: fb31edd92086cb340aa29a15d1694055, type: 3}
+    _sprite: {fileID: 21300000, guid: 83b390140d5753340831d5895ad5cbea, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_019
-    _sprite: {fileID: 21300000, guid: 53dc50f6db92c5c4f84989130aeeec07, type: 3}
+    _sprite: {fileID: 21300000, guid: 37b995a665a06ba499f876e098290514, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   - _assetKey: equipment_020
-    _sprite: {fileID: 21300000, guid: f9775a96d4d77f547b178e892ff0ff64, type: 3}
+    _sprite: {fileID: 21300000, guid: 2510f525063aece4aba45b776899ce7b, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
   _frames:

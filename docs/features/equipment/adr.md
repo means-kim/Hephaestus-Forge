@@ -251,7 +251,7 @@ Domain 클래스 (순수 C#)
 에셋 카탈로그 (§0-3.5)
 
 - `EquipmentVisualCatalog` (ScriptableObject, `Assets/07_Data/Equipment/EquipmentVisualCatalog.asset`): `asset_key` → 스프라이트, 오라 프리팹, 파티클 프리팹. `frame_asset_key` → 테두리 스프라이트. 초심 전용 공간 왜곡·최종 진화 연출 프리팹도 여기에 둔다(§19.3).
-- 최종 아트가 나올 때까지 스프라이트, 오라, 파티클, 공간 왜곡, 테두리는 임시 그림이다. 공간 왜곡은 화면을 실제로 일그러뜨리지 않고 고리와 빛으로 대신한다. 효과음은 `AudioSource`만 두고 비워 둔다.
+- 최종 아트가 나올 때까지 오라, 파티클, 공간 왜곡, 테두리는 임시 그림이다. 장비 스프라이트 20종은 `Assets/03_Sprite/Equipment/E01~E20`을 쓴다. 공간 왜곡은 화면을 실제로 일그러뜨리지 않고 고리와 빛으로 대신한다. 효과음은 `AudioSource`만 두고 비워 둔다.
 - 카탈로그에는 수치를 넣지 않는다. 크기·발광 수치는 `equipment_definitions`에서 온다.
 - 카탈로그 클래스는 UI만 쓰므로 `Assets/01_Script/UI/Equipment/`에 둔다(2.9).
 

@@ -6,7 +6,7 @@ public class NewEquipmentEffectView : MonoBehaviour
 {
     // 전체 시간 중 떨어지는 구간의 비율. 나머지는 착지 반동이다.
     private const float DropRatio = 0.6f;
-    private const float DropHeight = 1.5f;
+    private const float DropHeight = 0.6f;
     private const float BounceScale = 0.15f;
 
     [SerializeField] private Transform _equipment;
