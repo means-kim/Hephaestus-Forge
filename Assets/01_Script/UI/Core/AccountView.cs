@@ -13,19 +13,32 @@ public class AccountView : MonoBehaviour
 
     private SignOutUseCase _signOutUseCase;
 
+    public event Action SignedIn;
+    public event Action SignedOut;
+
+    public bool IsSignedIn { get; private set; }
+
     public void Initialize(SignOutUseCase signOutUseCase)
     {
         _signOutUseCase = signOutUseCase;
-        _signOutButton.onClick.AddListener(() => SignOutAsync().Forget());
+        _signOutButton.onClick.AddListener(() => SignOut(string.Empty));
     }
 
     public void Show(string loginId)
     {
         _loginIdText.text = loginId;
+        IsSignedIn = true;
         gameObject.SetActive(true);
+        SignedIn?.Invoke();
     }
 
-    private async UniTaskVoid SignOutAsync()
+    // message는 로그인 화면에 보일 이유다.
+    public void SignOut(string message)
+    {
+        SignOutAsync(message).Forget();
+    }
+
+    private async UniTaskVoid SignOutAsync(string message)
     {
         _signOutButton.interactable = false;
         try
@@ -40,6 +53,8 @@ public class AccountView : MonoBehaviour
 
         _signOutButton.interactable = true;
         gameObject.SetActive(false);
-        _signInView.Show();
+        IsSignedIn = false;
+        SignedOut?.Invoke();
+        _signInView.Show(message);
     }
 }

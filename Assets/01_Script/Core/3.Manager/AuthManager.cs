@@ -24,6 +24,9 @@ public class AuthManager
     // 로그인하지 않았으면 null이다.
     public PlayerStateDto Player { get; private set; }
 
+    // 서버가 세션을 끝낸 이유. 다시 로그인할 때 알린다.
+    public AuthFailure EndReason { get; private set; } = AuthFailure.SessionExpired;
+
     public UniTask SignInAsync(string loginId, string password)
     {
         string authIdentifier = LoginId.ToAuthIdentifier(loginId);
@@ -87,6 +90,7 @@ public class AuthManager
             return;
         }
 
+        EndReason = failure.Value;
         await SignOutAsync();
         throw new AuthFailureException(failure.Value);
     }
@@ -101,6 +105,7 @@ public class AuthManager
         {
             // 갱신이 거절되면 다시 로그인해야 한다. 통신 실패는 여기로 오지 않는다.
             Player = null;
+            EndReason = AuthFailure.SessionExpired;
             throw new AuthFailureException(AuthFailure.SessionExpired, exception);
         }
     }

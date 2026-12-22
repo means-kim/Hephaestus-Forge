@@ -24,10 +24,10 @@ public class SignInView : MonoBehaviour
         _openSignUpButton.onClick.AddListener(OpenSignUp);
     }
 
-    public void Show()
+    public void Show(string message = "")
     {
         _passwordInput.text = string.Empty;
-        _messageText.text = string.Empty;
+        _messageText.text = message;
         gameObject.SetActive(true);
     }
 

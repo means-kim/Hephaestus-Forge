@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json;
 
 // 여러 기능의 상태가 함께 바뀌는 응답(강화, 판매)을 각 Manager에 나눠 반영한다. 강화 상태는 EnhanceManager가 따로 받는다.
@@ -22,6 +23,19 @@ public class RunStateManager
         _shopManager = shopManager;
     }
 
+    // 대장간 단계가 정해지거나 오르면 단계와 성장 연출 여부를 알린다.
+    public event Action<int, bool> ForgeStageChanged;
+
+    public int ForgeStage { get; private set; } = 1;
+
+    // 새 게임과 이어하기에서 전체 상태를 반영한다. 성장 연출은 하지 않는다.
+    public void Restore(JsonElement stateChanges)
+    {
+        ForgeStage = GetForgeStage(stateChanges);
+        ForgeStageChanged?.Invoke(ForgeStage, false);
+        Apply(stateChanges);
+    }
+
     public void Apply(JsonElement stateChanges)
     {
         // 장비가 바뀌었다는 알림을 받은 화면이 유물과 버프를 읽으므로 그것부터 반영한다.
@@ -32,7 +46,7 @@ public class RunStateManager
 
         if (stateChanges.TryGetProperty("synergy", out JsonElement synergy))
         {
-            _synergyManager.ApplyPending(synergy.GetProperty("pending").Deserialize<PendingEffectDto[]>());
+            ApplySynergy(stateChanges, synergy.GetProperty("pending").Deserialize<PendingEffectDto[]>());
         }
 
         _buffManager.ApplyStateChanges(stateChanges);
@@ -42,5 +56,31 @@ public class RunStateManager
         {
             _shopManager.Restore(shop.Deserialize<ShopStateDto>());
         }
+
+        // 대장간 단계는 회차 안에서 내려가지 않는다.
+        int forgeStage = GetForgeStage(stateChanges);
+        if (forgeStage > ForgeStage)
+        {
+            ForgeStage = forgeStage;
+            ForgeStageChanged?.Invoke(forgeStage, true);
+        }
+    }
+
+    private void ApplySynergy(JsonElement stateChanges, PendingEffectDto[] pending)
+    {
+        if (stateChanges.TryGetProperty("synergy_records", out JsonElement records))
+        {
+            _synergyManager.Restore(records.Deserialize<SynergyRecordDto[]>(), pending);
+            return;
+        }
+
+        _synergyManager.ApplyPending(pending);
+    }
+
+    private int GetForgeStage(JsonElement stateChanges)
+    {
+        return stateChanges.TryGetProperty("run", out JsonElement run)
+            ? run.Deserialize<RunProgressDto>().ForgeStage
+            : ForgeStage;
     }
 }
