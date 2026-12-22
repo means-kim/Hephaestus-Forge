@@ -1,0 +1,146 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using NUnit.Framework;
+
+public class StorageTests
+{
+    [Test]
+    public void ReadsStorageRuleFromMigration()
+    {
+        string path = Path.Combine(UnityEngine.Application.dataPath, "../supabase/migrations/20261222213100_storage_core.sql");
+        string sql = File.ReadAllText(path);
+        int start = sql.IndexOf('{');
+        int end = sql.IndexOf('}', start);
+        var config = JsonSerializer.Deserialize<StorageConfigDto>(sql.Substring(start, end - start + 1));
+        Assert.AreEqual(5, config.SlotCount);
+        Assert.AreEqual(0.2f, config.StoreDuration);
+        Assert.AreEqual(0.3f, config.SwapDuration);
+        Assert.AreEqual(0.15f, config.DragReturnDuration);
+        Assert.AreEqual(8, config.DragThresholdPx);
+        Assert.IsTrue(config.IsPlaceholder);
+    }
+
+    [Test]
+    public void ClosingStorageDoesNotResumeOtherPauses()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new StorageManager(null, null, null, buffs, null, null, null, null, null);
+        var input = new ResolveStorageInputUseCase(manager);
+        using (input.Pause())
+        {
+            Assert.IsTrue(buffs.IsTimerPaused);
+            status.Begin();
+        }
+
+        Assert.IsTrue(buffs.IsTimerPaused);
+        status.End();
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [TestCase(0, 0, false)]
+    [TestCase(10, 10, false)]
+    [TestCase(10, 9, false)]
+    [TestCase(10, 11, true)]
+    [TestCase(0, 99, true)]
+    [TestCase(0, 100, false)]
+    public void Eligibility(int initial, int level, bool expected)
+    {
+        var slots = new StorageSlots(Item(null, level, initial), new EquipmentInstance[5], 5);
+        Assert.AreEqual(expected, slots.CanStore);
+        Assert.AreEqual(expected ? StorageAction.Store : StorageAction.ShowUnavailable, StoreButtonPolicy.Shortcut(slots, 1));
+    }
+
+    [TestCase(0, StorageAction.EnterSlotSelection)]
+    [TestCase(3, StorageAction.EnterSlotSelection)]
+    [TestCase(4, StorageAction.Store)]
+    [TestCase(5, StorageAction.OpenFullManagement)]
+    public void StoreButton(int used, StorageAction expected)
+    {
+        var items = Enumerable.Range(0, 5).Select(i => i < used ? Item(i) : null).ToArray();
+        var slots = new StorageSlots(Item(null), items, 5);
+        Assert.AreEqual(expected, StoreButtonPolicy.Resolve(slots));
+        Assert.AreEqual(used == 5 ? (int?)null : used, slots.FirstEmpty);
+    }
+
+    [Test]
+    public void RestoresGapsAndExcludesFinalChallengeFromBatch()
+    {
+        StorageSlots slots = Sample();
+        Assert.AreEqual(1, slots.FirstEmpty);
+        Assert.AreEqual(StorageAction.ConfirmSwap, StoreButtonPolicy.Shortcut(slots, 1));
+        Assert.AreEqual(StorageAction.Store, StoreButtonPolicy.Shortcut(slots, 2));
+        Assert.AreEqual(StorageAction.ConfirmSwap, StoreButtonPolicy.Shortcut(slots, 5));
+        Assert.AreEqual(StorageAction.None, StoreButtonPolicy.Shortcut(slots, 6));
+        CollectionAssert.AreEqual(new[] { slots[0].InstanceId }, slots.BulkCandidates);
+    }
+
+    [TestCase(DragPoint.ActiveEquipment, -1, DragPoint.StorageSlot, 1, StorageAction.Store)]
+    [TestCase(DragPoint.ActiveEquipment, -1, DragPoint.StorageSlot, 4, StorageAction.ConfirmSwap)]
+    [TestCase(DragPoint.StorageSlot, 4, DragPoint.Anvil, -1, StorageAction.ConfirmSwap)]
+    [TestCase(DragPoint.StorageSlot, 4, DragPoint.StorageSlot, 1, StorageAction.MoveSlot)]
+    [TestCase(DragPoint.StorageSlot, 4, DragPoint.StorageSlot, 0, StorageAction.MoveSlot)]
+    [TestCase(DragPoint.StorageSlot, 4, DragPoint.StorageSlot, 4, StorageAction.ReturnToOrigin)]
+    [TestCase(DragPoint.StorageSlot, 1, DragPoint.Anvil, -1, StorageAction.ReturnToOrigin)]
+    [TestCase(DragPoint.StorageSlot, 4, DragPoint.StorageSlot, 5, StorageAction.ReturnToOrigin)]
+    [TestCase(DragPoint.StorageSlot, 4, DragPoint.Invalid, -1, StorageAction.ReturnToOrigin)]
+    [TestCase(DragPoint.ActiveEquipment, 0, DragPoint.Invalid, -1, StorageAction.ReturnToOrigin)]
+    public void Drop(DragPoint start, int from, DragPoint end, int to, StorageAction expected)
+    {
+        Assert.AreEqual(expected, DragDropResolver.Resolve(Sample(), start, from, end, to));
+    }
+
+    [Test]
+    public void InvalidSnapshotsAreRejected()
+    {
+        var active = Item(null);
+        var items = new EquipmentInstance[5];
+        items[1] = Item(0);
+        Assert.Throws<ArgumentException>(() => new StorageSlots(active, items, 5));
+        items[1] = Item(1, id: active.InstanceId);
+        Assert.Throws<ArgumentException>(() => new StorageSlots(active, items, 5));
+        items[1] = Item(1);
+        items[3] = Item(3, order: 1);
+        Assert.Throws<ArgumentException>(() => new StorageSlots(active, items, 5));
+    }
+
+    [Test]
+    public void OnlyLeavingBoundEffectsAreShown()
+    {
+        StorageSlots slots = Sample();
+        var effects = new[] { "B04", "B07", "SB04", "B02" }
+            .Select(id => new BuffStateDto { SourceId = id, EquipmentInstanceId = slots.Active.InstanceId })
+            .Append(new BuffStateDto { SourceId = "B04", EquipmentInstanceId = slots[0].InstanceId });
+        var view = new StorageViewModel(slots, _ => null, effects);
+        CollectionAssert.AreEqual(new[] { "B04", "B07" }, view.LostEffects);
+    }
+
+    [Test]
+    public void CombinedResultKeepsSaleAndSlot()
+    {
+        var result = JsonSerializer.Deserialize<StorageResponseDto>(
+            "{\"action\":\"sell_and_store\",\"slot_index\":4,\"sale\":{\"total_gold\":35},\"is_combo_reset\":true}");
+        Assert.AreEqual(4, result.SlotIndex);
+        Assert.AreEqual(35, result.Sale.TotalGold);
+        Assert.IsTrue(result.IsComboReset);
+    }
+
+    private static StorageSlots Sample()
+    {
+        return new StorageSlots(Item(null), new[] { Item(0), null, null, null, Item(4, 99) }, 5);
+    }
+
+    private static EquipmentInstance Item(int? slot, int level = 3, int initial = 0, Guid? id = null, int? order = null)
+    {
+        return new EquipmentInstance(new EquipmentInstanceDto
+        {
+            InstanceId = id ?? Guid.NewGuid(),
+            SlotIndex = slot,
+            StoredOrder = order ?? slot,
+            CurrentLevel = level,
+            InitialLevel = initial
+        });
+    }
+}
