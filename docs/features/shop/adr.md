@@ -247,7 +247,7 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 | `has_new` | 자동 갱신 후 표시한다. 확인할 때 갱신 세대를 대조해 새 알림을 지우지 않는다. |
 | `free_refresh_remaining`, `free_refresh_granted_max` | 잔여 횟수와 이번 회차에 지급한 최대치 0~2를 분리한다. |
 | `refresh_count`, `purchase_count`, `spent_ether` | 수동 갱신·구매 횟수와 실제 소비량 |
-| 상품 버전 | 갱신 시 기대 상품과 비교한다. 구체적인 필드 형식은 API-01에서 확정한다. |
+| 상품 버전 | 회차 내 `shop_version`은 최초 1, 재생성마다 1 증가한다. 구매·잠금도 같은 버전을 검사하고 동시 변경은 공통 `save_version`으로 거절한다. |
 
 확률 구간은 `game_saves.highest_level`로, 최초 판매 에테르는 회차별 실수령 통계로 판단한다. 이어하기에서는 상품을 다시 뽑지 않는다.
 - `start_game`이 `_shop_generate(p_user, 'initial', shop_config.guarantee_common_at_start)`를 호출하면 회차 통계를 0으로 초기화한다(§19.4, I-08). 상점 전용 영구 통계는 두지 않는다.
@@ -336,9 +336,19 @@ _shop_auto_refresh(p_user uuid, p_is_first_sale_ether boolean) returns jsonb
   11. `_codex_register_purchase`로 유물 등록을 모으고 `_codex_finalize`를 한 번 실행해 시너지 등록과 함께 완성·보상을 계산한다. 무료 횟수 증가분을 반영하고 도감 스냅샷·이벤트와 응답을 저장한 뒤 반환.
 - 구매 완료 슬롯은 다시 채우지 않는다(§10.8).
 
+#### 3단계 연결 계약
+
+- `refresh_shop`의 payload에는 `shop_version`을 넣는다. `toggle_shop_lock`과 `purchase_relic`은 `slot_index`와 `relic_id`도 보낸다. 교체 구매만 `replace_relic_slot`을 더한다. 가격·환급·무료 잔량은 서버 값만 쓴다.
+- 이어하기와 판매는 `_shop_snapshot(p_user)`으로 저장된 `products`를 `slots`로 변환한다. `ShopManager.Restore`는 이 스냅샷을 받아 기존 목록을 덮어쓴다. 재접속과 판매로 팝업을 열지 않는다.
+- `ShopManager.StateChanged`로 공용 입력 차단을 연결한다. 팝업이 열린 동안 B02 정지 토큰 하나를 보유한다. 화면은 `UI/Cancel` 참조와 상점 버튼·축소 칸의 Open, 닫기·외부 클릭의 Close를 연결한다. 유물 이동 뒤에는 UpdateContext로 교체 후보를 다시 계산한다.
+- 구매 응답에 `_buff_snapshot`과 `_enhance_preview`를 포함한다. 시너지 상태의 pending은 활성 장비 기준이다. 저장된 대기 효과는 구매로 삭제하지 않는다.
+- 도감 구현 전에는 성장 보너스와 최초 무료 횟수가 0이다. CDX-10·11에서 회차 시작 지급, 실제 보너스, 최종 목록 발견과 구매 등록 및 완성 보상을 같은 거래에 연결한다.
+
 #### 상점 NEW 확인
 
 팝업을 열면 화면에 표시한 상품의 NEW만 해제한다. 확인 요청의 필드는 API-01 후속 설계에서 정한다. 같은 상품의 중복 확인은 상태를 바꾸지 않는다.
+
+현재 화면은 표시한 버전을 `Displayed`로 전달한다. 서버 내부 `_shop_mark_seen`은 회차와 상품 버전이 모두 맞을 때만 NEW를 해제한다. 공개 확인 요청은 API-01 확정 후 연결한다.
 
 #### 응답 (§0-3.3 공통 형식)
 

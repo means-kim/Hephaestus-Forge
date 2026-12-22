@@ -1,0 +1,222 @@
+using System;
+using System.Linq;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+public class ShopManager
+{
+    private readonly ShopRepository _repository;
+    private readonly MasterDataManager _master;
+    private readonly RequestStatusManager _status;
+    private readonly CurrencyManager _currency;
+    private readonly RelicManager _relics;
+    private readonly SynergyManager _synergy;
+    private readonly BuffManager _buffs;
+    private IDisposable _pause;
+
+    public ShopManager(ShopRepository repository, MasterDataManager master, RequestStatusManager status,
+        CurrencyManager currency, RelicManager relics, SynergyManager synergy, BuffManager buffs)
+    {
+        _repository = repository;
+        _master = master;
+        _status = status;
+        _currency = currency;
+        _relics = relics;
+        _synergy = synergy;
+        _buffs = buffs;
+    }
+
+    public event Action Changed;
+    public event Action<ShopState> StateChanged;
+    public ShopState State { get; private set; }
+    public ShopStateDto Snapshot { get; private set; }
+    public ShopConfigDto Config => _master.Rules.Get<ShopConfigDto>("shop", "shop_config");
+    public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
+    public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
+
+    // 화면 파괴는 일반 닫기와 달리 요청 중에도 상점 소유 토큰을 회수해야 한다.
+    public void DetachView()
+    {
+        _pause?.Dispose();
+        _pause = null;
+        if (State == ShopState.Idle)
+        {
+            SetState(ShopState.Closed);
+        }
+    }
+
+    public bool SetOpen(bool open)
+    {
+        if (Busy || _status.IsInputLocked)
+        {
+            return false;
+        }
+
+        if (Snapshot == null || open == (State == ShopState.Idle))
+        {
+            return false;
+        }
+
+        _pause?.Dispose();
+        _pause = open ? _buffs.PauseTimer() : null;
+        SetState(open ? ShopState.Idle : ShopState.Closed);
+        return true;
+    }
+
+    // 이어하기와 판매 자동 갱신은 화면을 열거나 구매 연출을 재생하지 않는다.
+    public void Restore(ShopStateDto snapshot)
+    {
+        var slots = snapshot?.Slots;
+        if (slots == null || slots.Length != Config.SlotCount)
+        {
+            throw new JsonException("상품 수가 올바르지 않습니다.");
+        }
+
+        if (slots.Where((s, i) => s.SlotIndex != i).Any() || slots.Select(s => s.RelicId).Distinct().Count() != slots.Length)
+        {
+            throw new JsonException("상품 번호나 유물이 중복됩니다.");
+        }
+
+        bool invalid = slots.Any(s => s.IsLocked && s.IsPurchased);
+        if (slots.Count(s => s.IsLocked) > Config.MaxLockedCount || invalid)
+        {
+            throw new JsonException("잠금 상태가 올바르지 않습니다.");
+        }
+
+        Snapshot = snapshot;
+        Changed?.Invoke();
+    }
+
+    public ShopViewData View(int highest, int combo, decimal rareBonus, decimal legendaryBonus)
+    {
+        var catalog = _master.Rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>).ToDictionary(r => r.RelicId);
+        var owned = _relics.GetEquippedIds();
+        var excluded = owned.Concat(Snapshot.Slots.Where(s => s.IsLocked).Select(s => s.RelicId));
+        var grades = catalog.Keys.Except(excluded).Select(id => catalog[id].Grade);
+        var table = _master.Rules.GetAll("shop", "shop_probability_table").Select(BalanceRuleSet.Read<ShopProbabilityDto>);
+        var slots = _relics.GetSlots();
+        int ether = _currency.Balance.Ether;
+        return new ShopViewData
+        {
+            Version = Snapshot.ShopVersion,
+            Cards = Snapshot.Slots.Select(s => Card(s, catalog[s.RelicId], slots, owned.Contains(s.RelicId), ether, combo)).ToArray(),
+            Probability = ShopGradeWeightCalculator.Calculate(table, highest, grades, rareBonus, legendaryBonus),
+            Free = Snapshot.FreeRefreshRemaining,
+            Cost = Snapshot.FreeRefreshRemaining > 0 ? 0 : Config.RefreshCost,
+            Ether = ether,
+            HasNew = Snapshot.HasNew
+        };
+    }
+
+    public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version, Func<ShopResponseDto, UniTask> play)
+    {
+        return RunAsync(version, () => _repository.RefreshAsync(version), play);
+    }
+
+    public UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot, Func<ShopResponseDto, UniTask> play)
+    {
+        return RunAsync(version, () => _repository.ToggleAsync(version, slot), play);
+    }
+
+    public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement replace,
+        Func<ShopResponseDto, UniTask> play)
+    {
+        if (replace != null && CanInteract)
+        {
+            // 인접 증폭까지 달라질 수 있으므로 선택한 칸 외의 이동도 다시 확인한다.
+            var current = _relics.GetSlots().Summary(0).Slots;
+            if (!current.Select(Identity).SequenceEqual(replace.Move.Before.Slots.Select(Identity)))
+            {
+                Changed?.Invoke();
+                return UniTask.FromResult(new RpcResponseDto<ShopResponseDto>
+                {
+                    ErrorCode = RpcErrorCode.InvalidRelic,
+                    Message = "유물 배치가 변경되었습니다. 교체 대상을 다시 선택하세요."
+                });
+            }
+        }
+
+        int? target = replace?.Move.Removed.SlotIndex;
+        return RunAsync(version, () => _repository.PurchaseAsync(version, slot, target), play);
+    }
+
+    private static (int, string, string) Identity(UserRelicDto item)
+    {
+        return (item.SlotIndex, item.InstanceId, item.RelicId);
+    }
+
+    private ShopCard Card(ShopSlotDto slot, RelicDto relic, RelicSlots slots, bool owned, int ether, int combo)
+    {
+        var card = new ShopCard { Slot = slot, Relic = relic };
+        bool space = slots.FirstEmpty.HasValue;
+        bool needsSwap = !space || ether < relic.Price;
+        bool eligible = !owned && !slot.IsPurchased;
+        if (needsSwap && eligible)
+        {
+            int limit = _currency.Config.MaxEther;
+            card.Choices = slots.Summary(combo).Slots.Select(s =>
+                new ShopReplacement(slots.Replace(s.SlotIndex, relic, combo), ether, relic.Price, limit)).ToArray();
+        }
+
+        card.Evaluate(owned, space, ether);
+        return card;
+    }
+
+    private async UniTask<RpcResponseDto<ShopResponseDto>> RunAsync(long version,
+        Func<UniTask<RpcResponseDto<ShopResponseDto>>> send, Func<ShopResponseDto, UniTask> play)
+    {
+        if (!CanInteract || version != Snapshot.ShopVersion)
+        {
+            return null;
+        }
+
+        try
+        {
+            SetState(ShopState.Requesting);
+            var response = await send();
+            if (response?.Success != true)
+            {
+                return response;
+            }
+
+            var changes = response.StateChanges;
+            if (changes.TryGetProperty("relics", out _))
+            {
+                _relics.Apply(changes.Deserialize<RelicChangesDto>());
+                var records = changes.GetProperty("synergy_records").Deserialize<SynergyRecordDto[]>();
+                var pending = changes.GetProperty("synergy").GetProperty("pending").Deserialize<PendingEffectDto[]>();
+                _synergy.Restore(records, pending);
+            }
+
+            _currency.ApplyStateChanges(changes);
+            if (changes.TryGetProperty("enhance", out var enhance))
+            {
+                var preview = enhance.GetProperty("preview");
+                if (preview.ValueKind == JsonValueKind.Object)
+                {
+                    _currency.SetEnhanceCost(preview.GetProperty("cost").GetInt64(), preview.GetProperty("is_free").GetBoolean());
+                }
+            }
+
+            _buffs.ApplyStateChanges(changes);
+            Restore(changes.GetProperty("shop").Deserialize<ShopStateDto>());
+            if (play != null && _pause != null)
+            {
+                SetState(ShopState.Animating);
+                await play(response.Result);
+            }
+
+            return response;
+        }
+        finally
+        {
+            SetState(_pause == null ? ShopState.Closed : ShopState.Idle);
+        }
+    }
+
+    private void SetState(ShopState state)
+    {
+        State = state;
+        StateChanged?.Invoke(state);
+    }
+}
