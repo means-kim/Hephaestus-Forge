@@ -14,9 +14,12 @@ public class GameInstaller : MonoBehaviour
         Client client = SupabaseClientFactory.Create();
         var authRepository = new AuthRepository(client);
         var playerRepository = new PlayerRepository(client);
+        var masterDataRepository = new MasterDataRepository(client);
 
         // Manager
         var authManager = new AuthManager(authRepository, playerRepository);
+        // 새 게임과 이어하기(CORE-09)에서 회차의 버전으로 불러온다.
+        var masterDataManager = new MasterDataManager(masterDataRepository, authManager);
 
         // UseCase
         var signInUseCase = new SignInUseCase(authManager);
