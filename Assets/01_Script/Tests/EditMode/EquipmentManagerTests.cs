@@ -1,0 +1,118 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using NUnit.Framework;
+using UnityEditor;
+
+// 서버 응답이 장비 상태와 표시 값으로 바뀌고 카탈로그에 에셋이 있는지 확인한다.
+public class EquipmentManagerTests
+{
+    private const string Active = @"{""instance_id"":""0b8f5ad2-3c1f-4a55-9a5e-1f0d4f3a6c11"",""equipment_id"":""EQ-004"",
+        ""initial_level"":0,""current_level"":17,""highest_level"":22,""evolution_history"":[0,1,2,3,4],
+        ""special_attempt_history"":[10,20],""protection_history"":[""R11""],""used_effects"":[""R19""],
+        ""created_at"":""2026-12-22T07:12:21.123456+00:00"",""updated_at"":""2026-12-22T07:12:21+00:00""}";
+
+    private EquipmentManager _manager;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _manager = new EquipmentManager(EquipmentTestData.CreateMasterData());
+    }
+
+    [Test]
+    public void ApplyStateChanges_활성과_보관_장비를_교체한다()
+    {
+        Apply(Active);
+
+        Assert.That(_manager.Active.Location, Is.EqualTo(EquipmentLocation.Active));
+        Assert.That(_manager.Active.CurrentLevel, Is.EqualTo(17));
+        Assert.That(_manager.Active.HighestLevel, Is.EqualTo(22));
+        Assert.That(_manager.Active.EvolutionHistory, Is.EqualTo(new[] { 0, 1, 2, 3, 4 }));
+        Assert.That(_manager.Active.UsedEffects, Is.EqualTo(new[] { "R19" }));
+        Assert.That(_manager.Storage.Select(equipment => equipment?.SlotIndex), Is.EqualTo(new int?[] { null, 1, null, null, null }));
+
+        Apply("null");
+        Assert.That(_manager.Active, Is.Null);
+    }
+
+    [Test]
+    public void ApplyStateChanges_장비가_없는_응답은_무시한다()
+    {
+        Apply(Active);
+        _manager.ApplyStateChanges(Parse("{}"));
+
+        Assert.That(_manager.Active, Is.Not.Null);
+    }
+
+    [Test]
+    public void GetActiveEquipmentDisplay_상태가_바뀌면_표시_값을_알린다()
+    {
+        var displays = new List<EquipmentDisplay>();
+        new GetActiveEquipmentDisplayUseCase(_manager).Changed += displays.Add;
+
+        Apply(Active);
+        Apply("null");
+
+        Assert.That(displays[0].AssetKey, Is.EqualTo("equipment_004"));
+        Assert.That(displays[0].Grade, Is.EqualTo(EquipmentGrade.Rare));
+        Assert.That(displays[0].Emission, Is.EqualTo(0.6f).Within(0.0001f));
+        Assert.That(displays[1], Is.Null);
+    }
+
+    [Test]
+    public void GetStoredEquipmentDisplay_빈_칸을_null로_둔다()
+    {
+        Apply(Active);
+        IReadOnlyList<EquipmentDisplay> displays = new GetStoredEquipmentDisplayUseCase(_manager).Execute();
+
+        Assert.That(displays.Count, Is.EqualTo(5));
+        Assert.That(displays[0], Is.Null);
+        Assert.That(displays[1].Level, Is.EqualTo(17));
+    }
+
+    [Test]
+    public void PlayEquipmentEffect_연출_시간과_최종_외형을_알려_준다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+
+        Assert.That(play.GetNewEquipmentSeconds(EquipmentEffect.NewEquipment), Is.EqualTo(0.25f));
+        Assert.That(play.GetNewEquipmentSeconds(EquipmentEffect.NewEquipmentAfterSale), Is.EqualTo(0.2f));
+        Assert.That(play.GetFinalEvolutionAssetKeys(), Is.EqualTo(("equipment_020", "equipment_001")));
+    }
+
+    [Test]
+    public void Catalog_모든_에셋_키에_참조가_있다()
+    {
+        var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(
+            "Assets/07_Data/Equipment/EquipmentVisualCatalog.asset");
+        EquipmentAppearanceResolver resolver = EquipmentTestData.CreateResolver();
+        for (int level = 0; level <= 100; level += 5)
+        {
+            EquipmentVisualCatalog.EquipmentVisual visual = catalog.GetEquipment(resolver.GetDefinition(level).AssetKey);
+            Assert.That(visual.Sprite != null, $"+{level} 스프라이트");
+            // 초심은 오라 대신 공간 왜곡을 쓴다.
+            if (resolver.GetGrade(level) is >= EquipmentGrade.Rare and < EquipmentGrade.Transcendent)
+            {
+                Assert.That(visual.AuraPrefab != null, $"+{level} 오라");
+                Assert.That(visual.ParticlePrefab != null, $"+{level} 파티클");
+            }
+
+            Assert.That(catalog.GetFrame(resolver.GetGradeData(level).FrameAssetKey) != null, $"+{level} 테두리");
+        }
+
+        Assert.That(catalog.DistortionPrefab != null, "공간 왜곡");
+    }
+
+    private void Apply(string active)
+    {
+        string stored = Active.Replace("0b8f5ad2", "1b8f5ad2").Replace("{", @"{""slot_index"":1,""stored_order"":0,");
+        _manager.ApplyStateChanges(Parse($@"{{""active_equipment"":{active},""storage"":[null,{stored},null,null,null]}}"));
+    }
+
+    private static JsonElement Parse(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+}

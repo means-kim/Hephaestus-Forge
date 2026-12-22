@@ -1,0 +1,83 @@
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+
+// 신규 장비가 모루 위로 떨어져 튕기는 연출을 재생한다.
+public class NewEquipmentEffectView : MonoBehaviour
+{
+    // 전체 시간 중 떨어지는 구간의 비율. 나머지는 착지 반동이다.
+    private const float DropRatio = 0.6f;
+    private const float DropHeight = 0.6f;
+    private const float BounceScale = 0.15f;
+
+    [SerializeField] private Transform _equipment;
+    [SerializeField] private ParticleSystem _spark;
+    [SerializeField] private AudioSource _landSound;
+
+    private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
+    private int _playCount;
+
+    public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
+    {
+        _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
+        _playEquipmentEffectUseCase.Requested += PlayAsync;
+    }
+
+    private void OnDestroy()
+    {
+        if (_playEquipmentEffectUseCase != null)
+        {
+            _playEquipmentEffectUseCase.Requested -= PlayAsync;
+        }
+    }
+
+    private async UniTask PlayAsync(EquipmentEffect effect)
+    {
+        if (effect is not (EquipmentEffect.NewEquipment or EquipmentEffect.NewEquipmentAfterSale))
+        {
+            return;
+        }
+
+        // 재생 중에 다시 요청되면 앞의 연출은 멈춘다.
+        int playId = ++_playCount;
+        float seconds = _playEquipmentEffectUseCase.GetNewEquipmentSeconds(effect);
+        bool isLanded = false;
+        for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+        {
+            float progress = elapsed / seconds;
+            if (!isLanded && progress >= DropRatio)
+            {
+                isLanded = true;
+                Land();
+            }
+
+            Pose(progress);
+            await UniTask.Yield(destroyCancellationToken);
+            if (playId != _playCount)
+            {
+                return;
+            }
+        }
+
+        // 프레임이 길어 착지 구간을 건너뛰어도 불꽃과 소리는 낸다.
+        if (!isLanded)
+        {
+            Land();
+        }
+
+        Pose(1);
+    }
+
+    private void Land()
+    {
+        _spark.Play();
+        _landSound.Play();
+    }
+
+    private void Pose(float progress)
+    {
+        float drop = Mathf.Clamp01(progress / DropRatio);
+        float bounce = Mathf.Clamp01((progress - DropRatio) / (1 - DropRatio));
+        _equipment.localPosition = Vector3.up * (DropHeight * (1 - (drop * drop)));
+        _equipment.localScale = new Vector3(1, 1 - (BounceScale * Mathf.Sin(bounce * Mathf.PI)), 1);
+    }
+}

@@ -12,6 +12,11 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private EtherView _etherView;
     [SerializeField] private CurrencyNoticeView _currencyNoticeView;
     [SerializeField] private CurrencyResultStatsView _currencyResultStatsView;
+    [SerializeField] private EquipmentView _equipmentView;
+    [SerializeField] private EquipmentNameplateView _equipmentNameplateView;
+    [SerializeField] private NewEquipmentEffectView _newEquipmentEffectView;
+    [SerializeField] private EvolutionEffectView _evolutionEffectView;
+    [SerializeField] private FinalEvolutionCinematicView _finalEvolutionCinematicView;
 
     private void Awake()
     {
@@ -31,6 +36,7 @@ public class GameInstaller : MonoBehaviour
         // 게임 상태를 바꾸는 기능의 UseCase는 모두 이 객체로 요청을 보낸다.
         var gameRequestManager = new GameRequestManager(gameRpcRepository, authManager, requestManager, new RunVersion());
         var currencyManager = new CurrencyManager(masterDataManager);
+        var equipmentManager = new EquipmentManager(masterDataManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -40,6 +46,8 @@ public class GameInstaller : MonoBehaviour
         var getCurrencyDisplayUseCase = new GetCurrencyDisplayUseCase(currencyManager);
         var showCurrencyChangesUseCase = new ShowCurrencyChangesUseCase(currencyManager);
         var getRunCurrencyStatisticsUseCase = new GetRunCurrencyStatisticsUseCase(currencyManager);
+        var getActiveEquipmentDisplayUseCase = new GetActiveEquipmentDisplayUseCase(equipmentManager);
+        var playEquipmentEffectUseCase = new PlayEquipmentEffectUseCase(equipmentManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
@@ -50,5 +58,10 @@ public class GameInstaller : MonoBehaviour
         _etherView.Initialize(getCurrencyDisplayUseCase);
         _currencyNoticeView.Initialize(showCurrencyChangesUseCase);
         _currencyResultStatsView.Initialize(getRunCurrencyStatisticsUseCase);
+        _equipmentView.Initialize(getActiveEquipmentDisplayUseCase);
+        _equipmentNameplateView.Initialize(getActiveEquipmentDisplayUseCase);
+        _newEquipmentEffectView.Initialize(playEquipmentEffectUseCase);
+        _evolutionEffectView.Initialize(playEquipmentEffectUseCase);
+        _finalEvolutionCinematicView.Initialize(playEquipmentEffectUseCase);
     }
 }

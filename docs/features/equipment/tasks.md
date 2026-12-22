@@ -24,22 +24,34 @@
 
 ## 장비 내부 함수
 
-- [ ] EQ-04 `_equipment_initial_level`에서 일반 지급 단계를 0~10으로 제한한다. 현재 도감·유물 보너스는 0으로 검증하고 [유물](../relic/tasks.md) 집계 함수 준비 후 `equipment_create`의 `initial_level_bonus`를 연결한다.
+- [x] EQ-04 `_equipment_initial_level`에서 일반 지급 단계를 0~10으로 제한한다. 현재 도감·유물 보너스는 0으로 검증하고 [유물](../relic/tasks.md) 집계 함수 준비 후 `equipment_create`의 `initial_level_bonus`를 연결한다.
   - 조건(EQ-19): 도감은 시작 강화 단계를 올리지 않아 `L_dex = 0`이다.
-- [ ] EQ-05 `_equipment_create`에서 활성 장비 중복을 거절한다. 일반 지급 또는 S05 계승 단계로 세 단계 값을 초기화하고 시작 외형만 기록한다. `_equipment_init_run`은 새 회차에만 이전 장비를 정리하고 첫 장비를 만든다.
-- [ ] EQ-06 `_equipment_apply_enhance`에 단계 갱신과 이력 추가를 구현한다. 건너뛴 외형과 10단위 경계를 모두 반환하고 처음 도달한 이력은 중복 저장하지 않는다. 장비 보호 이력은 표시용으로 남기고 R19 사용 제한 판정은 유물 기능에 맡긴다.
+  - 결과(2026-12-22): `_equipment_initial_level`이 `_relic_modifiers`의 `initial_level_bonus`를 더한다. 지금은 0이고, 보너스를 5·9·-3으로 바꾼 시험에서 0~10으로 제한됐다. 도감 값은 더하지 않는다(EQ-19). `_relic_modifiers`는 유물 PR의 마이그레이션에 있고 DB에는 이미 적용했다.
+- [x] EQ-05 `_equipment_create`에서 활성 장비 중복을 거절한다. 일반 지급 또는 S05 계승 단계로 세 단계 값을 초기화하고 시작 외형만 기록한다. `_equipment_init_run`은 새 회차에만 이전 장비를 정리하고 첫 장비를 만든다.
+  - 결과(2026-12-22): 일반 지급 +0과 계승 +40의 세 단계·시작 외형, 활성 중복 거절, 새 회차 초기화와 두 번째 호출 거절을 확인했다(모두 롤백).
+- [x] EQ-06 `_equipment_apply_enhance`에 단계 갱신과 이력 추가를 구현한다. 건너뛴 외형과 10단위 경계를 모두 반환하고 처음 도달한 이력은 중복 저장하지 않는다. 장비 보호 이력은 표시용으로 남기고 R19 사용 제한 판정은 유물 기능에 맡긴다.
   - 조건(EQ-13): 4→5, 14→15, 74→75, 99→100 경계에서 외형 인덱스와 등급을 확인한다. 여러 구간을 건너뛴 뒤 하락·재상승해도 최초 도달 이력과 최고 단계가 보존돼야 한다.
-- [ ] EQ-07 `_equipment_move`는 위치만 바꾼다. `_equipment_snapshot`은 `state_changes.active_equipment`와 `state_changes.storage`에 들어갈 동일한 형식으로 장비와 빈 슬롯 위치를 반환한다.
+  - 결과(2026-12-22): 조건의 경계 4개, +18→+31(외형 4·5·6, 경계 20·30), +31→+24→+30에서 이력과 최고 +31 유지, +9 실패의 경계 10 기록과 재도전 생략을 확인했다. 99강이 아닌 장비는 100강이 되지 않는다.
+- [x] EQ-07 `_equipment_move`는 위치만 바꾼다. `_equipment_snapshot`은 `state_changes.active_equipment`와 `state_changes.storage`에 들어갈 동일한 형식으로 장비와 빈 슬롯 위치를 반환한다.
   - 조건(EQ-14): 활성 1개와 보관 5개 상태에서 교환은 성공하고 중복 활성·잘못된 슬롯·타인 장비 변경은 실패하는지 확인한다. 실패 전후 ID와 이력을 비교한다.
-- [ ] EQ-08 `_equipment_is_profitable`로 `initial_level < current_level < 100`을 판정한다. `_equipment_delete`는 대상 전체의 소유·존재 여부를 확인하고 진행 중 100강 삭제를 거부한다.
+  - 결과(2026-12-22): 활성 1개·보관 5개에서 활성 교환과 슬롯 교환이 성공하고 ID와 이력이 유지됐다. 중복 활성, 잘못된 슬롯, 없는 장비, 다른 사용자 ID는 거절되고 전후 상태가 같았다. 자리 교환은 한 번의 호출로 처리한다(ADR §2.5).
+- [x] EQ-08 `_equipment_is_profitable`로 `initial_level < current_level < 100`을 판정한다. `_equipment_delete`는 대상 전체의 소유·존재 여부를 확인하고 진행 중 100강 삭제를 거부한다.
   - 조건(EQ-15): 최초 지급 단계와 같은 장비는 무상 판매, 1단계 상승 후 정상 판매인지 검사한다.
+  - 결과(2026-12-22): 계승 +40은 무상, +41은 정상으로 판정했다(EQ-15). 여러 장비 삭제, 하나라도 없으면 전체 거절, 100강 삭제·보관 거절을 확인했다.
 
 ## 클라이언트와 외형
 
 - [ ] EQ-09 기획 DTO 3종과 `EquipmentInstanceDto`, `EquipmentSnapshotDto`를 만든다. `EquipmentManager`가 다른 행동 응답과 회차 복원 결과를 받아 장비를 교체한다. 전용 공개 RPC는 만들지 않는다.
-- [ ] EQ-10 `EquipmentAppearanceResolver`와 `EquipmentGlowCalculator`로 단계별 외형·등급과 구간 내 발광량을 계산한다. `EquipmentEvolutionDiff`로 최초 진화와 재도달을 구분한다.
+  - 끝난 범위(2026-12-22): DTO 5종과 `EquipmentManager`. 서버와 같은 모양의 JSON으로 활성·보관 교체, 빈 칸, 장비가 없는 응답을 테스트했다.
+  - 남은 범위: 회차 복원은 `load_game`(CORE-09·10)이 있어야 연결하고 확인할 수 있다.
+- [x] EQ-10 `EquipmentAppearanceResolver`와 `EquipmentGlowCalculator`로 단계별 외형·등급과 구간 내 발광량을 계산한다. `EquipmentEvolutionDiff`로 최초 진화와 재도달을 구분한다.
+  - 결과(2026-12-22): `EquipmentDomainTests`에서 외형·등급 경계, 발광 배율, 최초 진화·재도달·하락·10단위 우선을 확인했다.
 - [ ] EQ-11 활성·보관 표시 UseCase를 `EquipmentView`와 `EquipmentNameplateView`에 연결한다. `EquipmentVisualCatalog`에 스프라이트·등급 테두리·오라·파티클 참조를 매핑한다.
+  - 끝난 범위(2026-12-22): `EquipmentView`, `EquipmentNameplateView`, 표시 UseCase 2개, 카탈로그(외형 20종, 등급 테두리 7종, 오라·파티클·공간 왜곡). 플레이 모드에서 +0·+35·+39·+34·+100의 그림과 오라를 확인했다. 장비 그림은 `main`에 올라온 E01~E20이고 오라·파티클·공간 왜곡·테두리는 임시다.
+  - 남은 범위: 한글 폰트가 없어 장비 이름과 등급 이름이 화면에 나오지 않는다. 보관 표시 UseCase는 보관함 화면(STO)에서 연결한다.
 - [ ] EQ-12 신규 지급, 5강 진화, 하락 복귀, EQ-021 초심의 7초 최종 진화를 분리한다. [강화](../enhance/tasks.md) 결과의 첫 도달 목록을 사용하고 최종 연출이 끝나면 결과 화면으로 넘긴다.
+  - 끝난 범위(2026-12-22): 신규 지급 0.25초(판매 뒤 0.2초), 진화 0.5초, 최종 진화 7초를 플레이 모드에서 재생해 시간과 원래 자세 복귀를 확인했다. 하락은 연출 없이 바로 바뀐다. 첫 도달 목록으로 연출을 고르는 계산은 테스트했다.
+  - 남은 범위: 실제 강화 응답(강화 RPC)과 결과 화면 연결, 효과음 파일.
 
 ## 완료 확인
 
