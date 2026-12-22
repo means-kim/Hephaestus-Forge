@@ -8,12 +8,12 @@
 
 | 순서 | 브랜치 | 작업 |
 | --- | --- | --- |
-| 1 | `feat/currency` | [재화](../features/currency/tasks.md) CUR-01~13 |
+| 1 | `feat/currency` | [재화](../features/currency/tasks.md) CUR-01~11 |
 | 2 | `feat/equipment` | [장비](../features/equipment/tasks.md) EQ-01~03. 코덱스가 기다리므로 먼저 PR을 올려 합친다. |
-| 3 | `feat/equipment-core` | 장비 EQ-04~15 |
+| 3 | `feat/equipment-core` | 장비 EQ-04~12 |
 | 4 | `feat/enhance-base` | [강화](../features/enhance/tasks.md) ENH-01~04 |
 
-아직 없는 기능(강화 RPC, 판매, 상점, 도감, `start_game`)이 필요한 확인은 하지 않는다. 할 수 없는 부분이 있는 항목은 체크하지 않고, 끝낸 범위와 남은 범위를 그 아래에 적는다.
+아직 없는 기능(강화 RPC, 판매, 상점, 도감, `start_game`)이 필요한 확인은 하지 않는다. 할 수 없는 부분이 있는 항목은 체크하지 않고, 끝낸 범위와 남은 범위를 그 아래에 적는다. 항목 아래의 ‘조건’도 같은 기준으로 확인한다.
 
 ## 이미 있는 기반
 
