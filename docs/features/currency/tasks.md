@@ -25,7 +25,8 @@
 <a id="core"></a>
 ## 공통 기반 선행 작업
 
-- [ ] CORE-01 NuGet Supabase C#과 UniTask를 설치한다. 최소 인증 화면과 테스트 RPC를 연결해 WebGL 빌드에서 로그인한 사용자로 1회 호출하고 결과를 기록한다. 기본 전송이 막히면 UnityWebRequest 어댑터를 시험하고, 호환 실패 시 ADR §0-3.8에 따라 대안을 협의한다.
+- [x] CORE-01 NuGet Supabase C#과 UniTask를 설치한다. 최소 인증 화면과 테스트 RPC를 연결해 WebGL 빌드에서 로그인한 사용자로 1회 호출하고 결과를 기록한다. 기본 전송이 막히면 UnityWebRequest 어댑터를 시험하고, 호환 실패 시 ADR §0-3.8에 따라 대안을 협의한다.
+  - 결과(2026-12-22): WebGL 빌드(Unity 6000.3.22f1, IL2CPP)를 Chrome에서 실행해 로그인과 `ping_auth` RPC가 모두 HTTP 200이고, 반환된 사용자 ID가 로그인 계정과 같음을 확인했다. 전송은 `SupabaseOptions.HttpClient`에 넣은 `UnityWebRequestHandler`를 쓴다. 기본 전송은 WebGL에서 따로 시험하지 않았다.
 - [ ] CORE-02 `Core/`와 `UI/Core/`에 이메일 가입·로그인, 세션 복원·만료 처리를 구성한다. 클라이언트 설정에는 anon key만 넣고 사용자 ID는 서버에서 `auth.uid()`로 결정한다.
 - [ ] CORE-03 Supabase MCP로 `user_profiles`, `user_runs`, `rpc_requests`를 만들고 마이그레이션을 남긴다. RLS와 권한을 검증해 사용자 본인 조회만 허용하고 직접 쓰기를 차단한다.
 - [ ] CORE-04 ADR §0-3.3의 공개 RPC 공통 처리와 응답 DTO를 만든다. 프로필 행 잠금 → 요청 ID·함수·인자 비교 → 회차·세션 검증 → 변경과 응답 기록 순서를 지킨다. 같은 ID에 다른 인자는 `REQUEST_ID_CONFLICT`로 거절한다.

@@ -1,0 +1,11 @@
+<linker>
+  <!-- WebGL(IL2CPP) 빌드에서 JSON 변환에 쓰는 형식이 제거되지 않게 한다. -->
+  <assembly fullname="Supabase" preserve="all" />
+  <assembly fullname="Supabase.Core" preserve="all" />
+  <assembly fullname="Supabase.Gotrue" preserve="all" />
+  <assembly fullname="Supabase.Postgrest" preserve="all" />
+  <assembly fullname="Supabase.Functions" preserve="all" />
+  <assembly fullname="Supabase.Realtime" preserve="all" />
+  <assembly fullname="Supabase.Storage" preserve="all" />
+  <assembly fullname="System.Text.Json" preserve="all" />
+</linker>
