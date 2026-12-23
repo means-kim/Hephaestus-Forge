@@ -2535,6 +2535,8 @@ MonoBehaviour:
   _ending: {fileID: 1985446398752394181}
   _farewell: {fileID: 297913286607355148}
   _mythDecoration: {fileID: 4996966048586512353}
+  _ember: {fileID: 6318506069010936992}
+  _firstSword: {fileID: 21300000, guid: 1b800d89a0d68d34d94ba7db11ae3c44, type: 3}
   _overview: {fileID: 4364310162652859899}
   _overviewTab: {fileID: 4882076335760154569}
   _detailsTab: {fileID: 6023694811022488461}
