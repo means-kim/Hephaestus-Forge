@@ -35,6 +35,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 자기가 맡은 기능의 코드 폴더(`<기능명>/`, `UI/<기능명>/`)와 `docs/features/<기능명>/`만 수정한다.
 - 화면·프리팹은 세 번째 워크트리(`codex-visual`)의 코덱스가 단계와 별개로 맡는다. 범위는 `docs/parallel/visual-codex.md`에 적힌 작업이고, 그 작업의 UI 폴더와 프리팹은 다른 에이전트가 수정하지 않는다.
   - 프리팹까지만 만든다. `GameScene` 배치와 `GameInstaller` 연결은 PR 설명에 적어 클로드에게 요청한다.
+- 클로드 세션은 워크트리마다 맡는 일이 다르다. 이 규칙에서 공용 파일 수정과 Supabase 적용을 맡는 "클로드"는 `claude-stage2`만 뜻한다. 다른 클로드 세션은 코덱스처럼 PR 설명에 적어 요청한다.
+  - `claude-verify`: 실제 서버 검증. 문제를 찾아 기록만 하고 고치지 않는다. 범위는 `docs/parallel/verify-claude.md`에 있다. 가짜 응답을 쓰는 Unity 테스트와 버그 수정은 `codex-stage2`가 맡는다.
+  - `claude-analytics`: 분석 참여 동의와 이벤트 전송. 범위는 `docs/parallel/analytics-claude.md`에 있다.
 - 다음 공용 파일은 클로드만 수정한다. 코덱스는 필요한 변경을 PR 설명에 적는다.
   - `CLAUDE.md`, `AGENTS.md`, `GameScene.unity`, `GameInstaller`, `Assets/01_Script/Core/`, `Assets/01_Script/UI/Core/`
   - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`
