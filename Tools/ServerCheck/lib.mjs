@@ -161,6 +161,7 @@ export class Player {
         const run = response.result?.run;
         if (run) {
             this.runId = run.status === 'in_progress' ? run.run_id : null;
+            this.balance = this.runId ? run.balance_version_id : null;
         }
         // 구매와 보관은 강화 상태의 일부만 보내므로 앞의 값에 겹친다.
         const enhance = { ...this.state?.enhance, ...response.state_changes.enhance };
@@ -207,8 +208,10 @@ export class Player {
         return this.send('enhance_equipment', this.enhancePayload());
     }
 
-    rules() {
-        return this.raw('get_balance_rules', { p_balance_version_id: '0.1.0' });
+    // 진행 중인 회차의 버전을 읽는다. 회차가 없으면 새 회차에 쓰일 활성 버전을 읽는다.
+    async rules(version = this.balance) {
+        const active = version ? null : (await http('GET', '/rest/v1/balance_versions?select=balance_version_id&is_active=eq.true', { token: this.token })).body[0].balance_version_id;
+        return this.raw('get_balance_rules', { p_balance_version_id: version ?? active });
     }
 }
 
