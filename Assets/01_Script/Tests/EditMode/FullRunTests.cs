@@ -24,6 +24,7 @@ public sealed class FullRunTests
     private StorageManager _storage;
     private RunStateManager _state;
     private RelicManager _relics;
+    private SynergyManager _synergy;
     private CurrencyManager _currency;
     private ShopManager _shop;
     private SellManager _sell;
@@ -44,12 +45,12 @@ public sealed class FullRunTests
         _equipment = new EquipmentManager(master);
         _currency = new CurrencyManager(master);
         _relics = new RelicManager(master, null, _status);
-        var synergy = new SynergyManager(master, _relics);
-        _shop = new ShopManager(new Store(_save), master, _status, _currency, _relics, synergy, _buffs);
-        _state = new RunStateManager(_currency, _equipment, _relics, synergy, _buffs, _shop);
+        _synergy = new SynergyManager(master, _relics);
+        _shop = new ShopManager(new Store(_save), master, _status, _currency, _relics, _synergy, _buffs);
+        _state = new RunStateManager(_currency, _equipment, _relics, _synergy, _buffs, _shop);
         _sell = new SellManager(null, master, _status, _currency, _equipment, _relics, _buffs, _shop, _state);
         _storage = new StorageManager(new Exchange(_save), master, _equipment, _buffs, _sell, _shop,
-            _currency, _relics, synergy, _status);
+            _currency, _relics, _synergy, _status);
         var version = new RunVersion();
         var requests = new GameRequestManager(null, null, null, version);
         _enhance = new EnhanceManager(new Forge(_save), master, requests, _status, _currency,
@@ -165,6 +166,72 @@ public sealed class FullRunTests
         CollectionAssert.AreEqual(new[] { "ending", "credits", "result" }, _save.Phases);
         await RetryAsync(id, "cleared");
     });
+
+    [UnityTest]
+    public IEnumerator DefenseThenDestructionResumesWithInheritedSword() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Start();
+        _save.Level = _save.Highest = 99;
+        _save.Final = FinalOutcome.Defense;
+        string id = _save.Id;
+        Guid sword = _save.Sword;
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(true));
+        Guid first = Guid.NewGuid();
+        CollectionAssert.Contains(_relics.GetEquippedIds(), "R11");
+        var defense = await _enhance.EnhanceFinalAsync(first, null, Ignore, Ignore);
+        Assert.AreEqual(first, defense.Result.AttemptId);
+        Assert.AreEqual("protected", defense.Result.FinalResult);
+        Assert.IsNull(defense.RunResult);
+        Assert.AreEqual(sword, _equipment.Active.InstanceId);
+        Assert.AreEqual(EnhanceState.TargetReached, _enhance.State);
+        Assert.IsEmpty(_buffs.GetBoundEffects(sword));
+        Assert.IsEmpty(_synergy.Pending);
+        _runs.Leave();
+        Assert.IsNull(_results.Current);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        Assert.AreEqual(id, _runs.Run.RunId);
+        Assert.AreEqual(sword, _equipment.Active.InstanceId);
+        Assert.Zero(_enhance.Cost);
+        Assert.AreEqual(EnhanceBlock.Unavailable, _enhance.Judge(false));
+        Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(true));
+
+        CollectionAssert.DoesNotContain(_relics.GetEquippedIds(), "R11");
+        Guid second = Guid.NewGuid();
+        var broken = await _enhance.EnhanceFinalAsync(second, null, Ignore, Ignore);
+        Assert.AreEqual(second, broken.Result.AttemptId);
+        Assert.IsTrue(broken.Result.IsDestroyed);
+        Assert.IsNull(broken.RunResult);
+        Guid inherited = _equipment.Active.InstanceId;
+        Assert.AreNotEqual(sword, inherited);
+        Assert.AreEqual(broken.Result.NewEquipmentId, inherited);
+        AssertInherited(inherited);
+        await RestartAsync(id, true);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        AssertInherited(inherited);
+        await HitAsync();
+        Assert.AreEqual(inherited, _equipment.Active.InstanceId);
+        Assert.AreEqual(51, _equipment.Active.CurrentLevel);
+        Assert.IsEmpty(_buffs.GetBoundEffects(inherited));
+        Assert.IsEmpty(_synergy.Pending);
+        Assert.AreEqual(99, _state.HighestLevel);
+        AssertReady();
+    });
+
+    private void AssertInherited(Guid inherited)
+    {
+        Assert.IsNull(_results.Current);
+        Assert.AreEqual(inherited, _equipment.Active.InstanceId);
+        Assert.AreEqual(49, _equipment.Active.CurrentLevel);
+        Assert.AreEqual(7, _state.ForgeStage);
+        Assert.AreEqual("SB04", _buffs.GetBoundEffects(inherited).Single().SourceId);
+        Assert.AreEqual(inherited.ToString(), _synergy.Pending.Single().EquipmentInstanceId);
+        Assert.AreEqual(EnhanceBlock.Unavailable, _enhance.Judge(true));
+        AssertReady();
+    }
 
     [UnityTest]
     public IEnumerator QuitBeforeStoryReturnsToTitleAfterClear() => UniTask.ToCoroutine(async () =>
@@ -420,6 +487,8 @@ public sealed class FullRunTests
         return master;
     }
 
+    private enum FinalOutcome { Clear, Defense, Destruction }
+
     private sealed class Save
     {
         public readonly List<string> Phases = new();
@@ -427,6 +496,8 @@ public sealed class FullRunTests
         public Guid Sword;
         public int Level;
         public int Highest;
+        public FinalOutcome Final;
+        public Guid? InheritanceOwner;
         public EquipmentInstanceDto[] Storage;
         public int Ether;
         public bool Bought;
@@ -441,6 +512,8 @@ public sealed class FullRunTests
             Sword = Guid.NewGuid();
             Level = Ether = 0;
             Highest = 0;
+            Final = FinalOutcome.Clear;
+            InheritanceOwner = null;
             Storage = new EquipmentInstanceDto[5];
             Bought = false;
             Recovery = "ready";
@@ -462,6 +535,22 @@ public sealed class FullRunTests
             return Result;
         }
 
+        private UserRelicDto[] Relics()
+        {
+            if (Final == FinalOutcome.Clear)
+            {
+                return Bought ? new[] { new UserRelicDto { RelicId = "R01", PurchasePrice = 1 } } : Array.Empty<UserRelicDto>();
+            }
+            var items = new List<UserRelicDto>();
+            if (Final == FinalOutcome.Defense)
+            {
+                items.Add(new UserRelicDto { RelicId = "R11", SlotIndex = 0, ConsumedUses = 4, MaxUses = 5 });
+            }
+            items.AddRange(new[] { "R08", "R14", "R17" }
+                .Select((id, index) => new UserRelicDto { RelicId = id, SlotIndex = index + 1 }));
+            return items.ToArray();
+        }
+
         public UniTask<RpcResponseDto<T>> Reply<T>(T result)
         {
             var shop = new ShopStateDto
@@ -477,11 +566,28 @@ public sealed class FullRunTests
             var state = new
             {
                 storage = Storage,
-                relics = Bought ? new[] { new UserRelicDto { RelicId = "R01", PurchasePrice = 1 } } : Array.Empty<UserRelicDto>(),
+                relics = Relics(),
                 synergy_records = Array.Empty<object>(),
-                synergy = new { pending = Array.Empty<object>() },
+                synergy = new
+                {
+                    pending = InheritanceOwner.HasValue ? new[]
+                    {
+                        new PendingEffectDto
+                        {
+                            EffectId = "SB04", SourceSynergyId = "S05",
+                            EquipmentInstanceId = InheritanceOwner.ToString(), RemainingUses = 1
+                        }
+                    } : Array.Empty<PendingEffectDto>()
+                },
                 active_equipment = new { instance_id = Sword, current_level = Level },
-                buffs = Array.Empty<object>(),
+                buffs = InheritanceOwner.HasValue ? new[]
+                {
+                    new BuffStateDto
+                    {
+                        SourceType = "synergy", SourceId = "SB04", EquipmentInstanceId = InheritanceOwner,
+                        RemainingUses = 1, IsApplicable = true
+                    }
+                } : Array.Empty<BuffStateDto>(),
                 run = new { highest_level = Highest, forge_stage = 1 + new[] { 5, 15, 30, 50, 75, 99, 100 }.Count(x => Highest >= x) },
                 flow = new { status = Recovery },
                 enhance = new
@@ -562,7 +668,14 @@ public sealed class FullRunTests
             Assert.AreEqual(_save.Sword, equipmentId);
             Assert.AreEqual(_save.Level == 99, attempt.HasValue);
             _save.Clock += 250;
-            _save.Level++;
+            if (attempt.HasValue && _save.Final != FinalOutcome.Clear)
+            {
+                return FailedFinal(equipmentId, attempt.Value);
+            }
+            int before = _save.Level;
+            bool inherited = _save.InheritanceOwner == equipmentId;
+            _save.InheritanceOwner = null;
+            _save.Level += inherited ? 2 : 1;
             _save.Highest = Math.Max(_save.Highest, _save.Level);
             if (attempt.HasValue)
             {
@@ -574,10 +687,44 @@ public sealed class FullRunTests
                 AttemptId = attempt,
                 IsFinal = attempt.HasValue,
                 IsCleared = attempt.HasValue,
-                LevelBefore = _save.Level - 1,
+                LevelBefore = before,
                 LevelAfter = _save.Level,
-                InitialResult = "success",
-                FinalResult = "success",
+                InitialResult = inherited ? "great_success" : "success",
+                FinalResult = inherited ? "great_success" : "success",
+                Evolution = new EnhanceEvolutionDto { FirstReachedIndices = Array.Empty<int>() },
+                Special = new EnhanceSpecialDto { Boundaries = Array.Empty<int>() }
+            });
+        }
+
+        private UniTask<RpcResponseDto<EnhanceResultDto>> FailedFinal(Guid equipmentId, Guid attempt)
+        {
+            bool broken = _save.Final == FinalOutcome.Destruction;
+            if (broken)
+            {
+                _save.Sword = Guid.NewGuid();
+                _save.Level = 49;
+                _save.InheritanceOwner = _save.Sword;
+            }
+            else
+            {
+                // 마지막 방어를 소모한 저장에는 R11이 없고 다음 파괴는 그대로 확정된다.
+                _save.Final = FinalOutcome.Destruction;
+            }
+            // 파괴 응답의 level_after는 원래 검의 단계다. 계승 검은 장비 스냅샷으로 전달한다.
+            return _save.Reply(new EnhanceResultDto
+            {
+                EquipmentId = equipmentId,
+                AttemptId = attempt,
+                IsFinal = true,
+                IsFree = true,
+                LevelBefore = 99,
+                LevelAfter = 99,
+                InitialResult = "destroy",
+                FinalResult = broken ? "destroy" : "protected",
+                Protection = broken ? null : new EnhanceProtectionDto { Type = "full", SourceId = "R11", RelicId = "R11", SlotIndex = 0 },
+                IsDestroyed = broken,
+                NewEquipmentId = broken ? _save.Sword : (Guid?)null,
+                InheritedLevel = broken ? 49 : (int?)null,
                 Evolution = new EnhanceEvolutionDto { FirstReachedIndices = Array.Empty<int>() },
                 Special = new EnhanceSpecialDto { Boundaries = Array.Empty<int>() }
             });
