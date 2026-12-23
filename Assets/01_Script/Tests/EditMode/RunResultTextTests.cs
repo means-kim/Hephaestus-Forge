@@ -1,0 +1,60 @@
+using NUnit.Framework;
+
+public class RunResultTextTests
+{
+    private static RunResultDto Sample() => new RunResultDto
+    {
+        Status = "cleared",
+        ElapsedMs = 90000000,
+        ClearMs = 81234,
+        Statistics = new RunStatisticsDto
+        {
+            FinalAttemptCount = 9,
+            FinalDestructionCount = 2,
+            DestructionCount = 19,
+            MaxCombo = 4
+        },
+        InitialGrowth = new CodexGrowthDto { GoldBonus = 50 },
+        FinalState = new RunFinalStateDto
+        {
+            HighestLevel = 100,
+            CodexGrowth = new CodexGrowthDto { GoldBonus = 350, Registered = 55, Target = 55 },
+            ActiveSynergies = new[] { "S01" },
+            NewRecords = new[] { "max_combo" }
+        }
+    };
+
+    [Test]
+    public void OnlyServerMarkedValuesAreGold()
+    {
+        var report = Sample();
+        var text = new RunResultText(new RunResultSummary(report));
+        StringAssert.Contains("25:00:00.000", text.Headline);
+        StringAssert.DoesNotContain("NEW RECORD", text.Headline);
+        StringAssert.Contains("<color=#FFD361>4 NEW RECORD</color>", text.Details());
+        StringAssert.Contains("50G / +300G / 350G", text.Growth());
+    }
+
+    [Test]
+    public void ClearUsesFinalDestructionsAndSeparateClock()
+    {
+        var text = new RunResultText(new RunResultSummary(Sample()));
+        string ending = text.Ending(null, id => "신화");
+        StringAssert.Contains("00:01:21.234", ending);
+        StringAssert.Contains("+99 실제 파괴  2", ending);
+        StringAssert.Contains("신화", ending);
+        StringAssert.Contains("100%", ending);
+        StringAssert.DoesNotContain("NEW RECORD", ending);
+    }
+
+    [TestCase("abandoned", "도전 포기")]
+    [TestCase("game_over", "불꽃이 꺼졌다")]
+    public void OtherOutcomesHideMyth(string status, string title)
+    {
+        var report = Sample();
+        report.Status = status;
+        var text = new RunResultText(new RunResultSummary(report));
+        Assert.AreEqual(title, text.Title);
+        Assert.AreEqual("", text.Ending(null, null));
+    }
+}
