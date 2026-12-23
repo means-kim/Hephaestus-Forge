@@ -1,5 +1,7 @@
 # 분석 참여·전송 작업 지시: 클로드 (claude-analytics)
 
+> 2026-12-23 인계 담당은 `codex-analytics`다. 이 문서의 과거 단계·브랜치·세션 배정과 Editor 지시는 종료됐다. 현재 작업은 [9개 워크트리 배정표](next-work.md)와 [Unity 운영 절차](unity-check-codex.md)를 따른다. 아래는 기존 기능 범위와 검증 절차 참고용이다. 클로드 워크트리를 사용하지 않는다.
+
 규칙은 [CLAUDE.md](../../CLAUDE.md)를 따른다. [분석 작업표](../features/analytics/tasks.md) 중 다른 기능의 함수를 고치지 않고 만들 수 있는 부분을 맡는다.
 
 ## 작업 순서

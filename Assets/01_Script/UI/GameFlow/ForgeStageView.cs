@@ -9,6 +9,11 @@ public class ForgeStageView : MonoBehaviour
     private const float SwingDuration = 0.43f;
     private const float ImpactDuration = 0.38f;
 
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private readonly GameFeelLayer _lava = new();
+    private readonly GameFeelLayer _rift = new();
+    private readonly GameFeelLayer _plate = new();
+
     [SerializeField] private Sprite[] _backgrounds;
     [SerializeField] private Image _background;
     [SerializeField] private Image _previous;
@@ -29,6 +34,7 @@ public class ForgeStageView : MonoBehaviour
     private Vector3 _revealScale;
     private Quaternion _rest;
     private double _growth;
+    private float _lavaTime;
     private float _duration;
     private float _swing = SwingDuration;
     private float _impact = ImpactDuration;
@@ -81,6 +87,7 @@ public class ForgeStageView : MonoBehaviour
 
         int oldStage = _stage;
         _stage = stage;
+        _lavaTime = 0;
         Sprite next = _backgrounds[stage - 1];
         float previousFade = GrowthFade;
         _from = _from.FadeTo(_target, previousFade);
@@ -149,6 +156,11 @@ public class ForgeStageView : MonoBehaviour
             ApplyFrame();
             return;
         }
+        if (_stage == 5)
+        {
+            _lavaTime = (_lavaTime + delta) % 0.6f;
+            DrawLava();
+        }
         bool atRest = _swing >= SwingDuration && _impact >= ImpactDuration;
         if (atRest && (float)_growth >= _duration)
         {
@@ -174,9 +186,21 @@ public class ForgeStageView : MonoBehaviour
 
     private float GrowthFade => _duration == 0 ? 1 : Mathf.SmoothStep(0f, 1f, (float)_growth / _duration);
 
+    private void DrawLava()
+    {
+        _lava.Show(_gameFeelArt, "SS18", _background.transform,
+            _stage == 5 ? _lavaTime : -1, new Vector2(0.25f, 0.4f), new Vector2(0.1f, 0.18f));
+    }
+
     private void ApplyFrame()
     {
         float fade = GrowthFade;
+        DrawLava();
+        float age = (float)_growth < _duration ? (float)_growth : -1;
+        _rift.Show(_gameFeelArt, "SS19", _background.transform, _stage == 7 ? age : -1,
+            new Vector2(0.7f, 0.65f), new Vector2(0.4f, 0.7f));
+        _plate.Show(_gameFeelArt, "UI32", transform, age, new Vector2(0.5f, 0.8f),
+            new Vector2(0.45f, 0.2f), Mathf.Sin(fade * Mathf.PI));
         ForgeLighting light = _from.FadeTo(_target, fade);
         float value = light.Brightness;
         _background.color = new Color(value, value, value, 1f);

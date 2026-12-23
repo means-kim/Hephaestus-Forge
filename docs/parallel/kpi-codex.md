@@ -1,5 +1,7 @@
 # 분석 집계 작업 지시: 코덱스 (codex-kpi)
 
+> 2026-12-23 인계 담당은 `codex-kpi`다. 이 문서의 과거 단계·브랜치·세션 배정과 Editor 지시는 종료됐다. 현재 작업은 [9개 워크트리 배정표](next-work.md)와 [Unity 운영 절차](unity-check-codex.md)를 따른다. 아래는 기존 기능 범위와 검증 절차 참고용이다. 클로드 워크트리를 사용하지 않는다.
+
 규칙은 [CLAUDE.md](../../CLAUDE.md)를 따른다. [분석 작업표](../features/analytics/tasks.md)의 ANA-21~27을 맡는다. 지표의 뜻과 공식은 [QA-01](../qa/metrics.md)과 [분석 확정본](../features/analytics/spec-fixed.md)이 기준이다.
 
 ## 작업 순서

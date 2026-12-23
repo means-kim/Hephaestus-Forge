@@ -225,6 +225,21 @@ public class EquipmentManagerTests
             Assert.AreEqual(2, effects.childCount);
             Assert.Greater(aura.color.a, alpha);
             Assert.Greater(aura.transform.localScale.x, scale);
+            var particles = effects.GetChild(1).GetComponent<UnityEngine.ParticleSystem>();
+            float density = particles.emission.rateOverTimeMultiplier;
+            for (int i = 0; i < 3; i++)
+            {
+                Show(14);
+                Assert.IsFalse(aura.gameObject.activeSelf);
+                Assert.IsFalse(particles.gameObject.activeSelf);
+                Show(16);
+                Assert.AreEqual(2, effects.childCount);
+                Assert.AreSame(aura.transform, effects.GetChild(0));
+                Assert.AreSame(particles.transform, effects.GetChild(1));
+                Assert.IsTrue(aura.gameObject.activeSelf);
+                Assert.IsTrue(particles.gameObject.activeSelf);
+                Assert.AreEqual(density, particles.emission.rateOverTimeMultiplier);
+            }
         }
         finally
         {

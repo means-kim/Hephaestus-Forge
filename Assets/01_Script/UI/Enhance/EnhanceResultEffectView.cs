@@ -12,6 +12,14 @@ public class EnhanceResultEffectView : MonoBehaviour
     private const float TextRise = 60;
     private const float ShakeSpeed = 90;
 
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    [SerializeField] private EnhanceInfoView _comboInfo;
+    private readonly ForgeArtLayer _backdrop = new();
+    private readonly ForgeArtLayer _resultArt = new();
+    private readonly ForgeArtLayer _comboArt = new();
+    private GameFeelArtCatalog.Entry _resultSheet;
+    private GameFeelArtCatalog.Entry _comboSheet;
+
     [SerializeField] private EnhanceEffectCatalog _catalog;
     [SerializeField] private Image _burst;
     [SerializeField] private TMP_Text _resultText;
@@ -45,6 +53,8 @@ public class EnhanceResultEffectView : MonoBehaviour
     private Vector3 _shakeOrigin;
     private int _playCount;
     private readonly EnhanceSoundPlayback _sounds = new();
+    private System.Action _stop;
+    private System.Action<AudioClip> _play;
 
     // 엔딩 회상용. 회차와 첫 타격 여부는 연결부에서 관리한다.
     public event System.Action<AudioClip, float> StrikePlayed;
@@ -57,6 +67,12 @@ public class EnhanceResultEffectView : MonoBehaviour
             Unsubscribe();
         }
 
+        if (_comboInfo != null)
+        {
+            _comboInfo.SetComboArt(_gameFeelArt);
+        }
+        _stop = StopSound;
+        _play = PlaySound;
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.ResultRequested += Play;
         _playEnhanceEffectUseCase.StrikeRequested += BeginSwing;
@@ -108,7 +124,7 @@ public class EnhanceResultEffectView : MonoBehaviour
                 _playCount++;
                 Hide();
             }
-            _sounds.BeginSwing(plan, _catalog, StopSound, PlaySound);
+            _sounds.BeginSwing(plan, _catalog, _stop, _play);
         }
     }
 
@@ -150,29 +166,32 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Play(EnhancePresentationPlan plan)
     {
-        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, PlaySound))
+        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, _play))
         {
             // 최종 도전의 반동과 문구는 전용 화면이 맡고 타격음은 그대로 둔다.
             if (!plan.Result.IsFinal)
             {
-                PlayAsync(plan, _catalog.Get(plan)).Forget();
+                var playback = _catalog.Resolve(plan);
+                PlayAsync(plan, playback.Effect, playback.Seconds).Forget();
             }
         }
     }
 
-    private async UniTaskVoid PlayAsync(EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect)
+    private async UniTaskVoid PlayAsync(
+        EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect, float seconds)
     {
         // 재생 중에 다음 결과가 나오면 앞의 연출은 멈춘다.
         int playId = ++_playCount;
         float power = 1 + (ComboGain * Mathf.Min(4, plan.ComboEffectTier));
-        float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : effect.Seconds;
+        float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : seconds;
         Hide();
         Prepare(plan, effect, power);
-        for (float elapsed = 0; elapsed < Mathf.Max(effect.Seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
+        for (float elapsed = 0; elapsed < Mathf.Max(seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
         {
-            if (elapsed < effect.Seconds)
+            if (elapsed < seconds)
             {
-                Pose(effect, power, elapsed / effect.Seconds);
+                Pose(effect, power, elapsed / seconds);
+                _resultArt.Draw(_burst.rectTransform, _resultSheet, elapsed, _burst.color.a);
             }
             else
             {
@@ -180,6 +199,7 @@ public class EnhanceResultEffectView : MonoBehaviour
             }
 
             PoseCombo(plan, Mathf.Clamp01(elapsed / comboSeconds));
+            _comboArt.Draw(_burst.rectTransform, _comboSheet, elapsed);
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
@@ -193,6 +213,12 @@ public class EnhanceResultEffectView : MonoBehaviour
     private void Prepare(EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect, float power)
     {
         _impact = plan.Impact;
+        _resultSheet = _gameFeelArt?.Find(ResultArt(_impact));
+        _comboSheet = _gameFeelArt?.Find(ComboArt(plan.ComboEffectTier));
+        if (_impact == EnhanceImpact.GreatSuccess)
+        {
+            _backdrop.Draw(_burst.rectTransform, _gameFeelArt?.Find("FX19"), 0);
+        }
         int slot = plan.Result.Protection?.SlotIndex ?? -1;
         _sourceSlot = slot >= 0 && slot < (_relicSlots?.Length ?? 0) ? _relicSlots[slot] : null;
         _burst.sprite = effect.Sprite;
@@ -220,6 +246,22 @@ public class EnhanceResultEffectView : MonoBehaviour
         SetAccent(_laurelFade, plan.BreakCombo && plan.PreviousTier == ComboTier.Platinum);
         SetHammer(plan.ComboEffectTier);
     }
+
+    public static string ResultArt(EnhanceImpact impact) => impact switch
+    {
+        EnhanceImpact.Slip => "FX18",
+        EnhanceImpact.GreatSuccess => "SS06",
+        EnhanceImpact.GreatFailure => "SS07",
+        EnhanceImpact.Protection => "SS09",
+        _ => null
+    };
+
+    public static string ComboArt(int tier) => tier switch
+    {
+        ComboTier.Platinum => "SS11",
+        5 => "SS12",
+        _ => null
+    };
 
     private static void SetAccent(GameObject accent, bool active)
     {
@@ -368,6 +410,7 @@ public class EnhanceResultEffectView : MonoBehaviour
             _comboAura.enabled = false;
         }
 
+        _comboArt.Hide();
         SetHammer(0);
         SetAccent(_forgePulse, false);
         SetAccent(_platinumPulse, false);
@@ -379,6 +422,8 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void HideResult()
     {
+        _backdrop.Hide();
+        _resultArt.Hide();
         // 씬 종료 시 외부 장비와 UI가 먼저 파괴될 수 있다. 남아 있는 대상은 각각 복원한다.
         if (_burst != null)
         {

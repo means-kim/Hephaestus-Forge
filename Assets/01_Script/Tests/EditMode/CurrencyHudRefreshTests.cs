@@ -33,6 +33,52 @@ public class CurrencyHudRefreshTests
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(_hud);
 
+    [TestCase("gold", "great_success_refund", 30, 130, true)]
+    [TestCase("gold", "relic_effect", 1, 101, true)]
+    [TestCase("gold", "synergy_effect", 1, 101, true)]
+    [TestCase("gold", "equipment_sale", 30, 130, false)]
+    [TestCase("gold", "auto_sale", 30, 130, false)]
+    [TestCase("gold", "bulk_sale", 30, 130, false)]
+    [TestCase("gold", "enhancement_cost", 30, 70, false)]
+    [TestCase("gold", "great_success_refund", 0, 100, false)]
+    [TestCase("gold", "great_success_refund", 30, 100, false)]
+    [TestCase("gold", "great_success_refund", 0, 130, false)]
+    [TestCase("ether", "relic_refund", 1, 101, false)]
+    public void GoldSoundRequiresActualNonSaleGain(string currency, string reason, int actual, int current, bool expected)
+    {
+        var change = new CurrencyChange(new CurrencyChangeDto
+        {
+            Currency = currency,
+            Reason = reason,
+            Previous = 100,
+            Current = current,
+            Requested = 30,
+            Actual = actual
+        });
+        Assert.AreEqual(expected, CurrencyNoticeView.IsNonSaleGoldGain(change));
+    }
+
+    [Test]
+    public void UnassignedGoldSoundDoesNotBlockMotion()
+    {
+        var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        using var serialized = new SerializedObject(view);
+        serialized.FindProperty("_goldGainSound").objectReferenceValue = null;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        view.Initialize(_changes);
+        Apply(130, 0);
+        _changes.Execute(new CurrencyChangeDto
+        {
+            Currency = "gold",
+            Reason = "great_success_refund",
+            Previous = 100,
+            Current = 130,
+            Requested = 30,
+            Actual = 30
+        });
+        Assert.AreEqual("+30", view.transform.Find("Change").GetComponent<TMPro.TMP_Text>().text);
+    }
+
     // CUR-TC-47~51. 같은 잔액에서 비용과 무료 여부만 바꿔 아이콘과 글자색을 함께 확인한다.
     [Test]
     public void CostChangesRepaintWarningWithoutBalanceChanges()

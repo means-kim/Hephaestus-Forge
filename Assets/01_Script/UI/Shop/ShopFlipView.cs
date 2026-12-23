@@ -25,6 +25,12 @@ public class ShopFlipView : MonoBehaviour
         }
     }
 
+    internal void Bind(RectTransform[] cards, Image[] backs)
+    {
+        _cards = cards;
+        _backs = backs;
+    }
+
     public void Begin(int[] order, bool free)
     {
         Stop();

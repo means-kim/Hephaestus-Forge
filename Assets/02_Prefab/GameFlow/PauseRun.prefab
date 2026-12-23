@@ -1652,6 +1652,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c7eeb754942d5713307d797c7e6d116, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::PauseRunView
+  _pauseSound: {fileID: 8300000, guid: 382932a89b01c1543b62e2f3fc7f874f, type: 3}
+  _settingsSound: {fileID: 8300000, guid: 62a9681cc0882134e992fefd6f1289bb, type: 3}
+  _confirmSound: {fileID: 8300000, guid: b034df45f83f4754c939df28375d2711, type: 3}
+  _denySound: {fileID: 8300000, guid: 71dfa5ab109685c499ef4b22f9831b68, type: 3}
   _cancel: {fileID: 7727032971491509709, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   _panel: {fileID: 506315673208567377}
   _message: {fileID: 4804951090927994318}

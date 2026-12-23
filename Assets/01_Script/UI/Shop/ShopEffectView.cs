@@ -7,6 +7,15 @@ using UnityEngine.UI;
 
 public class ShopEffectView : MonoBehaviour
 {
+    [SerializeField] private AudioClip _shopOpenSound;
+    [SerializeField] private AudioClip _buySound;
+    [SerializeField] private AudioClip _refreshSound;
+    [SerializeField] private AudioClip _lockSound;
+    [SerializeField] private AudioClip _unlockSound;
+    [SerializeField] private AudioClip _revealSound;
+    [SerializeField] private AudioClip _tripleSound;
+    private readonly ContentSoundPlayer _sounds = new();
+
     [SerializeField] private Animator _animator;
     [SerializeField] private ShopFlipView _flip;
     [SerializeField] private Image _goldRing;
@@ -28,9 +37,49 @@ public class ShopEffectView : MonoBehaviour
         }
     }
 
+    internal void BindCards(ShopCardView[] cards)
+    {
+        if (_flip != null)
+        {
+            return;
+        }
+        var backs = Array.ConvertAll(cards, card => card.PrepareBack());
+        if (Array.Exists(backs, back => back != null))
+        {
+            _flip = gameObject.AddComponent<ShopFlipView>();
+            _flip.Bind(Array.ConvertAll(cards, card => (RectTransform)card.transform), backs);
+        }
+    }
+
+    internal void PlayOpen() => _sounds.Play(this, _shopOpenSound);
+
+    internal void PlayLock(bool locked) => _sounds.Play(this, locked ? _lockSound : _unlockSound);
+
+    // 새 전설은 뒤집기 순서의 끝에 모여 있다. 카드 앞면이 보이는 중간 지점을 센다.
+    public static int RevealSoundCount(ShopResponseDto result, float progress)
+    {
+        int total = result.RefreshOrder.Length;
+        int count = result.NewLegendaryCount;
+        int shown = (int)(Math.Clamp(progress, 0f, 1f) * total + 0.5f);
+        int legendary = Math.Clamp(shown - (total - count), 0, count);
+        return result.IsTripleLegendary ? Math.Min(legendary, 1) : legendary;
+    }
+
+    private void PlayReveals(ShopResponseDto result, float progress, ref int played)
+    {
+        int shown = RevealSoundCount(result, progress);
+        while (played < shown)
+        {
+            _sounds.Play(this, result.IsTripleLegendary ? _tripleSound : _revealSound);
+            played++;
+        }
+    }
+
     public async UniTask RefreshAsync(ShopConfigDto config, ShopResponseDto result)
     {
         int version = ++_refresh;
+        int played = 0;
+        _sounds.Play(this, _refreshSound);
         if (_animator != null)
         {
             _animator.SetTrigger(ShopRefreshSummary.Trigger(result));
@@ -46,6 +95,7 @@ public class ShopEffectView : MonoBehaviour
             while (version == _refresh && isActiveAndEnabled)
             {
                 float elapsed = (float)(Time.unscaledTimeAsDouble - start);
+                PlayReveals(result, duration > 0 ? elapsed / duration : 1, ref played);
                 if (elapsed >= duration)
                 {
                     break;
@@ -74,6 +124,7 @@ public class ShopEffectView : MonoBehaviour
 
     private UniTask StartAcquisition(ShopResponseDto result, bool legendary)
     {
+        _sounds.Play(this, _buySound);
         if (_animator != null)
         {
             _animator.SetTrigger("Purchased");
@@ -118,6 +169,7 @@ public class ShopEffectView : MonoBehaviour
 
     public void CancelPurchase()
     {
+        _sounds.Stop();
         ++_refresh;
         if (_flip != null)
         {

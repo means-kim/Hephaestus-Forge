@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 // 판매 연출과 재화 알림에 쓸 값
 public class SaleSummary
@@ -11,9 +10,7 @@ public class SaleSummary
         Gold = response.TotalGold;
         Ether = response.TotalEther;
         IsStorage = response.SaleType is "stored" or "bulk";
-        var sold = new HashSet<Guid>((response.Sold ?? Array.Empty<SoldItemDto>()).Select(item => item.EquipmentId));
-        SoldSlots = selected?.Where(item => sold.Contains(item.Id)).Select(item => item.Slot).Distinct().ToArray()
-            ?? Array.Empty<int>();
+        SoldSlots = MatchSlots(response.Sold, selected);
         HasNewEquipment = response.NewEquipmentId.HasValue;
         IsShopRefreshed = response.IsShopRefreshed;
         string reason = GetReason(response.SaleType);
@@ -22,6 +19,44 @@ public class SaleSummary
             CreateChange("gold", reason, response.TotalGold, response.GoldOverflow, balance.Gold),
             CreateChange("ether", reason, response.TotalEther, response.EtherOverflow, balance.Ether)
         };
+    }
+
+    // 보관함은 최대 다섯 칸이다. 거래마다 해시 집합과 열거자를 만들지 않고 선택 순서로 대조한다.
+    private static int[] MatchSlots(SoldItemDto[] sold, IReadOnlyList<(Guid Id, int Slot)> selected)
+    {
+        if (sold == null || selected == null)
+        {
+            return Array.Empty<int>();
+        }
+
+        int[] slots = Array.Empty<int>();
+        int count = 0;
+        for (int i = 0; i < selected.Count; i++)
+        {
+            var item = selected[i];
+            foreach (SoldItemDto receipt in sold)
+            {
+                if (receipt.EquipmentId != item.Id)
+                {
+                    continue;
+                }
+                if (Array.IndexOf(slots, item.Slot, 0, count) < 0)
+                {
+                    if (count == 0)
+                    {
+                        slots = new int[selected.Count];
+                    }
+                    slots[count++] = item.Slot;
+                }
+                break;
+            }
+        }
+
+        if (slots.Length != count)
+        {
+            Array.Resize(ref slots, count);
+        }
+        return slots;
     }
 
     public long Gold { get; }

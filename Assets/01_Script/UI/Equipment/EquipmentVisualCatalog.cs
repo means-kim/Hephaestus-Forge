@@ -17,7 +17,15 @@ public class EquipmentVisualCatalog : ScriptableObject
     // 키가 없으면 null을 돌려준다.
     public EquipmentVisual GetEquipment(string assetKey)
     {
-        return Find(_equipments, visual => visual.AssetKey == assetKey, assetKey);
+        foreach (var visual in _equipments)
+        {
+            if (visual.AssetKey == assetKey)
+            {
+                return visual;
+            }
+        }
+        Missing(assetKey);
+        return null;
     }
 
     public Sprite GetSprite(string assetKey)
@@ -27,18 +35,20 @@ public class EquipmentVisualCatalog : ScriptableObject
 
     public Sprite GetFrame(string frameAssetKey)
     {
-        return Find(_frames, visual => visual.AssetKey == frameAssetKey, frameAssetKey)?.Sprite;
+        foreach (var frame in _frames)
+        {
+            if (frame.AssetKey == frameAssetKey)
+            {
+                return frame.Sprite;
+            }
+        }
+        Missing(frameAssetKey);
+        return null;
     }
 
-    private T Find<T>(List<T> visuals, Predicate<T> match, string key) where T : class
+    private void Missing(string key)
     {
-        T visual = visuals.Find(match);
-        if (visual == null)
-        {
-            Debug.LogError($"장비 카탈로그에 에셋 키가 없습니다: {key}", this);
-        }
-
-        return visual;
+        Debug.LogError($"장비 카탈로그에 에셋 키가 없습니다: {key}", this);
     }
 
     [Serializable]

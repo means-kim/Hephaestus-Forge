@@ -261,6 +261,25 @@ public class EnhanceStorageTests
         }
     }
 
+    // 실제 재생 예약 없이 각 레이어의 기준 음량과 믹스만 준비한다.
+    private static ForgeMusicView PrepareMusic(UnityEngine.GameObject root, out ForgeMusicMix mix,
+        out UnityEngine.AudioSource[] tracks)
+    {
+        var music = root.AddComponent<ForgeMusicView>();
+        object Field(string key) => typeof(ForgeMusicView).GetField(key, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(music);
+        tracks = (UnityEngine.AudioSource[])Field("_playing");
+        var volumes = (float[])Field("_volumes");
+        mix = (ForgeMusicMix)Field("_mix");
+        mix.Show(1, false);
+        for (int i = 0; i < tracks.Length; i++)
+        {
+            tracks[i] = root.AddComponent<UnityEngine.AudioSource>();
+            volumes[i] = 0.8f - (0.05f * i);
+            tracks[i].volume = volumes[i] * mix.Level(i);
+        }
+        return music;
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void LeavingWithShopOpenReleasesPopupAndAllowsResume(bool disableFirst)
@@ -273,7 +292,7 @@ public class EnhanceStorageTests
         {
             const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
             var view = root.AddComponent<ShopPopupView>();
-            var music = root.AddComponent<UnityEngine.AudioSource>();
+            var music = PrepareMusic(root, out var mix, out var tracks);
             var popup = new UnityEngine.GameObject("Shop");
             popup.transform.SetParent(root.transform);
             popup.SetActive(false);
@@ -285,11 +304,25 @@ public class EnhanceStorageTests
             Set("_popup", popup);
             Set("_replace", replace.AddComponent<ShopReplaceView>());
             Set("_music", music);
-            music.volume = 0.8f;
+            void CheckLevels(float gain, float addedLayers)
+            {
+                for (int i = 0; i < tracks.Length; i++)
+                {
+                    float expected = (0.8f - (0.05f * i)) * gain * (i == 0 ? 1 : addedLayers);
+                    Assert.AreEqual(expected, tracks[i].volume, 0.001f, $"layer {i}");
+                }
+            }
             Assert.IsTrue(open.ExecuteAsync(true).GetAwaiter().GetResult());
-            typeof(ShopPopupView).GetMethod("ShowPopup", Fields).Invoke(view, null);
+            var show = typeof(ShopPopupView).GetMethod("ShowPopup", Fields);
+            show.Invoke(view, null);
             Assert.IsTrue(popup.activeSelf);
-            Assert.AreEqual(0.4f, music.volume, 0.001f);
+            CheckLevels(0.5f, 0);
+            mix.Show(8, true);
+            mix.Advance(0.36f);
+            typeof(ForgeMusicView).GetMethod("ApplyVolumes", Fields).Invoke(music, null);
+            CheckLevels(0.5f, 0.5f);
+            music.SetGain(0.6f);
+            CheckLevels(0.3f, 0.5f);
             var disable = typeof(ShopPopupView).GetMethod("OnDisable", Fields);
             if (disableFirst)
             {
@@ -297,7 +330,7 @@ public class EnhanceStorageTests
                 Assert.AreEqual(ShopState.Closed, _shop.State);
                 Assert.IsFalse(_buffs.IsTimerPaused);
                 Assert.IsFalse(popup.activeSelf);
-                Assert.AreEqual(0.8f, music.volume, 0.001f);
+                CheckLevels(0.6f, 0.5f);
             }
 
             // 통신 실패 시에는 요청 잠금이 남은 채로 타이틀로 나올 수 있다.
@@ -307,7 +340,7 @@ public class EnhanceStorageTests
                 Assert.IsFalse(runs.IsPlaying);
                 Assert.IsFalse(popup.activeSelf);
                 Assert.IsFalse(replace.activeSelf);
-                Assert.AreEqual(0.8f, music.volume, 0.001f);
+                CheckLevels(0.6f, 0.5f);
                 Assert.AreEqual(ShopState.Closed, _shop.State);
                 Assert.IsTrue(_buffs.IsTimerPaused);
                 disable.Invoke(view, null);
@@ -318,8 +351,18 @@ public class EnhanceStorageTests
             Assert.IsFalse(_status.IsInputLocked);
             Assert.IsTrue(_storage.Available);
             Assert.IsTrue(_sell.CanSell);
-            Assert.IsTrue(_shop.SetOpen(true));
-            Assert.IsTrue(_shop.SetOpen(false));
+            mix.Advance(0.36f);
+            music.SetGain(1);
+            CheckLevels(1, 1);
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.IsTrue(open.ExecuteAsync(true).GetAwaiter().GetResult());
+                show.Invoke(view, null);
+                CheckLevels(0.5f, 1);
+                view.Close();
+                Assert.IsFalse(popup.activeSelf);
+                CheckLevels(1, 1);
+            }
         }
         finally
         {
@@ -376,7 +419,7 @@ public class EnhanceStorageTests
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var view = root.AddComponent<ShopPopupView>();
             var effects = root.AddComponent<ShopEffectView>();
-            var music = root.AddComponent<UnityEngine.AudioSource>();
+            var music = root.AddComponent<ForgeMusicView>();
             var message = new UnityEngine.GameObject("Error", typeof(UnityEngine.RectTransform));
             message.transform.SetParent(root.transform);
             void Set(string field, object value) => typeof(ShopPopupView).GetField(field, flags).SetValue(view, value);
@@ -740,6 +783,7 @@ public class EnhanceStorageTests
             Guid after = destroyed ? Guid.NewGuid() : _active;
             int level = isCleared ? 100 : 99;
             _response.Final = Success(99, null, Changes(after, destroyed ? 49 : level, new EquipmentInstanceDto[5]));
+            _response.Final.RequestId = "confirmed-final";
             var result = _response.Final.Result;
             result.IsFinal = true;
             result.IsCleared = isCleared;
@@ -769,6 +813,7 @@ public class EnhanceStorageTests
             {
                 handoffs++;
                 Assert.AreSame(result, plan.Result);
+                Assert.AreEqual("confirmed-final", plan.RequestId);
                 return pending.Task;
             };
             nowMs = 2500;

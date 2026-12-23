@@ -3,12 +3,18 @@ using UnityEngine;
 // HUD를 제외한 전용 래퍼 하나만 움직인다. 기존 강화 입력과 전역 시간은 건드리지 않는다.
 public sealed class GameFeelView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private readonly GameFeelLayer _focusLines = new();
+
     [SerializeField] private RectTransform _frame;
     [SerializeField] private CanvasGroup _flash;
     [SerializeField] private Animator _hit;
     [SerializeField] private GameFeelParticleView _particles;
     [SerializeField] private GameFeelAudioView _audio;
 
+    [SerializeField] private AudioClip _record;
+
+    private AudioSource _recordSource;
     private GameFeelUseCase _feel;
     private GameFeelPlan _plan;
     private Vector2 _position;
@@ -89,6 +95,11 @@ public sealed class GameFeelView : MonoBehaviour
         bool final = _plan.Focus == GameFeelFocus.Final;
         float contact = final ? 0.9f : 0.14f;
         float elapsed = _age - contact;
+        if (_plan.Focus is GameFeelFocus.GreatSuccess or GameFeelFocus.Final)
+        {
+            _focusLines.Show(_gameFeelArt, "FX20", _frame, elapsed, new Vector2(0.5f, 0.5f),
+                Vector2.one, 1 - Mathf.InverseLerp(0, final ? 0.1f : 0.18f, elapsed));
+        }
         if (!_sounded && _age >= (final ? contact : 0.08f))
         {
             _sounded = true;
@@ -130,6 +141,16 @@ public sealed class GameFeelView : MonoBehaviour
         }
         if (_age >= (final ? 1 : 0.32f))
         {
+            // 공통 타격이 끝나기 전에는 최종 결과를 소리로 알리지 않는다.
+            if (_record != null && _plan.Input.Has(GameFeelEvent.Record))
+            {
+                if (_recordSource == null)
+                {
+                    _recordSource = gameObject.AddComponent<AudioSource>();
+                    _recordSource.playOnAwake = false;
+                }
+                _recordSource.PlayOneShot(_record);
+            }
             RestoreFrame();
         }
     }
@@ -140,6 +161,7 @@ public sealed class GameFeelView : MonoBehaviour
         {
             return;
         }
+        _focusLines.Hide();
         _plan = null;
         if (_frame != null)
         {
@@ -159,6 +181,10 @@ public sealed class GameFeelView : MonoBehaviour
     private void ResetEffects()
     {
         RestoreFrame();
+        if (_recordSource != null)
+        {
+            _recordSource.Stop();
+        }
         if (_audio != null)
         {
             _audio.Clear();

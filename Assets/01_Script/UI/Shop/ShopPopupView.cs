@@ -17,7 +17,7 @@ public class ShopPopupView : MonoBehaviour
     [SerializeField] private TMP_Text _cost;
     [SerializeField] private TMP_Text _error;
     [SerializeField] private Button _refresh;
-    [SerializeField] private AudioSource _music;
+    [SerializeField] private ForgeMusicView _music;
     [SerializeField] private InputActionReference _cancel;
     [SerializeField] private GameObject _warning;
     [SerializeField] private TMP_Text _warningMessage;
@@ -36,7 +36,7 @@ public class ShopPopupView : MonoBehaviour
     private ShopNotice _notice = new();
     private int _drawId;
     private bool _needsDraw;
-    private float? _volume;
+    private bool _popupOpen;
     private int _highest;
     private int _combo;
 
@@ -71,6 +71,7 @@ public class ShopPopupView : MonoBehaviour
             _cancel.action.performed += Cancel;
         }
         _refresh.onClick.AddListener(() => RefreshAsync().Forget());
+        _effects.BindCards(_cards);
         for (int i = 0; i < _cards.Length; ++i)
         {
             int slot = i;
@@ -158,23 +159,29 @@ public class ShopPopupView : MonoBehaviour
 
     private void ShowPopup()
     {
-        _volume = _music.volume;
-        _music.volume *= 0.5f;
+        _popupOpen = true;
+        if (_music != null)
+        {
+            _music.SetShopOpen(true);
+        }
         _popup.SetActive(true);
+        if (_effects != null)
+        {
+            _effects.PlayOpen();
+        }
     }
 
     private void HidePopup()
     {
-        if (!_volume.HasValue)
+        if (!_popupOpen)
         {
             return;
         }
 
-        float original = _volume.Value;
-        _volume = null;
+        _popupOpen = false;
         if (_music != null)
         {
-            _music.volume = original;
+            _music.SetShopOpen(false);
         }
 
         if (_replace != null)
@@ -205,7 +212,7 @@ public class ShopPopupView : MonoBehaviour
             _effects.CancelPurchase();
         }
         _choice?.TrySetResult(false);
-        if (!_volume.HasValue)
+        if (!_popupOpen)
         {
             return;
         }
@@ -335,7 +342,21 @@ public class ShopPopupView : MonoBehaviour
     {
         if (!_replace.gameObject.activeSelf)
         {
-            ShowResult(await _toggle.ExecuteAsync(_data.Version, _data.Cards[index].Slot));
+            var slot = _data.Cards[index].Slot;
+            bool wasLocked = slot.IsLocked;
+            ShowResult(await _toggle.ExecuteAsync(_data.Version, slot, _ =>
+            {
+                // 성공 콜백은 상태와 카드가 반영된 뒤 호출된다. 자동 해제된 다른 칸은 세지 않는다.
+                if (this != null && _effects != null && _data != null)
+                {
+                    var current = _data.Cards[index].Slot;
+                    if (current.RelicId == slot.RelicId && current.IsLocked != wasLocked)
+                    {
+                        _effects.PlayLock(current.IsLocked);
+                    }
+                }
+                return UniTask.CompletedTask;
+            }));
         }
     }
 

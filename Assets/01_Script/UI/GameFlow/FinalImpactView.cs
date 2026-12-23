@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -6,6 +7,9 @@ using UnityEngine;
 // 확대·반동·SE29는 공통 재생기가 맡는다. 성공 섬광은 초심 공개에만 있다.
 public sealed class FinalImpactView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private readonly GameFeelLayer _lightning = new();
+
     [SerializeField] private GameObject _overlay;
     [SerializeField] private CanvasGroup _hud;
     [SerializeField] private CanvasGroup _circle;
@@ -27,6 +31,7 @@ public sealed class FinalImpactView : MonoBehaviour
     private BuffUseCase _buffs;
     private FinalImpactSequence _sequence;
     private EnhancePresentationPlan _last;
+    private readonly HashSet<Guid> _attempts = new();
     private UniTaskCompletionSource<bool> _strike;
     private UniTaskCompletionSource _finished;
     private IDisposable _input;
@@ -57,7 +62,7 @@ public sealed class FinalImpactView : MonoBehaviour
         _overlay.SetActive(false);
         _effects.StrikeRequested += Begin;
         _effects.BuffRequested += WaitForResultAsync;
-        _leave.Left += Cancel;
+        _leave.Left += Leave;
     }
 
     private void Begin(EnhancePresentationPlan plan)
@@ -71,6 +76,11 @@ public sealed class FinalImpactView : MonoBehaviour
             return;
         }
 
+        // 같은 확정 응답을 역직렬화하면 계획 인스턴스는 달라져도 최종 도전 ID는 같다.
+        if (plan.Result.AttemptId is Guid id && !_attempts.Add(id))
+        {
+            return;
+        }
         _last = plan;
         _sequence = new FinalImpactSequence(plan);
         _strike = new UniTaskCompletionSource<bool>();
@@ -182,6 +192,8 @@ public sealed class FinalImpactView : MonoBehaviour
     {
         bool active = age < FinalImpactSequence.StrikeSeconds;
         float circle = Mathf.InverseLerp(0.15f, 0.35f, age);
+        _lightning.Show(_gameFeelArt, "SS13", _overlay == null ? null : _overlay.transform,
+            active ? age - 0.35f : -1, new Vector2(0.5f, 0.65f), new Vector2(0.3f, 0.7f));
         float gather = Mathf.InverseLerp(0.35f, 0.6f, age);
         if (_hud != null)
         {
@@ -252,6 +264,13 @@ public sealed class FinalImpactView : MonoBehaviour
 
     private void OnDisable() => Cancel();
 
+    private void Leave()
+    {
+        _attempts.Clear();
+        _last = null;
+        Cancel();
+    }
+
     private void Cancel() => Close(false);
 
     private void Close(bool completed)
@@ -308,8 +327,8 @@ public sealed class FinalImpactView : MonoBehaviour
         {
             _effects.StrikeRequested -= Begin;
             _effects.BuffRequested -= WaitForResultAsync;
-            _leave.Left -= Cancel;
+            _leave.Left -= Leave;
         }
-        Cancel();
+        Leave();
     }
 }

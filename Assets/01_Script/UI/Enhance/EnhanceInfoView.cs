@@ -13,6 +13,30 @@ public class EnhanceInfoView : MonoBehaviour
     [SerializeField] private Color _normalColor = Color.white;
     [SerializeField] private Color _shortageColor = new Color32(0xF0, 0x32, 0x54, 0xFF);
 
+    private readonly ForgeArtLayer _frameArt = new();
+    private readonly ForgeArtLayer _laurelArt = new();
+    private GameFeelArtCatalog _art;
+    private int _tier;
+    private bool _hasCombo;
+
+    public void SetComboArt(GameFeelArtCatalog art)
+    {
+        _art = art;
+        DrawComboArt();
+    }
+
+    private void DrawComboArt()
+    {
+        if (_comboText == null)
+        {
+            return;
+        }
+
+        var anchor = _comboText.rectTransform;
+        _frameArt.Draw(anchor, _hasCombo ? _art?.Find("UI26") : null, 0);
+        _laurelArt.Draw(anchor, _tier == ComboTier.Platinum ? _art?.Find("UI27") : null, 0);
+    }
+
     private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
 
     public void Initialize(GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
@@ -48,6 +72,9 @@ public class EnhanceInfoView : MonoBehaviour
         _probabilityText.text = EnhanceText.GetProbabilities(display.Breakdown.Final, display.Preview.IsFinal);
         _comboText.text = EnhanceText.GetCombo(display.Combo);
         _comboText.color = EnhanceText.ComboColor(display.ComboTier);
+        _hasCombo = display.Combo > 0;
+        _tier = display.ComboTier;
+        DrawComboArt();
         if (_comboFrame != null)
         {
             _comboFrame.SetActive(display.Combo > 0);

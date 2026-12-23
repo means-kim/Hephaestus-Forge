@@ -1,5 +1,3 @@
-using System.Linq;
-
 // 서버의 여섯 판정은 그대로 두고 실제 적용된 보호와 보장만 구별한다.
 public enum EnhanceImpact
 {
@@ -39,7 +37,17 @@ public static class EnhanceImpactSelector
 
     private static bool Guaranteed(EnhanceResultDto result)
     {
-        return result.IsTutorialAdjusted || result.BuffEvents?.Any(
-            item => item.Type == "consume" && item.BuffId == "B05") == true;
+        if (result.IsTutorialAdjusted)
+        {
+            return true;
+        }
+        foreach (BuffEventDto item in result.BuffEvents ?? System.Array.Empty<BuffEventDto>())
+        {
+            if (item.Type == "consume" && item.BuffId == "B05")
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

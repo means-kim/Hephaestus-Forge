@@ -9006,6 +9006,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eba4004153cd4c8fb4e730a6d8aacafa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::BuffDestructionView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _shade: {fileID: 2594753652204216026}
   _crack: {fileID: 8230565254298136386}
   _beam: {fileID: 1935232488442826610}
@@ -9031,6 +9032,10 @@ MonoBehaviour:
   _replacement: {fileID: 594108682655380930}
   _ambient: {fileID: 0}
   _blessing: {fileID: 1424588284948441065}
+  _activeBlade: {fileID: 0}
+  _maskedPieces: []
+  _smoke: {fileID: 0}
+  _rebirth: []
 --- !u!1 &2153464572261247586
 GameObject:
   m_ObjectHideFlags: 0

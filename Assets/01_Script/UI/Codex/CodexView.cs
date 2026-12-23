@@ -33,6 +33,8 @@ public class CodexView : MonoBehaviour
     [SerializeField] private GameObject[] _seals = Array.Empty<GameObject>();
     [SerializeField] private GameObject _goldCover;
     [SerializeField] private CodexPageEffectsView _effects;
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private CodexPageEffectsView _bookMotion;
     private int _highest;
     [SerializeField] private CodexLinkView[] _links = Array.Empty<CodexLinkView>();
     private NavigateCodexLinkUseCase _navigateLink;
@@ -63,6 +65,7 @@ public class CodexView : MonoBehaviour
         _enter = enter;
         _get = get;
         _navigateLink = navigateLink;
+        BindArt();
         _book.SetActive(false);
         _cover.SetActive(false);
         if (_grid != null)
@@ -81,6 +84,33 @@ public class CodexView : MonoBehaviour
         {
             Listen();
         }
+    }
+
+    private void BindArt()
+    {
+        if (_gameFeelArt == null)
+        {
+            return;
+        }
+        CodexArt.Apply(_goldCover, _gameFeelArt.Find("UI30")?.FrameAt(0));
+        var frames = CodexArt.Frames(_gameFeelArt, "SS17", 8);
+        if (frames == null)
+        {
+            return;
+        }
+        // 책을 닫으면 본문이 비활성화되므로 상시 활성인 도감 루트에서 역순까지 재생한다.
+        var overlay = CodexArt.Layer(transform, "SS17", new Vector2(1152, 592), Vector2.zero);
+        overlay.enabled = false;
+        // 본문이 독립 캔버스이면 형제 순서만으로는 펼침 그림이 그 위에 보이지 않는다.
+        if (_book.TryGetComponent<Canvas>(out var bookCanvas) && bookCanvas.overrideSorting)
+        {
+            var motionCanvas = overlay.gameObject.AddComponent<Canvas>();
+            motionCanvas.overrideSorting = true;
+            motionCanvas.sortingLayerID = bookCanvas.sortingLayerID;
+            motionCanvas.sortingOrder = bookCanvas.sortingOrder + 1;
+        }
+        _bookMotion = overlay.gameObject.AddComponent<CodexPageEffectsView>();
+        _bookMotion.BindBook(overlay, frames);
     }
 
     private void OnEnable()
@@ -140,9 +170,15 @@ public class CodexView : MonoBehaviour
         }
 
         EndSession();
-        if (_effects != null)
+        PlayBook(true);
+    }
+
+    private void PlayBook(bool reverse)
+    {
+        var motion = _bookMotion != null ? _bookMotion : _effects;
+        if (motion != null)
         {
-            _effects.PlayBook(true);
+            motion.PlayBook(reverse);
         }
     }
 
@@ -166,6 +202,10 @@ public class CodexView : MonoBehaviour
 
     internal void ResetEffects()
     {
+        if (_bookMotion != null)
+        {
+            _bookMotion.Stop();
+        }
         if (_effects != null)
         {
             _effects.Stop();
@@ -202,6 +242,10 @@ public class CodexView : MonoBehaviour
         }
 
         int session = ++_session;
+        if (_bookMotion != null)
+        {
+            _bookMotion.Stop();
+        }
         _book.SetActive(true);
         Opened?.Invoke();
         if (_effects != null)
@@ -224,10 +268,7 @@ public class CodexView : MonoBehaviour
             _showingCover = false;
         }
 
-        if (_effects != null)
-        {
-            _effects.PlayBook(false);
-        }
+        PlayBook(false);
         await DisplayAsync(_open.LastCategory);
     }
 

@@ -312,6 +312,10 @@ public class EnhanceTests
             catalog.LoadEnhancementSounds();
             AssertClip(catalog.StrikeSound, "SE01_Hammer_01");
             AssertClip(catalog.Get(plan).Sound, file);
+            var playback = catalog.Resolve(plan);
+            Assert.AreSame(playback.Effect, catalog.Resolve(plan).Effect);
+            Assert.AreSame(catalog.Get(plan).Sound, playback.Sound);
+            Assert.AreEqual(catalog.Get(plan).Seconds, playback.Seconds);
             if (result.IsDestroyed)
             {
                 var guarded = Result("destroy", 10, 10);
@@ -486,6 +490,122 @@ public class EnhanceTests
         }
     }
 
+    [Test]
+    public void GuaranteedSoundDoesNotChangeSharedSuccessRow()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            var serialized = new SerializedObject(catalog);
+            serialized.FindProperty("_guaranteedSound").objectReferenceValue = catalog.StrikeSound;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var success = Plan(Result("success", 10, 11));
+            var original = catalog.Resolve(success);
+            var guaranteed = Result("success", 10, 11);
+            guaranteed.IsTutorialAdjusted = true;
+            var special = catalog.Resolve(Plan(guaranteed));
+            Assert.AreSame(original.Effect, special.Effect);
+            Assert.AreSame(catalog.StrikeSound, special.Sound);
+            Assert.AreSame(original.Sound, catalog.Resolve(success).Sound);
+            Assert.AreEqual(original.Seconds, special.Seconds);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [TestCase(0, 0, false)]
+    [TestCase(30, 3, false)]
+    [TestCase(50, 0, true)]
+    public void ComboEndOnlyPlaysOnceOnBreak(int before, int after, bool ends)
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            var serialized = new SerializedObject(catalog);
+            var end = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/05_Audio/SFX/Combo/SE11_ComboEnd.wav");
+            Assert.NotNull(end);
+            serialized.FindProperty("_comboEnd").objectReferenceValue = end;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var result = Result("failure", 10, 10);
+            result.PreviousCombo = before;
+            result.NewCombo = after;
+            var plan = Plan(result);
+            var playback = new EnhanceSoundPlayback();
+            var played = new List<AudioClip>();
+            playback.BeginSwing(plan, catalog, () => { }, played.Add);
+            playback.Cancel();
+            Assert.IsFalse(playback.Reveal(plan, catalog, played.Add));
+            playback.BeginSwing(plan, catalog, played.Clear, played.Add);
+            Assert.IsTrue(playback.Reveal(plan, catalog, played.Add));
+            Assert.IsFalse(playback.Reveal(plan, catalog, played.Add));
+            Assert.AreEqual(ends ? 1 : 0, played.Count(clip => clip == end));
+            Assert.AreEqual(ends ? end : catalog.Resolve(plan).Sound, played.Last());
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
+    public void AssigningOptionalLayersDoesNotStartExtraSounds()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            var serialized = new SerializedObject(catalog);
+            var fields = new[]
+            {
+                ("_strikeEdge", "Enhancement/SE01_L1_Edge"),
+                ("_strikeAnvil", "Enhancement/SE01_L2_Anvil"),
+                ("_strikeBody", "Enhancement/SE01_L3_Body"),
+                ("_strikeOvertone", "Enhancement/SE01_L4_Overtone"),
+                ("_strikeDivine", "Enhancement/SE01_L5_Divine"),
+                ("_strikeFate", "Enhancement/SE01_L6_Fate"),
+                ("_successBloom", "Enhancement/SE02_L1_Bloom"),
+                ("_breakShards", "Enhancement/SE07_L1_Shards"),
+                ("_breakRupture", "Enhancement/SE07_L2_Rupture"),
+                ("_comboChain", "Combo/SE10_L1_Chain"),
+            };
+            foreach (var (field, path) in fields)
+            {
+                var clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"Assets/05_Audio/SFX/{path}.wav");
+                Assert.NotNull(clip, path);
+                serialized.FindProperty(field).objectReferenceValue = clip;
+            }
+            serialized.FindProperty("_comboEnd").objectReferenceValue = null;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            foreach (bool success in new[] { true, false })
+            {
+                var result = Result(success ? "success" : "destroy", 10, success ? 11 : 0);
+                result.PreviousCombo = 4;
+                result.NewCombo = success ? 5 : 0;
+                result.IsDestroyed = !success;
+                var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, result.LevelAfter);
+                var plan = new EnhancePresentationPlan(result, diff, success ? 2 : 0, 1);
+                var playback = new EnhanceSoundPlayback();
+                var played = new List<AudioClip>();
+                playback.BeginSwing(plan, catalog, () => { }, played.Add);
+                playback.Reveal(plan, catalog, played.Add);
+                var expected = new List<AudioClip> { catalog.SwingSound, playback.Strike, catalog.Resolve(plan).Sound };
+                if (success)
+                {
+                    expected.Add(catalog.GetComboSound(2));
+                }
+                Assert.That(played, Is.EqualTo(expected));
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
     private static EnhanceEffectCatalog CopyCatalog()
     {
         var source = AssetDatabase.LoadAssetAtPath<EnhanceEffectCatalog>(
@@ -518,18 +638,33 @@ public class EnhanceTests
         _enhanceManager.Changed += () => states.Add(_enhanceManager.State);
         _repository.Response = Response(Result("success", 10, 11), 11, 4);
 
-        var task = _enhanceManager.EnhanceAsync(null, _ => strike.Task, _ => UniTask.CompletedTask);
+        _repository.Response.RequestId = "confirmed-hit";
+        EnhancePresentationPlan started = null;
+        EnhancePresentationPlan shown = null;
+        var task = _enhanceManager.EnhanceAsync(null, plan =>
+        {
+            started = plan;
+            return strike.Task;
+        }, plan =>
+        {
+            shown = plan;
+            return UniTask.CompletedTask;
+        });
         Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.Unavailable));
         // 응답이 300ms 뒤에 왔으므로 더 기다리지 않는다.
         _nowMs = 300;
         _repository.Complete();
         task.GetAwaiter().GetResult();
 
+        Assert.AreEqual("confirmed-hit", started.RequestId);
+        Assert.IsNull(shown);
         // 타격 연출이 끝나지 않아도 다음 강화를 할 수 있다.
         Assert.That(_equipmentManager.Active.CurrentLevel, Is.EqualTo(11));
         Assert.That(_enhanceManager.GetDisplay().Combo, Is.EqualTo(4));
         Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.None));
         Assert.That(states.Distinct(), Is.EqualTo(new[] { EnhanceState.Requesting, EnhanceState.Cooldown, EnhanceState.Idle }));
+        strike.TrySetResult();
+        Assert.AreSame(started, shown);
     }
 
     [Test]

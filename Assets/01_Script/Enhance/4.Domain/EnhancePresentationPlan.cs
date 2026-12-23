@@ -9,8 +9,10 @@ public class EnhancePresentationPlan
     private const string Sold = "sold";
     private const string ComboKeepSynergy = "S06";
 
-    public EnhancePresentationPlan(EnhanceResultDto result, EquipmentEvolutionDiff diff, int comboTier, int previousTier = 0)
+    public EnhancePresentationPlan(
+        EnhanceResultDto result, EquipmentEvolutionDiff diff, int comboTier, int previousTier = 0, string requestId = null)
     {
+        RequestId = requestId;
         Result = result;
         ComboTier = comboTier;
         PreviousTier = previousTier;
@@ -25,6 +27,9 @@ public class EnhancePresentationPlan
         EquipmentEffect = GetEquipmentEffect(diff);
         TriggeredSynergyIds = GetTriggeredSynergyIds().Distinct().ToList();
     }
+
+    // 동일 응답의 재전송도 같은 ID로 게임필에 전달한다.
+    public string RequestId { get; }
 
     public EnhanceResultDto Result { get; }
 

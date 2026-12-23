@@ -19,39 +19,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 5. 커밋과 푸시는 기능별로 나눠서 한다. 서로 다른 기능의 변경을 한 커밋에 섞지 않는다.
 6. 플레이어 빌드(WebGL 등)는 기능 하나가 완료됐을 때만 한다. `docs/features/<기능명>/tasks.md`에서 빌드가 필요한 확인 항목만 남은 상태를 완료로 본다. 그 전에는 작업(예: CORE-02)을 끝내거나 코드를 고칠 때마다 빌드하지 않고, lint, Unity 컴파일, 에디터 플레이 모드로 확인한다.
 
-## 병렬 작업 규칙 (클로드·코덱스)
+## 병렬 작업 규칙 (코덱스 전담)
 
-클로드와 코덱스는 각자 다른 git worktree와 브랜치에서 작업한다. 공통 기반(CORE-01~08)이 `main`에 합쳐진 뒤에 병렬 작업을 시작한다.
+2026-12-23 사용자 지시로 클로드 담당을 코덱스에 인계했다. [현재 배정과 작업 순서](docs/parallel/next-work.md)를 먼저 읽는다. 과거 단계별 지시와 다르면 현재 배정을 우선한다. 클로드 워크트리는 사용하거나 수정하지 않는다. 인계 기준은 원격에 올라온 커밋이다.
 
-| 단계 | 클로드 | 코덱스 |
-| --- | --- | --- |
-| 1. 기반 | CORE-01~08 | - |
-| 2. 첫 병렬 | 재화 → 장비 → ENH-01~04 | 유물 → 유물 시너지 |
-| 3. 연결 | 버프 기반 → 강화 확률과 비용 | 상점 |
-| 4. 핵심 거래 | 판매 → 강화 RPC | 도감 → 보관함 |
-| 5. 통합 | 게임 진행, CORE-09~12 | 테스트, 버그 수정 |
-
-- 단계가 끝나면 양쪽 브랜치를 `main`에 합치고, 최신 `main`에서 다음 단계를 시작한다. 2단계의 유물 작업 중 장비 테이블이 필요한 것은 EQ-01~03이 `main`에 합쳐진 뒤에 한다.
-- 자기가 맡은 기능의 코드 폴더(`<기능명>/`, `UI/<기능명>/`)와 `docs/features/<기능명>/`만 수정한다.
-- 화면·프리팹은 세 번째 워크트리(`codex-visual`)의 코덱스가 단계와 별개로 맡는다. 범위는 `docs/parallel/visual-codex.md`에 적힌 작업이고, 그 작업의 UI 폴더와 프리팹은 다른 에이전트가 수정하지 않는다.
-  - 프리팹까지만 만든다. `GameScene` 배치와 `GameInstaller` 연결은 PR 설명에 적어 클로드에게 요청한다.
-- 클로드 세션은 워크트리마다 맡는 일이 다르다. 이 규칙에서 공용 파일 수정과 Supabase 적용을 맡는 "클로드"는 `claude-stage2`만 뜻한다. 다른 클로드 세션은 코덱스처럼 PR 설명에 적어 요청한다.
-  - `claude-verify`: 실제 서버 검증. 문제를 찾아 기록만 하고 고치지 않는다. 범위는 `docs/parallel/verify-claude.md`에 있다. 가짜 응답을 쓰는 Unity 테스트와 버그 수정은 `codex-stage2`가 맡는다.
-  - `claude-analytics`: 분석 참여 동의와 이벤트 전송. 범위는 `docs/parallel/analytics-claude.md`에 있다.
-- 분석 집계 SQL과 게임 행동의 서버 기록(ANA-06~13)은 `codex-kpi`의 코덱스가 맡는다. 범위는 `docs/parallel/kpi-codex.md`와 `docs/parallel/next-work.md`에 있다.
-- 세션마다 지금 할 일은 `docs/parallel/next-work.md`에 있다. 세션별 지시문과 다르면 이 문서를 따른다.
-- 코덱스 세션은 Unity Editor를 새로 띄우지 않는다(배치 모드 포함). 코드와 lint까지 끝내고 초안 PR에 "Unity 확인 필요"와 확인할 내용을 적는다. Unity 파일을 바꾸지 않은 PR은 Unity 확인 없이 합친다.
-  - Unity 확인과 프리팹 제작은 `codex-visual`이 맡는다. 원래 폴더에 이미 열려 있는 Editor를 이 세션만 쓰고, 코덱스 PR을 한 건씩 확인해 통과한 것만 합친다. 절차는 `docs/parallel/unity-check-codex.md`에 있다.
-  - 원래 폴더는 사용자가 에셋을 만들어 `main`에 올리는 곳이기도 하다. 시작하기 전에 사용자의 허락을 받고, 그 문서에 보류라고 적혀 있으면 시작하지 않는다.
-- 클로드 세션은 자기 워크트리에서 Unity 배치 모드를 쓸 수 있다. 창이 뜨는 Editor는 새로 열지 않는다. 배치 모드는 **모든 클로드 세션을 합쳐 한 번에 하나만** 돌린다.
-  - 띄우기 직전에 실행 중인 `Unity.exe`의 명령줄을 보고, `-projectPath`가 `orca/workspaces` 아래인 것이 있으면 끝날 때까지 기다린다. 다른 세션의 Unity를 강제로 끄지 않는다.
-  - 남은 메모리가 4GB보다 적을 때도 기다린다. 확인이 끝나면 바로 닫는다.
-- 다음 공용 파일은 클로드만 수정한다. 코덱스는 필요한 변경을 PR 설명에 적는다.
-  - `CLAUDE.md`, `AGENTS.md`, `GameScene.unity`, `GameInstaller`, `Assets/01_Script/Core/`, `Assets/01_Script/UI/Core/`
-  - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`
-- DB는 브랜치를 나눠도 하나를 함께 쓴다. 둘 다 마이그레이션 SQL을 `supabase/migrations/`에 파일로 남기고, Supabase 적용은 클로드만 한다.
-- 다른 기능의 함수는 직접 고치지 않는다. 그 기능의 ADR에 적힌 이름과 입출력대로 호출하고, 바꿔야 하면 담당 에이전트에게 요청한다.
-- 에이전트끼리 PR을 리뷰하지 않는다. 담당 에이전트가 lint, Unity 컴파일, EditMode 테스트를 확인한 뒤 상대의 리뷰를 기다리지 않고 `main`에 합친다.
+- 세션마다 지정된 워크트리와 브랜치를 쓴다. 자기 기능의 코드·시험·문서만 고친다. 다른 기능은 ADR에 적힌 계약으로 호출한다. 경계 변경이 필요하면 담당자에게 요청한다.
+- `codex-integration`이 통합 브랜치, GameScene, GameInstaller, Core, UI/Core, Assets/Settings, Packages, ProjectSettings, NuGet 설정, asmdef와 공용 지침을 맡는다. 프로젝트 규칙은 CLAUDE.md에서만 고친다. 화면별 프리팹은 `codex-visual`이 맡고 같은 파일을 동시에 저장하지 않는다.
+- 서버 검증은 `codex-kpi`, 클라이언트 분석은 `codex-analytics`, 저장·복구는 `codex-save`가 인계한다. DB는 하나다. 변경 SQL은 supabase/migrations/에 남기고 서버 적용은 기존 허용 범위에서 `codex-integration`으로 일원화한다. 보류 중인 적용은 그대로 둔다.
+- 사용자가 다시 사용 중지를 지시할 때까지 Unity Editor 사용을 허용한다. [에디터 운영 절차](docs/parallel/unity-check-codex.md)에 따라 `codex-visual`이 대화형 Editor, `codex-integration`이 독립 프로젝트 배치 1개를 맡는다. 다른 세션은 검증 요청을 모은다. 사용자 변경, 원본 에셋과 다른 세션의 프로세스는 보존한다.
+- 기능별 lint와 관련 시험을 먼저 실행한다. Unity 재생 확인이 남은 PR에 대상과 재현 절차를 적는다. 통합 담당은 같은 커밋의 컴파일·EditMode·필요한 화면 검증을 확인한다. 문서만 바꾼 경우 Unity 확인을 생략한다. 에이전트 간 PR 리뷰를 기다리지 않는다.
+- 아래 브랜치 정리는 실제로 병합된 해당 작업 브랜치에만 적용한다. 통합용 브랜치와 사용 중인 워크트리를 임의로 삭제하지 않는다.
 - PR이 `main`에 합쳐지면 그 브랜치를 원격과 로컬에서 지운다. 사용자에게 다시 묻지 않아도 된다.
   - 지우기 전에 PR 상태가 `MERGED`인지, 커밋하지 않은 변경과 푸시하지 않은 커밋이 없는지 확인한다. 하나라도 있으면 지우지 않고 사용자에게 알린다.
   - 로컬 브랜치는 `git branch -d`로만 지운다. 거절되면 `-D`로 강제하지 않는다.

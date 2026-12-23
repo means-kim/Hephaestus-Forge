@@ -120,6 +120,8 @@ ENH-01~04는 [공통 기반](../currency/tasks.md#core)과 장비 기본 함수�
     - **남은 확인** #175의 음원 지정 외에 콤보 문자·오라와 남은 결과음을 확인한다.
   - 최종 성공은 공통 타격 대기가 끝나면 RunManager.Left를 통해 게임 진행에 한 번 넘긴다. 별도 장비 진화나 결과 화면을 요청하지 않는다.
 
+- 일반·최종 응답의 request_id를 EnhancePresentationPlan.RequestId로 전달한다. Unity 확인 필요. 기존 EnhanceTests와 EnhanceStorageTests에서 타격·결과에 동일한 요청이 전달되는지 확인한다.
+
 ## 게임필 연동 · 타격과 콤보
 
 ENH-24·26은 입력 제한과 판정 전달, ENH-01은 기획 데이터 조회를 맡는다. [GF-04](../game-feel/tasks.md#gf-04) 타격 시점 비교 · [GF-06](../game-feel/tasks.md#gf-06) 일반 타격과 결과음 · [GF-07](../game-feel/tasks.md#gf-07) 콤보 표시.
