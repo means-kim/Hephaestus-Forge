@@ -1868,7 +1868,7 @@ public class EnhanceStorageTests
             }
             var slots = Enumerable.Range(0, 5).Select(Slot).ToArray();
             var full = Child("Full", root.transform, false).AddComponent<StorageFullPopup>();
-            var bulk = new BulkSellUseCase(_sell, _equipment, null);
+            var bulk = new BulkSellUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
             var bar = root.AddComponent<StorageSlotBarView>();
             Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
             Set(bar, "_bulk", bulk);
