@@ -3,6 +3,42 @@ using NUnit.Framework;
 
 public class BuffPresentationTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 회차_조회는_해당_계정의_완료만_화면에_복원하고_미전송분은_유지한다(bool special)
+    {
+        var manager = new BuffManager(new RequestStatusManager(), new BuffTimer(() => 0));
+        var view = new BuffUseCase(manager);
+        var history = manager.Presentation;
+        var restored = JsonSerializer.SerializeToElement(new
+        {
+            buffs = new BuffStateDto[0],
+            presentation_state = new { buff_normal_seen = !special, buff_special_seen = special }
+        });
+        history.BeginAccount();
+        manager.ApplyStateChanges(restored);
+        bool normalSeen = true;
+        bool specialSeen = true;
+        view.ReadPresentation(ref normalSeen, ref specialSeen);
+        Assert.AreEqual(!special, normalSeen);
+        Assert.AreEqual(special, specialSeen);
+        Assert.IsNull(history.Changes());
+
+        view.CompletePresentation(view.PresentationSession, !special);
+        manager.ApplyStateChanges(restored);
+        Assert.IsTrue(history.Normal && history.Special);
+        Assert.AreEqual(special, history.Changes().Normal);
+        Assert.AreEqual(!special, history.Changes().Special);
+        history.EndAccount();
+        manager.ApplyStateChanges(restored);
+        Assert.IsFalse(history.Normal || history.Special);
+        history.BeginAccount();
+        manager.ApplyStateChanges(JsonSerializer.SerializeToElement(new { presentation_state = new { } }));
+        view.ReadPresentation(ref normalSeen, ref specialSeen);
+        Assert.IsFalse(normalSeen || specialSeen);
+        Assert.IsNull(history.Changes());
+    }
+
     [Test]
     public void SaveAcknowledgesOnlySentKindAndRetryKeepsChanges()
     {

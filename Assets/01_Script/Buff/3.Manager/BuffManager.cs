@@ -44,9 +44,14 @@ public class BuffManager
     // 강화 요청을 접수한 순간의 B02 경과 시간. B02가 없으면 null이다.
     public BuffTimerSampleDto TimerSample => _timer.GetSample();
 
-    // 각 기능은 응답의 state_changes를 그대로 넘긴다. 버프가 바뀌지 않은 응답이면 무시한다.
+    // GameRequestManager가 로그인 세션을 검사한 시작·이어하기 응답만 시청 이력을 포함한다.
     public void ApplyStateChanges(JsonElement stateChanges)
     {
+        if (Presentation.Active && stateChanges.TryGetProperty("presentation_state", out JsonElement history))
+        {
+            Presentation.Confirm(Presentation.Session, history.Deserialize<BuffPresentationDto>());
+        }
+
         if (!stateChanges.TryGetProperty(StateKey, out JsonElement buffs))
         {
             return;
