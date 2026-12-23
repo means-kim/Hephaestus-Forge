@@ -1,4 +1,5 @@
 using System.Reflection;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -29,6 +30,51 @@ public class EndingPanelTests
         }
     }
 
+    [Test]
+    public void BirthOpensOneDetailAndWaitsForCodex()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var phases = new System.Collections.Generic.List<Phase>();
+            view.Entered += phases.Add;
+            var requests = new RequestStatusManager();
+            var done = new UniTaskCompletionSource();
+            void Play() => view.Play(requests, Phase.Birth, 1, 0, "1분", "100", "", "", "run",
+                id =>
+                {
+                    Assert.AreEqual("run", id);
+                    return done.Task;
+                });
+            Play();
+            Play();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
+            sequence.Tick(7);
+            var show = typeof(EndingView).GetMethod("ShowPhase", Flags);
+            show.Invoke(view, null);
+            show.Invoke(view, null);
+            sequence.ReadInput(true, true);
+            Assert.AreEqual(Phase.Detail, sequence.Current);
+            sequence.ReadInput(false, false);
+            sequence.ReadInput(true, true);
+            show.Invoke(view, null);
+            show.Invoke(view, null);
+            Assert.IsTrue(requests.IsInputLocked);
+            CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Codex }, phases);
+            done.TrySetResult();
+            CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Codex, Phase.Story }, phases);
+            view.Stop();
+            Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [TestCase(Phase.Detail)]
     [TestCase(Phase.Codex)]
     public void InterruptedPanelsStayOffWhenStoryStarts(Phase stop)
@@ -48,7 +94,14 @@ public class EndingPanelTests
                     stories++;
                 }
             };
-            void Play(Phase phase) => view.Play(requests, phase, 1, 0, "1분", "100", "장비", true, "", "");
+            var done = new UniTaskCompletionSource();
+            int completions = 0;
+            UniTask Complete(string runId)
+            {
+                completions++;
+                return done.Task;
+            }
+            void Play(Phase phase) => view.Play(requests, phase, 1, 0, "1분", "100", "", "", "run", Complete);
 
             Play(Phase.Birth);
             const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -63,7 +116,9 @@ public class EndingPanelTests
                 sequence.ReadInput(true, true);
                 typeof(EndingView).GetMethod("ShowPhase", Flags).Invoke(view, null);
                 Assert.IsFalse(overlay.Find("Detail").gameObject.activeSelf);
-                Assert.IsTrue(overlay.Find("Completion").gameObject.activeSelf);
+                Assert.IsFalse(overlay.Find("Completion").gameObject.activeSelf);
+                Assert.IsFalse(overlay.gameObject.activeSelf);
+                Assert.AreEqual(1, completions);
             }
 
             typeof(EndingView).GetMethod("OnDisable", Flags).Invoke(view, null);
@@ -74,6 +129,7 @@ public class EndingPanelTests
             }
             Play(Phase.Story);
             Play(Phase.Story);
+            done.TrySetResult();
             Assert.AreEqual(1, stories);
             Assert.IsTrue(overlay.Find("Story").gameObject.activeInHierarchy);
             typeof(EndingView).GetMethod("OnDisable", Flags).Invoke(view, null);

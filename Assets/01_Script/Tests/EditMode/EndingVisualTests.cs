@@ -46,14 +46,10 @@ public class EndingVisualTests
         Assert.AreEqual(Phase.Codex, sequence.Current);
     }
 
-    [TestCase(20, 3)]
-    [TestCase(30, 3)]
-    [TestCase(30, 5)]
-    [TestCase(60, 3)]
-    [TestCase(60, 5)]
-    public void CombinedCompletionEndsOnBoundaryAndIgnoresSecondPress(int fps, int seconds)
+    [Test]
+    public void OnlyCodexCallbackAdvancesAndSecondPressCannotSkip()
     {
-        var sequence = new EndingSequence(Phase.Birth, true, seconds == 5);
+        var sequence = new EndingSequence(Phase.Birth, true, true);
         sequence.Tick(7);
         sequence.ReadInput(true, true);
         sequence.ReadInput(true, false);
@@ -63,24 +59,22 @@ public class EndingVisualTests
         Assert.AreEqual(Phase.Detail, sequence.Current);
         sequence.ReadInput(true, true);
         sequence.ReadInput(true, true);
-        for (int i = 1; i < fps * seconds; i++)
-        {
-            sequence.TickPresentation(1f / fps, true);
-        }
+        sequence.Tick(60);
         Assert.AreEqual(Phase.Codex, sequence.Current);
-        sequence.TickPresentation(1f / fps, true);
+        Assert.IsTrue(sequence.CompleteCodex());
         Assert.AreEqual(Phase.Story, sequence.Current);
         Assert.AreEqual(0, sequence.Age);
         sequence.Tick(1);
+        Assert.IsFalse(sequence.CompleteCodex());
         sequence.ReadInput(false, true);
         Assert.AreEqual(1, sequence.Age);
     }
 
-    [TestCase(false, false, 0)]
-    [TestCase(true, false, 3)]
-    [TestCase(true, true, 5)]
-    [TestCase(false, true, 5)]
-    public void RequiresReleaseAndOnlyOneCompletion(bool category, bool full, int duration)
+    [TestCase(false, false, false)]
+    [TestCase(true, false, true)]
+    [TestCase(true, true, true)]
+    [TestCase(false, true, true)]
+    public void RequiresReleaseAndOnlyOneCompletion(bool category, bool full, bool needed)
     {
         var sequence = new EndingSequence(Phase.Birth, category, full);
         sequence.Tick(6.9f);
@@ -91,12 +85,7 @@ public class EndingVisualTests
         Assert.AreEqual(Phase.Detail, sequence.Current);
         sequence.ReadInput(false, false);
         sequence.ReadInput(true, true);
-        Assert.AreEqual(duration, sequence.CodexSeconds);
-        if (duration > 0)
-        {
-            Assert.AreEqual(Phase.Codex, sequence.Current);
-            sequence.Tick(duration);
-        }
+        Assert.AreEqual(needed, sequence.CompleteCodex());
         Assert.AreEqual(Phase.Story, sequence.Current);
     }
 
