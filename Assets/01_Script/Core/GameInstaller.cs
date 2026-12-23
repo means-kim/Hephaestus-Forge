@@ -435,7 +435,9 @@ public class GameInstaller : MonoBehaviour
                 runManager, requestStatusManager, playTimeManager, holdCancelBinder.Cancel);
             var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
             _pauseRunBinder.Initialize(new PauseRunUseCase(
-                pauseRunManager, popupDismisser.DismissConfirmation, popupDismisser.DismissDetail,
+                pauseRunManager,
+                () => _recoveryBinder.DismissConfirmation() || popupDismisser.DismissConfirmation(),
+                popupDismisser.DismissDetail,
                 () => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) || _pauseRunBinder.TryDismissMenu()));
             new RecordPauseUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, pauseRunManager, getNowMs);
