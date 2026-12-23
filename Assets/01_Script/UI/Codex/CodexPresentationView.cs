@@ -31,6 +31,10 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private AudioClip _complete;
     private int _sequence;
     private Color _glowColor;
+    private CodexPresentation _current;
+    private bool _paused;
+    private bool _focused = true;
+    private bool Hidden => _paused || !_focused;
 
     public Func<string, Sprite> ResolveIcon { get; set; }
     internal Func<string, string> ResolveBadgeName { get; set; }
@@ -130,10 +134,14 @@ public class CodexPresentationView : MonoBehaviour
             _audio.Play();
             int count = Math.Min(Math.Min(_badges.Length, _icons.Length), item.RegisteredIds.Length);
             int visible = 0;
-            double start = Time.unscaledTimeAsDouble;
+            _current = item;
+            if (Hidden)
+            {
+                PauseEffects();
+            }
             while (sequence == _sequence && _panel != null)
             {
-                float fraction = (float)((Time.unscaledTimeAsDouble - start) / item.Seconds);
+                float fraction = item.FractionAt(Time.unscaledTimeAsDouble, !Hidden);
                 if (fraction >= 1)
                 {
                     break;
@@ -207,8 +215,55 @@ public class CodexPresentationView : MonoBehaviour
         }
     }
 
+    private void OnApplicationFocus(bool focused)
+    {
+        bool hidden = Hidden;
+        _focused = focused;
+        if (hidden != Hidden)
+        {
+            PauseEffects();
+        }
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        bool hidden = Hidden;
+        _paused = paused;
+        if (hidden != Hidden)
+        {
+            PauseEffects();
+        }
+    }
+
+    private void PauseEffects()
+    {
+        if (_current == null)
+        {
+            return;
+        }
+        _current.FractionAt(Time.unscaledTimeAsDouble, !Hidden);
+        _book.speed = Hidden ? 0 : 1;
+        if (Hidden)
+        {
+            _audio.Pause();
+            if (_sparks.isPlaying)
+            {
+                _sparks.Pause();
+            }
+        }
+        else
+        {
+            _audio.UnPause();
+            if (_sparks.isPaused)
+            {
+                _sparks.Play();
+            }
+        }
+    }
+
     private void Hide()
     {
+        _current = null;
         if (_panel != null)
         {
             _panel.alpha = 0;
@@ -230,6 +285,7 @@ public class CodexPresentationView : MonoBehaviour
         }
         if (_book != null)
         {
+            _book.speed = 1;
             _book.enabled = false;
         }
         if (_shade != null)

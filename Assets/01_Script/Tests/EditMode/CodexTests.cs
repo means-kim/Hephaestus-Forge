@@ -508,6 +508,73 @@ public class CodexTests
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void FinalBookCountsOnlyVisibleSecondsBeforeStory(bool backgroundFrames)
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        manager.Resume(State());
+        var end = new UniTaskCompletionSource();
+        var shown = new List<CodexPresentation>();
+        var play = new PlayCodexEventsUseCase(manager, item =>
+        {
+            shown.Add(item);
+            return end.Task;
+        });
+        var result = new EnhanceResultDto
+        {
+            IsCleared = true,
+            IsFinal = true,
+            LevelAfter = 100,
+            CodexEvents = new[]
+            {
+                new CodexEventDto
+                {
+                    RegisteredIds = new[] { "EQ-021" },
+                    CompletedCategories = new[] { "equipment" },
+                    IsComplete = true
+                }
+            }
+        };
+        play.AfterEnhanceAsync("final", result).GetAwaiter().GetResult();
+        Assert.IsEmpty(shown);
+        var sequence = new EndingSequence(EndingSequence.Phase.Detail, true);
+        sequence.ReadInput(false, false);
+        sequence.ReadInput(false, true);
+        var pending = play.AfterDetailAsync("final");
+        var item = shown.Single();
+        Assert.AreEqual(5f, item.Seconds);
+        Assert.IsTrue(item.Complete);
+        CollectionAssert.AreEqual(new[] { "equipment" }, item.Categories);
+        Assert.AreEqual(0, item.FractionAt(0, true));
+        Assert.AreEqual(0.4f, item.FractionAt(2, true));
+        item.FractionAt(2, false);
+        if (backgroundFrames)
+        {
+            Assert.AreEqual(0.4f, item.FractionAt(10, false));
+        }
+        Assert.AreEqual(0.4f, item.FractionAt(12, true));
+        sequence.ReadInput(false, true);
+        Assert.AreEqual(EndingSequence.Phase.Codex, sequence.Current);
+        Assert.IsTrue(status.IsInputLocked);
+        Assert.IsTrue(buffs.IsTimerPaused);
+        Assert.Less(item.FractionAt(14.99, true), 1);
+        Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+        Assert.AreEqual(1, item.FractionAt(15, true));
+        end.TrySetResult();
+        pending.GetAwaiter().GetResult();
+        Assert.IsTrue(sequence.CompleteCodex());
+        Assert.AreEqual(EndingSequence.Phase.Story, sequence.Current);
+        play.AfterEnhanceAsync("final", result).GetAwaiter().GetResult();
+        play.AfterDetailAsync("final").GetAwaiter().GetResult();
+        Assert.AreEqual(1, shown.Count);
+        Assert.IsFalse(sequence.CompleteCodex());
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
     [Test]
     public void FinalBadgeUsesEquipmentNameWithoutChangingRegistrationId()
     {
