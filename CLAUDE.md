@@ -16,6 +16,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 2. `tasks.md`를 만든다.
 3. 그다음에 코드 구현을 시작한다.
 4. `tasks.md`의 작업을 하나 끝낼 때마다 그 항목에 체크 표시(`- [x]`)를 한다.
+   - [작업 ID 목록](Tools/TaskCheck/ids.json)에 등록된 기능별 고유 ID마다 최상위 체크박스 하나만 둔다. 재현 절차·검증 근거·남은 확인·결함은 기존 ID에 일반 목록으로 적고, 연관 기능에서는 링크로 참조한다. 기존 조건이 모두 충족될 때만 완료 처리한다.
+   - 독립적인 새 요구가 생기면 기획 근거와 소유 기능을 확인한 뒤 작업표와 ID 목록을 함께 갱신한다. 작업표 변경 후 `node Tools/TaskCheck/check.cjs --write`로 진행표를 갱신하고 `node Tools/TaskCheck/check.cjs`로 확인한다. 집계 변경만으로 플레이어 빌드 조건을 충족한 것으로 보지 않는다.
 5. 커밋과 푸시는 기능별로 나눠서 한다. 서로 다른 기능의 변경을 한 커밋에 섞지 않는다.
 6. 플레이어 빌드(WebGL 등)는 기능 하나가 완료됐을 때만 한다. `docs/features/<기능명>/tasks.md`에서 빌드가 필요한 확인 항목만 남은 상태를 완료로 본다. 그 전에는 작업(예: CORE-02)을 끝내거나 코드를 고칠 때마다 빌드하지 않고, lint, Unity 컴파일, 에디터 플레이 모드로 확인한다.
 

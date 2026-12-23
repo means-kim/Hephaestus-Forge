@@ -1,5 +1,7 @@
 # 음원 연결표
 
+현재 파일 기준은 [음원 폴더](../../Assets/05_Audio/)의 WAV 139개다. BGM 15개, 환경음 8개, 효과음 113개, 대사 3개다. 아래 커밋별 수치는 당시 표본이다. 파일 등록이나 AudioSource 재생 로그만으로 실제 청취를 완료 처리하지 않는다. [AUD-01~03](../features/game-feel/tasks.md#공통-사운드와-믹싱)에서 공통 설정과 감쇠, 환경음을 관리한다.
+
 ## 2026-12-23 격리 Play 3차 · GF-01, QA02·04·08·10~12
 
 `72d1cd62` GameScene, Unity 6000.3.22f1, 20:03~20:17 KST. 모의 인증과 PGlite 메모리 DB에 #313 `0e08afed`와 일치하는 cases.cjs를 사용했다. 시작 상태와 판정은 모의 설정이다. 이어하기에서 READY 11종을 확인한 뒤 Game View에서 Input System 키·마우스와 EventSystem 포인터로 조작했다. 아래 파일은 로컬 `Logs/visual-play/`에만 있다. 응답은 `qa3-cases.txt`, 콘솔 누계는 `qa3-boot.txt`와 `qa3-end.txt`를 대조한다.
