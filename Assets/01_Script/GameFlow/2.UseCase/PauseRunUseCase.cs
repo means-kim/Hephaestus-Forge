@@ -18,6 +18,12 @@ public class PauseRunUseCase
         remove => _pause.Changed -= value;
     }
 
+    public event Action CancelPendingInput
+    {
+        add => _pause.CancelPendingInput += value;
+        remove => _pause.CancelPendingInput -= value;
+    }
+
     public PauseState State => _pause.State;
     public bool Available => _pause.Available;
     public void Pause() => _pause.Pause();

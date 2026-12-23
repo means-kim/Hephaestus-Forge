@@ -177,6 +177,13 @@ public class EnhanceStorageTests
 
     private RunManager ResumeWithShop()
     {
+        var runs = CreateWithShop();
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        return runs;
+    }
+
+    private RunManager CreateWithShop()
+    {
         var changes = Changes(_active, 15, new EquipmentInstanceDto[5]);
         changes["shop"] = new ShopStateDto
         {
@@ -184,9 +191,7 @@ public class EnhanceStorageTests
             Slots = Enumerable.Range(0, 3).Select(i => new ShopSlotDto { SlotIndex = i, RelicId = $"R0{i + 1}" }).ToArray()
         };
         var source = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(changes) };
-        var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
-        runs.ResumeAsync().GetAwaiter().GetResult();
-        return runs;
+        return new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
     }
 
     private sealed class FailedRecovery : GameFlowRepository
@@ -899,6 +904,63 @@ public class EnhanceStorageTests
         Assert.AreEqual(_active, _equipment.Active.InstanceId);
         Assert.AreEqual(4, _storage.Slots.EmptyCount);
         Assert.AreEqual(items[1].InstanceId, _storage.Slots[1].InstanceId);
+    }
+
+    [TestCase("swap")]
+    [TestCase("sale")]
+    [TestCase("drag")]
+    [TestCase("shop")]
+    public void ReturningTabReleasesUnsentInputButKeepsMenuPause(string kind)
+    {
+        var runs = CreateWithShop();
+        var time = new PlayTimeManager(new TimeSaves(), runs, _buffs, _status, new PausableClock(() => _nowMs));
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
+        var pause = new PauseRunManager(runs, _status, time, () => false);
+        var actions = new PauseRunUseCase(pause, () => false, () => false, () => false);
+        var choice = new UniTaskCompletionSource<bool>();
+        using var menu = _storage.Pause();
+        using var drag = kind == "drag" ? _storage.LockDragInput() : null;
+        int cancellations = 0;
+        actions.CancelPendingInput += () =>
+        {
+            cancellations++;
+            drag?.Dispose();
+            choice.TrySetResult(false);
+        };
+        if (kind == "shop")
+        {
+            Assert.IsTrue(_shop.SetOpen(true));
+        }
+        var pending = kind switch
+        {
+            "swap" => _storage.SwapAsync(2, _ => choice.Task, null).AsUniTask(),
+            "sale" => _storage.SellAndStoreAsync(2, _ => choice.Task, null).AsUniTask(),
+            "shop" => _shop.ApproveAsync(1, () => UniTask.FromResult<bool?>(true), () => choice.Task).AsUniTask(),
+            _ => UniTask.CompletedTask
+        };
+        Assert.IsTrue(_status.IsInputLocked);
+        using (_status.LockInput())
+        {
+            pause.SetAway(true);
+            pause.SetAway(true);
+            pause.SetAway(false);
+            Assert.AreEqual(PauseState.Waiting, actions.State);
+        }
+        pause.Refresh();
+        Assert.AreEqual(1, cancellations);
+        Assert.AreEqual(PauseState.Paused, actions.State);
+        pending.GetAwaiter().GetResult();
+        actions.Continue();
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        Assert.AreEqual(0, _exchange.StoreCalls);
+        if (kind == "shop")
+        {
+            Assert.IsTrue(_shop.CanInteract);
+            Assert.IsTrue(_shop.SetOpen(false));
+        }
+        Assert.IsTrue(_storage.Available);
     }
 
     [Test]
