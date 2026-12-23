@@ -14,6 +14,8 @@ public class SaveScreenView : MonoBehaviour
     [SerializeField] private Button _cancel;
     [SerializeField] private Button _confirm;
     private SaveScreenUseCase _actions;
+    private bool _unfocused;
+    private bool _paused;
 
     public void Initialize(SaveScreenUseCase actions)
     {
@@ -68,18 +70,14 @@ public class SaveScreenView : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
-        if (!focused)
-        {
-            _hold.StopHold();
-        }
+        _unfocused = !focused;
+        _hold.SetBlocked(_unfocused || _paused);
     }
 
     private void OnApplicationPause(bool paused)
     {
-        if (paused)
-        {
-            _hold.StopHold();
-        }
+        _paused = paused;
+        _hold.SetBlocked(_unfocused || _paused);
     }
 
     private void OnDisable() => _actions?.Cancel();

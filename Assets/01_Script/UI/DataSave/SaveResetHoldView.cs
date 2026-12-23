@@ -6,11 +6,25 @@ public class SaveResetHoldView : MonoBehaviour, IPointerDownHandler, IPointerExi
 {
     private SaveScreenUseCase _actions;
     private int? _pointer;
+    private bool _blocked;
 
     public void Initialize(SaveScreenUseCase actions) => _actions = actions;
 
+    public void SetBlocked(bool blocked)
+    {
+        _blocked = blocked;
+        if (blocked)
+        {
+            StopHold();
+        }
+    }
+
     public void OnPointerDown(PointerEventData data)
     {
+        if (_blocked || !isActiveAndEnabled)
+        {
+            return;
+        }
         if (data.button != PointerEventData.InputButton.Left || _pointer.HasValue)
         {
             return;

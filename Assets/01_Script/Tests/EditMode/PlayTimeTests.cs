@@ -41,6 +41,39 @@ public class PlayTimeTests
         _playTime = new PlayTimeManager(_saves, _runManager, _buffs, _status, new PausableClock(() => _nowMs), _tutorial);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 종료_직전_시간은_포커스_이탈과_겹쳐도_한_번만_추가_저장한다(bool loseFocus)
+    {
+        Enter(0, 0);
+        var root = new UnityEngine.GameObject("PlayTime");
+        try
+        {
+            var binder = root.AddComponent<PlayTimeBinder>();
+            void Notify(string name, params object[] args) => typeof(PlayTimeBinder)
+                .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(binder, args);
+            var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+            binder.Initialize(new TrackPlayTimeUseCase(_playTime, pause));
+            _nowMs += 5000;
+            Notify("Update");
+            _nowMs += 4000;
+            Notify("Update");
+            if (loseFocus)
+            {
+                Notify("OnApplicationFocus", false);
+            }
+            Notify("OnApplicationQuit");
+            Assert.AreEqual(2, _saves.Sent.Count);
+            Assert.AreEqual(5000, _saves.Sent[0].PlayTime.ElapsedMs);
+            Assert.AreEqual(9000, _saves.Sent[1].PlayTime.ElapsedMs);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     // FLW-61의 모의 평균 4.68분과 목표 범위 양끝. 목표 시간은 종료 조건이나 저장 상한이 아니다.
     [TestCase(280800)]
     [TestCase(600000)]
