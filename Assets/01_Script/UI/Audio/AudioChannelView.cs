@@ -3,8 +3,12 @@ using UnityEngine;
 
 // 소리 설정과 탭 이탈을 AudioSource.mute로만 적용한다.
 // 연출이 저장하고 되돌리는 volume과 AudioListener.volume은 건드리지 않고, 재생 위치도 유지한다.
+// 같은 프레임의 다른 LateUpdate에서 시작한 소리까지 맞추도록 가장 늦게 실행한다.
+[DefaultExecutionOrder(32000)]
 public sealed class AudioChannelView : MonoBehaviour
 {
+    private static readonly AudioChannel[] Channels = (AudioChannel[])Enum.GetValues(typeof(AudioChannel));
+
     private AudioPreferenceUseCase _preferences;
     private bool _unfocused;
     private bool _paused;
@@ -21,6 +25,16 @@ public sealed class AudioChannelView : MonoBehaviour
         _preferences.Changed += Apply;
         ApplyLevels(AudioMixSettings.Load());
         Apply();
+    }
+
+    // 새로 만들었거나 클립을 바꾼 소스는 재생하기 전에 부른다. LateUpdate를 기다리면 앞부분이 들릴 수 있다.
+    public static void Match(AudioSource source)
+    {
+        var view = FindFirstObjectByType<AudioChannelView>();
+        if (view != null && view._preferences != null)
+        {
+            view.Apply(source);
+        }
     }
 
     private void OnApplicationFocus(bool focused)
@@ -51,27 +65,26 @@ public sealed class AudioChannelView : MonoBehaviour
             return;
         }
         _muting = false;
-        bool music = IsMuted(AudioChannel.Music);
-        bool effects = IsMuted(AudioChannel.Effects);
-        bool ambience = IsMuted(AudioChannel.Ambience);
+        foreach (var channel in Channels)
+        {
+            _muting |= IsMuted(channel);
+        }
         foreach (var source in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            var clip = source.clip;
-            source.mute = AudioChannelRule.FromClip(clip == null ? null : clip.name) switch
-            {
-                AudioChannel.Music => music,
-                AudioChannel.Ambience => ambience,
-                _ => effects
-            };
+            Apply(source);
         }
+    }
+
+    private void Apply(AudioSource source)
+    {
+        var clip = source.clip;
+        source.mute = IsMuted(AudioChannelRule.FromClip(clip == null ? null : clip.name));
     }
 
     private bool IsMuted(AudioChannel channel)
     {
         bool away = _unfocused || _paused;
-        bool muted = away || !_preferences.IsEnabled(channel);
-        _muting |= muted;
-        return muted;
+        return away || !_preferences.IsEnabled(channel);
     }
 
     private void OnDestroy()
