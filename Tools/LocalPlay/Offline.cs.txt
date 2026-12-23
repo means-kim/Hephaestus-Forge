@@ -49,9 +49,16 @@ public static class SupabaseRpc
 {
     private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1);
     private static Process _process;
+    private static int _scene;
 
     public static void Open()
     {
+        _scene++;
+        if (_process != null && !_process.HasExited)
+        {
+            UnityEngine.Debug.Log("[LOCAL PLAY] PGlite memory reused");
+            return;
+        }
         Close();
         var start = new ProcessStartInfo(@"__NODE__", "memory.cjs")
         {
@@ -68,7 +75,7 @@ public static class SupabaseRpc
         _process = Process.Start(start);
         Application.quitting += Close;
         UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Close;
-        UnityEngine.Debug.Log("[LOCAL PLAY] case01 / LocalPlay01   PGlite memory only");
+        UnityEngine.Debug.Log("[LOCAL PLAY] PGlite memory only");
     }
 
     private static void Close()
@@ -91,12 +98,14 @@ public static class SupabaseRpc
         Client client, string name, Dictionary<string, object> parameters, Func<string, T> read)
     {
         var process = _process;
+        int scene = _scene;
         await Gate.WaitAsync();
         try
         {
-            if (process == null || process != _process || process.HasExited) throw new IOException();
+            if (scene != _scene || process == null || process != _process || process.HasExited) throw new IOException();
             process.StandardInput.WriteLine(JsonSerializer.Serialize(new object[] { name, parameters }));
             var json = await process.StandardOutput.ReadLineAsync();
+            if (scene != _scene) throw new IOException();
             if (process != _process || json == null || json == "ERROR") throw new IOException();
             UnityEngine.Debug.Log("[LOCAL PLAY] " + name);
             return read(json);
