@@ -295,7 +295,9 @@ public class GameInstaller : MonoBehaviour
         _sellPriceView.Initialize(getSalePreviewUseCase);
         _sellConfirmPopup.Initialize();
         _sellEffectView.Initialize(playSaleEffectUseCase);
-        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed;
+        // Tab 직후에는 StorageInputBinder.Update가 아직 입력을 잠그지 않았다.
+        bool StorageBlocksGameplay() => _storageBinder != null && _storageBinder.BlocksGameplay;
+        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay();
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
@@ -440,7 +442,7 @@ public class GameInstaller : MonoBehaviour
                 tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
             playEnhanceEffectUseCase.ResultRequested += plan =>
                 _storageBinder.PlayAutoStoredAsync(plan.Result.AutoAction).Forget();
-            sellActiveEquipmentUseCase.IsStorageBlocked = () => _storageBinder.BlocksGameplay;
+            sellActiveEquipmentUseCase.IsStorageBlocked = StorageBlocksGameplay;
             gameObject.AddComponent<StorageInputBinder>().Initialize(
                 _storageBinder, inputGate, _anvilDropArea, _enhanceInputView, _sellInputView, _relicBarView);
             _equipmentDragView.Initialize(getActiveEquipmentDisplayUseCase, _contentIcons.GetEquipment);

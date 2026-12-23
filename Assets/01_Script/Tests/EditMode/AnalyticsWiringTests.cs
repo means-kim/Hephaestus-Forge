@@ -128,8 +128,10 @@ public class AnalyticsWiringTests
             var sell = (SellActiveEquipmentUseCase)Get(Find<SellInputView>(), "_sellActiveEquipmentUseCase");
             var blocked = (Func<bool>)sell.GetType().GetProperty("IsStorageBlocked").GetValue(sell);
             Assert.That(blocked(), Is.True);
+            Assert.That(Find<RelicBarView>().IsManagementBlocked(), Is.True);
             Set(storage, "_pause", null);
             Assert.That(blocked(), Is.False);
+            Assert.That(Find<RelicBarView>().IsManagementBlocked(), Is.False);
         }
 
         Tick(2f);
