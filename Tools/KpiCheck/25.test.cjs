@@ -31,4 +31,15 @@ module.exports = async ({ db, query, assert }) => {
     assert.deepEqual([a(rows).absent24,a(rows).final_absent],[2,2])
     const b = rows.find(r => r.cohort.group === 'B')
     assert.deepEqual([b.absent24,b.retry99_pct,b.stopped_pct,b.continue_pct],[0,null,null,null])
+    await db.exec(`
+        call event_at(5,40,'run_interrupted');
+        update game_events set event_data='{"estimated":true}',created_at='2026-01-01T05:07Z'
+          where event_type='run_interrupted' and event_sequence=40;
+    `)
+    assert.equal(a(await report('2026-01-01T05:06Z')).estimated30,0)
+    const later = a(await report('2026-01-01T05:08Z'))
+    assert.deepEqual([later.estimated30,later.stopped30,later.base30,later.pending30],[1,1,1,0])
+    await db.exec("call event_at(5,39,'run_abandon')")
+    const both = a(await report('2026-01-01T05:08Z'))
+    assert.deepEqual([both.estimated30,both.stopped30,both.base30],[0,2,2])
 }
