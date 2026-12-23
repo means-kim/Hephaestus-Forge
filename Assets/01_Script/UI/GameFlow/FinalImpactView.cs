@@ -7,6 +7,9 @@ using UnityEngine;
 // 확대·반동·SE29는 공통 재생기가 맡는다. 성공 섬광은 초심 공개에만 있다.
 public sealed class FinalImpactView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private readonly GameFeelLayer _lightning = new();
+
     [SerializeField] private GameObject _overlay;
     [SerializeField] private CanvasGroup _hud;
     [SerializeField] private CanvasGroup _circle;
@@ -189,6 +192,8 @@ public sealed class FinalImpactView : MonoBehaviour
     {
         bool active = age < FinalImpactSequence.StrikeSeconds;
         float circle = Mathf.InverseLerp(0.15f, 0.35f, age);
+        _lightning.Show(_gameFeelArt, "SS13", _overlay == null ? null : _overlay.transform,
+            active ? age - 0.35f : -1, new Vector2(0.5f, 0.65f), new Vector2(0.3f, 0.7f));
         float gather = Mathf.InverseLerp(0.35f, 0.6f, age);
         if (_hud != null)
         {

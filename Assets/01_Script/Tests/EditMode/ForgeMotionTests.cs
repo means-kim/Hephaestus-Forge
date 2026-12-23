@@ -183,6 +183,33 @@ public class ForgeMotionTests
         typeof(ForgeStageView).GetMethod(method, Flags).Invoke(_view, arguments);
     }
 
+    [Test]
+    public void GrowthArtUsesExistingClockAndRestoreSkipsOneShots()
+    {
+        var fields = new SerializedObject(_view);
+        var art = AssetDatabase.LoadAssetAtPath<GameFeelArtCatalog>("Assets/07_Data/GameFeelArtCatalog.asset");
+        fields.FindProperty("_gameFeelArt").objectReferenceValue = art;
+        fields.ApplyModifiedPropertiesWithoutUndo();
+        _view.ShowStage(5);
+        var lava = _frame.Find("Background/SS18").GetComponent<UnityEngine.UI.Image>();
+        Assert.That(lava.raycastTarget, Is.False);
+        Advance(0.15f);
+        Assert.That(lava.sprite, Is.SameAs(art.Find("SS18").FrameAt(0.15f)));
+        Assert.That(_frame.Find("UI32"), Is.Null);
+        _view.ShowStage(7, true);
+        Advance(0.2f);
+        var rift = _frame.Find("Background/SS19").GetComponent<UnityEngine.UI.Image>();
+        var plate = _frame.Find("UI32").GetComponent<UnityEngine.UI.Image>();
+        Assert.That(lava.enabled, Is.False);
+        Assert.That(rift.enabled && plate.enabled, Is.True);
+        Advance(0.4f);
+        Assert.That(rift.enabled, Is.False);
+        Assert.That(plate.enabled, Is.True);
+        _view.ShowStage(7);
+        Assert.That(plate.enabled, Is.False);
+        Assert.That(rift.enabled, Is.False);
+    }
+
     private void AssertRest()
     {
         Assert.That(_frame.anchoredPosition, Is.EqualTo(_origin));

@@ -8,7 +8,10 @@ public class EvolutionEffectView : MonoBehaviour
     private const float Seconds = 0.5f;
     private const float PulseScale = 0.3f;
 
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private Transform _equipment;
+    private Sprite _originalFlash;
+    private GameFeelArtCatalog.Entry _rankUp;
     [SerializeField] private SpriteRenderer _flash;
 
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
@@ -41,6 +44,8 @@ public class EvolutionEffectView : MonoBehaviour
         _duration = duration;
         _elapsed = 0;
         _rest = _equipment.localScale;
+        _rankUp = _gameFeelArt?.Find("SS10");
+        _originalFlash = _flash != null ? _flash.sprite : null;
         Pose(0);
     }
 
@@ -78,6 +83,7 @@ public class EvolutionEffectView : MonoBehaviour
             }
             if (_flash != null)
             {
+                _flash.sprite = _originalFlash;
                 _flash.color = Color.clear;
             }
         }
@@ -124,6 +130,7 @@ public class EvolutionEffectView : MonoBehaviour
         _equipment.localScale = _rest * (1 - PulseScale * pulse * Mathf.Cos(progress * Mathf.PI));
         if (_flash != null)
         {
+            _flash.sprite = _rankUp?.FrameAt(_elapsed) ?? _originalFlash;
             _flash.color = new Color(1, 1, 1, 1 - _elapsed / _duration);
         }
     }

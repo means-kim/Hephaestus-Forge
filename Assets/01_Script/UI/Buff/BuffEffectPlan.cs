@@ -29,6 +29,8 @@ public class BuffEffectPlan
     }
 
     // S05의 네 선행 효과를 검 공개 직전까지 겹쳐 그린다. 마지막 실루엣은 기존 새 검 한 장을 쓴다.
+    public float RebirthElapsed(int stage, float elapsed) => elapsed - stage * 0.17f * (Total - RevealSeconds);
+
     public float RebirthAlpha(int stage, float elapsed)
     {
         if (!HasInheritance || stage is < 0 or > 3)
@@ -36,8 +38,7 @@ public class BuffEffectPlan
             return 0;
         }
 
-        float time = elapsed / (Total - RevealSeconds);
-        float age = time - stage * 0.17f;
+        float age = RebirthElapsed(stage, elapsed) / (Total - RevealSeconds);
         float rise = System.Math.Clamp(age / 0.12f, 0f, 1f);
         float fall = System.Math.Clamp((age - 0.21f) / 0.11f, 0f, 1f);
         return rise * (1 - fall);

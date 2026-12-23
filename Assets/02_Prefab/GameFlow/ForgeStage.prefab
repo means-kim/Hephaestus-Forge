@@ -384,6 +384,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2ce99868c880d4a478db03f749b4fcf6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ForgeStageView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _backgrounds:
   - {fileID: 21300000, guid: 6cdbc6087e6e95e42980ac357bdd8b7f, type: 3}
   - {fileID: 21300000, guid: 79ea113fd6b23de4d83d1813c627e6b6, type: 3}
@@ -398,6 +399,12 @@ MonoBehaviour:
   _hammer: {fileID: 8645279589450520437}
   _light: {fileID: 7631060409422171204}
   _sparks: {fileID: 7631060409422171304}
+  _pattern: {fileID: 0}
+  _silhouettes: {fileID: 0}
+  _radialReveal: {fileID: 0}
+  _revealBackground: {fileID: 0}
+  _stageDetails: []
+  _finalImpact: {fileID: 0}
 --- !u!1 &7631060409422171201
 GameObject:
   m_ObjectHideFlags: 0
@@ -453,12 +460,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 744553765cc6466094f1a9cd3075efc6, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ForgeLightView
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 0
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1 &7631060409422171301
 GameObject:
   m_ObjectHideFlags: 0
@@ -514,10 +525,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d74e632070004271acac648612710a6e, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ForgeSparkView
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 0
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
   _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}

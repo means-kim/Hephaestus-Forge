@@ -12491,6 +12491,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 93f8599c0ec88e15570adbedfeacb928, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::FinalImpactView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _overlay: {fileID: 757110090929354200}
   _hud: {fileID: 0}
   _circle: {fileID: 0}

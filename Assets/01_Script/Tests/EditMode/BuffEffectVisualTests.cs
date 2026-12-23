@@ -90,6 +90,7 @@ public class BuffEffectVisualTests
                 float t = plan.Total * frame / 120;
                 if (plan.RebirthAlpha(next, t) > 0)
                 {
+                    Assert.GreaterOrEqual(plan.RebirthElapsed(next, t), 0f);
                     next++;
                 }
                 if (plan.ReplacementProgress(t) > 0)
