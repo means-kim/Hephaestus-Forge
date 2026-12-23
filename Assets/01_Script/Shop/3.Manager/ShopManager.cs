@@ -383,11 +383,26 @@ public class ShopManager
                     }
                 }
             }
+            // 도감이나 시너지 복원 실패로 잠긴 상품은 남고 구매 대금만 차감되는 일을 막는다.
+            CodexStateDto codex = null;
+            if (_codex != null && changes.TryGetProperty("codex", out var book))
+            {
+                codex = book.Deserialize<CodexStateDto>();
+                CodexManager.ValidateSnapshot(codex);
+            }
             if (changes.TryGetProperty("relics", out _))
             {
-                _relics.Apply(changes.Deserialize<RelicChangesDto>());
                 var records = changes.GetProperty("synergy_records").Deserialize<SynergyRecordDto[]>();
                 var pending = changes.GetProperty("synergy").GetProperty("pending").Deserialize<PendingEffectDto[]>();
+                if (records == null || pending == null)
+                {
+                    throw new JsonException("구매 응답의 시너지 상태가 누락되었습니다.");
+                }
+                if (records.Any(record => record == null) || pending.Any(effect => effect == null))
+                {
+                    throw new JsonException("구매 응답의 시너지 항목이 누락되었습니다.");
+                }
+                _relics.Apply(changes.Deserialize<RelicChangesDto>());
                 _synergy.Restore(records, pending);
             }
 
@@ -402,9 +417,9 @@ public class ShopManager
             }
 
             _buffs.ApplyStateChanges(changes);
-            if (_codex != null && changes.TryGetProperty("codex", out var book))
+            if (codex != null)
             {
-                _codex.Restore(book.Deserialize<CodexStateDto>());
+                _codex.Restore(codex);
             }
 
             ApplyShop(snapshot);

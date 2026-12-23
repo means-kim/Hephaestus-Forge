@@ -395,11 +395,13 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    [TestCase(true, true)]
-    public void PurchaseUpdatesOnlyCurrentManagersBeforeAnimation(bool replace, bool restored)
+    [TestCase(false, false, null)]
+    [TestCase(true, false, null)]
+    [TestCase(false, true, null)]
+    [TestCase(true, true, null)]
+    [TestCase(true, false, "codex")]
+    [TestCase(false, false, "synergy")]
+    public void PurchaseUpdatesOnlyCurrentManagersBeforeAnimation(bool replace, bool restored, string invalid)
     {
         LoadCatalog();
         var server = new DelayedShopRepository();
@@ -477,15 +479,30 @@ public class ShopTests
                     RunStats = new CurrencyRunStatsDto(),
                     LifetimeStats = new CurrencyLifetimeStatsDto()
                 },
-                synergy_records = new SynergyRecordDto[0],
+                synergy_records = invalid == "synergy" ? null : new SynergyRecordDto[0],
                 synergy = new { pending = new[] { new PendingEffectDto { SourceSynergyId = "S01", RemainingUses = 1 } } },
                 codex = new CodexStateDto
                 {
-                    Growth = new CodexGrowthDto { Registered = 1, Target = 55 },
+                    Growth = new CodexGrowthDto { Registered = 1, Target = invalid == "codex" ? 0 : 55 },
                     Entries = new[] { new CodexEntryDto { Category = "relic", ContentId = slot.RelicId, Status = "registered", IsNew = true } }
                 }
             })
         });
+        if (invalid != null)
+        {
+            Assert.Throws<JsonException>(() => action.GetAwaiter().GetResult());
+            Assert.AreEqual(0, plays);
+            Assert.AreSame(_snapshot, shop.Snapshot);
+            Assert.IsTrue(shop.Snapshot.Slots[0].IsLocked);
+            Assert.AreEqual(replace ? 0 : 4, currency.Balance.Ether);
+            CollectionAssert.DoesNotContain(relics.GetEquippedIds(), slot.RelicId);
+            Assert.IsEmpty(synergy.Pending);
+            Assert.AreEqual(0, codex.Unread);
+            Assert.IsTrue(shop.CanInteract);
+            Assert.IsTrue(shop.SetOpen(false));
+            Assert.IsFalse(_buffs.IsTimerPaused);
+            return;
+        }
         var reply = action.GetAwaiter().GetResult();
         Assert.IsFalse(_status.IsInputLocked);
         if (restored)

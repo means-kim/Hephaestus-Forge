@@ -218,13 +218,21 @@ public class CodexManager
         Changed?.Invoke();
     }
 
-    private void ApplySnapshot(CodexStateDto snapshot, bool resume = false)
+    internal static void ValidateSnapshot(CodexStateDto snapshot)
     {
         if (snapshot?.Entries == null || (snapshot.Growth?.Target ?? 0) <= 0)
         {
             throw new JsonException("도감 상태가 올바르지 않습니다.");
         }
+        if (snapshot.Entries.Any(entry => entry == null))
+        {
+            throw new JsonException("도감 항목이 누락되었습니다.");
+        }
+    }
 
+    private void ApplySnapshot(CodexStateDto snapshot, bool resume = false)
+    {
+        ValidateSnapshot(snapshot);
         if (resume)
         {
             var context = RequestContext?.Invoke();
