@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using Cysharp.Threading.Tasks;
 
 // 회차의 전체 시간과 실제 시간을 재고 5초마다 저장한다.
@@ -18,6 +19,7 @@ public class PlayTimeManager
     private IDisposable _awayPause;
     private IDisposable _awayBuffPause;
     private UniTaskCompletionSource _saving;
+    private string _confirmedPeriodic;
     private int _generation;
 
     // 회차에 들어온 순간 두 시계의 누계
@@ -61,12 +63,14 @@ public class PlayTimeManager
         bool isDue = _clock.RunningMs - _lastSaveMs >= SaveIntervalMs;
         if (isDue && _saving == null)
         {
-            SaveAsync().Forget();
+            SaveCurrentAsync(false, periodic: true).Forget();
         }
     }
 
     // 지금까지의 시간을 저장한다. 보내던 저장이 있으면 끝난 뒤에 다시 보낸다.
-    public async UniTask<bool> SaveAsync(bool suspend = false)
+    public UniTask<bool> SaveAsync(bool suspend = false) => SaveCurrentAsync(suspend);
+
+    private async UniTask<bool> SaveCurrentAsync(bool suspend, bool periodic = false, bool leavingTab = false)
     {
         int generation = _generation;
         while (_saving != null)
@@ -97,6 +101,15 @@ public class PlayTimeManager
                 Suspend = suspend,
                 Tutorial = _tutorial?.Changes(out revision)
             };
+            // 주기 저장이 끝난 같은 프레임에 이탈하면 직전 성공 본문만 한 번 재사용한다.
+            string previous = _confirmedPeriodic;
+            _confirmedPeriodic = null;
+            if (leavingTab && previous != null && previous == JsonSerializer.Serialize(state))
+            {
+                return true;
+            }
+
+            string sent = periodic ? JsonSerializer.Serialize(state) : null;
             bool saved = await _repository.SaveAsync(state);
             if (generation != _generation)
             {
@@ -110,6 +123,7 @@ public class PlayTimeManager
             {
                 _shop.ConfirmSeen(state.Shop);
             }
+            _confirmedPeriodic = saved ? sent : null;
             return saved;
         }
         finally
@@ -134,7 +148,7 @@ public class PlayTimeManager
         {
             _awayPause = _clock.Pause();
             _awayBuffPause = _buffManager.PauseTimer();
-            SaveAsync().Forget();
+            SaveCurrentAsync(false, leavingTab: true).Forget();
             return;
         }
 
@@ -146,6 +160,7 @@ public class PlayTimeManager
 
     private void Enter()
     {
+        _confirmedPeriodic = null;
         _run = _runManager.Run;
         _shop?.ForgetSeen();
         _enteredElapsedMs = _clock.RunningMs;
