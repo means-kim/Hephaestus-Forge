@@ -566,6 +566,95 @@ public class PlayTimeTests
         Assert.That(current.ActiveMs, Is.EqualTo(activeMs));
     }
 
+    [Test]
+    public void 시청_이력은_5초마다_미확정_항목만_보낸다()
+    {
+        var history = _buffs.Presentation;
+        int session = history.BeginAccount();
+        history.Restore(session, null);
+        Enter(0, 0);
+        history.Complete(session, false);
+        _nowMs += 4999;
+        _playTime.SaveIfDue();
+        Assert.That(_saves.Sent, Is.Empty);
+        _saves.IsSaved = false;
+        _nowMs++;
+        _playTime.SaveIfDue();
+        var json = JsonSerializer.SerializeToElement(_saves.Sent[0]).GetProperty("presentation_state");
+        Assert.IsTrue(json.GetProperty("buff_normal_seen").GetBoolean());
+        Assert.IsFalse(json.TryGetProperty("buff_special_seen", out _));
+        Assert.IsTrue(history.Changes().Normal);
+        _saves.IsSaved = true;
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.IsTrue(_saves.Sent[1].Presentation.Normal);
+        Assert.IsNull(history.Changes());
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.IsFalse(JsonSerializer.SerializeToElement(_saves.Sent[2]).TryGetProperty("presentation_state", out _));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 시청_저장_중_추가_완료와_재로그인을_구분한다(bool login)
+    {
+        var history = _buffs.Presentation;
+        int session = history.BeginAccount();
+        history.Restore(session, null);
+        Enter(0, 0);
+        history.Complete(session, false);
+        var pending = _saves.Pending = new UniTaskCompletionSource<bool>();
+        var saving = _playTime.SaveAsync();
+        if (login)
+        {
+            history.EndAccount();
+            session = history.BeginAccount();
+        }
+        history.Complete(session, true);
+        pending.TrySetResult(true);
+        Assert.AreEqual(!login, saving.GetAwaiter().GetResult());
+        Assert.AreEqual(!login, history.Normal);
+        Assert.IsFalse(history.Changes().Normal);
+        Assert.IsTrue(history.Changes().Special);
+    }
+
+    [Test]
+    public void 옛_서버에는_시청_이력_키를_보내지_않고_지원을_확인하면_보류분을_보낸다()
+    {
+        var history = _buffs.Presentation;
+        int session = history.BeginAccount();
+        Enter(0, 0);
+        history.Complete(session, false);
+        Assert.IsTrue(_playTime.SaveAsync().GetAwaiter().GetResult());
+        Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.IsFalse(Payload(0).TryGetProperty("presentation_state", out _));
+        Assert.IsTrue(history.Changes().Normal);
+
+        history.Restore(session, new BuffPresentationDto());
+        Assert.IsTrue(_playTime.SaveAsync().GetAwaiter().GetResult());
+        Assert.IsTrue(Payload(1).GetProperty("presentation_state").GetProperty("buff_normal_seen").GetBoolean());
+        Assert.IsNull(history.Changes());
+    }
+
+    [Test]
+    public void 이탈_저장_중_완료한_시청_이력은_이어_보낸다()
+    {
+        var history = _buffs.Presentation;
+        int session = history.BeginAccount();
+        history.Restore(session, null);
+        Enter(0, 0);
+        var pending = _saves.Pending = new UniTaskCompletionSource<bool>();
+        var saving = _playTime.SaveOnTabExitAsync();
+        history.Complete(session, true);
+        _saves.Pending = null;
+        pending.TrySetResult(true);
+        Assert.IsTrue(saving.GetAwaiter().GetResult());
+        Assert.AreEqual(2, _saves.Sent.Count);
+        Assert.IsTrue(_saves.Sent[1].Presentation.Special);
+        Assert.IsNull(_saves.Sent[1].PlayTime);
+        Assert.IsNull(history.Changes());
+    }
+
     private class FakePlayStateRepository : PlayStateRepository
     {
         public FakePlayStateRepository() : base(null)
