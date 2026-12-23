@@ -111,6 +111,23 @@ public class CodexTests
         }
     }
 
+    [TestCase("common", "일반")]
+    [TestCase("rare", "희귀")]
+    [TestCase("legendary", "전설")]
+    [TestCase("other", "등급 미확인")]
+    public void RelicTooltipAndDetailShowKoreanGrade(string grade, string expected)
+    {
+        var source = JsonSerializer.SerializeToElement(new { name = "이름", grade, price = 8, effect_text = "효과" });
+        var item = new CodexItemDto { Category = "relic", ContentId = "R17", DisplayId = "R17", Hint = "힌트" };
+        string tooltip = CodexCard.Create(item, new CodexEntryDto { Status = "discovered" }, source).PreviewText();
+        string detail = CodexCard.Create(item, new CodexEntryDto { Status = "registered" }, source).DetailText();
+        StringAssert.Contains($"\n{expected} · 8 에테르\n효과", tooltip);
+        StringAssert.Contains($"\n{expected} · 8 에테르\n효과", detail);
+        string hidden = CodexCard.Create(item, null, source).PreviewText();
+        StringAssert.DoesNotContain(expected, hidden);
+        StringAssert.DoesNotContain("이름", hidden);
+    }
+
     [TestCase("equipment", "EQ-", 21, 2)]
     [TestCase("relic", "R", 20, 2)]
     [TestCase("synergy", "S", 6, 1)]
