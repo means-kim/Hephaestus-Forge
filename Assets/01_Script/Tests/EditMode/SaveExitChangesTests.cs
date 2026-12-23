@@ -152,6 +152,37 @@ public class SaveExitChangesTests
         Assert.IsFalse(_runs.IsPlaying);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LogoutInvalidatesPendingRecoveryBeforeApplyingSave(bool check)
+    {
+        _runs.Leave();
+        var confirmation = new UniTaskCompletionSource<bool>();
+        _runs.ConfirmRecovery = _ => confirmation.Task;
+        var previous = check ? _runs.CheckAsync().AsUniTask() : _runs.ResumeAsync();
+        new LeaveRunUseCase(_runs).Execute();
+        _runs.ConfirmRecovery = null;
+        _repository.Id = "second";
+        _runs.CheckAsync().GetAwaiter().GetResult();
+        _runs.ResumeAsync().GetAwaiter().GetResult();
+        var current = _runs.Run;
+        confirmation.TrySetResult(true);
+        Assert.AreEqual("second", _runs.Saved.RunId);
+        Assert.AreSame(current, _runs.Run);
+        Assert.Throws<RequestAbandonedException>(() => previous.GetAwaiter().GetResult());
+    }
+
+    [Test]
+    public void LateRetryCannotReenterAfterLogout()
+    {
+        _runs.Leave();
+        var previous = _runs.StartAsync();
+        new LeaveRunUseCase(_runs).Execute();
+        _repository.Start.TrySetResult(_repository.Entry("old-retry"));
+        Assert.IsFalse(_runs.IsPlaying);
+        Assert.Throws<RequestAbandonedException>(() => previous.GetAwaiter().GetResult());
+    }
+
     [TestCase("run", true)]
     [TestCase("other", false)]
     public void WaitForSyncBeforeContinuing(string resultRun, bool stillPlaying)
@@ -235,13 +266,18 @@ public class SaveExitChangesTests
     private sealed class Runs : RunRepository
     {
         private readonly string _rules;
+        public string Id { get; set; } = "run";
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> Start { get; } = new();
         public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> Sync { get; } = new();
         public Runs(string rules) : base(null) => _rules = rules;
 
         public override UniTask<RpcResponseDto<RunEntryDto>> LoadAsync(string mode, string executionId)
         {
-            return mode == "sync" ? Sync.Task : UniTask.FromResult(Entry("run"));
+            return mode == "sync" ? Sync.Task : UniTask.FromResult(Entry(Id));
         }
+
+        public override UniTask<RpcResponseDto<RunEntryDto>> StartAsync(string executionId, RunVersion replaced)
+            => Start.Task;
 
         public RpcResponseDto<RunEntryDto> Entry(string id)
         {
