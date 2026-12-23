@@ -25,6 +25,8 @@ public class ResolveStorageInputUseCase
 
     public IDisposable Pause() => _storage.Pause();
 
+    public IDisposable LockDragInput() => _storage.LockDragInput();
+
     public SalePreview Preview(int index) => _storage.Preview(index);
 
     public StorageAction Store() => StoreButtonPolicy.Resolve(_storage.Slots);

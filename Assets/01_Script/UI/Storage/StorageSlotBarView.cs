@@ -32,6 +32,7 @@ public class StorageSlotBarView : MonoBehaviour
     private Func<int> _combo;
     private IDisposable _pause;
     private IDisposable _dragPause;
+    private IDisposable _dragInput;
     private Action _restoreDragImage;
     private StorageSlots _dragSnapshot;
     private int _selected = -1;
@@ -101,23 +102,36 @@ public class StorageSlotBarView : MonoBehaviour
         _dragSnapshot = slots;
         _restoreDragImage = restoreImage;
         _dragPause = _input.Pause();
+        _dragInput = _input.LockDragInput();
         Render();
         return true;
     }
 
     public bool Drop(DragPoint start, int from, DragPoint end, int to)
     {
-        if (_dragSnapshot == null || !_input.Available)
+        if (_dragSnapshot == null || _dragInput == null)
         {
             return false;
         }
 
-        if (_dragSnapshot.Active != _input.View.Slots.Active)
+        if (!_input.Ready || _dragSnapshot.Active != _input.View.Slots.Active)
         {
             return false;
         }
 
         StorageAction action = _input.Drop(start, from, end, to);
+        if (action == StorageAction.ReturnToOrigin)
+        {
+            return false;
+        }
+
+        // 드래그 잠금만 풀고 다른 요청이 시작되었으면 드롭을 취소한다.
+        ReleaseDragInput();
+        if (!_input.Available)
+        {
+            return false;
+        }
+
         if (action == StorageAction.MoveSlot)
         {
             bool sent = _move.Execute(from, to);
@@ -127,11 +141,6 @@ public class StorageSlotBarView : MonoBehaviour
             }
 
             return sent;
-        }
-
-        if (action == StorageAction.ReturnToOrigin)
-        {
-            return false;
         }
 
         ExecuteAsync(action, end == DragPoint.Anvil ? from : to).Forget();
@@ -144,10 +153,17 @@ public class StorageSlotBarView : MonoBehaviour
         Render();
     }
 
+    private void ReleaseDragInput()
+    {
+        _dragInput?.Dispose();
+        _dragInput = null;
+    }
+
     // 장비가 복원되면 포인터 종료 이벤트가 오지 않아도 드래그와 정지를 함께 해제한다.
     private void ClearDrag()
     {
         _dragSnapshot = null;
+        ReleaseDragInput();
         _dragPause?.Dispose();
         _dragPause = null;
         Action restore = _restoreDragImage;
