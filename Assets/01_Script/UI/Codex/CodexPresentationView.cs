@@ -45,6 +45,8 @@ public class CodexPresentationView : MonoBehaviour
         if (_entryGlow != null)
         {
             _glowColor = _entryGlow.color;
+            // 창 배경 위, 등록 그림과 이름 아래에 그려 빛 테두리가 내용을 가리지 않게 한다.
+            _entryGlow.transform.SetAsFirstSibling();
         }
         _book.updateMode = AnimatorUpdateMode.UnscaledTime;
         var main = _sparks.main;
