@@ -604,6 +604,70 @@ public class CodexTests
     }
 
     [Test]
+    public void ResumePublishesHistoryBeforeListenersCanReplayCompletion()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        var state = State();
+        state.Growth.CompletedCategories = new[] { "synergy" };
+        var events = new[] { new CodexEventDto { CompletedCategories = new[] { "synergy" } } };
+        int shown = 0;
+        int changes = 0;
+        manager.Changed += () =>
+        {
+            changes++;
+            manager.PlayAsync(events, _ =>
+            {
+                shown++;
+                return UniTask.CompletedTask;
+            }).GetAwaiter().GetResult();
+        };
+        manager.Resume(state);
+        Assert.AreEqual(1, changes);
+        Assert.AreEqual(0, shown);
+        Assert.IsFalse(status.IsInputLocked);
+    }
+
+    [Test]
+    public void ResumeDropsQueuedCompletionWithoutConsumingLaterEventOrOtherLock()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        manager.Restore(State());
+        var first = new UniTaskCompletionSource();
+        var active = manager.PlayAsync(new[] { new CodexEventDto { CompletedCategories = new[] { "relic" } } },
+            _ => first.Task);
+        var events = new[] { new CodexEventDto { CompletedCategories = new[] { "equipment" } } };
+        int shown = 0;
+        UniTask Show(CodexPresentation item)
+        {
+            shown++;
+            Assert.IsTrue(status.IsInputLocked);
+            return UniTask.CompletedTask;
+        }
+
+        var queued = manager.PlayAsync(events, Show);
+        using (status.LockInput())
+        {
+            manager.Resume(State());
+            first.TrySetResult();
+            active.GetAwaiter().GetResult();
+            queued.GetAwaiter().GetResult();
+            Assert.AreEqual(0, shown);
+            Assert.IsFalse(manager.Completing);
+            Assert.IsTrue(status.IsInputLocked);
+        }
+
+        manager.PlayAsync(events, Show).GetAwaiter().GetResult();
+        manager.PlayAsync(events, Show).GetAwaiter().GetResult();
+        Assert.AreEqual(1, shown);
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [Test]
     public void QueuedCompletionsKeepTimePausedAcrossHandoff()
     {
         var status = new RequestStatusManager();
