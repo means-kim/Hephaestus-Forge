@@ -70,6 +70,8 @@ public class PlayTimeManager
     // 지금까지의 시간을 저장한다. 보내던 저장이 있으면 끝난 뒤에 다시 보낸다.
     public UniTask<bool> SaveAsync(bool suspend = false) => SaveCurrentAsync(suspend);
 
+    public UniTask<bool> SaveOnTabExitAsync() => SaveCurrentAsync(false, leavingTab: true);
+
     private async UniTask<bool> SaveCurrentAsync(bool suspend, bool periodic = false, bool leavingTab = false)
     {
         int generation = _generation;
@@ -148,7 +150,7 @@ public class PlayTimeManager
         {
             _awayPause = _clock.Pause();
             _awayBuffPause = _buffManager.PauseTimer();
-            SaveCurrentAsync(false, leavingTab: true).Forget();
+            SaveOnTabExitAsync().Forget();
             return;
         }
 

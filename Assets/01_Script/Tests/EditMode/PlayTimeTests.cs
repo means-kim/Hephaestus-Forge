@@ -219,6 +219,41 @@ public class PlayTimeTests
     }
 
     [Test]
+    public void 바인더의_동시_포커스와_일시정지가_같은_저장을_반복하지_않는다([Values] bool delayed)
+    {
+        Enter(0, 0);
+        var root = new UnityEngine.GameObject("PlayTime");
+        try
+        {
+            var binder = root.AddComponent<PlayTimeBinder>();
+            var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+            binder.Initialize(new TrackPlayTimeUseCase(_playTime, pause));
+            var reply = _saves.Pending = delayed ? new UniTaskCompletionSource<bool>() : null;
+            _nowMs += 5000;
+            root.SendMessage("Update");
+            root.SendMessage("OnApplicationFocus", false);
+            root.SendMessage("OnApplicationPause", true);
+            _nowMs += 14000;
+            root.SendMessage("OnApplicationPause", false);
+            root.SendMessage("OnApplicationFocus", true);
+            _saves.Pending = null;
+            reply?.TrySetResult(true);
+            pause.Continue();
+            _nowMs += 4999;
+            root.SendMessage("Update");
+            Assert.AreEqual(1, _saves.Sent.Count);
+            _nowMs++;
+            root.SendMessage("Update");
+            Assert.AreEqual(2, _saves.Sent.Count);
+            Assert.AreEqual(10000, _saves.Sent[1].PlayTime.ElapsedMs);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 보내는_동안에는_겹쳐_보내지_않고_직접_저장하면_끝난_뒤_최신_값을_보낸다()
     {
         Enter(0, 0);
