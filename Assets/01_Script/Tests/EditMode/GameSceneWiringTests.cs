@@ -60,6 +60,16 @@ public class GameSceneWiringTests
     }
 
     [Test]
+    public void 타이틀과_재도전은_같은_시작_연출을_사용한다()
+    {
+        var opening = Find<RunOpeningView>();
+        var result = new SerializedObject(Find<RunResultBinder>());
+        Assert.That(_installer.FindProperty("_runOpeningView").objectReferenceValue, Is.EqualTo(opening));
+        Assert.That(result.FindProperty("_opening").objectReferenceValue, Is.EqualTo(opening));
+        Assert.That(opening.gameObject.activeInHierarchy, Is.True);
+    }
+
+    [Test]
     public void 배치한_화면은_모두_설치_스크립트에_연결되어_있다()
     {
         Assert.That(EmptyFields(_installer), Is.Empty);

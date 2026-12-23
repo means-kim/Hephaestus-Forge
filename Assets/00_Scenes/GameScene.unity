@@ -4548,6 +4548,7 @@ MonoBehaviour:
   _targetLevelPanel: {fileID: 1706562677}
   _finalEnhancePanel: {fileID: 1367268103}
   _titleBinder: {fileID: 1214117247}
+  _runOpeningView: {fileID: 1813702673}
   _playTimeBinder: {fileID: 1902241007}
   _analyticsBinder: {fileID: 1889804738}
   _analyticsFlushBinder: {fileID: 1889804739}
