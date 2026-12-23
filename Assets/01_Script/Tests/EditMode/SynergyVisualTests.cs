@@ -51,6 +51,39 @@ public class SynergyVisualTests
     }
 
     [Test]
+    public void DualReactivationLabelsOnlyTheReturningBadge()
+    {
+        var change = new SynergyChangeDto
+        {
+            IsDual = true,
+            Activated = new[] { new SynergyActivationDto { SynergyId = "S03", Tier = "reactivated_this_run" } }
+        };
+        var kept = new SynergyDto { SynergyId = "S01", Name = "티케의 축복", EffectText = "성공 확률 +10%p" };
+        var returning = new SynergyDto { SynergyId = "S03", Name = "신들의 가호", EffectText = "다음 강화 무료" };
+        Assert.AreEqual("이중 시너지!", SynergyDisplay.CompletionHeading(change));
+        Assert.That(SynergyDisplay.CompletionText(kept, change),
+            Does.Contain(kept.Name).And.Contain("활성 유지").And.Contain(kept.EffectText).And.Not.Contain("재활성화"));
+        Assert.That(SynergyDisplay.CompletionText(returning, change),
+            Does.Contain(returning.Name).And.Contain("재활성화").And.Contain(returning.EffectText));
+        change.IsDual = false;
+        Assert.AreEqual("시너지 재활성화!", SynergyDisplay.CompletionHeading(change));
+    }
+
+    [Test]
+    public void OnlyRegisteredRowsMayUseTheCatalogEffect()
+    {
+        var rule = new SynergyDto { RequiredRelicIds = new[] { "R01" }, EffectText = "성공 확률 +10%p" };
+        var status = new SynergyStatus { Discovery = SynergyDiscoveryState.Revealed };
+        var owned = new HashSet<string> { "R01" };
+        string Row() => SynergyDisplay.Details(status, rule, owned, id => id, "힌트");
+        StringAssert.DoesNotContain(rule.EffectText, Row());
+        status.Discovery = SynergyDiscoveryState.Completed;
+        status.IsActive = true;
+        status.OwnedCount = 1;
+        Assert.That(Row(), Does.StartWith("활성화").And.Contain(rule.EffectText));
+    }
+
+    [Test]
     public void UndiscoveredRowsDoNotExposeComponentsOrEffects()
     {
         var rule = new SynergyDto { RequiredRelicIds = new[] { "R01", "R06", "R07" } };
