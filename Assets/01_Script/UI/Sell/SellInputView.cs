@@ -12,10 +12,12 @@ public class SellInputView : MonoBehaviour
     [SerializeField] private SellConfirmPopup _confirmPopup;
 
     private SellActiveEquipmentUseCase _sellActiveEquipmentUseCase;
+    private int _lastSellFrame = -1;
 
     public void Initialize(SellActiveEquipmentUseCase sellActiveEquipmentUseCase)
     {
         _sellActiveEquipmentUseCase = sellActiveEquipmentUseCase;
+        _button.onClick.RemoveListener(Sell);
         _button.onClick.AddListener(Sell);
     }
 
@@ -29,6 +31,10 @@ public class SellInputView : MonoBehaviour
 
     private void OnEnable()
     {
+        if (_sellAction == null || _sellAction.action == null)
+        {
+            return;
+        }
         _sellAction.action.performed += OnSellPerformed;
         _sellAction.action.Enable();
     }
@@ -49,12 +55,22 @@ public class SellInputView : MonoBehaviour
 
     private void Sell()
     {
-        // 다른 창이 열려 이 입력을 끈 동안에는 버튼도 막는다.
-        if (!isActiveAndEnabled)
+        if (!isActiveAndEnabled || _sellActiveEquipmentUseCase == null)
+        {
+            return;
+        }
+        if (!_button.isActiveAndEnabled || !_button.IsInteractable())
         {
             return;
         }
 
+        // 즉시 거절돼도 같은 프레임의 F키와 버튼은 한 번만 처리한다.
+        int frame = Time.frameCount;
+        if (_lastSellFrame == frame)
+        {
+            return;
+        }
+        _lastSellFrame = frame;
         SellAsync().Forget();
     }
 

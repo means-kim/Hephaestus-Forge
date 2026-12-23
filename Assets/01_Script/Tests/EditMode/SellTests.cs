@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Cysharp.Threading.Tasks;
@@ -21,6 +22,7 @@ public class SellTests
     };
 
     private EquipmentManager _equipmentManager;
+    private CurrencyManager _currency;
     private BuffManager _buffManager;
     private RelicManager _relicManager;
     private SellManager _sellManager;
@@ -32,16 +34,68 @@ public class SellTests
     {
         MasterDataManager masterData = CreateMasterData();
         _status = new RequestStatusManager();
-        var currency = new CurrencyManager(masterData);
+        _currency = new CurrencyManager(masterData);
         _equipmentManager = new EquipmentManager(masterData);
         _relicManager = new RelicManager(masterData, null, _status);
         var synergy = new SynergyManager(masterData, _relicManager);
         _buffManager = new BuffManager(_status, new BuffTimer(() => 0));
-        var shop = new ShopManager(null, masterData, _status, currency, _relicManager, synergy, _buffManager);
+        var shop = new ShopManager(null, masterData, _status, _currency, _relicManager, synergy, _buffManager);
         _repository = new BatchRepository();
         _sellManager = new SellManager(
-            _repository, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
-            new RunStateManager(currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
+            _repository, masterData, _status, _currency, _equipmentManager, _relicManager, _buffManager, shop,
+            new RunStateManager(_currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void SellKeyAndButtonShareOneAttemptOnImmediateRejection(bool keyFirst)
+    {
+        _equipmentManager.ApplySnapshot(new EquipmentSnapshotDto
+        {
+            ActiveEquipment = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = 10 },
+            Storage = new List<EquipmentInstanceDto>()
+        });
+        var root = new GameObject("SellInputTest", typeof(RectTransform));
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var view = root.AddComponent<SellInputView>();
+            var type = typeof(SellInputView);
+            var field = type.GetField("_button", Fields);
+            var button = root.AddComponent(field.FieldType);
+            field.SetValue(view, button);
+            type.GetField("_confirmPopup", Fields).SetValue(view, root.AddComponent<SellConfirmPopup>());
+            var click = (UnityEngine.Events.UnityEvent)field.FieldType.GetProperty("onClick").GetValue(button);
+            var key = type.GetMethod("OnSellPerformed", Fields);
+            var context = Activator.CreateInstance(key.GetParameters()[0].ParameterType);
+            void Press() => key.Invoke(view, new[] { context });
+            view.Initialize(new SellActiveEquipmentUseCase(_sellManager, _equipmentManager,
+                new PlaySaleEffectUseCase(_sellManager, null, null)));
+            root.SetActive(true);
+            var interactable = field.FieldType.GetProperty("interactable");
+            interactable.SetValue(button, false);
+            Press();
+            Assert.AreEqual(0, _repository.Calls);
+            interactable.SetValue(button, true);
+            if (keyFirst)
+            {
+                Press();
+                click.Invoke();
+            }
+            else
+            {
+                click.Invoke();
+                Press();
+            }
+            Assert.AreEqual(1, _repository.Calls);
+            Assert.IsTrue(_sellManager.CanSell);
+            Assert.IsFalse(_buffManager.IsTimerPaused);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     [TestCase(0, false, SaleConfirmLevel.None)]
@@ -389,6 +443,83 @@ public class SellTests
         Assert.AreEqual(11, updated.Ether);
     }
 
+    [Test]
+    public void StoredSaleKeepsSelectionOnCancelAndWaitsForAllEffects()
+    {
+        var storage = Enumerable.Range(0, 5).Select(slot => new EquipmentInstanceDto
+        {
+            InstanceId = Guid.NewGuid(),
+            SlotIndex = slot,
+            CurrentLevel = slot == 4 ? 99 : 15
+        }).ToList();
+        _equipmentManager.ApplySnapshot(new EquipmentSnapshotDto { Storage = storage });
+        _buffManager.ApplyStateChanges(JsonSerializer.SerializeToElement(new
+        {
+            buffs = new[] { new { source_id = "SB04", equipment_instance_id = storage[2].InstanceId, reason = "STORED" } }
+        }));
+        var notices = new ShowCurrencyChangesUseCase(_currency);
+        var effects = new PlaySaleEffectUseCase(_sellManager, notices, null);
+        var sale = new BulkSellUseCase(_sellManager, _equipmentManager, effects);
+        Assert.IsFalse(sale.Toggle(storage[4].InstanceId));
+        int[] order = { 2, 0, 3, 1 };
+        foreach (int slot in order)
+        {
+            Assert.IsTrue(sale.Toggle(storage[slot].InstanceId));
+        }
+        var preview = sale.GetPreview();
+        Assert.AreEqual(2100, preview.Gold);
+        Assert.AreEqual(4, preview.Ether);
+        StringAssert.Contains("계승 장비의 첫 대성공 보장", SaleMessage.GetLostEffects(preview.LostEffectIds));
+        int prompts = 0;
+        UniTask<bool> Confirm(SalePreview shown)
+        {
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsTrue(_buffManager.IsTimerPaused);
+            CollectionAssert.AreEqual(preview.LostEffectIds, shown.LostEffectIds);
+            return UniTask.FromResult(++prompts == 2);
+        }
+        Assert.IsNull(sale.ExecuteAsync(Confirm).GetAwaiter().GetResult());
+        Assert.AreEqual(0, _repository.Calls);
+        CollectionAssert.AreEqual(order.Select(i => storage[i].InstanceId), sale.SelectedIds);
+        Assert.IsFalse(_buffManager.IsTimerPaused);
+
+        var animation = new UniTaskCompletionSource();
+        effects.Requested += summary =>
+        {
+            CollectionAssert.AreEqual(order, summary.SoldSlots);
+            Assert.AreEqual(0.2f, effects.Duration);
+            return animation.Task;
+        };
+        _repository.Delay = new UniTaskCompletionSource<RpcResponseDto<SellResponseDto>>();
+        var pending = sale.ExecuteAsync(Confirm);
+        Assert.AreEqual(SaleState.Requesting, _sellManager.State);
+        Assert.IsTrue(_buffManager.IsTimerPaused);
+        _repository.Delay.TrySetResult(new RpcResponseDto<SellResponseDto>
+        {
+            Success = true,
+            StateChanges = Parse(@"{""currency"":{""gold"":2100,""ether"":4,""run_stats"":{},""lifetime_stats"":{}}}"),
+            Result = new SellResponseDto
+            {
+                SaleType = "bulk",
+                TotalGold = 2100,
+                TotalEther = 4,
+                Sold = storage.Take(4).Select(item => new SoldItemDto
+                { EquipmentId = item.InstanceId, Gold = 525, Ether = 1 }).ToArray()
+            }
+        });
+        Assert.AreEqual(SaleState.Animating, _sellManager.State);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsTrue(_buffManager.IsTimerPaused);
+        Assert.IsNull(sale.ExecuteAsync(Confirm).GetAwaiter().GetResult());
+        Assert.AreEqual(2, prompts);
+        Assert.AreEqual(1, _repository.Calls);
+        animation.TrySetResult();
+        Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+        Assert.IsEmpty(sale.SelectedIds);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffManager.IsTimerPaused);
+    }
+
     private sealed class BatchRepository : SellRepository
     {
         public BatchRepository() : base(null)
@@ -649,6 +780,8 @@ public class SellTests
         rules.AddRange(Regex.Matches(relicSql, @"'relic', '(\w+)', (\d+), '(\{.*\})'").Select(match =>
             Rule("relic", match.Groups[1].Value, int.Parse(match.Groups[2].Value), Parse(match.Groups[3].Value))));
         rules.Add(Rule(SellConfigDto.SystemType, SellConfigDto.ContentId, 0, JsonSerializer.SerializeToElement(Config)));
+        rules.Add(Rule(CurrencyConfigDto.SystemType, CurrencyConfigDto.ContentId, 0,
+            Parse(@"{""max_gold"":99999999999,""max_ether"":999}")));
         foreach ((int level, long gold, int ether) in new[]
                  { (10, 230L, 0), (14, 370L, 0), (15, 525L, 1), (50, 38405L, 8), (99, 6889757L, 17) })
         {
