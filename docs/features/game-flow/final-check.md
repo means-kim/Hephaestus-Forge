@@ -2,7 +2,21 @@
 
 2026-12-23 · 기준 `3620f8e` → 검사 코드 `74c76b8` · Windows .NET 10 / NUnitLite 3.14
 
-## 실행 결과
+## 격리 GameScene Play 후속 관찰 · FLW-59·62
+
+12월 23일 visual의 `f99e700d` 보고다. 모의 인증과 Play마다 초기화되는 메모리 RPC를 사용했다. #269 포함, #275 및 CPR-01 기록음 수정 전이다. 이전 로그인 차단 캡처와 별도로 집계한다.
+
+| 확인 구간 | 실제 관찰 | visual 보관 자료 |
+| --- | --- | --- |
+| 1920×1080 | 같은 Play에서 저장 후 이어하기 시 1,000G와 +1 유지 | local-saved, local-resumed |
+| 1440×1080 | 잠금 이동, 판매 후 1,011G, 첫 칸에 +1 보관. 교체 확인에서 Esc 후 상세 유지 | local-lockA/B, sell, stored, realconfirm/realcancel |
+| 교체 경로 | 상세 교체는 Details가 클릭을 가렸다. 하단 직접 교체는 성공했다. | local-hitdepth.txt, local-rackaccept.txt, rackdone.png |
+| 도감 | Esc 한 번에 도감만 닫힘 | local-card0, closecard |
+| 연속 입력 | 약 0.2초 간격으로 Space 5회, 강화 응답 로그 3건 증가, 혼합 오디오 피크 0.6205 | burst.txt, audio-burst.txt, rpc-names.txt |
+
+응답 로그 순서로 요청 수나 나머지 입력의 처리 원인을 판정하지 않는다. SE25 단독 재생·최종 도전·엔딩·크레딧과 Play 재실행 복구는 이 관찰에서 미확인이다.
+
+## 초기 격리 시험 결과
 
 격리 프로젝트에서 137건 통과, 실패 0건. 아래 131건은 저장소의 시험 메서드를 사용했고 6건은 임시 모의 검사다. 순수 C#과 DTO를 사용하고 Unity 수학 함수, 컴포넌트, 시계, 입력과 오디오 장치는 대역을 썼다. 뷰의 정적 메서드는 원문에서 발췌했다. 임시 프로젝트는 저장소에 포함하지 않았다. Unity 컴파일·EditMode·실제 프레임·청취·WebGL·서버는 미확인이다.
 
