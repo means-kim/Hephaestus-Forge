@@ -222,6 +222,22 @@ public class StorageTests
     }
 
     [Test]
+    public void DragStartsOnlyFromEligibleEquipmentOrOccupiedSlot()
+    {
+        var slots = Sample();
+        Assert.IsTrue(DragDropResolver.CanStart(slots, DragPoint.ActiveEquipment, -1));
+        Assert.IsTrue(DragDropResolver.CanStart(slots, DragPoint.StorageSlot, 0));
+        Assert.IsTrue(DragDropResolver.CanStart(slots, DragPoint.StorageSlot, 4));
+        Assert.IsFalse(DragDropResolver.CanStart(slots, DragPoint.StorageSlot, 1));
+        Assert.IsFalse(DragDropResolver.CanStart(slots, DragPoint.StorageSlot, -1));
+        Assert.IsFalse(DragDropResolver.CanStart(slots, DragPoint.StorageSlot, 5));
+        Assert.IsFalse(DragDropResolver.CanStart(slots, DragPoint.Invalid, 0));
+        Assert.IsFalse(DragDropResolver.CanStart(slots, DragPoint.Anvil, 0));
+        var empty = new StorageSlots(null, new EquipmentInstance[5], 5);
+        Assert.IsFalse(DragDropResolver.CanStart(empty, DragPoint.ActiveEquipment, -1));
+    }
+
+    [Test]
     public void SelectAllPreservesGapsAndSeparateCopiesOfTheSameEquipment()
     {
         var items = new[] { Item(0, 15), null, Item(2, 15), Item(3, 99), null };

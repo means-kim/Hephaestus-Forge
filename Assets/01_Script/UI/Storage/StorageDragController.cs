@@ -11,19 +11,27 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     [SerializeField] private CanvasGroup _image;
 
     private Vector3 _origin;
+    private float _originalAlpha;
+    private bool _originalRaycasts;
     private bool _dragging;
     private bool _canStart;
     private int _generation;
+    private int _pointer;
 
     public void OnInitializePotentialDrag(PointerEventData data)
     {
+        if (_dragging)
+        {
+            return;
+        }
         data.useDragThreshold = false;
-        _canStart = !_dragging;
+        _pointer = data.pointerId;
+        _canStart = true;
     }
 
     public void OnDrag(PointerEventData data)
     {
-        if (_point == DragPoint.Anvil || !_bar.Ready)
+        if (_point == DragPoint.Anvil || !_bar.Ready || data.pointerId != _pointer)
         {
             return;
         }
@@ -43,6 +51,8 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
             data.eligibleForClick = false;
             _canStart = false;
             _origin = _image.transform.position;
+            _originalAlpha = _image.alpha;
+            _originalRaycasts = _image.blocksRaycasts;
             _dragging = true;
             _image.blocksRaycasts = false;
             _image.alpha = 0.7f;
@@ -57,13 +67,17 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     public void OnEndDrag(PointerEventData data)
     {
-        if (!_dragging)
+        if (!_dragging || data.pointerId != _pointer)
         {
             return;
         }
 
         var hit = data.pointerCurrentRaycast.gameObject;
         var target = hit == null ? null : hit.GetComponentInParent<StorageDragController>();
+        if (target != null && target._bar != _bar)
+        {
+            target = null;
+        }
         bool accepted = _bar.Drop(_point, _slot, target == null ? DragPoint.Invalid : target._point,
             target == null ? -1 : target._slot);
         if (_dragging)
@@ -103,7 +117,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         _generation++;
         _dragging = false;
         _image.transform.position = _origin;
-        _image.alpha = 1f;
-        _image.blocksRaycasts = true;
+        _image.alpha = _originalAlpha;
+        _image.blocksRaycasts = _originalRaycasts;
     }
 }

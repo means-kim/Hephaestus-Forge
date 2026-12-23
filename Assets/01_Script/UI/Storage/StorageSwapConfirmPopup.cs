@@ -25,6 +25,10 @@ public class StorageSwapConfirmPopup : MonoBehaviour
 
     public async UniTask<bool> ConfirmAsync(StorageViewModel view, int index, int combo, Func<string, Sprite> sprite)
     {
+        if (_choice != null)
+        {
+            return false;
+        }
         EquipmentDisplay item = view.Items[index];
         _active.sprite = sprite(view.Active.AssetKey);
         _target.sprite = sprite(item.AssetKey);
@@ -42,10 +46,15 @@ public class StorageSwapConfirmPopup : MonoBehaviour
 
         _choice = new UniTaskCompletionSource<bool>();
         gameObject.SetActive(true);
-        bool answer = await _choice.Task;
-        _choice = null;
-        gameObject.SetActive(false);
-        return answer;
+        try
+        {
+            return isActiveAndEnabled && await _choice.Task;
+        }
+        finally
+        {
+            _choice = null;
+            gameObject.SetActive(false);
+        }
     }
 
     private static string Label(EquipmentDisplay item) => $"+{item.Level} {item.Name} ({item.GradeName})";

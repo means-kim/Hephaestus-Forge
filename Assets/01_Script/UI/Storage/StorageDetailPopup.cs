@@ -37,7 +37,12 @@ public class StorageDetailPopup : MonoBehaviour
 
         _description.text = preview == null ? "장비를 선택하세요."
             : SaleMessage.GetEquipments(preview.Equipments) + "\n" + SaleMessage.GetReward(preview);
+        if (preview != null && preview.Equipments.Any(item => item.Grade >= EquipmentGrade.Legendary))
+        {
+            _description.text += "\n전설 등급 이상 장비 포함";
+        }
+        _selectAll.interactable = view.Slots.BulkCandidates.Any();
         _swap.interactable = ids.Count == 1 && view.Slots.CanStore;
-        _sell.interactable = preview != null;
+        _sell.interactable = preview != null && preview.ConfirmLevel != SaleConfirmLevel.Blocked;
     }
 }

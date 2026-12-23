@@ -1,5 +1,11 @@
 public static class DragDropResolver
 {
+    public static bool CanStart(StorageSlots slots, DragPoint start, int index)
+    {
+        return start == DragPoint.ActiveEquipment ? slots.CanStore
+            : start == DragPoint.StorageSlot && slots.Contains(index) && slots[index] != null;
+    }
+
     public static StorageAction Resolve(StorageSlots slots, DragPoint start, int from, DragPoint end, int to)
     {
         bool isSlot = end == DragPoint.StorageSlot && slots.Contains(to);
