@@ -56,6 +56,8 @@ public class RelicBarView : MonoBehaviour
     public Func<bool> IsManagementBlocked { get; set; }
 
     public bool IsOpen => _popup.activeSelf;
+    public bool CanToggleManagement => CanInteract && (IsOpen || CanOpenManagement);
+    private bool CanOpenManagement => _pointer == null && IsManagementBlocked?.Invoke() != true;
     private bool Locked => _status == null || _status.IsInputLocked;
     private bool Blocked => Locked || _pending;
     private bool CanInteract => isActiveAndEnabled && HasState;
@@ -309,7 +311,7 @@ public class RelicBarView : MonoBehaviour
 
     private void Toggle()
     {
-        if (!CanInteract)
+        if (!CanToggleManagement)
         {
             return;
         }
@@ -319,16 +321,21 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
-        Open(_selected);
+        ShowManagement(_selected);
     }
 
     public void Open(int index)
     {
-        if (!CanInteract || _pointer != null || IsManagementBlocked?.Invoke() == true)
+        if (!CanInteract || !CanOpenManagement)
         {
             return;
         }
 
+        ShowManagement(index);
+    }
+
+    private void ShowManagement(int index)
+    {
         HideTooltip();
         _selected = index;
         _detail.text = Describe(index);
