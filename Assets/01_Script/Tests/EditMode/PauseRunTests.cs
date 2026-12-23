@@ -76,6 +76,32 @@ public class PauseRunTests
         AssertUnlockedAfterReentry();
     }
 
+    // 통신 실패 창이 뜬 동안 ESC는 뒤의 확인창·상세·도움말·메뉴를 닫지 않는다. 끝난 뒤에는 한 번에 하나만 닫는다.
+    [Test]
+    public void EscapeKeepsWindowsBehindRetryPrompt()
+    {
+        var open = new List<string> { "confirmation", "detail", "menu" };
+        var actions = new PauseRunUseCase(
+            _pause, () => open.Remove("confirmation"), () => open.Remove("detail"), () => open.Remove("menu"));
+        UniTask<bool> choice = _status.AskRetryAsync();
+        actions.Escape();
+        Assert.AreEqual(RequestStatus.Failed, _status.Status);
+        Assert.AreEqual(3, open.Count);
+        Assert.AreEqual(PauseState.Playing, actions.State);
+
+        _status.ChooseRetry(false);
+        Assert.IsFalse(choice.GetAwaiter().GetResult());
+        _status.End();
+        for (int left = 2; left >= 0; left--)
+        {
+            actions.Escape();
+            Assert.AreEqual(left, open.Count);
+            Assert.AreEqual(PauseState.Playing, actions.State);
+        }
+        actions.Escape();
+        Assert.AreEqual(PauseState.Paused, actions.State);
+    }
+
     [TestCase(true, true)]
     [TestCase(true, false)]
     [TestCase(false, true)]

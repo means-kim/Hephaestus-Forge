@@ -49,7 +49,8 @@ public class PauseRunUseCase
 
     public void Escape()
     {
-        if (!Available)
+        // 통신 안내가 가장 위에 있다. 그 뒤에 가려진 창을 ESC로 닫지 않는다.
+        if (!Available || _pause.Requesting)
         {
             return;
         }
