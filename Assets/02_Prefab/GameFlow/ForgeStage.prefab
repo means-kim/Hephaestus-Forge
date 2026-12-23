@@ -341,6 +341,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8686150243189037915}
   - component: {fileID: 7462897978837009905}
+  - component: {fileID: 7470200000080001}
   m_Layer: 5
   m_Name: ForgeStage
   m_TagString: Untagged
@@ -373,6 +374,23 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &7470200000080001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5614461363146419501}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f37fb4226e854e8d8fdb58d708c253f1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: HephaestusForge::ForgeImpactLightView
+  _anvil: {fileID: 6964264782533647365}
+  _hammer: {fileID: 6599279285377000499}
+  _anvilMask: {fileID: 2800000, guid: f68cf136e8f441440abf7ab527dd5373, type: 3}
+  _hammerMask: {fileID: 2800000, guid: f5b95d780fb354849a116cd96c6fedcd, type: 3}
+  _shader: {fileID: 4800000, guid: c953a4c0ed5f42a1be3ee27432911221, type: 3}
 --- !u!114 &7462897978837009905
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -385,6 +403,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2ce99868c880d4a478db03f749b4fcf6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ForgeStageView
+  _furnaceMask: {fileID: 2800000, guid: e4579265614a60e47b36dfc8d3759f04, type: 3}
+  _heatMask: {fileID: 2800000, guid: 948ccec4c95f37d4eb1c2be93dbf50b4, type: 3}
+  _heatShader: {fileID: 4800000, guid: 1c5d4f61ecfe4120b2eab4b8dddc4539, type: 3}
   _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _backgrounds:
   - {fileID: 21300000, guid: 6cdbc6087e6e95e42980ac357bdd8b7f, type: 3}
