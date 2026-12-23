@@ -58,6 +58,12 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private EndingView _endingView;
     [SerializeField] private TutorialBinder _tutorialBinder;
     [SerializeField] private TutorialView _tutorialView;
+    [SerializeField] private Button _sellHelp;
+    [SerializeField] private Button _storageHelp;
+    [SerializeField] private Button _shopHelp;
+    [SerializeField] private Button _relicHelp;
+    [SerializeField] private Button _buffHelp;
+    [SerializeField] private Button _codexHelp;
     [SerializeField] private AnalyticsTutorialBinder _analyticsTutorialBinder;
     [SerializeField] private PauseRunBinder _pauseRunBinder;
     [SerializeField] private ForgeMusicBinder _forgeMusicBinder;
@@ -429,7 +435,9 @@ public class GameInstaller : MonoBehaviour
                 runManager, requestStatusManager, playTimeManager, holdCancelBinder.Cancel);
             var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
             _pauseRunBinder.Initialize(new PauseRunUseCase(
-                pauseRunManager, popupDismisser.DismissConfirmation, popupDismisser.DismissDetail,
+                pauseRunManager,
+                () => _recoveryBinder.DismissConfirmation() || popupDismisser.DismissConfirmation(),
+                popupDismisser.DismissDetail,
                 () => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) || _pauseRunBinder.TryDismissMenu()));
             new RecordPauseUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, pauseRunManager, getNowMs);
@@ -466,6 +474,12 @@ public class GameInstaller : MonoBehaviour
                     ? EnhanceText.GetProbabilities(breakdown.Final, true)
                     : "",
                 tutorialInputBinder.Strike);
+            _sellHelp.onClick.AddListener(() => _tutorialView.ShowHelp("T02"));
+            _storageHelp.onClick.AddListener(() => _tutorialView.ShowHelp("T05"));
+            _shopHelp.onClick.AddListener(() => _tutorialView.ShowHelp("T07"));
+            _relicHelp.onClick.AddListener(() => _tutorialView.ShowHelp("T08"));
+            _buffHelp.onClick.AddListener(() => _tutorialView.ShowHelp("T12"));
+            _codexHelp.onClick.AddListener(() => _tutorialView.ShowHelp("T13"));
             _analyticsTutorialBinder.Initialize(
                 new RecordTutorialUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
                 tutorialUseCase, _tutorialView, leaveRunUseCase);

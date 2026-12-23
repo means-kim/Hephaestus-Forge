@@ -94,6 +94,24 @@ public class AnalyticsWiringTests
     }
 
     [Test]
+    public void 시스템_버튼마다_해당_도움말을_한_번씩_연다()
+    {
+        var tutorial = Find<TutorialView>();
+        tutorial.LoadHistory(new[] { "T01" }, false);
+        int opened = 0;
+        tutorial.HelpOpened += () => opened++;
+        var installer = Find<GameInstaller>();
+        foreach (string system in new[] { "sell", "storage", "shop", "relic", "buff", "codex" })
+        {
+            var button = (UnityEngine.UI.Button)Get(installer, "_" + system + "Help");
+            button.onClick.Invoke();
+            Assert.That(Get(tutorial, "_help"), Is.EqualTo(button.name.Substring(4)), system);
+            Assert.That(tutorial.TryDismissHelp(), Is.True, system);
+        }
+        Assert.That(opened, Is.EqualTo(6));
+    }
+
+    [Test]
     public void 연결한_화면에서_행동마다_한_번만_남긴다()
     {
         SignIn("first", "accepted");
