@@ -91,20 +91,6 @@ public class SaleSummary
         return sources[particle % sources.Count];
     }
 
-    // 금액 경계가 결정되기 전에는 최소 규모의 상한만 사용한다.
-    public (int Coins, int Gems) ParticleLimits(int size = 1)
-    {
-        (int coins, int gems) = size switch
-        {
-            2 => (5, 2),
-            3 => (8, 3),
-            4 => (12, 4),
-            5 => (16, 6),
-            _ => (3, 1)
-        };
-        return (Gold > 0 ? coins : 0, Ether > 0 ? gems : 0);
-    }
-
     public bool HasNewEquipment { get; }
     public bool IsFreeReplacement { get; }
 

@@ -157,7 +157,7 @@ public class SellTests
         receipt.Kind = "zero_value";
         var free = new SaleSummary(response, balance);
         Assert.IsTrue(free.IsFreeReplacement);
-        Assert.AreEqual((0, 0), free.ParticleLimits());
+        Assert.AreEqual((0L, 0), (free.Gold, free.Ether));
         response.SaleType = "stored";
         response.NewEquipmentId = null;
         Assert.IsFalse(new SaleSummary(response, balance).IsFreeReplacement);
@@ -249,7 +249,7 @@ public class SellTests
             return UniTask.FromResult(true);
         }, summary =>
         {
-            Assert.AreEqual((0, 0), summary.ParticleLimits());
+            Assert.AreEqual((0L, 0), (summary.Gold, summary.Ether));
             CollectionAssert.AreEqual(new[] { 2 }, summary.SoldSlots);
             return animation.Task;
         });
