@@ -469,7 +469,7 @@ public class GameInstaller : MonoBehaviour
         _analyticsScreenBinder.AddContent(
             new RecordContentUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, shopManager, currencyManager, codexManager, getNowMs),
-            _storageSlotBarView);
+            _storageSlotBarView, _codexView);
         if (hasResultScreens)
         {
             _analyticsScreenBinder.AddEnding(_endingView, _runResultView, getRunResultUseCase);
