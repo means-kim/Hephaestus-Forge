@@ -18,3 +18,9 @@ node Tools/CaseCheck/run.cjs currency
 - 통과는 적힌 조건과 판정 범위에 한한다. 화면·실서버가 필요한 항목은 부분 결과가 있어도 미확인이다. 조건과 기대값은 원본의 표를 읽으며 확정안이 바뀐 경우 원본 값을 병기한다.
 - REL·SYN 원본은 별도 ID가 없어 예외 표와 QA 목록 각각 위에서부터 EX-01, TC-01로 번호를 붙였다. ‘예’는 해당 질문에서 설명한 동작이 기대값이라는 뜻이다.
 - BUF는 원문 §22 순서로 TC-01~54, 확정본 인터뷰 절 번호로 I-01~11을 사용한다.
+
+## 모의 플레이
+
+같은 NODE_PATH에서 `node Tools/CaseCheck/sim.cjs`를 실행하면 [BUF-38](../../docs/qa/cases/buff-sim.md), [FLW-61](../../docs/qa/cases/game-flow.md), [CDX-35](../../docs/qa/cases/codex.md)를 함께 재현한다. `--write`는 세 표를 다시 만든다. 이 세 파일에는 위의 run.cjs를 쓰지 않는다.
+
+PGlite에 마이그레이션을 적용하고 기존 codex/verify.sql, 공개 RPC 표본, 강화 확률과 버프 지급 규칙을 대조한다. 이후 sim-buff.cjs와 sim-play.cjs가 규칙표를 읽어 고정 난수로 반복한다. 스크립트 성공은 대조와 결과 재현을 뜻한다. 모형의 목표 달성이나 실제 플레이 검증을 보증하지 않는다.
