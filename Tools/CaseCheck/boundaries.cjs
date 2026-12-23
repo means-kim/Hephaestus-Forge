@@ -80,7 +80,8 @@ async function main(){
     const [group='all',...extra]=process.argv.slice(2)
     const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
         buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
-        activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs')}
+        activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs'),
+        window:require('./return-window.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
     const bookmarks=await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
