@@ -232,7 +232,7 @@ public class ShopPopupView : MonoBehaviour
     {
         int? removed = target?.Move.Removed.SlotIndex;
         if (await _open.ApproveAsync(version,
-            () => _lastChance.ForPurchaseAsync(slot.SlotIndex, slot.RelicId, removed), ConfirmLossAsync))
+            async () => await _lastChance.ForPurchaseAsync(slot.SlotIndex, slot.RelicId, removed), ConfirmLossAsync))
         {
             ShowResult(await _buy.ExecuteAsync(version, slot, target, _effects.PurchaseAsync));
         }
@@ -246,7 +246,7 @@ public class ShopPopupView : MonoBehaviour
         }
 
         long version = _data.Version;
-        if (await _open.ApproveAsync(version, _lastChance.ForRefreshAsync, ConfirmLossAsync))
+        if (await _open.ApproveAsync(version, async () => await _lastChance.ForRefreshAsync(), ConfirmLossAsync))
         {
             ShowResult(await _redraw.ExecuteAsync(version, r => _effects.RefreshAsync(_view.Config, r)));
         }

@@ -105,7 +105,7 @@ Q는 [PR #14](https://github.com/means-kim/Hephaestus-Forge/pull/14)의 SHOP_OK,
 | 59 | 새로고침 이후 구제 가능성을 다시 확인하는가? | 통과 R GAME_OVER·TWICE · 화면 갱신 직후 안내 복귀 확인 |
 | 60 | 구매 불가능한 상품으로 게임 오버가 무한 보류되지 않는가? | 통과 R USELESS_SHOP · 구매해도 강화할 수 없는 경우 |
 | 61 | 긴급 구제 중 상점 종료 시 확인 팝업이 표시되는가? | 확정본 §3 변경 · 닫기는 포기가 아니다. 화면에서 회생 안내 복귀와 별도 포기 확인 필요 |
-| 62 | 위험한 구매 전에 경고가 출력되는가? | 통과 R LAST_CHANCE · 작성 LastChanceRequiresConfirmationForCurrentShop·SafeRefreshSkipsWarningAndDoesNotQueueAnotherClick · 화면 실제 경고 확인 |
+| 62 | 위험한 구매 전에 경고가 출력되는가? | 통과 R LAST_CHANCE · 작성 LastChanceRequiresConfirmationForCurrentShop·SafeRefreshSkipsWarningAndDoesNotQueueAnotherClick·MissingLastChanceResultCancelsWithoutPromptAndAllowsRetry · 화면 실제 경고 확인 |
 
 ## 23.8. UI 및 게임필
 

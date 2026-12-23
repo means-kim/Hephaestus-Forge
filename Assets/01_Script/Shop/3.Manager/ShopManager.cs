@@ -36,7 +36,7 @@ public class ShopManager
     public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
     public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
 
-    public async UniTask<bool> ApproveAsync(long version, Func<UniTask<bool>> check, Func<UniTask<bool>> confirm)
+    public async UniTask<bool> ApproveAsync(long version, Func<UniTask<bool?>> check, Func<UniTask<bool>> confirm)
     {
         if (!CanInteract || Snapshot.ShopVersion != version)
         {
@@ -48,18 +48,18 @@ public class ShopManager
         {
             // 회생 검사는 공용 잠금 중에 생략되므로 중복 클릭은 상점 상태로 먼저 막는다.
             SetState(ShopState.Requesting);
-            bool warning = await check();
+            bool? warning = await check();
             if (_pause == null || Snapshot != original)
             {
                 return false;
             }
 
-            if (_status.IsInputLocked)
+            if (!warning.HasValue || _status.IsInputLocked)
             {
                 return false;
             }
 
-            if (warning)
+            if (warning.Value)
             {
                 using var input = _status.LockInput();
                 if (!await confirm())

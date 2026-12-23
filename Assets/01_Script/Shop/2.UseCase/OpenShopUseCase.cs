@@ -12,7 +12,7 @@ public class OpenShopUseCase
 
     public bool CanInteract => _shop.CanInteract;
 
-    public UniTask<bool> ApproveAsync(long version, Func<UniTask<bool>> check, Func<UniTask<bool>> confirm)
+    public UniTask<bool> ApproveAsync(long version, Func<UniTask<bool?>> check, Func<UniTask<bool>> confirm)
     {
         return _shop.ApproveAsync(version, check, confirm);
     }

@@ -670,9 +670,9 @@ public class ShopTests
         var server = new DelayedShopRepository();
         var shop = OpenShop(server);
         var open = new OpenShopUseCase(shop);
-        var check = new UniTaskCompletionSource<bool>();
+        var check = new UniTaskCompletionSource<bool?>();
         int checks = 0;
-        UniTask<bool> Check()
+        UniTask<bool?> Check()
         {
             Assert.IsFalse(_status.IsInputLocked);
             checks++;
@@ -691,6 +691,25 @@ public class ShopTests
         Assert.IsTrue(shop.SetOpen(false));
     }
 
+    [Test]
+    public void MissingLastChanceResultCancelsWithoutPromptAndAllowsRetry()
+    {
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        var open = new OpenShopUseCase(shop);
+        UniTask<bool> Unexpected() => throw new System.InvalidOperationException();
+
+        var failed = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(null), Unexpected);
+        Assert.IsFalse(failed.GetAwaiter().GetResult());
+        Assert.AreEqual(0, server.Calls);
+        Assert.IsTrue(open.CanInteract);
+
+        var retry = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(false), Unexpected);
+        Assert.IsTrue(retry.GetAwaiter().GetResult());
+        Assert.IsTrue(shop.SetOpen(false));
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     [TestCase("confirm", true)]
     [TestCase("cancel", false)]
     [TestCase("restore", false)]
@@ -701,7 +720,7 @@ public class ShopTests
         var shop = OpenShop(server);
         var open = new OpenShopUseCase(shop);
         var decision = new UniTaskCompletionSource<bool>();
-        var pending = open.ApproveAsync(7, () => UniTask.FromResult(true), () => decision.Task);
+        var pending = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(true), () => decision.Task);
         Assert.IsTrue(_status.IsInputLocked);
         Assert.IsFalse(shop.SetOpen(false));
         Assert.IsNull(shop.PurchaseAsync(7, _snapshot.Slots[0], null, null).GetAwaiter().GetResult());
