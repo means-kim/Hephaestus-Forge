@@ -111,10 +111,13 @@ P0에서 새 회차부터 종료·복구까지 기본 화면으로 연결한다.
   - TutorialView에서 이력 수신 대기, 최초 강화 전용 버튼, 성공 뒤 전체 스킵과 시스템별 도움말을 구현했다. 입력 라우팅, 이력 저장과 Unity 검증이 남았다.
   - Unity 확인(2026-12-23). `Tutorial` 프리팹을 만들어 이력 수신 전 대기, T01 전면 클릭과 입력 잠금, 다음·전체 건너뛰기, 도움말을 확인했다. Space 입력 연결과 이력 저장은 남아 있다.
 - [ ] FLW-35a `PauseRunUseCase`에 ESC 우선순위와 탭 이탈을 연결한다. 확인창 → 상세 → 메뉴 → 미확정 홀드 → 일시정지·계속하기 중 하나만 처리한다.
+  - [x] 2026-12-23 모의 탭 복귀. 교체·만석 판매 확인, 드래그, 상점 위험 경고 각각에서 응답 없이 이탈하면 복귀 후 Waiting에 남는 현상을 재현했다. 이탈 때 미전송 입력만 한 번 취소한다. `EnhanceStorageTests.ReturningTabReleasesUnsentInputButKeepsMenuPause`에서 대역으로 확인 응답과 드래그 해제를 연결해 다른 잠금 해제 후 Paused 진입, 계속하기 뒤 메뉴 B02 정지를 확인했다. 실제 UI 이벤트 연결은 미확인이다.
   - **남은 확인** 일시정지 프리팹을 씬에 배치한 뒤 ESC 순서와 탭 이탈을 확인한다.
 - [ ] FLW-35b 일반 타이틀 이동은 저장 성공 후 진행한다. 최종 실패 시 수동 재시도와 손실 경고 후 타이틀 복귀를 제공하고 포기·결과 확인은 기록하지 않는다.
   - **남은 확인** 타이틀 이동 저장 실패·재시도·손실 경고를 실제 세션에서 확인한다.
 - [ ] FLW-35c 탭 복귀 시 전송 중인 결과를 대조한 뒤 계속하기를 기다린다.
+  - [x] `EnhanceStorageTests.ReturningTabCancelsActiveSaleWithoutDismissingUnderlyingMenu`로 활성 +50 판매 확인 중 탭 복귀를 검사했다. 통합본 64cb762의 SellManager와 조합한 .NET 시험에서 수정 전 Waiting 고착, 수정 후 Paused 진입을 확인했다. 확인 한 번 취소, 상세·메뉴 유지, 늦은 승인 거절, 계속하기 뒤 재입력까지 확인했다. 실제 화면에서 F → 판매 확인 → 탭 이탈·복귀 → 계속하기 순서와 장비·잔액 유지는 미확인이다.
+  - [x] 도감 열람 중 탭 복귀 후 Waiting 고착을 재현했다. `PlayTimeTests.ReturningTabWithOpenBookWaitsOnlyForOtherLocks`에서 다른 잠금 해제 후 Paused 진입, 계속하기 뒤 책갈피와 열람 잠금 유지, 저장 후 타이틀 이동과 재진입 시 잠금 해제를 확인했다. 실제 열람 중 탭 이탈과 일시정지 뒤 페이지 입력 차단은 Unity 확인이 남았다.
   - **남은 확인** 전송 중 탭 복귀 시 결과 대조와 계속하기 대기를 실측한다.
   - [x] FLW-35a~c 일시정지 화면 스크립트, ESC 순서, 타이틀 저장 실패·재시도·손실 확인, 탭 복귀 중 요청·연출 잠금 대기 및 EditMode 사례 작성
   - [ ] 프리팹과 씬 연결, ESC 중복 소비 및 브라우저 탭 복귀 실기 확인
@@ -228,6 +231,11 @@ dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn --inclu
 - FLW-65 → [ANA-07](../analytics/tasks.md)
 
 ### FLW-34·50 안내 이력
+
+- [x] `TutorialTests.ReloadDuringPlusFifteenKeepsActiveGuideAheadOfStorage`에서 +15 직후 이력 재수신 시 T04가 T05 뒤로 밀리는 문제를 재현했다. 재수신 전후 T04 → T05 순서와 각각 한 번만 닫히는 것을 확인했다.
+
+- [x] 2026-12-23 상점과 보관함의 버튼 진입 시 안내 이력과 입력 잠금을 다시 검사한다. TutorialTests·TutorialVisualTests 8건을 .NET NUnitLite로 확인했다. 이력 전, T01 중, 성공 후 잠금 유지, 해제, 회차 이탈과 T04 → T05, 전체 스킵을 포함한다.
+- Unity 미확인. 새 회차 이력 수신 전과 T01 중 축소 상품·보관 버튼과 단축키를 누른다. 첫 성공 연출이 끝나기 전에는 메뉴가 열리지 않아야 한다. 이후 메뉴를 열어 ESC로 닫고 Space 첫 강화와 도움말 입력이 겹치지 않는지 확인한다.
 
 - [x] FLW-34·50 조건 판정과 안내 대기열 연결용 UseCase, FLW-12 안내 저장 변경분과 롤백 시험 작성
 - [ ] FLW-12·34·50 강화 RPC의 T01 키 대조, SQL 적용, 씬 입력과 도움말 연결, 최종 확률 표시와 Unity 확인

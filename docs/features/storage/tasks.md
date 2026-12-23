@@ -98,4 +98,9 @@
 
 ## 게임필 연동 · 보관과 교체
 
+- [x] STO-09·11~13·17 일부. 설정 파일에서 Tab과 숫자 1~5 바인딩, 씬에서 공용 판매 확인창 참조를 대조했다. `MissingConfirmationCannotSendShortcutSwapOrFullSale`에서 5개 점유 슬롯의 확인 콜백 누락 시 요청을 차단했다. `BulkConfirmationRejectsReentryAndCanRetryAfterCancel`에서 일괄 확인 중 상점 진입을 재현하고 차단했다. `StoredSaleAcceptsOnlyTheConfirmedSnapshot`에서 장비 복원·로그아웃 직전 승인을 무효화하고 동일 상태의 승인은 유지했다. 키 입력과 확인창 클릭 실측은 미확인이다.
+
+- [x] STO-10~13·17 일부(2026-12-23). EnhanceStorageTests에서 빈칸이 생긴 상태로 이전 만석 판매를 다시 요청하면 모의 StoreAsync가 1회 호출됐다. 만석 재검사 후 0회다. 만석 판매 취소 0회, 성공 연출 중 재입력 포함 1회, 일괄 판매 확인 중 재입력 거절과 취소 후 5개 선택 유지도 .NET NUnitLite로 확인했다.
+- Unity 미확인. 5칸을 채우고 판매 후 보관·교체 확인에서 각각 탭 이탈 후 복귀한다. 계속하기 뒤 선택이 유지되고 재확인 전에는 거래가 없어야 한다. 전체 선택 판매도 같은 순서로 확인한다. 슬롯을 끌다 포인터를 놓지 않고 이탈하면 원위치와 입력이 복구돼야 한다.
+
 STO-11~13은 슬롯 이동·교체와 선택을 맡고 판매는 SEL-14에 위임한다. 만석 경고와 판매 후 슬롯 전환은 [GF-13](../game-feel/tasks.md#gf-13)에서 관리한다.

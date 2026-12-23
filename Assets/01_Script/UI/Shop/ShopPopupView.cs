@@ -42,6 +42,7 @@ public class ShopPopupView : MonoBehaviour
 
     public event Action<long> Displayed;
     internal bool SharedCancel { get; set; }
+    internal TutorialUseCase Tutorial { private get; set; }
     internal ShopEffectView Effects => _effects;
 
     public void BindMini(ShopMiniView[] slots, Func<string, Sprite> sprite, Func<string, RelicGradeDto> grade)
@@ -99,6 +100,10 @@ public class ShopPopupView : MonoBehaviour
     // 상점 버튼과 축소 슬롯 공통 진입점
     public void Open()
     {
+        if (!isActiveAndEnabled || Tutorial?.AllowsOtherInput == false)
+        {
+            return;
+        }
         OpenAsync().Forget();
     }
 
@@ -109,6 +114,8 @@ public class ShopPopupView : MonoBehaviour
     }
 
     private void Cancel(InputAction.CallbackContext context) => TryDismiss();
+
+    internal void CancelWarning() => _choice?.TrySetResult(false);
 
     internal bool TryDismiss()
     {
@@ -136,7 +143,7 @@ public class ShopPopupView : MonoBehaviour
     {
         if (_choice != null)
         {
-            _choice.TrySetResult(false);
+            CancelWarning();
             return;
         }
 
@@ -211,7 +218,7 @@ public class ShopPopupView : MonoBehaviour
         {
             _effects.CancelPurchase();
         }
-        _choice?.TrySetResult(false);
+        CancelWarning();
         if (!_popupOpen)
         {
             return;

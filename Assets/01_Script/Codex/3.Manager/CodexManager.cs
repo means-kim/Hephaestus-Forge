@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 
 public class CodexManager
@@ -19,6 +20,7 @@ public class CodexManager
     private readonly HashSet<string> _knownArt = new();
     private readonly HashSet<string> _pendingArt = new();
     private UniTaskCompletionSource _completion;
+    private CancellationTokenSource _presentationLifetime;
     private int _resumeVersion;
     private string _detailRun;
     private CodexEventDto[] _detailEvents;
@@ -48,6 +50,7 @@ public class CodexManager
     public event Action<bool> CompletionChanged;
     public bool Completing => _completion != null;
     public bool IsOpen => _buffPause != null;
+    public bool ReadingSuspended => IsOpen && _readingLock == null;
     public bool CoverSeen => _state.CoverSeen;
     public string LastCategory => _state.LastCategory ?? "equipment";
     public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
@@ -63,6 +66,8 @@ public class CodexManager
         _detailRun = null;
         _detailEvents = null;
         _resumeVersion++;
+        // 이전 화면의 완료 콜백이 돌아오지 않아도 복원한 회차의 입력을 막지 않는다.
+        _presentationLifetime?.Cancel();
         Resumed?.Invoke();
         Changed?.Invoke();
     }
@@ -176,15 +181,25 @@ public class CodexManager
         using var input = _status.LockInput();
         using var timer = _buffs.PauseTimer();
         using var play = _pausePlay?.Invoke();
+        using var lifetime = new CancellationTokenSource();
+        _presentationLifetime = lifetime;
         var finished = new UniTaskCompletionSource();
         _completion = finished;
         try
         {
             CompletionChanged?.Invoke(true);
-            await show(presentation);
+            if (!lifetime.IsCancellationRequested)
+            {
+                await show(presentation).AttachExternalCancellation(lifetime.Token);
+            }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            // 복원에 의한 종료는 정상적인 화면 전환이다.
         }
         finally
         {
+            _presentationLifetime = null;
             _completion = null;
             try
             {
@@ -266,6 +281,17 @@ public class CodexManager
             Close();
             throw;
         }
+    }
+
+    // 탭 이탈 시 열람 잠금만 일시정지에 넘긴다. 책과 시간 정지, 완성 연출은 유지한다.
+    public void SuspendReading(bool suspended)
+    {
+        if (!IsOpen || suspended == ReadingSuspended)
+        {
+            return;
+        }
+        _readingLock?.Dispose();
+        _readingLock = suspended ? null : _status.LockInput();
     }
 
     public void Close()

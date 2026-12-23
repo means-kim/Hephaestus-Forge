@@ -123,6 +123,8 @@
 <a id="gf-14"></a>
 
 - [ ] GF-14 [SHP-16·17](../shop/tasks.md)의 잠금 유지·카드 전환·획득에서 [CDX-27~29·33](../codex/tasks.md)의 책 펼침과 통합 완성까지 연결한다. 구매 후 도감 재생 주체는 CDX-29 한 곳이다.
+  - [x] `CodexTests.RestoredFinalDetailDoesNotWaitForOldShopOrLoseItsLockToLateCallback`에서 이전 상점의 미완료 콜백을 남긴 채 다음 회차를 복원했다. +100 상세 전 미재생, 상세 후 장비·버프·전체 동시 완성 5초 설정 1회, 이전 콜백 도착 시 새 잠금 유지와 종료 시 해제를 확인했다. 실제 화면 전환은 미확인이다.
+  - [x] GF-14 거래 로직(2026-12-23). 기존 구매 응답 대역을 재사용한 `EnhanceStorageTests.FullBookReplayKeepsLockedOfferAndReturnsToShopOnce`에서 잠긴 2번 상품 유지, 구매 1회 → 유물 → 시너지 → 전체 도감 5초 설정 1회 → 상점 입력 복귀를 확인했다. 도감 대기 중 동일 이벤트 재전달 및 재구매도 포함한다. ShopTests·CodexTests와 상점 연동 2건을 합쳐 별도 .NET NUnitLite 105건 통과. 시험 복사본의 Application.dataPath는 로컬 Assets 경로로 대체했다. 실제 5초 경과·화면·음향·+100 동시 완성은 미확인이다.
   - 갱신은 `ShopTests.RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards`와 `OnlyFreshLegendariesCount`를 참조한다. 잠긴 상품은 뒤집기와 신규 전설 집계에서 제외한다.
   - [#196](https://github.com/means-kim/Hephaestus-Forge/pull/196)의 `EnhanceStorageTests.ShopScreenCompletionChain`에서 구매 반영 → 유물 → 시너지 → 통합 도감 → 상점 복귀와 중간 종료를 화면 대역으로 검사했다. `CodexTests.CompletionReturnsOnceAfterDetailOrDestruction`은 같은 완료 신호를 QA10·11에서 확인할 때 함께 참조한다.
   - **Unity 확인 필요**. QA14는 `CodexTests.BookStopsOnLastFrameInBothDirections`의 책 펼침·덮기 경계를, QA15는 [#190](https://github.com/means-kim/Hephaestus-Forge/pull/190)의 `ContentTeardownTests`와 #196의 `QueuedShopCompletionDropsOnLogoutBeforeNextSnapshot`을 참조한다. 실제 재생에서 잠금 유지와 새 상품 전환, 완성 후 입력·음량·표시 복원을 확인한다.
