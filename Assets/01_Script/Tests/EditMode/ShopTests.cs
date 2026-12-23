@@ -72,11 +72,7 @@ public class ShopTests
         };
     }
 
-    [TestCase("move")]
-    [TestCase("ether")]
-    [TestCase("multiplier")]
-    [TestCase("unchanged")]
-    public void ReplacementRequiresCurrentEquipmentAndSettlement(string change)
+    private void LoadCatalog()
     {
         var rows = _master.Rules.GetAll("shop", "shop_config").Concat(_master.Rules.GetAll("shop", "shop_probability_table")).ToList();
         foreach (var file in new[] { "20261222153000_relic_rules.sql", "20261222180000_synergy_rules.sql" })
@@ -106,6 +102,15 @@ public class ShopTests
         });
         typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
             .GetSetMethod(true).Invoke(_master, new object[] { new BalanceRuleSet("0.1.0", rows) });
+    }
+
+    [TestCase("move")]
+    [TestCase("ether")]
+    [TestCase("multiplier")]
+    [TestCase("unchanged")]
+    public void ReplacementRequiresCurrentEquipmentAndSettlement(string change)
+    {
+        LoadCatalog();
         var relics = new RelicManager(_master, null, _status);
         relics.Apply(new RelicChangesDto
         {
@@ -487,17 +492,158 @@ public class ShopTests
         Assert.AreEqual(ShopPurchaseState.Purchased, card.State);
     }
 
-    [TestCase(0, false, 0.3f)]
-    [TestCase(1, false, 0.7f)]
-    [TestCase(2, false, 0.7f)]
-    [TestCase(3, true, 1f)]
-    public void OnlyFreshLegendariesCount(int count, bool triple, float seconds)
+    [TestCase("R01", "R02", true, 0, "Refresh", 0.3f)]
+    [TestCase("R01", "R18", true, 1, "Legendary", 0.7f)]
+    [TestCase("R19", "R18", true, 2, "Legendary", 0.7f)]
+    [TestCase("R19", "R18", false, 3, "TripleLegendary", 1f)]
+    public void OnlyFreshLegendariesCount(string second, string third, bool locked, int count, string trigger, float seconds)
     {
+        LoadCatalog();
         var config = _shop.Config;
         Assert.AreEqual(20, config.MaxRerollAttempts);
         Assert.IsTrue(config.IsPlaceholder);
         Assert.AreEqual(1, config.RefreshCost);
-        var result = new ShopResponseDto { NewLegendaryCount = count, IsTripleLegendary = triple };
+        var server = new DelayedShopRepository();
+        _snapshot.Slots[0].RelicId = "R17";
+        _snapshot.Slots[0].IsLocked = locked;
+        var shop = OpenShop(server);
+        var slots = new[] { "R17", second, third }.Select((id, i) => new ShopSlotDto
+        {
+            SlotIndex = i,
+            RelicId = id,
+            IsLocked = i == 0 && locked,
+            IsNewSlot = true
+        }).ToArray();
+        var result = new ShopResponseDto { NewLegendaryCount = 3 - count, IsTripleLegendary = count != 3 };
+        server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
+        {
+            Success = true,
+            Result = result,
+            StateChanges = JsonSerializer.SerializeToElement(new { shop = new ShopStateDto { ShopVersion = 8, Slots = slots } })
+        });
+        string played = null;
+        shop.RefreshAsync(7, response =>
+        {
+            played = ShopRefreshSummary.Trigger(response);
+            return UniTask.CompletedTask;
+        }).GetAwaiter().GetResult();
+        Assert.AreEqual(trigger, played);
+        Assert.AreEqual(count, result.NewLegendaryCount);
+        Assert.AreEqual(count == 3, result.IsTripleLegendary);
         Assert.AreEqual(seconds, ShopRefreshSummary.Duration(config, result));
+        Assert.IsTrue(shop.SetOpen(false));
+    }
+
+    [Test]
+    public void PurchaseAwaitsEachPresentation()
+    {
+        var acquire = new UniTaskCompletionSource();
+        var synergy = new UniTaskCompletionSource();
+        var codex = new UniTaskCompletionSource();
+        var order = new List<string>();
+        var result = new ShopResponseDto
+        {
+            Synergy = new SynergyChangeDto { Activated = new[] { new SynergyActivationDto { SynergyId = "S01" } } },
+            CodexEvents = JsonSerializer.SerializeToElement(new[] { new { is_complete = true } })
+        };
+        UniTask Start(string name, UniTaskCompletionSource stage)
+        {
+            order.Add(name);
+            return stage.Task;
+        }
+
+        var task = ShopEffectView.PlayPurchaseAsync(result, _ => Start("유물", acquire),
+            _ => Start("시너지", synergy), _ => Start("도감", codex));
+        CollectionAssert.AreEqual(new[] { "유물" }, order);
+        acquire.TrySetResult();
+        CollectionAssert.AreEqual(new[] { "유물", "시너지" }, order);
+        synergy.TrySetResult();
+        CollectionAssert.AreEqual(new[] { "유물", "시너지", "도감" }, order);
+        Assert.AreEqual(UniTaskStatus.Pending, task.Status);
+        codex.TrySetResult();
+        task.GetAwaiter().GetResult();
+    }
+
+    [Test]
+    public void EmptyCompletionsAreSkipped()
+    {
+        var result = new ShopResponseDto { CodexEvents = JsonSerializer.Deserialize<JsonElement>("[]") };
+        ShopEffectView.PlayPurchaseAsync(result, _ => UniTask.CompletedTask,
+            _ => throw new System.InvalidOperationException(), _ => throw new System.InvalidOperationException())
+            .GetAwaiter().GetResult();
+    }
+
+    [Test]
+    public void LockAndRefreshCountersSurviveReopenWithoutChangingPrice()
+    {
+        LoadCatalog();
+        var currency = new CurrencyManager(_master);
+        currency.ApplySnapshot(new CurrencySnapshotDto
+        {
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        });
+        var relics = new RelicManager(_master, null, _status);
+        var shop = new ShopManager(null, _master, _status, currency, relics, null, _buffs);
+        _snapshot.Slots[1].IsLocked = true;
+        _snapshot.RefreshCount = 12;
+        _snapshot.SpentEther = 14;
+        shop.Restore(_snapshot);
+        Assert.IsTrue(shop.SetOpen(true));
+        Assert.IsTrue(shop.SetOpen(false));
+        Assert.IsTrue(shop.SetOpen(true));
+        var paid = shop.View(15, 0, 0, 0);
+        Assert.IsTrue(paid.Cards[1].Slot.IsLocked);
+        Assert.AreEqual(12, shop.Snapshot.RefreshCount);
+        Assert.AreEqual(14, shop.Snapshot.SpentEther);
+        Assert.AreEqual(1, paid.Cost);
+        Assert.IsFalse(paid.CanRefresh);
+        Assert.AreEqual(1, paid.Cards[0].Missing);
+        StringAssert.Contains("<color=#FF6666>1 에테르</color>", paid.Cards[0].Description());
+        var next = new ShopStateDto { Slots = _snapshot.Slots, FreeRefreshRemaining = 1 };
+        shop.Restore(next);
+        var free = shop.View(15, 0, 0, 0);
+        Assert.AreEqual(0, free.Cost);
+        Assert.IsTrue(free.CanRefresh);
+        Assert.IsTrue(shop.SetOpen(false));
+    }
+
+    [Test]
+    public void InterruptedPurchaseStopsBeforeNextPresentation()
+    {
+        using var cancel = new System.Threading.CancellationTokenSource();
+        var result = new ShopResponseDto { CodexEvents = JsonSerializer.Deserialize<JsonElement>("[{}]") };
+        var pending = new UniTaskCompletionSource();
+        var task = ShopEffectView.PlayPurchaseAsync(result, _ => pending.Task, null,
+            _ => throw new System.InvalidOperationException(), cancel.Token);
+        cancel.Cancel();
+        pending.TrySetResult();
+        Assert.Catch<System.OperationCanceledException>(() => task.GetAwaiter().GetResult());
+    }
+
+    [Test]
+    public void SoldOutShopRejectsStaleBuyAndLockUntilNextRun()
+    {
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        var stale = _snapshot.Slots[0];
+        var sold = _snapshot.Slots.Select(s => new ShopSlotDto
+        {
+            SlotIndex = s.SlotIndex,
+            RelicId = s.RelicId,
+            IsPurchased = true
+        }).ToArray();
+        shop.Restore(new ShopStateDto { Slots = sold, ShopVersion = 10, PurchaseCount = 3 });
+        Assert.IsTrue(shop.SetOpen(false));
+        Assert.IsTrue(shop.SetOpen(true));
+        Assert.IsTrue(shop.Snapshot.Slots.All(s => s.IsPurchased));
+        Assert.AreEqual(3, shop.Snapshot.PurchaseCount);
+        Assert.IsNull(shop.PurchaseAsync(10, stale, null, null).GetAwaiter().GetResult());
+        Assert.IsNull(shop.ToggleAsync(10, stale, null).GetAwaiter().GetResult());
+        Assert.AreEqual(0, server.Calls);
+        shop.SetOpen(false);
+        shop.Restore(_snapshot);
+        Assert.IsFalse(shop.Snapshot.Slots.Any(s => s.IsPurchased || s.IsLocked));
+        Assert.AreEqual(0, shop.Snapshot.PurchaseCount);
     }
 }
