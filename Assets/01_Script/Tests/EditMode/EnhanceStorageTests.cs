@@ -482,7 +482,7 @@ public class EnhanceStorageTests
         Restore(16, items);
         _response.Response = Success(16, new EnhanceAutoActionDto { Type = "none" }, Changes(_active, 17, items));
         bool stored = false;
-        _enhance.EnhanceAsync(_ => UniTask.CompletedTask, plan =>
+        _enhance.EnhanceAsync(null, _ => UniTask.CompletedTask, plan =>
         {
             stored = plan.IsAutoStored;
             return UniTask.CompletedTask;
