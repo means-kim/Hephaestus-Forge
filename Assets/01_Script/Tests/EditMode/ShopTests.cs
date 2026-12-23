@@ -267,22 +267,46 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void PurchaseUpdatesAllManagersBeforeAnimation()
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void PurchaseUpdatesOnlyCurrentManagersBeforeAnimation(bool replace, bool restored)
     {
+        LoadCatalog();
         var server = new DelayedShopRepository();
         var relics = new RelicManager(_master, null, _status);
         var synergy = new SynergyManager(_master, relics);
         var currency = new CurrencyManager(_master);
         var codex = new CodexManager(_master, null, _buffs, _status, null, relics);
         var shop = new ShopManager(server, _master, _status, currency, relics, synergy, _buffs, codex);
+        if (replace)
+        {
+            _snapshot.Slots[0].RelicId = "R07";
+            relics.Apply(new RelicChangesDto
+            {
+                Relics = new[]
+                {
+                    new UserRelicDto { SlotIndex = 0, RelicId = "R01", PurchasePrice = 1 },
+                    new UserRelicDto { SlotIndex = 1, RelicId = "R06", PurchasePrice = 1 },
+                    new UserRelicDto { SlotIndex = 2, RelicId = "R17", PurchasePrice = 8 }
+                }
+            });
+        }
+        currency.ApplySnapshot(new CurrencySnapshotDto
+        {
+            Ether = replace ? 0 : 4,
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        });
         _snapshot.Slots[0].IsLocked = true;
         shop.Restore(_snapshot);
         Assert.IsTrue(shop.SetOpen(true));
         var purchase = new PurchaseRelicUseCase(shop);
         var slot = _snapshot.Slots[0];
         int plays = 0;
-        var action = purchase.ExecuteAsync(7, slot, null, result =>
+        var choice = replace ? shop.View(99, 0, 0, 0).Cards[0].Choices[2] : null;
+        var action = purchase.ExecuteAsync(7, slot, choice, result =>
         {
             plays++;
             Assert.AreEqual(ShopState.Animating, shop.State);
@@ -296,9 +320,14 @@ public class ShopTests
             Assert.IsTrue(_buffs.IsTimerPaused);
             return UniTask.CompletedTask;
         });
-        Assert.IsNull(purchase.ExecuteAsync(7, slot, null).GetAwaiter().GetResult());
+        Assert.IsNull(purchase.ExecuteAsync(7, slot, choice).GetAwaiter().GetResult());
         Assert.AreEqual(1, server.Calls);
         Assert.IsTrue(shop.Snapshot.Slots[0].IsLocked);
+        var resumed = new ShopStateDto { ShopVersion = 7, Slots = _snapshot.Slots.ToArray() };
+        if (restored)
+        {
+            shop.Restore(resumed);
+        }
         var slots = _snapshot.Slots.ToArray();
         slots[0] = new ShopSlotDto { RelicId = slot.RelicId, IsPurchased = true };
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
@@ -308,7 +337,12 @@ public class ShopTests
             StateChanges = JsonSerializer.SerializeToElement(new
             {
                 shop = new ShopStateDto { ShopVersion = 8, Slots = slots },
-                relics = new[] { new UserRelicDto { RelicId = slot.RelicId } },
+                relics = replace ? new[]
+                {
+                    new UserRelicDto { SlotIndex = 0, RelicId = "R01" },
+                    new UserRelicDto { SlotIndex = 1, RelicId = "R06" },
+                    new UserRelicDto { SlotIndex = 2, RelicId = slot.RelicId }
+                } : new[] { new UserRelicDto { RelicId = slot.RelicId } },
                 currency = new CurrencySnapshotDto
                 {
                     Ether = 3,
@@ -324,7 +358,22 @@ public class ShopTests
                 }
             })
         });
-        Assert.IsTrue(action.GetAwaiter().GetResult().Success);
+        var reply = action.GetAwaiter().GetResult();
+        Assert.IsFalse(_status.IsInputLocked);
+        if (restored)
+        {
+            Assert.IsNull(reply);
+            Assert.AreSame(resumed, shop.Snapshot);
+            Assert.AreEqual(0, plays);
+            Assert.AreEqual(0, codex.Unread);
+            Assert.AreEqual(replace ? 0 : 4, currency.Balance.Ether);
+            CollectionAssert.DoesNotContain(relics.GetEquippedIds(), slot.RelicId);
+            Assert.IsTrue(shop.SetOpen(false));
+            return;
+        }
+        Assert.IsTrue(reply.Success);
+        Assert.IsNull(purchase.ExecuteAsync(8, slot, choice).GetAwaiter().GetResult());
+        Assert.AreEqual(1, server.Calls);
         Assert.AreEqual(1, plays);
         Assert.IsTrue(shop.SetOpen(false));
         Assert.IsTrue(codex.Open());

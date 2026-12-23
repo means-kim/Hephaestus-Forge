@@ -273,9 +273,16 @@ public class ShopManager
         try
         {
             // 요청 시작부터 상태 알림과 연출이 끝날 때까지 유물 이동도 차단한다.
+            var original = Snapshot;
             using var input = _status.LockInput();
             SetState(ShopState.Requesting);
             var response = await send();
+            // 회차 복원 뒤에는 같은 상점 버전도 다시 쓰일 수 있다.
+            if (Snapshot != original)
+            {
+                return null;
+            }
+
             if (response?.Success != true)
             {
                 return response;
