@@ -4,6 +4,7 @@ using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Object = UnityEngine.Object;
 
 public class RelicPanelCasesTests
@@ -64,6 +65,7 @@ public class RelicPanelCasesTests
         Assert.AreEqual(new Color32(52, 213, 191, 255), Tint(last, "_frame"));
         _bar.Hover(4);
         Assert.That(Text(_bar, "_tooltip"), Does.Contain("유물 R11").And.Contain("희귀").And.Contain("남은 횟수 1/5"));
+        Assert.That(Text(_bar, "_tooltip"), Does.Contain("보유").And.Contain("[R] 유물 관리"));
 
         var charged = new UserRelicDto { SlotIndex = 4, RelicId = "R18", MaxCharges = 3, CurrentCharges = 2, Multiplier = 1m };
         _bar.Show(new RelicStatSummary(new[] { charged }));
@@ -142,6 +144,33 @@ public class RelicPanelCasesTests
         Assert.IsFalse(hud[0].gameObject.activeSelf);
         Assert.AreEqual("활성 시너지 0개", Text(_panel, "_activeCount"));
         Assert.IsNull(Field<SynergyChangeDto>(_panel, "_lastChange"));
+    }
+
+    [Test]
+    public void ActiveBadgeLinksOnlyToOwnedMembersUntilRegistrationIsLost()
+    {
+        var status = Active("S01");
+        _bar.Show(new RelicStatSummary(new[]
+        {
+            new UserRelicDto { RelicId = "R06", SlotIndex = 0 },
+            new UserRelicDto { RelicId = "R07", SlotIndex = 1 },
+            new UserRelicDto { RelicId = "R01", SlotIndex = 4 }
+        }));
+        Refresh(status);
+        var badge = Field<SynergyBadgeView[]>(_panel, "_hud")[0];
+        var pointer = new PointerEventData(null);
+        badge.OnPointerEnter(pointer);
+        Assert.That(Text(_bar, "_tooltip"), Does.Contain("3 / 3").And.Contain("효과").And.Contain("[R]"));
+        badge.OnPointerClick(pointer);
+        Assert.That(Text(_bar, "_detail"), Does.Contain("유물 R01"));
+        Assert.IsTrue(_bar.TryDismissManagement());
+        _bar.Show(new RelicStatSummary(Array.Empty<UserRelicDto>()));
+        badge.OnPointerClick(pointer);
+        Assert.IsFalse(_bar.IsOpen);
+        status.Discovery = SynergyDiscoveryState.Revealed;
+        Refresh(status);
+        Assert.IsFalse(badge.gameObject.activeSelf);
+        Assert.That(Text(Field<SynergyBadgeView[]>(_panel, "_rows")[0], "_details"), Does.Not.Contain("효과"));
     }
 
     private static SynergyStatus Active(string id) => new SynergyStatus
