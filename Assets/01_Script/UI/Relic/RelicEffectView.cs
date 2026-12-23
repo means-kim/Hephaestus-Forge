@@ -39,6 +39,7 @@ public class RelicEffectView : MonoBehaviour
     private Quaternion _energyRest;
     private Sprite _energySprite;
     private string _owner;
+    private string _ownerRelicId;
     private string _playing;
     private int _version;
     private RelicPathGraphic _path;
@@ -65,6 +66,7 @@ public class RelicEffectView : MonoBehaviour
             ResetLayer();
         }
         _owner = item?.InstanceId;
+        _ownerRelicId = item?.RelicId;
     }
 
     private bool HasMotion()
@@ -165,6 +167,8 @@ public class RelicEffectView : MonoBehaviour
         }
 
         int version = Begin(icon, grade);
+        // 에셋 키가 아닌 슬롯의 유물과 인스턴스로 획득 도중의 교체를 구분한다.
+        _playing = _ownerRelicId;
         bool legendary = grade.Grade == "legendary";
         AudioClip clip = grade.Grade switch
         {
@@ -476,22 +480,21 @@ public class RelicEffectView : MonoBehaviour
     private async UniTask AnimateAsync(int version, float seconds, System.Action<float> draw)
     {
         float elapsed = 0f;
-        while (version == _version && elapsed < seconds)
+        while (version == _version)
         {
             if (!HasLayer())
             {
-                _version++;
-                ResetLayer();
+                CancelPlayback();
+                return;
+            }
+            if (elapsed >= seconds)
+            {
+                draw(1f);
                 return;
             }
             draw(elapsed / seconds);
             await UniTask.NextFrame();
             elapsed += Time.unscaledDeltaTime;
-        }
-
-        if (version == _version && HasLayer())
-        {
-            draw(1f);
         }
     }
 
