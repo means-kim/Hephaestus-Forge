@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 
 public class RunResultTests
@@ -21,6 +23,123 @@ public class RunResultTests
             }
         }";
         return JsonSerializer.Deserialize<RunResultDto>(Json);
+    }
+
+    private static RunResultDto At(string phase, string id = "one")
+    {
+        var report = Report();
+        report.RunId = id;
+        report.EndingPhase = phase;
+        return report;
+    }
+
+    private class ProgressRepository : EndingProgressRepository
+    {
+        public readonly List<string> Sent = new();
+        public UniTaskCompletionSource<RpcResponseDto<EndingProgressDto>> Pending;
+        public bool Reject;
+
+        public ProgressRepository() : base(null) { }
+
+        public override UniTask<RpcResponseDto<EndingProgressDto>> SaveAsync(string runId, string phase)
+        {
+            Sent.Add(phase);
+            if (Pending != null)
+            {
+                var task = Pending.Task;
+                Pending = null;
+                return task;
+            }
+            return UniTask.FromResult(Reply(At(phase, runId), !Reject));
+        }
+
+        public static RpcResponseDto<EndingProgressDto> Reply(RunResultDto report, bool success = true)
+        {
+            return new RpcResponseDto<EndingProgressDto>
+            {
+                Success = success,
+                Result = new EndingProgressDto { Report = report }
+            };
+        }
+    }
+
+    [TestCase("birth")]
+    [TestCase("ending")]
+    [TestCase("credits")]
+    public void PlaybackUsesLifetimeTotalsAndDoesNotResaveEntry(string phase)
+    {
+        var results = new RunResultManager();
+        var report = At(phase);
+        report.FinalState.Statistics.TotalDestructions = 34;
+        report.FinalState.Statistics.TotalPlayMs = 123456;
+        results.Restore(report);
+        var repository = new ProgressRepository();
+        var progress = new EndingProgressManager(results, repository);
+        var playback = new AdvanceEndingUseCase(progress).Playback();
+        Assert.AreEqual(phase, playback.Phase);
+        Assert.AreEqual(900, playback.Attempts);
+        Assert.AreEqual(34, playback.Destroyed);
+        Assert.AreEqual(123456, playback.TotalPlayMs);
+        Assert.AreEqual(100m, playback.CollectionPercent);
+        Assert.IsTrue(playback.Full);
+        progress.AdvanceAsync("one", phase).GetAwaiter().GetResult();
+        Assert.IsEmpty(repository.Sent);
+    }
+
+    [Test]
+    public void FastPlaybackWaitsForEarlierSavesBeforeShowingResult()
+    {
+        var results = new RunResultManager();
+        results.Restore(At("birth"));
+        var pending = new UniTaskCompletionSource<RpcResponseDto<EndingProgressDto>>();
+        var repository = new ProgressRepository { Pending = pending };
+        var progress = new EndingProgressManager(results, repository);
+        var task = progress.AdvanceAsync("one", "ending");
+        progress.AdvanceAsync("one", "credits").GetAwaiter().GetResult();
+        progress.AdvanceAsync("one", "result").GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "ending" }, repository.Sent);
+        Assert.IsFalse(results.Current.CanChoose);
+        pending.TrySetResult(ProgressRepository.Reply(At("ending")));
+        task.GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "ending", "credits", "result" }, repository.Sent);
+        Assert.IsTrue(results.Current.CanChoose);
+        Assert.IsNull(progress.Playback());
+    }
+
+    [Test]
+    public void RejectedSaveKeepsLastPhaseUntilRetry()
+    {
+        var results = new RunResultManager();
+        results.Restore(At("ending"));
+        var repository = new ProgressRepository { Reject = true };
+        var progress = new EndingProgressManager(results, repository);
+        string retry = null;
+        progress.Failed += (_, phase) => retry = phase;
+        progress.AdvanceAsync("one", "result").GetAwaiter().GetResult();
+        Assert.AreEqual("result", retry);
+        Assert.AreEqual("ending", results.Current.Report.EndingPhase);
+        repository.Reject = false;
+        progress.AdvanceAsync("one", retry).GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "credits", "credits", "result" }, repository.Sent);
+        Assert.IsTrue(results.Current.CanChoose);
+    }
+
+    [Test]
+    public void LateEndingSaveCannotAdvanceReplacementRun()
+    {
+        var results = new RunResultManager();
+        results.Restore(At("ending"));
+        var pending = new UniTaskCompletionSource<RpcResponseDto<EndingProgressDto>>();
+        var repository = new ProgressRepository { Pending = pending };
+        var progress = new EndingProgressManager(results, repository);
+        var task = progress.AdvanceAsync("one", "result");
+        results.Restore(At("birth", "two"));
+        progress.AdvanceAsync("two", "ending").GetAwaiter().GetResult();
+        pending.TrySetResult(ProgressRepository.Reply(At("credits")));
+        task.GetAwaiter().GetResult();
+        Assert.AreEqual("two", results.Current.Report.RunId);
+        Assert.AreEqual("ending", results.Current.Report.EndingPhase);
+        CollectionAssert.AreEqual(new[] { "credits", "ending" }, repository.Sent);
     }
 
     [Test]
