@@ -54,7 +54,7 @@
 <a id="gf-08"></a>
 
 - [ ] GF-08 [REL-16](../relic/tasks.md)의 보호·대체와 실제 파괴를 분리하고 AN31·32를 연결한다. [SYN-15·17](../relic-synergy/tasks.md)의 S05와 [BUF-32·33](../buff/tasks.md)의 축복을 한 시간표에 합성한다. 새 검은 한 번만 공개한다. 0~4개 지급과 최대 지급·계승 동시 조건은 QA04·05·10에서 확인한다.
-  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. BuffEffectVisualTests와 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
+  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. S05는 실제 파괴와 계승 응답이 모두 있을 때만 잔불·수렴·회오리·날개를 겹치고 기존 검 한 장을 실루엣으로 쓴다. BuffEffectVisualTests의 FinalDestructionRevealsOneBladeAcrossAllAwardCounts·InheritanceStagesShareTheExistingBladeReveal과 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
 
 <a id="gf-09"></a>
 
@@ -80,7 +80,7 @@
 <a id="gf-13"></a>
 
 - [ ] GF-13 [SEL-14](../sell/tasks.md)의 판매 결과와 [STO-11~13](../storage/tasks.md)의 선택 슬롯을 [CUR-10](../currency/tasks.md)의 최신 잔액에 맞춰 표시한다(AN37·38). 선택 강조와 교체 화살표를 구분한다. 보상 규모별 금액 경계는 결정 전까지 보류한다. 거래 검증은 QA08에서 수행한다.
-  - #164에서 선택 순서와 판매 UUID를 대조하고 실수령만 금화 분산·흡수와 에테르 상승으로 표시한다. 경계 결정 전에는 최소 상한 3개·1개를 사용한다. ForgeFeelTests.SaleUsesReceiptsAndConfirmedSelectionOrder와 SellTests.판매_금화_도착점이_없으면_이동을_생략한다를 사용한다. Unity 확인 필요. QA08에서 도착점 누락, 에테르만 지급, 전액 초과와 0.2초 거래를 함께 확인한다.
+  - #164에서 선택 순서와 판매 UUID를 대조하고 실수령만 금화 분산·흡수와 에테르 상승으로 표시한다. 경계 결정 전에는 최소 상한 3개·1개를 사용한다. ForgeFeelTests.SaleUsesReceiptsAndConfirmedSelectionOrder와 SellTests.판매_금화_도착점이_없으면_이동을_생략한다를 사용한다. Unity 확인 필요. QA08에서 #159 CurrencyHudRefreshTests와 함께 도착점 누락, 에테르만 지급, 전액 초과와 0.2초 거래를 함께 확인한다.
 
 <a id="gf-14"></a>
 
@@ -96,7 +96,7 @@
 <a id="gf-16"></a>
 
 - [ ] GF-16 [EQ-12](../equipment/tasks.md)의 초심 공개 한 번에 [FLW-39·52·55·56·60](../game-flow/tasks.md)의 상세 확인·엔딩·게임 오버, AN42·43과 종료 음향을 연결한다. 상세 확인 뒤 필요한 도감 완성만 [CDX-29](../codex/tasks.md)에 위임한다. 독백 클릭 진행과 순서 변경은 보류한다. QA11·12·15를 사용한다.
-  - 강화·장비 측 전달(#164). StrikePlayed에서 실제 일반 타격 원본과 피치를 보낸다. Unity 확인 필요. 회차 ID와 함께 EndingBirthView.RememberFirstStrike에 연결해 QA11에서 첫 타격 회상과 초심 공개 후 상세 확인을 검증한다.
+  - 강화·장비 측 전달(#164). StrikePlayed에서 실제 일반 타격 원본과 피치를 보낸다. Unity 확인 필요. 회차 ID와 함께 EndingBirthView.RememberFirstStrike에 연결해 QA11에서 첫 타격 회상과 초심 공개 후 상세 확인을 검증한다. EnhanceStorageTests.FinalSendsPlayTimeAndLeavesRunOnlyAfterClear와 EndingVisualTests.RequiresReleaseAndOnlyOneCompletion을 참조한다.
 
 <a id="gf-17"></a>
 

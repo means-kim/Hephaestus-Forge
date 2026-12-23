@@ -110,7 +110,8 @@ public class BuffEffectView : MonoBehaviour
         }
         _session = _buffs.PresentationSession;
         _buffs.ReadPresentation(ref seenNormal, ref seenSpecial);
-        _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial);
+        _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial,
+            hasInheritance: inheritance != null);
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
         _finished = new UniTaskCompletionSource();
