@@ -119,6 +119,7 @@
 
 - [ ] GF-16 [EQ-12](../equipment/tasks.md)의 초심 공개 한 번에 [FLW-39·52·55·56·60](../game-flow/tasks.md)의 상세 확인·엔딩·게임 오버, AN42·43과 종료 음향을 연결한다. 상세 확인 뒤 필요한 도감 완성만 [CDX-29](../codex/tasks.md)에 위임한다. 독백 클릭 진행과 순서 변경은 보류한다. QA11·12·15를 사용한다.
   - 강화·장비 측 전달(#164). StrikePlayed에서 실제 일반 타격 원본과 피치를 보낸다. Unity 확인 필요. 회차 ID와 함께 EndingBirthView.RememberFirstStrike에 연결해 QA11에서 첫 타격 회상과 초심 공개 후 상세 확인을 검증한다. EnhanceStorageTests.FinalSendsPlayTimeAndLeavesRunOnlyAfterClear와 EndingVisualTests.RequiresReleaseAndOnlyOneCompletion을 참조한다.
+  - 공용 연결(#201). StrikePlayed를 회차 ID와 함께 RememberFirstStrike에 넘긴다. 최종 성공의 도감 연출은 상세 확인까지 보류하며 `WatchCodexTests`에서 확인한다. `EndingView`가 `AfterDetailAsync`를 부르는 연결은 codex-flow에 요청했다. Unity 확인 필요.
   - **남은 확인** 초심·엔딩·게임 오버·재점화 전환과 자동 재개를 확인한다.
 
 <a id="gf-17"></a>
