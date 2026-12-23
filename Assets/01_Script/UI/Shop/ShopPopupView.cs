@@ -189,6 +189,10 @@ public class ShopPopupView : MonoBehaviour
     // 타이틀 복귀는 요청 중에도 발생한다. 일반 닫기의 입력 차단과 교체창 단계를 거치지 않는다.
     private void ResetPopup()
     {
+        if (_effects != null)
+        {
+            _effects.CancelPurchase();
+        }
         _choice?.TrySetResult(false);
         if (!_volume.HasValue)
         {

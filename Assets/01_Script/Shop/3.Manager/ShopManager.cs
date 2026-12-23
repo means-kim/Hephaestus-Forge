@@ -273,12 +273,19 @@ public class ShopManager
         try
         {
             // 요청 시작부터 상태 알림과 연출이 끝날 때까지 유물 이동도 차단한다.
+            var original = Snapshot;
             using var input = _status.LockInput();
             SetState(ShopState.Requesting);
             var response = await send();
             if (response?.Success != true)
             {
                 return response;
+            }
+
+            // 거절 후 재조회는 오류를 전달하고, 복원 전의 성공 응답만 버린다.
+            if (Snapshot != original)
+            {
+                return null;
             }
 
             var changes = response.StateChanges;
