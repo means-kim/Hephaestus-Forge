@@ -28,6 +28,7 @@ public sealed class GameFeelView : MonoBehaviour
     private float _speed;
     private float _age;
     private FinalImpactClock _finalClock;
+    private int _strikeFrame;
     private bool _sounded;
     private bool _burst;
     private bool _paused;
@@ -77,6 +78,7 @@ public sealed class GameFeelView : MonoBehaviour
         if (plan.Focus == GameFeelFocus.Final)
         {
             _finalClock = new FinalImpactClock();
+            _strikeFrame = Time.frameCount;
             if (Hidden || !Application.isFocused)
             {
                 _finalClock.Suspend();
@@ -128,7 +130,17 @@ public sealed class GameFeelView : MonoBehaviour
         RestorePose();
     }
 
-    private void Update() => Advance(Time.unscaledDeltaTime, Application.isFocused);
+    private void Update() => AdvanceFrame(Time.frameCount, Time.unscaledDeltaTime, Application.isFocused);
+
+    private void AdvanceFrame(int frame, float delta, bool focused)
+    {
+        // 응답이 Update 뒤에 도착해도 FinalImpactView와 같은 다음 프레임부터 센다.
+        if (_finalClock != null && _strikeFrame == frame)
+        {
+            return;
+        }
+        Advance(delta, focused);
+    }
 
     private void Advance(float delta, bool focused)
     {
