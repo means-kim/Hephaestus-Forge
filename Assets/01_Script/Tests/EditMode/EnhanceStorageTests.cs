@@ -213,6 +213,105 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void RackRefreshesFiveLabelsAndDetailsAfterSwapAndResume()
+    {
+        var lower = Guid.NewGuid();
+        var final = Guid.NewGuid();
+        var slots = new EquipmentInstanceDto[5];
+        slots[0] = Item(lower, 10, 0);
+        slots[4] = Item(final, 99, 4);
+        Restore(10, slots);
+        var input = new ResolveStorageInputUseCase(_storage);
+        var labels = new List<string[]>();
+        void Capture()
+        {
+            labels.Add(input.View.Items.Select((item, i) => StorageSlotView.SlotLabel(i, item, true)).ToArray());
+        }
+        Capture();
+        input.Changed += Capture;
+        var before = input.View.Items[4];
+        StringAssert.StartsWith($"+99 {before.Name}\n", SaleMessage.GetEquipments(new[] { before }));
+        CollectionAssert.AreEqual(new[] { lower }, input.View.Slots.BulkCandidates);
+
+        slots[4] = Item(_active, 10, 4);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(final, 99, slots));
+        var swap = _storage.SwapAsync(4, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask);
+        Assert.IsTrue(swap.GetAwaiter().GetResult().Success);
+        var after = input.View.Items[4];
+        Assert.AreEqual(_active, after.InstanceId);
+        Assert.AreNotEqual(before.AssetKey, after.AssetKey);
+        StringAssert.StartsWith($"+10 {after.Name}\n", SaleMessage.GetEquipments(new[] { after }));
+        CollectionAssert.AreEquivalent(new[] { lower, _active }, input.View.Slots.BulkCandidates);
+
+        var saved = new SavedRun { Snapshot = _exchange.Changes };
+        var runs = new RunManager(saved, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(_active, input.View.Items[4].InstanceId);
+        slots[4] = null;
+        saved.Snapshot = JsonSerializer.SerializeToElement(Changes(final, 99, slots));
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        Assert.IsNull(input.View.Items[4]);
+        CollectionAssert.AreEqual(new[] { lower }, input.View.Slots.BulkCandidates);
+        CollectionAssert.AreEqual(new[] { "1  +10", "2  빈칸", "3  빈칸", "4  빈칸", "5  +99" }, labels[0]);
+        CollectionAssert.AreEqual(new[] { "1  +10", "2  빈칸", "3  빈칸", "4  빈칸", "5  +10" }, labels[1]);
+        CollectionAssert.AreEqual(labels[1], labels[2]);
+        CollectionAssert.AreEqual(new[] { "1  +10", "2  빈칸", "3  빈칸", "4  빈칸", "5  빈칸" }, labels[3]);
+    }
+
+    [Test]
+    public void RackClearsSingleAndBulkSelectionWhenEquipmentChanges()
+    {
+        var slots = new EquipmentInstanceDto[5];
+        var final = Guid.NewGuid();
+        slots[0] = Item(Guid.NewGuid(), 10, 0);
+        slots[4] = Item(final, 99, 4);
+        Restore(10, slots);
+        var root = new UnityEngine.GameObject("RackSelectionTest");
+        root.SetActive(false);
+        try
+        {
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var input = new ResolveStorageInputUseCase(_storage);
+            var bulk = new BulkSellUseCase(_sell, _equipment, null);
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(StorageSlotBarView);
+            type.GetField("_input", Fields).SetValue(bar, input);
+            type.GetField("_bulk", Fields).SetValue(bar, bulk);
+            type.GetField("_slots", Fields).SetValue(bar, Array.Empty<StorageSlotView>());
+            var selected = type.GetField("_selected", Fields);
+            void Select(int slot) => type.GetMethod("Select", Fields).Invoke(bar, new object[] { slot });
+            input.Changed += () => type.GetMethod("ResetView", Fields).Invoke(bar, null);
+
+            Select(0);
+            Select(4);
+            Assert.IsEmpty(bulk.SelectedIds);
+            Assert.AreEqual(4, selected.GetValue(bar));
+            slots[4] = Item(_active, 10, 4);
+            _exchange.Changes = JsonSerializer.SerializeToElement(Changes(final, 99, slots));
+            var swap = _storage.SwapAsync(4, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask);
+            Assert.IsTrue(swap.GetAwaiter().GetResult().Success);
+            Assert.AreEqual(-1, selected.GetValue(bar));
+
+            Select(0);
+            Select(4);
+            Assert.AreEqual(2, bulk.SelectedIds.Count);
+            slots[4] = null;
+            var saved = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(Changes(final, 99, slots)) };
+            var runs = new RunManager(saved, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Assert.IsEmpty(bulk.SelectedIds);
+            Select(4);
+            Assert.AreEqual(-1, selected.GetValue(bar));
+            Select(0);
+            Assert.AreEqual(0, selected.GetValue(bar));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void ReachingAndReequippingFinalItemRequiresFinalInputEachTime()
     {
         Guid lower = Guid.NewGuid();

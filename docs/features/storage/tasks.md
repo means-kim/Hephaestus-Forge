@@ -35,6 +35,7 @@
 - [ ] STO-09 슬롯 바와 Tab 상세 팝업을 연결한다. 숫자키 1~5는 서버 슬롯 0~4로 변환하고 빈 슬롯은 보관, 점유 슬롯은 교체 확인, 자격 미달은 안내로 처리한다.
   - [x] STO-09 보관 막대의 점유 슬롯에 번호와 +단계만 표시한다. 상세·만석 창은 장비 이름을 유지한다. `RackLabelKeepsNumberAndLevelWhilePopupsKeepName`에서 1번 +1, 5번 +99와 빈칸을 독립 NUnitLite 2건으로 확인했다.
   - QA08 #337 포함 격리 Play `678e7de6` 1920×1080의 `qa4-stow.png`에서 1번 +5와 2~5번 빈칸이 잘리지 않았다. 저장 → 씬 재로드 → 이어하기 후 활성 +0·보관 +5의 장비 ID, 빈칸 4개, 회차, 921G·0에테르가 같았다(`qa4-reopen.txt`, `qa4-stowafter.txt`). 복귀 캡처에는 일시정지 창이 남아 5번 끝을 가린다. 두 자리 단계와 1440×1080 잘림, 강제 종료 복구는 미확인이다.
+  - `RackRefreshesFiveLabelsAndDetailsAfterSwapAndResume` 독립 NUnitLite 1건에서 1번 +10 고정, 5번 +99 → 교체 +10 → 이어하기 +10 → 빈칸 복원 시 다섯 문구와 상세 이름·아이콘 키, 일괄 판매 후보를 대조했다. 원안의 마우스 툴팁은 미지원이다. 단일·다중 선택 초기화와 빈칸 재입력은 선택·초기화 메서드를 분리한 .NET 대역에서 확인했다. `RackClearsSingleAndBulkSelectionWhenEquipmentChanges`의 Unity 실행과 실제 글자 잘림은 별도 확인한다.
 - [x] STO-09 일부. 잠금 중 누르거나 복원 전에 누른 드래그와 시작 거절 후 재입력을 차단했다. 빈 단축키 참조를 건너뛴다. 기존 잠금·슬롯 확인·탭 복귀 시험 6건은 독립 .NET에서 통과했다. `RestoreCancelsDragWithoutWaitingForPointerUp`에 잠금 해제·복원 후 이동, 드래그 중 숫자키 처리와 Tab 충돌을 추가했다. Unity 실행과 실제 포인터·키 입력은 미확인이다.
   - **남은 확인** 씬 배치 후 숫자키 1~5와 Tab으로 빈칸·점유칸 동작을 확인한다.
 - [ ] STO-10 `StorageDragController`와 `DragDropResolver`에 원본 §9.1의 출발·도착 조합을 적용한다. 유효하지 않은 드롭은 원위치로 복귀하고 RPC를 보내지 않는다.
