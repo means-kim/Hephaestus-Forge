@@ -42,6 +42,17 @@ public class EnhanceManager
         _stateMachine.Changed += Notify;
         _equipmentManager.Changed += Notify;
         _buffManager.Changed += Notify;
+        // 비용 설정도 Changed를 발생시키므로 잔액만 바뀐 경우를 구분한다.
+        long? gold = _currencyManager.Balance?.Gold;
+        _currencyManager.Changed += () =>
+        {
+            long? current = _currencyManager.Balance?.Gold;
+            if (gold != current)
+            {
+                gold = current;
+                Notify();
+            }
+        };
     }
 
     // 진행 단계, 미리보기, 콤보나 목표가 바뀌면 알린다.
@@ -60,7 +71,7 @@ public class EnhanceManager
     {
         ProbabilityBreakdown breakdown =
             _data.Preview == null ? null : new ProbabilityBreakdown(_data.Preview, _buffManager.IsTimerExpired);
-        return new EnhanceDisplay(State, _data, breakdown);
+        return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold);
     }
 
     public EnhanceBlock Judge(bool isFinal)

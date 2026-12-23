@@ -26,6 +26,7 @@ public class TargetLevelPanel : MonoBehaviour
     {
         _setEnhanceTargetUseCase = setEnhanceTargetUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
+        _getEnhanceDisplayUseCase.Changed += Refresh;
         _openButton.onClick.AddListener(Toggle);
         _closeButton.onClick.AddListener(Close);
         _enableButton.onClick.AddListener(() => ApplyAsync(() => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget());
@@ -36,6 +37,30 @@ public class TargetLevelPanel : MonoBehaviour
         }
 
         Close();
+    }
+
+    private void OnDestroy()
+    {
+        if (_getEnhanceDisplayUseCase != null)
+        {
+            _getEnhanceDisplayUseCase.Changed -= Refresh;
+        }
+    }
+
+    private void Refresh()
+    {
+        if (!gameObject.activeSelf)
+        {
+            return;
+        }
+        EnhanceDisplay display = _getEnhanceDisplayUseCase.Execute();
+        if (display.Preview == null)
+        {
+            Close();
+            return;
+        }
+        _disableButton.interactable = display.TargetLevel.HasValue;
+        _autoSaleNotice.SetActive(_setEnhanceTargetUseCase.WarnsAutoSale(_level));
     }
 
     private void Toggle()
