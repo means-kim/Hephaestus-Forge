@@ -575,15 +575,40 @@ public class CodexTests
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void FinalBadgeUsesEquipmentNameWithoutChangingRegistrationId()
+    [TestCase("EQ-002", "청동 단검")]
+    [TestCase("EQ-021", "초심")]
+    [TestCase("R17", "시험 유물")]
+    [TestCase("S01", "시험 시너지")]
+    [TestCase("B01", "시험 버프")]
+    [TestCase("R18", "새 도감 항목")]
+    [TestCase("R19", "새 도감 항목")]
+    [TestCase("X99", "새 도감 항목")]
+    public void RegistrationBadgeShowsNameInsteadOfId(string id, string expected)
     {
-        var manager = new CodexManager(EquipmentTestData.CreateMasterData(), null, null, null, null);
-        var get = new GetCodexViewUseCase(manager);
-        var item = new CodexPresentation { RegisteredIds = new[] { "EQ-021", "R17" } };
-        Assert.AreEqual("Equipment 20", get.BadgeName(item.RegisteredIds[0]));
-        Assert.AreEqual("R17", get.BadgeName(item.RegisteredIds[1]));
-        Assert.AreEqual("EQ-021", item.RegisteredIds[0]);
+        var rows = _items.Select((item, index) => BadgeRule("codex", "codex_items", index, item)).ToList();
+        rows.Add(BadgeRule("equipment", "equipment_definitions", 1, new { equipment_id = "EQ-002", name = "청동 단검" }));
+        rows.Add(BadgeRule("equipment", "equipment_definitions", 20, new { equipment_id = "EQ-021", name = "초심" }));
+        rows.Add(BadgeRule("relic", "relics", 17, new { relic_id = "R17", name = "시험 유물" }));
+        rows.Add(BadgeRule("relic", "relics", 18, new { relic_id = "R18", name = " " }));
+        rows.Add(BadgeRule("synergy", "synergies", 1, new { synergy_id = "S01", name = "시험 시너지" }));
+        rows.Add(BadgeRule("buff", "buff_definitions", 1, new { buff_id = "B01", name = "시험 버프" }));
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .GetSetMethod(true).Invoke(master, new object[] { new BalanceRuleSet("test", rows) });
+        var get = new GetCodexViewUseCase(new CodexManager(master, null, null, null, null));
+
+        Assert.AreEqual(expected, get.BadgeName(id));
+    }
+
+    private static BalanceRuleDto BadgeRule<T>(string system, string content, int level, T data)
+    {
+        return new BalanceRuleDto
+        {
+            SystemType = system,
+            ContentId = content,
+            RuleLevel = level,
+            RuleData = JsonSerializer.SerializeToElement(data)
+        };
     }
 
     [TestCase("finish")]

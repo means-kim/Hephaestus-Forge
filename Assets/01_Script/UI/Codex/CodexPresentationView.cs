@@ -155,7 +155,7 @@ public class CodexPresentationView : MonoBehaviour
                         visible++;
                         continue;
                     }
-                    _badges[visible].text = ResolveBadgeName?.Invoke(id) ?? id;
+                    _badges[visible].text = ResolveBadgeName?.Invoke(id);
                     _badges[visible].gameObject.SetActive(true);
                     _icons[visible].sprite = ResolveIcon?.Invoke(id);
                     _icons[visible].enabled = _icons[visible].sprite != null;
