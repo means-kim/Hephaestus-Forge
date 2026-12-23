@@ -233,9 +233,13 @@ public class CodexManager
             {
                 _progress = new CodexProgress();
             }
-            _owner = context;
-            _saving = null;
-            _flushAgain = false;
+            // 같은 회차 복원 중에도 저장 순서를 유지해 이전 책갈피가 뒤늦게 덮어쓰지 않게 한다.
+            if (_owner != context)
+            {
+                _owner = context;
+                _saving = null;
+                _flushAgain = false;
+            }
             _progress.ResetConfirmed();
             _knownArt.Clear();
             _pendingArt.Clear();
@@ -439,7 +443,16 @@ public class CodexManager
             {
                 _flushAgain = false;
                 var changes = _progress.Capture();
-                bool saved = await _repository.SaveAsync(changes);
+                bool saved;
+                try
+                {
+                    saved = await _repository.SaveAsync(changes);
+                }
+                catch (TimeoutException) when (_saving == completion && _flushAgain)
+                {
+                    // 대기 중인 이탈 저장에 미확인 읽음도 포함한다. 단독 요청은 예외를 전달한다.
+                    saved = false;
+                }
                 if (_saving != completion || _owner != RequestContext?.Invoke())
                 {
                     break;

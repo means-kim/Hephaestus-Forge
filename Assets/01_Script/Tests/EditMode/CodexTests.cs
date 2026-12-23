@@ -297,8 +297,10 @@ public class CodexTests
         Assert.IsNull(synergy.Description);
     }
 
-    [Test]
-    public void ExitDuringSaveWaitsForNewBookmarkAndReadIds()
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void ExitDuringSaveWaitsForNewBookmarkAndReadIds(bool resume, bool timeout)
     {
         var first = new UniTaskCompletionSource<bool>();
         var sent = new List<CodexProgressDto>();
@@ -309,21 +311,36 @@ public class CodexTests
         });
         var status = new RequestStatusManager();
         var manager = new CodexManager(_master, repo, new BuffManager(status, new BuffTimer(() => 0)), status, null);
-        manager.Restore(State());
+        manager.RequestContext = () => ("session", "run");
+        manager.Resume(State());
         manager.Open();
         manager.Display("relic");
         var periodic = manager.FlushAsync();
+        if (resume)
+        {
+            manager.Resume(State());
+        }
         manager.Display("synergy");
         var exit = manager.FlushAsync();
         Assert.AreEqual(UniTaskStatus.Pending, exit.Status);
         Assert.AreEqual(1, sent.Count);
-        first.TrySetResult(true);
+        if (timeout)
+        {
+            first.TrySetException(new TimeoutException());
+        }
+        else
+        {
+            first.TrySetResult(true);
+        }
         periodic.GetAwaiter().GetResult();
         exit.GetAwaiter().GetResult();
         Assert.AreEqual(2, sent.Count);
         CollectionAssert.AreEqual(new[] { "R20" }, sent[0].Seen);
-        CollectionAssert.AreEqual(new[] { "S01" }, sent[1].Seen);
+        CollectionAssert.AreEqual(timeout ? new[] { "R20", "S01" } : new[] { "S01" }, sent[1].Seen);
         Assert.AreEqual("synergy", sent[1].LastCategory);
+        manager.Restore(State());
+        Assert.AreEqual(0, manager.Unread);
+        Assert.AreEqual("synergy", manager.LastCategory);
         manager.Close();
     }
 
