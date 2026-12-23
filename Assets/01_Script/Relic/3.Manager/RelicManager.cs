@@ -5,6 +5,9 @@ using Cysharp.Threading.Tasks;
 
 public class RelicManager
 {
+    // 전체 상태를 다시 받기 전에도 로그아웃과 회차 전환을 감지한다.
+    public Func<(string SessionId, string RunId)> RequestContext { private get; set; }
+
     private readonly MasterDataManager _master;
     private readonly GameRequestManager _requests;
     private readonly RequestStatusManager _status;
@@ -38,7 +41,12 @@ public class RelicManager
         }
 
         var original = _items;
+        var context = RequestContext?.Invoke();
         var response = await SendMoveAsync(from, to);
+        if (context != RequestContext?.Invoke())
+        {
+            return null;
+        }
         if (response?.Success == true)
         {
             // 이동을 기다리는 동안 교체나 이어하기로 복원한 배치와 미리보기를 유지한다.
