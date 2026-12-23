@@ -56,6 +56,7 @@ module.exports=async ({db,check,unknown,balance})=>{
     await exec('grant usage on schema auth to authenticated')
     await init(b,'caseb')
     await init(a,'casea')
+    await isolated(()=>require('./role-probes.cjs')({exec,rows,one,login,a,b}))
     const initial=await save()
     assert.equal(initial.schema_version,1)
     assert.deepEqual((await rows('select game_version_id,balance_version_id from game_runs where player_id=auth.uid()'))[0],
