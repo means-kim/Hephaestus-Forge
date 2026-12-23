@@ -8,6 +8,7 @@ public class ShopReplaceView : MonoBehaviour
     [SerializeField] private Button[] _slots;
     [SerializeField] private TMP_Text _detail;
     [SerializeField] private Button _confirm;
+    private OpenShopUseCase _open;
     private Action<ShopReplacement> _buy;
     private ShopReplacement _selected;
 
@@ -18,14 +19,15 @@ public class ShopReplaceView : MonoBehaviour
 
     private void Confirm()
     {
-        if (isActiveAndEnabled && _selected?.Missing == 0)
+        if (isActiveAndEnabled && _open.CanInteract && _selected?.Missing == 0)
         {
             _buy(_selected);
         }
     }
 
-    public void Show(ShopCard card, Action<ShopReplacement> buy)
+    public void Show(ShopCard card, OpenShopUseCase open, Action<ShopReplacement> buy)
     {
+        _open = open;
         _buy = buy;
         _selected = null;
         gameObject.SetActive(true);
@@ -47,6 +49,11 @@ public class ShopReplaceView : MonoBehaviour
 
     private void Select(ShopReplacement option)
     {
+        // 회생 판정과 경고가 끝나기 전에는 확인 중인 교체 대상과 미리보기를 유지한다.
+        if (!isActiveAndEnabled || !_open.CanInteract)
+        {
+            return;
+        }
         var move = option.Move;
         _selected = option;
         _confirm.interactable = option.Missing == 0;

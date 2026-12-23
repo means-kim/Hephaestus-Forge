@@ -282,7 +282,7 @@ public class ShopPopupView : MonoBehaviour
 
     private void Select(int index)
     {
-        if (!_open.CanInteract)
+        if (!_open.CanInteract || _replace.gameObject.activeSelf)
         {
             return;
         }
@@ -291,7 +291,7 @@ public class ShopPopupView : MonoBehaviour
         long version = _data.Version;
         if (card.State == ShopPurchaseState.ReplaceAvailable)
         {
-            _replace.Show(card, target => PurchaseAsync(version, card.Slot, target).Forget());
+            _replace.Show(card, _open, target => PurchaseAsync(version, card.Slot, target).Forget());
         }
         else if (card.State == ShopPurchaseState.Available)
         {
