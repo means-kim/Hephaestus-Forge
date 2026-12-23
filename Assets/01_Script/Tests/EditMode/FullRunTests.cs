@@ -619,6 +619,50 @@ public sealed class FullRunTests
     });
 
     [UnityTest]
+    public IEnumerator CompletedSpecialBlessingSurvivesRetry() => UniTask.ToCoroutine(async () =>
+    {
+        _buffs.Presentation.BeginAccount();
+        var view = new BuffUseCase(_buffs);
+        _save.Start();
+        string id = _save.Id;
+
+        async UniTask BreakFinalAsync(bool repeat)
+        {
+            _save.Level = _save.Highest = 99;
+            _save.Final = FinalOutcome.Destruction;
+            _save.SpecialAward = true;
+            await _runs.ResumeAsync();
+            await WaitForReadyAsync();
+            var broken = await _enhance.EnhanceFinalAsync(Guid.NewGuid(), null, Ignore, Ignore);
+            var result = broken.Result;
+            Assert.IsTrue(result.IsDestroyed);
+            bool normal = false, special = false;
+            view.ReadPresentation(ref normal, ref special);
+            Assert.IsFalse(normal);
+            var plan = new BuffEffectPlan(result.BuffEvents.Count(e => e.Type == "acquire"),
+                result.IsDestroyed, result.IsFinal, normal, special, result.InheritedLevel.HasValue);
+            Assert.AreEqual(repeat, plan.CanSkip);
+            // 화면이 끝까지 재생된 경우에만 보내는 완료 신호를 대신한다.
+            if (!repeat)
+            {
+                view.CompletePresentation(view.PresentationSession, plan.Special);
+            }
+        }
+
+        await BreakFinalAsync(false);
+        _runs.Leave();
+        _save.Recovery = "recoverable";
+        await _runs.ResumeAsync();
+        await UniTask.DelayFrame(4);
+        Assert.IsTrue(await _flow.AbandonAsync(new PlayTimeDto()));
+        await RetryAsync(id, "abandoned");
+        _runs.Leave();
+        await BreakFinalAsync(true);
+        Assert.AreNotEqual(id, _runs.Run.RunId);
+        Assert.IsTrue(_buffs.Presentation.Changes().Special);
+    });
+
+    [UnityTest]
     public IEnumerator ExhaustionEndsOnce() => EndRun(false);
 
     [UnityTest]
@@ -837,6 +881,7 @@ public sealed class FullRunTests
         public EquipmentInstanceDto[] Storage;
         public int Ether;
         public bool Bought;
+        public bool SpecialAward;
         public CodexStateDto Codex;
         public int FreeRefresh;
         public int ShopVersion;
@@ -858,7 +903,7 @@ public sealed class FullRunTests
             Final = FinalOutcome.Clear;
             InheritanceOwner = null;
             Storage = new EquipmentInstanceDto[5];
-            Bought = false;
+            Bought = SpecialAward = false;
             ShopVersion = 1;
             FreeRefresh = Codex?.Growth.FreeRefreshMax ?? 0;
             Recovery = "ready";
@@ -1091,6 +1136,9 @@ public sealed class FullRunTests
                 IsDestroyed = broken,
                 NewEquipmentId = broken ? _save.Sword : (Guid?)null,
                 InheritedLevel = broken ? 49 : (int?)null,
+                BuffEvents = broken && _save.SpecialAward
+                    ? new[] { new BuffEventDto { Type = "acquire", BuffId = "B01", Level = 1 } }
+                    : Array.Empty<BuffEventDto>(),
                 Evolution = new EnhanceEvolutionDto { FirstReachedIndices = Array.Empty<int>() },
                 Special = new EnhanceSpecialDto { Boundaries = Array.Empty<int>() }
             });
