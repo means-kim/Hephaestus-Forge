@@ -48,7 +48,12 @@
 | `claude-stage2` | 1 | `feat/scene-content` | `integration/next`에 최신 `main`을 합친 뒤, 새 프리팹 6종(상점, 보관함, 도감, 결과, 일시정지, 최종 도전)을 `GameScene`에 배치하고 연결한다. 자기 워크트리의 배치 모드로만 한다. 비어 있는 참조를 찾는 시험을 넣는다 |
 | | 2 | - | 고쳐진 #164와 아래 PR을 통합하고 시험. #152, #158은 사용자 허락 전에는 적용하지 않는다 |
 | `claude-verify` | 1 | `test/server-storage-move` | `move_storage_slot`의 실제 서버 확인: 이동, 교환, 거절, 재전송, 동시 요청, 다른 계정 |
+| | 2 | `test/server-analytics` | 1은 끝났다(#176). 서버가 남기는 분석 기록(ANA-04, ANA-06~13)이 실제 거래와 맞는지 확인한다. 테스트 계정으로 강화·판매·보관·구매·포기를 하고 확정 응답의 금액, 확률, 결과와 기록을 대조한다. 재전송해도 기록이 늘지 않는지, 거절한 계정은 0건인지, 다른 계정이 읽거나 위조할 수 없는지도 본다. 순서 9에서 이미 확인한 것은 다시 하지 않고 빈 부분만 채운다 |
+| | 3 | `test/server-remaining` | `server-check.md` §5의 미확인 가운데 지금 확인할 수 있게 된 것을 다시 한다. +99처럼 자연스럽게 만들 수 없는 상태는 미확인으로 둔다 |
 | `claude-analytics` | 1 | `feat/analytics-content` | ANA-15의 남은 부분: 상점, 보관함, 도감의 체류와 미구매 종료. 참여한 사용자만, 문서에 있는 항목만 기록한다 |
+| | 2 | `fix/analytics-webgl` | 1은 끝났다(#178). 분석 요청과 응답의 DTO가 WebGL 빌드에서 필드를 잃지 않는지 점검하고 고친다. #177과 같은 문제다. `Analytics/`와 `UI/Analytics/`만 고친다 |
+| | 3 | `feat/analytics-network` | ANA-16~19의 남은 부분: 통신 기록의 재시도·시간 초과·충돌 구분, 대기열 30건·1,000건 경계, 일부 실패와 응답 유실 뒤 재전송, 전송 중 철회와 계정 전환. 이미 있는 시험은 다시 만들지 않는다 |
+| | 4 | `docs/playtest-guide` | ANA-28 준비: 외부 1차 테스트의 안내문, 진행 순서, 설문과 결과 기록 양식을 `docs/qa/`에 쓴다. QA-01·QA-02 문서의 기준을 따르고, 문서에 없는 수집 항목은 넣지 않는다. 테스트를 실제로 시작하거나 외부에 알리지 않는다 |
 | `codex-kpi` | 1 | - | 서버 적용과 확인이 끝난 #162를 다시 시험해 `main`에 병합. #138은 손상 3건이 고쳐진 지금의 결과로 갱신하고, 강화 사례 시험의 기존 실패 3건도 해결 |
 | | 2 | `docs/task-audit` | 모든 `tasks.md`를 실제 코드, 시험, 서버 확인 기록과 대조한다. 확인까지 끝난 항목만 체크하고, 나머지는 남은 확인을 한 줄로 적는다. 끝나면 기능별 완료 수와 남은 이유를 `docs/parallel/progress.md`에 정리 |
 | `codex-stage2` | 1 | `fix/webgl-requests` | WebGL 빌드에서 필드가 사라질 수 있는 익명 요청 두 곳(`EndingProgressRepository.SaveAsync`, `GameFlowRepository.ConfirmResultAsync`)을 보존되는 DTO로 바꾼다. 같은 방식이 다른 Repository에도 있는지 찾는다 |
