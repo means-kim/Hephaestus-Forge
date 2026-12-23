@@ -99,6 +99,7 @@ public class GameFeelTests
             Assert.Greater(zoom.x, scale.x);
             Call("OnApplicationFocus", false);
             Call("OnApplicationPause", true);
+            Call("Play", new GameFeelPlan(new GameFeelInput("run", "late", GameFeelResult.GreatSuccess)));
             Call(focusFirst ? "OnApplicationFocus" : "OnApplicationPause", focusFirst);
             Frame();
             Frame();
@@ -112,6 +113,10 @@ public class GameFeelTests
             Frame();
             Assert.AreEqual(scale, frame.localScale);
             Assert.AreEqual(1f, clock.Age, 0.0001f);
+            Call("Play", new GameFeelPlan(new GameFeelInput("run", "next", GameFeelResult.GreatSuccess)));
+            Frame();
+            Frame();
+            Assert.Greater(frame.localScale.x, scale.x);
         }
         finally
         {

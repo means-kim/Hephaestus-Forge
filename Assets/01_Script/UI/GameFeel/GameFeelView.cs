@@ -76,7 +76,13 @@ public sealed class GameFeelView : MonoBehaviour
         {
             return;
         }
+        // 늦게 도착한 일반 타격은 중단 중인 최종 도전의 시계도 교체하지 않는다.
+        if (_finalClock != null && plan.Focus != GameFeelFocus.Final)
+        {
+            return;
+        }
         RestoreFrame();
+        _finishClearSound = false;
         _plan = plan;
         if (plan.Focus == GameFeelFocus.Final)
         {
@@ -190,7 +196,8 @@ public sealed class GameFeelView : MonoBehaviour
         }
         float step = _suspended ? 0 : Mathf.Clamp(delta, 0, 0.1f);
         _suspended = false;
-        if (_recordDue.Count > 0)
+        // 결과 공개 전에는 앞선 일반 타격의 기록음도 섞지 않는다.
+        if (_finalClock == null && _recordDue.Count > 0)
         {
             _recordTime += step;
             while (_recordDue.Count > 0 && _recordDue.Peek() <= _recordTime)
