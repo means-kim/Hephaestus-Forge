@@ -140,12 +140,15 @@ public class EnhanceManager
             () => _enhanceRepository.EnhanceFinalAsync(equipmentId, attemptId, _buffManager.TimerSample, playTime), strike, reveal);
     }
 
+    // 다른 요청이나 연출 중에는 목표를 저장하지 못한다.
+    public bool CanSetTarget => !_requestStatusManager.IsInputLocked;
+
     // 다른 요청이나 연출 중이면 null을 돌려준다.
     public async UniTask<RpcResponseDto<JsonElement>> SetTargetAsync(int? targetLevel, bool isEnabled)
     {
-        return _requestStatusManager.IsInputLocked
-            ? null
-            : await _enhanceRepository.UpdateTargetAsync(targetLevel, isEnabled);
+        return CanSetTarget
+            ? await _enhanceRepository.UpdateTargetAsync(targetLevel, isEnabled)
+            : null;
     }
 
     private async UniTask<RpcResponseDto<EnhanceResultDto>> RunAsync(

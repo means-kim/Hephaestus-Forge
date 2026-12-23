@@ -16,19 +16,20 @@ public class EnhanceSoundPlayback
 
     public bool BeginSwing(EnhancePresentationPlan plan, EnhanceEffectCatalog catalog, Action stop, Action<AudioClip> play)
     {
-        if (_current == plan)
-        {
-            return false;
-        }
-        // 같은 응답을 다시 역직렬화하면 객체는 달라도 요청 ID는 그대로다.
-        if (!string.IsNullOrEmpty(plan.RequestId) && _current?.RequestId == plan.RequestId)
+        if (plan.IsSameRequest(_current))
         {
             return false;
         }
 
-        stop();
         _overtaken = _revealed ? null : _current;
         _current = plan;
+        // 앞 타격이 아직 닿지 않았으면 준비음과 타격음을 이어 쓴다. 최종 타격은 따로 시작한다.
+        if (_overtaken != null && !plan.Result.IsFinal)
+        {
+            return true;
+        }
+
+        stop();
         _revealed = false;
         _played.Clear();
         // 타격음이 휘두르기에도 지정된 경우 접촉 순간을 우선한다.
