@@ -2,6 +2,23 @@
 
 2026-12-23 · `main` 86a5cd8 · Node.js 24 · PGlite 0.6.4 · 마이그레이션 62개 · [실행 준비](../../../Tools/CaseCheck/README.md)
 
+## #267 이후 서버 3건 독립 검증 · 2026-12-23
+
+`df4fdca`의 63개에 save `7b11ff72`, stage2 `46813f5b`, forge `d277f24f`의 전용 SQL만 추가했다. stage2와 forge의 SQL은 각각 `040be7c`, `f5367b4`와 동일하다. [실행 명령](../../../Tools/CaseCheck/README.md) 기준 Node.js 24.21.0, PGlite 0.6.4 메모리 DB 한 개에서 **13건 통과**, ROLLBACK_OK를 확인했다.
+
+| 작업 | 기존 63개에서 관찰 | 66개 조합에서 확인 |
+| --- | --- | --- |
+| SAV-07 · 5건 | 0.1.1 콤보의 3단계 한 행만 삭제해도 불완전한 활성 B로 교체됐다. 기존 A에만 누락이 있으면 check·sync·resume도 성공했다. | 네 요청 모두 INVALID_GAME_STATE. 같은 ID 재전송까지 저장·회차·백업·진행·통계·도감·이벤트·재화 로그 8개 표 전체 행 불변. B만 불완전할 때 A 재개 성공. 완전한 B로 교체·재전송·재개 성공. |
+| 도감 #257 · 3건 | 장비 A → 유물 B → 같은 A 재전송 시 equipment로 돌아갔다. 새 ID로 장비 재방문은 성공했다. | 같은 A는 relic 유지, 새 ID는 equipment로 이동. EQ-001과 유물 읽음 유지. 세션 교체 후 구 세션은 SESSION_REPLACED로 결과를 받지 못했고 새 세션은 A의 원 응답을 받았다. |
+| BUF-35 · 3건 | false와 표지는 유지됐으나 true를 보내도 두 계정 모두 완료 값이 없었다. | 완료 없는 경우 미설정. true 병합 뒤 false·생략·재전송에도 표지와 두 완료 값이 유지되고 재개·새 회차에서 복원됐다. 다른 계정 회차 저장은 거절됐고 두 계정의 일반·특별 값은 각각 [false,true]와 [true,false]였다. |
+| 공용 처리 · 2건 | 신규 SQL 조합 전용 | 같은 ID에서 탭 변경 또는 책갈피 제거 시 REQUEST_CONFLICT. 시청만 보내면 확정 요청 수 불변. 시청 값에 문자열 또는 미등록 키를 넣으면 INVALID_REQUEST로 앞선 저장도 원복됐다. 정상 요청은 전체 5초·실제 3초, B02 1.5초, 도감 표지, T02 완료·T03 대기, 상점 NEW 해제, 백업 해시 일치와 저장 버전 유지를 확인했다. 재전송 후 중단 이벤트 1건, 재개 응답에 기존 12개 키와 두 시청 값이 남았다. |
+
+신규 파일 간 함수명 중복은 없었다. stage2가 공개 update_play_state, forge가 내부 _handle_update_play_state와 _run_state, save가 시작·불러오기 처리를 담당한다. 변경·개명한 함수 9개의 카탈로그에서 anon 실행 허용 0개, authenticated는 공개 update_play_state 1개였다.
+
+초기 save `07878c2`는 활성 버전 자체가 없을 때도 INVALID_GAME_STATE를 반환해 game-flow/verify.sql의 ACTIVE_VERSION_MISSING 검사에서 중단됐다. `7b11ff72`로 교체한 뒤 기존 data-save.cjs에 66개를 메모리로 제공하고 생성 결과를 파일 쓰기 전에 비교했다. RUN·PLAY·FINISH·CODEX·SAVE_RECOVERY·SAVE_RESET 롤백 표식 확인, **30건 통과·9건 미확인**. [63개 기준 표](data-save.md)와 다른 줄은 SQL 수(63→66)와 SAV-TC-11 마지막 탭(equipment→relic)뿐이다. 아래 #252 이후 관찰은 수정 전 기록이다.
+
+실제 Auth, 통신 지연·동시 커밋, 클라이언트의 5초 주기·종료 전 전송과 시청 완료 시점, Unity 화면은 미확인이다. 실서버에 적용하지 않았다.
+
 ## 3620f8e 이후 서버 P0 추가 대조 · 2026-12-23
 
 Node.js 24.21.0과 PGlite 0.6.4에서 로컬 SQL 63개를 읽었다. `node Tools/CaseCheck/remaining.cjs`로 #230의 12개 경로(도감 확장 포함)와 신규 3개, 권한 검사를 통과했다. `node Tools/CaseCheck/data-save.cjs`도 다시 실행했다. [저장 표](data-save.md)는 마이그레이션 수만 바뀌었고 통과 30건, 미확인 9건이다.
