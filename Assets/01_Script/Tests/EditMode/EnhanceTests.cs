@@ -67,6 +67,40 @@ public class EnhanceTests
     }
 
     [Test]
+    public void BlockedInputDoesNotShowShortageUntilPopupCloses()
+    {
+        // ENH-EX-04·07, ENH-TC-31
+        _enhanceManager.ApplyStateChanges(Parse(EnhanceChange(3, false)));
+        var changes = new ShowCurrencyChangesUseCase(_currencyManager);
+        var notices = new List<CurrencyNoticeType>();
+        changes.NoticeRequested += notice => notices.Add(notice.Type);
+        var enhance = new EnhanceUseCase(_enhanceManager, null, null, changes);
+        using (_status.LockInput())
+        {
+            enhance.ExecuteAsync().GetAwaiter().GetResult();
+            Assert.IsEmpty(notices);
+        }
+        enhance.ExecuteAsync().GetAwaiter().GetResult();
+        Assert.That(notices, Is.EqualTo(new[] { CurrencyNoticeType.GoldInsufficient }));
+        Assert.AreEqual(EnhanceState.Idle, _enhanceManager.State);
+    }
+
+    [Test]
+    public void PopupBlocksEnhancementWithoutResettingComboAfterLongIdle()
+    {
+        // ENH-EX-07, ENH-TC-54·55
+        var display = new GetEnhanceDisplayUseCase(_enhanceManager);
+        using (_status.LockInput())
+        {
+            _nowMs += 3600000;
+            Assert.AreEqual(EnhanceBlock.Unavailable, _enhanceManager.Judge(false));
+            Assert.AreEqual("3 COMBO", EnhanceText.GetCombo(display.Execute().Combo));
+        }
+        Assert.AreEqual(EnhanceBlock.None, _enhanceManager.Judge(false));
+        Assert.AreEqual("3 COMBO", EnhanceText.GetCombo(display.Execute().Combo));
+    }
+
+    [Test]
     public void 미리보기가_없으면_강화하지_않는다()
     {
         Assert.That(EnhanceGate.Judge(EnhanceState.Idle, EnhanceState.Idle, null, false), Is.EqualTo(EnhanceBlock.Unavailable));

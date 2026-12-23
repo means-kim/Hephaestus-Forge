@@ -281,6 +281,28 @@ public class SellTests
         Assert.That(new CurrencyChange(summary.Changes[0]).Reason, Is.EqualTo(CurrencyReason.EquipmentSale));
     }
 
+    // SEL-EX-12, SEL-TC-24
+    [Test]
+    public void SaleAt995EtherShowsOnlyTheSixLostUnits()
+    {
+        var master = new MasterDataManager(null, null, null);
+        var rule = Rule(CurrencyConfigDto.SystemType, CurrencyConfigDto.ContentId, 0,
+            Parse(@"{""max_gold"":99999999999,""max_ether"":999}"));
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .SetValue(master, new BalanceRuleSet("test", new[] { rule }));
+        var notices = new ShowCurrencyChangesUseCase(new CurrencyManager(master));
+        var messages = new List<string>();
+        notices.NoticeRequested += notice => messages.Add(CurrencyMessage.Get(notice));
+
+        var response = new SellResponseDto { SaleType = "active", TotalEther = 4, EtherOverflow = 6 };
+        var summary = new SaleSummary(response, new CurrencyBalance(new CurrencySnapshotDto { Ether = 999 }));
+        notices.Execute(summary.Changes);
+
+        Assert.AreEqual(995, summary.Changes[1].Previous);
+        Assert.AreEqual(10, summary.Changes[1].Requested);
+        Assert.That(messages, Is.EqualTo(new[] { "초과된 에테르 6개가 소멸했습니다." }));
+    }
+
     private static EquipmentInstance Equipment(int level, int initialLevel, int? slot)
     {
         return new EquipmentInstance(new EquipmentInstanceDto
