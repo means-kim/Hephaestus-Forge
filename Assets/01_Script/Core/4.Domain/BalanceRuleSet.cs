@@ -58,7 +58,7 @@ public class BalanceRuleSet
         {
             var rows = GetAll(system, content);
             if (!rows.Select(row => row.RuleLevel).SequenceEqual(levels) ||
-                rows.Any(row => row.RuleData.ValueKind != JsonValueKind.Object))
+                rows.Any(row => row.RuleData.ValueKind != JsonValueKind.Object || !row.RuleData.EnumerateObject().Any()))
             {
                 throw new System.InvalidOperationException($"밸런스 {VersionId}의 규칙 구성이 올바르지 않습니다. {system}/{content}");
             }

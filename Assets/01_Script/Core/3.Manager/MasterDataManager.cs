@@ -44,14 +44,18 @@ public class MasterDataManager
         var candidate = new BalanceRuleSet(balanceVersionId, rules);
         candidate.ValidateRequiredLevels();
         // 구버전은 구간 수가 다르다. 0콤보부터 사용할 수 있는 규칙인지 교체 전에 확인한다.
-        var tiers = ComboTier.Read(candidate);
-        for (int i = 0; i < tiers.Length; i++)
+        var tiers = candidate.GetAll(EnhanceConfigDto.SystemType, EnhanceComboTierDto.ContentId);
+        int previous = 0;
+        for (int i = 0; i < tiers.Count; i++)
         {
-            if (tiers[i] == null || tiers[i].Tier != i ||
-                (i == 0 ? tiers[i].MinCombo != 0 : tiers[i].MinCombo <= tiers[i - 1].MinCombo))
+            var data = tiers[i].RuleData;
+            if (!data.TryGetProperty("tier", out var tier) || !tier.TryGetInt32(out int index) || index != i ||
+                !data.TryGetProperty("min_combo", out var minimum) || !minimum.TryGetInt32(out int value) ||
+                (i == 0 ? value != 0 : value <= previous))
             {
                 throw new InvalidOperationException($"밸런스 {balanceVersionId}의 콤보 구간이 올바르지 않습니다.");
             }
+            previous = value;
         }
 
         Rules = candidate;

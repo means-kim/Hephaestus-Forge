@@ -56,10 +56,17 @@ public class MasterDataManagerTests
         effect.RuleLevel = 172;
         await RejectAsync();
         effect.RuleLevel = 173;
+        var first = repository.Rows.Find(row => row.ContentId == "enhance_combo_tiers" && row.RuleLevel == 0);
+        first.RuleData = JsonSerializer.SerializeToElement(new { tier = 0 });
+        await RejectAsync();
+        first.RuleData = JsonSerializer.SerializeToElement(new { tier = 0, min_combo = 0 });
+        effect.RuleData = JsonSerializer.SerializeToElement(new { });
+        await RejectAsync();
+        effect.RuleData = JsonSerializer.SerializeToElement(new { effect = 1 });
         repository.Rows.Add(new BalanceRuleDto { SystemType = "other", ContentId = "additional" });
         await master.LoadAsync("0.1.1");
         await master.LoadAsync("0.1.1");
-        Assert.AreEqual(4, repository.Loads);
+        Assert.AreEqual(6, repository.Loads);
         Assert.AreEqual("0.1.1", master.Rules.VersionId);
 
         async UniTask RejectAsync()
@@ -97,7 +104,7 @@ public class MasterDataManagerTests
         public void SetTiers(params int[] thresholds)
         {
             Rows.Clear();
-            var data = JsonSerializer.SerializeToElement(new { });
+            var data = JsonSerializer.SerializeToElement(new { value = 1 });
             foreach (var (system, content, levels) in BalanceRuleSet.RequiredLevels("0.1.1"))
             {
                 if (content == EnhanceComboTierDto.ContentId)
