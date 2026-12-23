@@ -18392,6 +18392,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::EnhanceInputView
   _enhanceAction: {fileID: 519345730161727668, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+  _buffEffect: {fileID: 1823680774}
 --- !u!4 &1253041613
 Transform:
   m_ObjectHideFlags: 0
