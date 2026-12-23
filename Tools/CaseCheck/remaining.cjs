@@ -279,6 +279,52 @@ async function interruptedFinal(){
     assert.deepEqual(await destruction(),closed)
     assert.equal(await events('run_end'),1)
 }
+async function batchRefund(){
+    const equipment_ids=[]
+    for(let slot_index=0;slot_index<3;slot_index++){
+        await level(20,1000,991)
+        const equipment_id=(await save()).equipment_state.instance_id
+        equipment_ids.push(equipment_id)
+        await request('store_equipment',{equipment_id,slot_index})
+    }
+    const sale=await lost('sell_equipment_batch',{equipment_ids})
+    await reconnect()
+    assert.equal((await save()).current_ether,997)
+    await equip('R01',0,1)
+    await equip('R06',1,1)
+    await equip('R17',2,8)
+    await shop(['R07','R02','R03'])
+    const payload={slot_index:0,relic_id:'R07',replace_relic_slot:2,shop_version:(await save()).shop_state.shop_version}
+    const rejected=await prepare('purchase_relic',payload)
+    const refusal=await rejected()
+    assert.equal(refusal.error_code,'INVALID_REQUEST')
+    assert.equal(await events('relic_remove'),0)
+    await equip('R04',3,1)
+    await equip('R05',4,1)
+    await valid()
+    assert.deepEqual(await rejected(),refusal)
+    const buy=await lost('purchase_relic',payload)
+    assert.equal((await save()).current_ether,999)
+    // 유료 갱신으로 에테르를 쓴 뒤 앞선 두 요청을 역순으로 재전송한다.
+    await request('refresh_shop',{shop_version:(await save()).shop_state.shop_version})
+    await reconnect()
+    const g=await save()
+    assert.equal(g.current_ether,998)
+    assert.equal(g.inventory_state.length,0)
+    await buy()
+    await sale()
+    assert.deepEqual(await rows('select count(*) as items,count(distinct batch_id) as batches from sale_logs where is_batch'),
+        [{items:3,batches:1}])
+    assert.deepEqual(await rows(`select change_type,amount_before,delta_amount,amount_after,lost_amount
+        from currency_logs where currency_type='ether' and change_type in ('sale','relic_refund')
+        order by event_sequence`),[
+        {change_type:'sale',amount_before:991,delta_amount:6,amount_after:997,lost_amount:0},
+        {change_type:'relic_refund',amount_before:997,delta_amount:2,amount_after:999,lost_amount:1}])
+    assert.deepEqual(await rows(`select event_type,content_id from game_events
+        where event_type in ('relic_remove','synergy_activated') order by event_type`),
+        [{event_type:'relic_remove',content_id:'R17'},{event_type:'synergy_activated',content_id:'S01'}])
+    assert.equal(await events('relic_purchase'),1)
+}
 async function consentReplay(){
     const choose=async(status,sequence)=>{
         const v=await request('update_analytics_participation',{status,sequence,notice_version:'2026-12-23'},{load:true})
@@ -500,7 +546,7 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    const tests=[consentReplay,interruptedFinal,saleRecovery,spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
+    const tests=[batchRefund,consentReplay,interruptedFinal,saleRecovery,spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
     const selected=new Set(process.argv.slice(2))
     for(const name of selected) assert(tests.some(test=>test.name===name),'unknown scenario '+name)
