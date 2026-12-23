@@ -1,7 +1,7 @@
 -- $1은 게임 버전, 밸런스 버전 순서로 지정한 수집 대상 콘텐츠 총수다.
 , cumulative as (
     select cohort,aid,run_id,
-           coalesce(sum(elapsed_ms) over (partition by cohort,aid order by started_at,run_id
+           coalesce(sum(elapsed_ms) over (partition by cohort,aid order by started_at,start_seq,run_id
                rows between unbounded preceding and 1 preceding),0) as prior_ms
     from eligible
 ), contents as (
@@ -9,7 +9,7 @@
            count(*) filter (where event_type='codex_registered' and content_id is null) as missing_id,
            (array_agg(prior_ms+elapsed_ms order by occurred_at,event_sequence,event_id)
                 filter (where event_type='codex_completed'))[1] as complete_ms
-    from cumulative join public.game_events using(run_id)
+    from cumulative join public.game_events using(run_id) where event_source='server'
     group by cohort,aid
 ), sized as (
     select *, ($1::jsonb -> (cohort->>'game') ->> (cohort->>'balance'))::int as catalogue_size

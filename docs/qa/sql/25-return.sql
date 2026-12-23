@@ -21,7 +21,7 @@
     left join actions a on a.run_id=r.run_id and a.occurred_at between started_at and until_at
     group by cohort,aid
 ), breaks as (
-    select r.cohort,r.aid,d.run_id,d.occurred_at,d.destroyed_level,
+    select r.cohort,r.aid,d.run_id,d.occurred_at,d.event_sequence,d.destroyed_level,
            row_number() over (partition by cohort,aid order by d.occurred_at,d.event_sequence,d.event_id) as seq,
            -- 과거 기준일 조회 시 이후에 갱신된 복구 결과를 앞당겨 쓰지 않는다.
            case when r.ended_at <= until_at then d.first_retry_ms is not null
@@ -30,10 +30,10 @@
                 else next_hit.reached end as reached
     from runs r join public.destruction_logs d using(run_id) cross join period
     cross join lateral (
-        select count(*)>0 as retried, count(*) filter (where level_after>=99)>0 as reached
+        select count(*)>0 as retried, count(*) filter (where level_after>=99 and final_result<>'destroy')>0 as reached
         from public.enhancement_logs h
         where h.run_id=d.run_id and h.event_source='server'
-          and h.occurred_at>d.occurred_at and h.occurred_at<=until_at
+          and (h.occurred_at,h.event_sequence)>(d.occurred_at,d.event_sequence) and h.occurred_at<=until_at
     ) next_hit
     where d.event_source='server' and d.occurred_at between r.started_at and until_at
 ), first_break as (
@@ -46,7 +46,8 @@
         from (
             select e.event_type='run_interrupted' and e.event_data @> '{"estimated":true}' as approx
             from public.game_events e where e.run_id=b.run_id
-              and e.event_type in ('run_suspend','run_interrupted','run_abandon')
+              and e.event_source='server' and e.event_type in ('run_suspend','run_interrupted','run_abandon')
+              and (e.occurred_at>b.occurred_at or e.event_sequence>b.event_sequence)
               and e.occurred_at between b.occurred_at and least(b.occurred_at+interval '30 seconds',until_at)
               and (e.event_type<>'run_interrupted' or not (e.event_data @> '{"estimated":true}') or e.created_at<=until_at)
         ) x
