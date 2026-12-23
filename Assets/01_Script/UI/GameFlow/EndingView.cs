@@ -27,6 +27,9 @@ public class EndingView : MonoBehaviour
     private string _codex;
     private int _shown;
     private bool _clicked;
+    private bool _paused;
+
+    private void OnApplicationPause(bool paused) => _paused = paused;
 
     public event Action<Phase> Entered;
     public event Action Finished;
@@ -58,7 +61,6 @@ public class EndingView : MonoBehaviour
         _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
         _clicked = false;
         _continue.onClick.AddListener(Click);
-        _overlay.SetActive(true);
         ShowPhase();
     }
 
@@ -71,7 +73,16 @@ public class EndingView : MonoBehaviour
             return;
         }
         Phase before = _sequence.Current;
-        _sequence.Tick(Time.unscaledDeltaTime);
+        if (before == Phase.Credits && !_credits.HasViewport)
+        {
+            return;
+        }
+        if (!_sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !_paused))
+        {
+            // 숨겨진 상세 화면의 클릭을 복귀 후 계속하기로 소비하지 않는다.
+            _clicked = false;
+            return;
+        }
         if (before == Phase.Detail)
         {
             // 공유 액션의 활성 상태를 바꾸지 않고 해당 바인딩의 실제 키만 확인한다.
@@ -115,6 +126,16 @@ public class EndingView : MonoBehaviour
         }
     }
 
+    private void SelectPanels(Phase phase)
+    {
+        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
+        _detail.SetActive(phase == Phase.Detail);
+        _continue.interactable = false;
+        _completion.gameObject.SetActive(phase == Phase.Codex);
+        _story.SetActive(phase == Phase.Story);
+        _credits.gameObject.SetActive(phase == Phase.Credits);
+    }
+
     private void ShowPhase()
     {
         Phase phase = _sequence.Current;
@@ -124,12 +145,9 @@ public class EndingView : MonoBehaviour
             Finished?.Invoke();
             return;
         }
-        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
-        _detail.SetActive(phase == Phase.Detail);
-        _continue.interactable = false;
-        _completion.gameObject.SetActive(phase == Phase.Codex);
-        _story.SetActive(phase == Phase.Story);
-        _credits.gameObject.SetActive(phase == Phase.Credits);
+        // 부모를 먼저 켜면 프리팹 기본값이나 중단 직전의 다른 화면도 잠깐 활성화된다.
+        SelectPanels(phase);
+        _overlay.SetActive(true);
         switch (phase)
         {
             case Phase.Birth:
@@ -203,5 +221,6 @@ public class EndingView : MonoBehaviour
         _birth.StopAudio();
         _continue.onClick.RemoveListener(Click);
         _overlay.SetActive(false);
+        SelectPanels(Phase.Done);
     }
 }

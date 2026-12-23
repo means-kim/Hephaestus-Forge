@@ -10,25 +10,25 @@ public class EndingCreditsView : MonoBehaviour
     private float _distance;
     private Vector2 _size;
 
+    public bool HasViewport => _viewport.rect.width > 0 && _viewport.rect.height > 0;
+
     public void Begin(EndingSequence sequence)
     {
         _body.color = Color.white;
         _body.alignment = TextAlignmentOptions.Center;
         _body.richText = true;
-        _body.text = Heading("Hephaestus Forge") + Heading("1인 개발") + _developer +
-            Heading("아트 · 사운드 제작 도구") + "Astra 6.3 Extra High" +
-            Heading("게임 엔진") + "Unity 6000.3.22f1" +
-            Heading("라이브러리") + "UniTask · DOTween · Supabase" +
-            Heading("사용 폰트") + "갈무리11\nCopyright © 2019–2025 Lee Minseo\nSIL Open Font License 1.1" +
-            Heading("개발 지원") + "Claude · Codex" +
-            "\n\n" + _additionalCredits + Heading("플레이해 주셔서 감사합니다.");
+        _body.text = EndingCreditText.Compose(_developer, _additionalCredits);
         Canvas.ForceUpdateCanvases();
-        Measure(sequence);
+        _size = Vector2.zero;
         Draw(sequence);
     }
 
     public void Draw(EndingSequence sequence)
     {
+        if (!HasViewport)
+        {
+            return;
+        }
         if (_viewport.rect.size != _size)
         {
             Measure(sequence);
@@ -47,6 +47,4 @@ public class EndingCreditsView : MonoBehaviour
         _distance = height + _size.y;
         sequence.MeasureCredits(height, _size.y);
     }
-
-    private static string Heading(string text) => $"\n\n<color=#FFD575>{text}</color>\n";
 }
