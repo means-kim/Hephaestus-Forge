@@ -124,6 +124,14 @@ public class ContentArtTests
         var page = (CodexPageEffectsView)typeof(CodexView).GetField("_effects", Fields).GetValue(book);
         Assert.AreSame(motion, page.Opening);
         Assert.IsNotNull(book.GaugeSprite);
+        Call(book, "BindProgress");
+        var progress = (CodexProgressGauge[])typeof(CodexView).GetField("_tabProgress", Fields).GetValue(book);
+        Assert.AreEqual(4, progress.Length);
+        progress[2].Show(50);
+        var tabs = (TMPro.TMP_Text[])typeof(CodexView).GetField("_tabs", Fields).GetValue(book);
+        var fill = tabs[2].transform.Find("ProgressFill").GetComponent<Image>();
+        Assert.AreEqual(0.5f, fill.fillAmount);
+        Assert.IsFalse(fill.raycastTarget);
         presentation.BindGauge(book.GaugeSprite);
         var gauge = (Image)typeof(CodexPresentationView).GetField("_gauge", Fields).GetValue(presentation);
         presentation.BindGauge(book.GaugeSprite);
