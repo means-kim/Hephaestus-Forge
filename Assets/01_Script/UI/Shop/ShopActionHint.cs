@@ -3,41 +3,58 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// 비활성 버튼도 포인터로 사유를 볼 수 있다. 클릭 여부는 버튼과 기존 부족 안내가 결정한다.
+// 비활성 버튼도 사유를 표시하되 거래 클릭은 누를 때 차단한다.
 public class ShopActionHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
-    IPointerDownHandler, IPointerUpHandler
+    IPointerDownHandler
 {
     private Button _button;
     private Action<string> _show;
     private Func<string> _text;
-    private bool _pressedEnabled;
+    private Func<bool> _canPress;
 
-    public static void Bind(Button button, Action<string> show, Func<string> text)
+    public static void Bind(Button button, Action<string> show, Func<string> text, Func<bool> canPress = null)
     {
-        var hint = button.gameObject.AddComponent<ShopActionHint>();
-        hint._button = button;
+        var hint = Guard(button, canPress);
         hint._show = show;
         hint._text = text;
     }
 
-    public void OnPointerEnter(PointerEventData data) => _show(_text());
+    internal static ShopActionHint Guard(Button button, Func<bool> canPress)
+    {
+        var hint = button.gameObject.AddComponent<ShopActionHint>();
+        hint._button = button;
+        hint._canPress = canPress;
+        return hint;
+    }
+
+    public void OnPointerEnter(PointerEventData data) => _show?.Invoke(_text());
 
     public void OnPointerExit(PointerEventData data)
     {
-        _show(null);
-        ClearSelection(transform);
+        if (_show != null)
+        {
+            _show(null);
+            ClearSelection(transform);
+        }
     }
 
-    public void OnPointerDown(PointerEventData data) => _pressedEnabled = _button.IsInteractable();
-
-    public void OnPointerUp(PointerEventData data)
+    public void OnPointerDown(PointerEventData data)
     {
-        // 처리 중 눌렀다가 완료 후 놓은 입력으로 다음 거래를 시작하지 않는다.
-        if (!_pressedEnabled && _button.IsInteractable())
+        if (data.button != PointerEventData.InputButton.Left)
         {
-            data.eligibleForClick = false;
+            return;
         }
-        _pressedEnabled = false;
+        bool available = _canPress?.Invoke() ?? true;
+        if (available && _button.IsInteractable())
+        {
+            return;
+        }
+        // 입력 모듈은 PointerUp 호출 전에 클릭 여부를 확정한다.
+        data.eligibleForClick = false;
+        if (available && !_button.interactable)
+        {
+            GetComponent<ShopShortageView>()?.Begin(data.pointerId);
+        }
     }
 
     public static void ClearSelection(Transform panel)

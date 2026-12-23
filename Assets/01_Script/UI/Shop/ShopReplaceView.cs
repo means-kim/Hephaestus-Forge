@@ -72,6 +72,15 @@ public class ShopReplaceView : MonoBehaviour
         }
     }
 
+    internal void BindPressGuard(Func<bool> canPress)
+    {
+        ShopActionHint.Guard(_confirm, canPress);
+        foreach (var slot in _slots)
+        {
+            ShopActionHint.Guard(slot, canPress);
+        }
+    }
+
     private void Confirm()
     {
         if (isActiveAndEnabled && _open.CanInteract && _selected?.Missing == 0)

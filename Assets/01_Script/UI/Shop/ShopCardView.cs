@@ -45,7 +45,7 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private Outline _hover;
     private bool _busy;
 
-    internal void BindHints(Action<string> show)
+    internal void BindHints(Action<string> show, Func<bool> canPress)
     {
         var image = GetComponent<Image>();
         if (image != null)
@@ -56,8 +56,8 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             _hover.effectDistance = new Vector2(3f, -3f);
             _hover.enabled = false;
         }
-        ShopActionHint.Bind(_purchase, show, () => PurchaseHint(_card));
-        ShopActionHint.Bind(_toggle, show, () => LockHint(_card));
+        ShopActionHint.Bind(_purchase, show, () => PurchaseHint(_card), canPress);
+        ShopActionHint.Bind(_toggle, show, () => LockHint(_card), canPress);
     }
 
     internal static int MinimumMissing(ShopCard card) =>
