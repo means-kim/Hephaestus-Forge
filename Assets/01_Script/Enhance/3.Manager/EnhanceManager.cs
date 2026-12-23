@@ -100,11 +100,12 @@ public class EnhanceManager
     }
 
     public UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
-        Guid attemptId, Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+        Guid attemptId, PlayTimeDto playTime,
+        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
     {
         Guid equipmentId = _equipmentManager.Active.InstanceId;
         return RunAsync(
-            () => _enhanceRepository.EnhanceFinalAsync(equipmentId, attemptId, _buffManager.TimerSample), strike, reveal);
+            () => _enhanceRepository.EnhanceFinalAsync(equipmentId, attemptId, _buffManager.TimerSample, playTime), strike, reveal);
     }
 
     // 다른 요청이나 연출 중이면 null을 돌려준다.

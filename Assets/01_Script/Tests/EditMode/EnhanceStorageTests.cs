@@ -1,10 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 
 // 서버 판정은 고정하고, 응답이 실제 강화·보관함·판매·상점 관리자 사이에서 전달되는 과정을 검사한다.
 public class EnhanceStorageTests
@@ -216,10 +218,11 @@ public class EnhanceStorageTests
             Snapshot = JsonSerializer.SerializeToElement(Changes(_active, 99, new EquipmentInstanceDto[5]))
         };
         var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        var time = new PlayTimeManager(null, runs, _buffs, _status, new PausableClock(() => 0));
         runs.ResumeAsync().GetAwaiter().GetResult();
         AssertFinal();
         var play = new PlayEnhanceEffectUseCase(_enhance, null, _sell, null, null, null);
-        var final = new FinalEnhanceUseCase(_enhance, play);
+        var final = new FinalEnhanceUseCase(_enhance, time, runs, play);
         var root = new UnityEngine.GameObject("FinalHoldTest", typeof(UnityEngine.RectTransform));
         try
         {
@@ -267,6 +270,48 @@ public class EnhanceStorageTests
         {
             UnityEngine.Object.DestroyImmediate(root);
         }
+    }
+
+    [UnityTest]
+    public IEnumerator FinalSendsPlayTimeAndLeavesRunOnlyAfterClear([Values] bool isCleared)
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            var source = new SavedRun
+            {
+                ElapsedMs = 60000,
+                Snapshot = JsonSerializer.SerializeToElement(Changes(_active, 99, new EquipmentInstanceDto[5]))
+            };
+            double nowMs = 0;
+            var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+            var time = new PlayTimeManager(null, runs, _buffs, _status, new PausableClock(() => nowMs));
+            await runs.ResumeAsync();
+            int left = 0;
+            int revealed = 0;
+            runs.Left += () => left++;
+            var effects = new PlayEquipmentEffectUseCase(_equipment);
+            var play = new PlayEnhanceEffectUseCase(
+                _enhance, null, _sell, new ShowCurrencyChangesUseCase(new CurrencyManager(_master)), effects, null);
+            play.ResultRequested += _ =>
+            {
+                revealed++;
+                Assert.AreEqual(0, left);
+            };
+            int level = isCleared ? 100 : 99;
+            _response.Final = Success(99, null, Changes(_active, level, new EquipmentInstanceDto[5]));
+            _response.Final.Result.IsFinal = true;
+            _response.Final.Result.IsCleared = isCleared;
+            _response.Final.Result.LevelAfter = level;
+            nowMs = 2500;
+            await new FinalEnhanceUseCase(_enhance, time, runs, play).ExecuteAsync();
+
+            // 방어한 결과의 연출은 다음 입력을 막지 않고 따로 이어진다.
+            await UniTask.WaitUntil(() => revealed > 0).Timeout(TimeSpan.FromSeconds(5));
+            Assert.AreEqual(1, revealed);
+            Assert.AreEqual(62500, _response.PlayTime.ElapsedMs);
+            Assert.AreEqual(isCleared ? 1 : 0, left);
+            Assert.AreEqual(!isCleared, runs.IsPlaying);
+        });
     }
 
     [Test]
@@ -430,14 +475,17 @@ public class EnhanceStorageTests
 
         public List<Guid> Attempts { get; } = new();
         public Guid FinalEquipment { get; private set; }
+        public PlayTimeDto PlayTime { get; private set; }
+        public RpcResponseDto<EnhanceResultDto> Final { get; set; }
 
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
-            Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer)
+            Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
         {
             Attempts.Add(attemptId);
             FinalEquipment = equipmentId;
+            PlayTime = playTime;
             // 거절 응답으로 게이트를 다시 열어 버튼 자체가 중복 호출을 막는지 본다.
-            return UniTask.FromResult(new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.VersionConflict });
+            return UniTask.FromResult(Final ?? new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.VersionConflict });
         }
 
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(Guid equipmentId, BuffTimerSampleDto buffTimer)
@@ -454,6 +502,7 @@ public class EnhanceStorageTests
 
         public string Mode { get; private set; }
         public long Version { get; set; } = 8;
+        public long ElapsedMs { get; set; }
         public JsonElement Snapshot { get; set; }
 
         public override UniTask<RpcResponseDto<RunEntryDto>> LoadAsync(string mode, string executionId)
@@ -465,7 +514,13 @@ public class EnhanceStorageTests
                 SaveVersion = Version,
                 Result = new RunEntryDto
                 {
-                    Run = new RunSummaryDto { RunId = "run", Status = "in_progress", BalanceVersionId = "test" }
+                    Run = new RunSummaryDto
+                    {
+                        RunId = "run",
+                        Status = "in_progress",
+                        BalanceVersionId = "test",
+                        ElapsedMs = ElapsedMs
+                    }
                 },
                 StateChanges = Snapshot
             });
