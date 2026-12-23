@@ -85,7 +85,15 @@ public class StorageManager
         {
             return false;
         }
-        return original == _equipment.Storage && context == RequestContext?.Invoke();
+        if (original != _equipment.Storage || context != RequestContext?.Invoke())
+        {
+            return false;
+        }
+
+        // 장비 목록을 다시 받지 않아도 보관 중인 SB04 등 판매 경고 대상은 바뀔 수 있다.
+        var lost = sale.Equipments.SelectMany(item => _buffs.GetBoundEffects(item.InstanceId))
+            .Select(effect => effect.SourceId).ToHashSet();
+        return lost.SetEquals(sale.LostEffectIds);
     }
 
     public async UniTask<RpcResponseDto<StorageResponseDto>> MoveAsync(int from, int to, Func<StorageResponseDto, UniTask> play)
