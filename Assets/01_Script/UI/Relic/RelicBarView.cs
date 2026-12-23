@@ -9,6 +9,8 @@ using UnityEngine.UI;
 
 public class RelicBarView : MonoBehaviour
 {
+    [SerializeField] private RelicAssetCatalog _catalog;
+    [SerializeField] private Image _ghostIcon;
     [SerializeField] private RectTransform _slots;
     [SerializeField] private GameObject _popup;
     [SerializeField] private TMP_Text _detail;
@@ -32,13 +34,18 @@ public class RelicBarView : MonoBehaviour
     private int _selected;
     private int _combo;
     private bool _pending;
+    private int _previewVersion;
+    private RelicSlotView[] _views;
+
+    private RelicSlotView[] Views => _views ??= _slots.GetComponentsInChildren<RelicSlotView>(true);
 
     public event Action<bool> PopupChanged;
 
     public bool IsOpen => _popup.activeSelf;
     private bool Locked => _status == null || _status.IsInputLocked;
     private bool Blocked => Locked || _pending;
-    private bool CanInteract => !Blocked && _state != null;
+    private bool CanInteract => isActiveAndEnabled && HasState;
+    private bool HasState => !Blocked && _state != null;
 
     public void Initialize(RequestStatusManager status, MoveRelicUseCase move, GetRelicMovePreviewUseCase preview,
         GetRelicSummaryUseCase summary, InputAction open, Func<string, RelicDto> definition,
@@ -96,20 +103,72 @@ public class RelicBarView : MonoBehaviour
     {
         CancelDrag(_pointer);
         _state = state;
-        foreach (var slot in _slots.GetComponentsInChildren<RelicSlotView>(true))
+        foreach (var slot in Views)
         {
             var item = Item(slot.Index);
             Color color = new Color32(99, 80, 86, 255);
+            Sprite icon = null;
             if (item != null)
             {
-                ColorUtility.TryParseHtmlString(_grade(_definition(item.RelicId).Grade).ColorHex, out color);
+                var info = _definition(item.RelicId);
+                ColorUtility.TryParseHtmlString(_grade(info.Grade).ColorHex, out color);
+                icon = Icon(info);
             }
 
-            slot.Show(item, color, item != null && !string.IsNullOrEmpty(_synergy?.Invoke(item.RelicId)));
+            slot.Show(item, color, item != null && !string.IsNullOrEmpty(_synergy?.Invoke(item.RelicId)), icon);
+            slot.ShowLinks(state, null);
         }
 
         _detail.text = Describe(_selected);
         _summary.text = RelicText.Stats(state);
+    }
+
+    private Sprite Icon(RelicDto info)
+    {
+        if (_catalog == null)
+        {
+            return null;
+        }
+
+        return _catalog.GetIcon(info.AssetKey) ?? _catalog.GetIcon(info.RelicId);
+    }
+
+    public UniTask AcquireAsync(ShopResponseDto result)
+    {
+        var effect = Views.FirstOrDefault(slot => slot.Index == result.RelicSlot)?.Effects;
+        if (effect == null || !isActiveAndEnabled)
+        {
+            return UniTask.CompletedTask;
+        }
+
+        var info = _definition(result.RelicId);
+        return effect.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
+    }
+
+    public void PlayResult(EnhancePresentationPlan plan)
+    {
+        PlayActions(plan.Result.RelicChanges, plan.Result.Protection);
+    }
+
+    public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null)
+    {
+        if (!gameObject.activeInHierarchy || changes == null)
+        {
+            return;
+        }
+
+        // 한 슬롯의 보호와 소멸은 순서대로, 서로 다른 슬롯은 동시에 재생한다.
+        foreach (var slot in Views)
+        {
+            var cue = RelicEffectCue.ForSlot(changes, protection, slot.Index);
+            if (cue == null || slot.Effects == null)
+            {
+                continue;
+            }
+
+            var info = _definition(cue.RelicId);
+            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey).Forget();
+        }
     }
 
     private UserRelicDto Item(int index)
@@ -200,12 +259,24 @@ public class RelicBarView : MonoBehaviour
 
     private async UniTask PreviewAsync(int index)
     {
-        var pointer = _pointer;
+        int version = ++_previewVersion;
         var result = await _preview.ExecuteAsync(_from, index, _combo);
-        if (this != null && pointer == _pointer)
+        if (this == null || version != _previewVersion)
         {
-            ShowTooltip(RelicText.Preview(result));
+            return;
         }
+
+        if (!CanInteract || _pointer == null)
+        {
+            return;
+        }
+
+        foreach (var slot in Views)
+        {
+            slot.ShowLinks(_state, result.After);
+        }
+
+        ShowTooltip(RelicText.Preview(result));
     }
 
     private void ShowTooltip(string text)
@@ -216,6 +287,15 @@ public class RelicBarView : MonoBehaviour
 
     public void HideTooltip()
     {
+        _previewVersion++;
+        if (_pointer != null)
+        {
+            foreach (var slot in Views)
+            {
+                slot.ShowLinks(_state, null);
+            }
+        }
+
         _tooltip.transform.parent.gameObject.SetActive(false);
     }
 
@@ -235,7 +315,15 @@ public class RelicBarView : MonoBehaviour
         HideTooltip();
         _pointer = data;
         _from = index;
-        _ghost.text = item.RelicId;
+        if (_ghostIcon != null)
+        {
+            _ghostIcon.sprite = Icon(_definition(item.RelicId));
+            _ghostIcon.enabled = _ghostIcon.sprite != null;
+            _ghostIcon.preserveAspect = true;
+            _ghostIcon.raycastTarget = false;
+        }
+
+        _ghost.text = RelicText.IconFallback(item, _ghostIcon != null && _ghostIcon.enabled);
         _ghost.gameObject.SetActive(true);
         Drag(data);
     }
@@ -259,9 +347,9 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
+        HideTooltip();
         _pointer = null;
         _ghost.gameObject.SetActive(false);
-        HideTooltip();
     }
 
     public void Drop(int index, PointerEventData data)
