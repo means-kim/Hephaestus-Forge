@@ -24,7 +24,8 @@ public class GameOverView : MonoBehaviour
     private float _hudAlpha;
     private float _monoAlpha;
     private IDisposable _input;
-    private float _age;
+    private double _elapsed;
+    private float Age => (float)_elapsed;
     private bool _paused;
     private bool _skipResumeFrame;
     private float _volume;
@@ -48,7 +49,7 @@ public class GameOverView : MonoBehaviour
             return;
         }
         _input = requests.LockInput();
-        _age = 0;
+        _elapsed = 0;
         _hudAlpha = _hud == null ? 0 : _hud.alpha;
         _monoAlpha = _monochrome == null ? 0 : _monochrome.alpha;
         _volume = _music == null ? 0 : _music.volume;
@@ -89,9 +90,15 @@ public class GameOverView : MonoBehaviour
         {
             return;
         }
-        float before = _age;
-        _age += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-        if (before < 1.8f && _age >= 1.8f)
+        Advance(Time.unscaledDeltaTime);
+    }
+
+    private void Advance(float delta)
+    {
+        // 60fps의 180번째 프레임에서 반올림 오차로 입력 잠금이 한 프레임 더 남지 않게 한다.
+        float before = Age;
+        _elapsed += Mathf.Min(delta, 0.1f);
+        if (before < 1.8f && Age >= 1.8f)
         {
             if (_ash != null)
             {
@@ -100,10 +107,10 @@ public class GameOverView : MonoBehaviour
         }
         if (_forgeMusic != null)
         {
-            _forgeMusic.SetGain(1 - Mathf.InverseLerp(0, 0.3f, _age));
+            _forgeMusic.SetGain(1 - Mathf.InverseLerp(0, 0.3f, Age));
         }
         Draw();
-        if (_age >= Duration)
+        if (Age >= Duration)
         {
             Finish();
         }
@@ -124,19 +131,19 @@ public class GameOverView : MonoBehaviour
     {
         if (_music != null)
         {
-            _music.volume = _volume * (1 - Mathf.InverseLerp(0, 0.3f, _age));
+            _music.volume = _volume * (1 - Mathf.InverseLerp(0, 0.3f, Age));
         }
-        SetAlpha(_hud, _hudAlpha * (1 - Mathf.InverseLerp(0, 0.5f, _age)));
-        SetAlpha(_aura, _auraAlpha * (1 - Mathf.InverseLerp(1.2f, 1.8f, _age)));
-        SetAlpha(_monochrome, Mathf.InverseLerp(1.8f, 2.3f, _age));
+        SetAlpha(_hud, _hudAlpha * (1 - Mathf.InverseLerp(0, 0.5f, Age)));
+        SetAlpha(_aura, _auraAlpha * (1 - Mathf.InverseLerp(1.2f, 1.8f, Age)));
+        SetAlpha(_monochrome, Mathf.InverseLerp(1.8f, 2.3f, Age));
         if (_lava != null)
         {
-            _lava.speed = _speed * LavaSpeed(_age);
+            _lava.speed = _speed * LavaSpeed(Age);
         }
-        SetAlpha(_fire, _fireAlpha * LavaSpeed(_age));
-        SetAlpha(_ember, _emberAlpha * EmberPulse(_age));
-        _black.alpha = Mathf.InverseLerp(2.3f, 2.7f, _age);
-        _caption.alpha = CaptionAlpha(_age);
+        SetAlpha(_fire, _fireAlpha * LavaSpeed(Age));
+        SetAlpha(_ember, _emberAlpha * EmberPulse(Age));
+        _black.alpha = Mathf.InverseLerp(2.3f, 2.7f, Age);
+        _caption.alpha = CaptionAlpha(Age);
     }
 
     private static void SetAlpha(CanvasGroup group, float alpha)
