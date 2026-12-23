@@ -68,6 +68,93 @@ public class AnalyticsQueueTests
     }
 
     [Test]
+    public void 동의_전과_로그아웃_중에는_창과_탭을_닫아도_제출을_호출하지_않는다()
+    {
+        var flush = new FlushAnalyticsUseCase(_events);
+        var screen = new RecordScreenUseCase(_events, _consent, () => 0);
+        _player.Analytics.ParticipationStatus = "pending";
+        _consent.SignIn();
+        screen.Open("target_level");
+        flush.SetAway(true, 0);
+        flush.SetAway(false, 100);
+        screen.Close("target_level");
+        flush.ReturnToTitle();
+        Assert.That(_repository.Sent, Is.Empty);
+
+        Choose(true);
+        screen.Open("target_level");
+        Assert.That(_events.WaitingCount, Is.EqualTo(1));
+        // AuthManager가 먼저 플레이어를 비우고 로그아웃 응답 뒤에 화면이 SignedOut을 알린다.
+        _player = null;
+        flush.SetAway(true, 200);
+        flush.ReturnToTitle();
+        _consent.SignOut();
+        screen.Close("target_level");
+        flush.SetAway(false, 400);
+        flush.Execute();
+        Assert.That(_repository.Sent, Is.Empty);
+        Assert.That(_events.WaitingCount, Is.Zero);
+    }
+
+    [Test]
+    public void 로그아웃한_계정의_응답이_늦어도_새_계정의_화면_체류는_복귀할_때_한_번_보낸다()
+    {
+        var flush = new FlushAnalyticsUseCase(_events);
+        double now = 0;
+        var screen = new RecordScreenUseCase(_events, _consent, () => now);
+        var old = new UniTaskCompletionSource();
+        _repository.Gate = old;
+        screen.Open("target_level");
+        flush.Execute();
+        _consent.SignOut();
+        _player.SessionId = "next";
+        _player.Profile.LoginId = "other";
+        _consent.SignIn();
+        _repository.Gate = null;
+        now = 100;
+        screen.Open("target_level");
+        now = 600;
+        flush.ReturnToTitle();
+        screen.Close("target_level");
+        _consent.SignOut();
+        old.TrySetResult();
+
+        Assert.That(Sizes(), Is.EqualTo(new[] { 1, 3 }));
+        RpcRequestDto current = _repository.Sent.Last();
+        Assert.That(current.SessionId, Is.EqualTo("next"));
+        JsonElement[] events = Events(current).ToArray();
+        Assert.That(events.Select(item => item.GetProperty("event_type").GetString()),
+            Is.EqualTo(new[] { "screen_open", "screen_close", "return_title" }));
+        Assert.That(events[1].GetProperty("data").GetProperty("duration_ms").GetInt64(), Is.EqualTo(500));
+    }
+
+    [Test]
+    public void 로그아웃_전_응답이_새_전송_도중에_와도_탭_이탈을_중복_전송하지_않는다()
+    {
+        var flush = new FlushAnalyticsUseCase(_events);
+        var old = new UniTaskCompletionSource();
+        _repository.Gate = old;
+        Record(30);
+        _consent.SignOut();
+        _player.SessionId = "next";
+        _consent.SignIn();
+        var current = new UniTaskCompletionSource();
+        _repository.Gate = current;
+        flush.SetAway(true, 100);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        old.TrySetResult();
+        flush.SetAway(false, 300);
+        flush.Execute();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        _repository.Gate = null;
+        current.TrySetResult();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1, 1 }));
+        Assert.That(_repository.Sent.Skip(1).SelectMany(Events).Select(item => item.GetProperty("event_type").GetString()),
+            Is.EqualTo(new[] { "browser_inactive", "browser_active" }));
+        Assert.That(_events.WaitingCount, Is.Zero);
+    }
+
+    [Test]
     public void 보내는_동안_한도를_넘으면_기다리던_것만_버리고_일시_실패는_맨_앞으로_돌아온다()
     {
         var queue = new AnalyticsQueue();
