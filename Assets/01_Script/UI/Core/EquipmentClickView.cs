@@ -13,6 +13,7 @@ public class EquipmentClickView : MonoBehaviour, IPointerDownHandler, IPointerCl
     private RecordEnhanceInputUseCase _recordEnhanceInputUseCase;
     private Func<bool> _canReceiveInput;
     private bool _pressedDuringEffect;
+    private (int Pointer, int Session, Guid? EquipmentId)? _press;
 
     public void Initialize(
         EnhanceUseCase enhanceUseCase, RecordEnhanceInputUseCase recordEnhanceInputUseCase, Func<bool> canReceiveInput)
@@ -20,15 +21,29 @@ public class EquipmentClickView : MonoBehaviour, IPointerDownHandler, IPointerCl
         _enhanceUseCase = enhanceUseCase;
         _recordEnhanceInputUseCase = recordEnhanceInputUseCase;
         _canReceiveInput = canReceiveInput;
+        _press = null;
     }
+
+    private void OnDisable() => _press = null;
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (eventData.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+        _press = null;
         _pressedDuringEffect = _buffEffectView.IsPlaying;
         // 응답 대기 중 누른 장비를 응답 뒤에 놓아도 강화하지 않는다. 축복 건너뛰기는 유지한다.
         if (!_pressedDuringEffect && _canReceiveInput?.Invoke() != true)
         {
             eventData.eligibleForClick = false;
+            return;
+        }
+        if (_enhanceUseCase != null)
+        {
+            var target = _enhanceUseCase.InputTarget;
+            _press = (eventData.pointerId, target.Session, target.EquipmentId);
         }
     }
 
@@ -40,6 +55,17 @@ public class EquipmentClickView : MonoBehaviour, IPointerDownHandler, IPointerCl
             return;
         }
 
+        // 같은 단계의 검으로 바뀌더라도 이전 클릭을 기록하거나 새 연출을 건너뛰지 않는다.
+        if (_press is not { } press || press.Pointer != eventData.pointerId)
+        {
+            return;
+        }
+        _press = null;
+        if ((press.Session, press.EquipmentId) != _enhanceUseCase.InputTarget)
+        {
+            eventData.eligibleForClick = false;
+            return;
+        }
         // 막힌 입력인지는 강화하기 전의 상태로 기록한다.
         _recordEnhanceInputUseCase.Execute(false);
         if (_buffEffectView.ConsumeEnhanceInput() || _pressedDuringEffect)
