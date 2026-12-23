@@ -4,6 +4,7 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using Supabase;
 using UnityEngine;
+using UnityEngine.UI;
 
 // GameScene의 객체를 만들고 연결한다.
 public class GameInstaller : MonoBehaviour
@@ -68,6 +69,17 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private FinalImpactView _finalImpactView;
     [SerializeField] private SaveScreenView _saveScreenView;
     [SerializeField] private GameFeelView _gameFeelView;
+
+    // 보관함의 끌기 영역. 장비는 클릭하면 강화하고 모루에는 놓을 수만 있다.
+    [SerializeField] private EquipmentDragView _equipmentDragView;
+    [SerializeField] private EquipmentClickView _equipmentClickView;
+    [SerializeField] private Graphic _anvilDropArea;
+
+    // 전체 화면을 덮는 프리팹에서 안내가 강조할 부분
+    [SerializeField] private RectTransform _relicTarget;
+    [SerializeField] private RectTransform _shopTarget;
+    [SerializeField] private RectTransform _storageTarget;
+    [SerializeField] private RectTransform _codexTarget;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -347,7 +359,8 @@ public class GameInstaller : MonoBehaviour
                 new SellAndStoreUseCase(storageManager, playSaleEffectUseCase), sellStoredEquipmentUseCase, bulkSellUseCase,
                 tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
             gameObject.AddComponent<StorageInputBinder>().Initialize(
-                _storageBinder, inputGate, _enhanceInputView, _sellInputView, _relicBarView);
+                _storageBinder, inputGate, _anvilDropArea, _enhanceInputView, _sellInputView, _relicBarView);
+            _equipmentDragView.Initialize(getActiveEquipmentDisplayUseCase, _contentIcons.GetEquipment);
         }
 
         // 계속하기 화면이 없으면 탭을 떠났다가 돌아올 수 없으므로 화면이 있을 때만 일시정지를 쓴다.
@@ -388,17 +401,17 @@ public class GameInstaller : MonoBehaviour
             {
                 ["T01"] = _enhanceInfoView,
                 ["T02"] = _sellInputView,
-                ["T03"] = _codexView,
+                ["T03"] = _codexTarget,
                 ["T04"] = _sellInputView,
-                ["T05"] = _storageSlotBarView,
+                ["T05"] = _storageTarget,
                 ["T06"] = _targetLevelPanel,
-                ["T07"] = _shopBinder,
-                ["T08"] = _relicBarView,
-                ["T09"] = _relicBarView,
-                ["T10"] = _relicBarView,
+                ["T07"] = _shopTarget,
+                ["T08"] = _relicTarget,
+                ["T09"] = _relicTarget,
+                ["T10"] = _relicTarget,
                 ["T11"] = _enhanceInfoView,
                 ["T12"] = _buffBarView,
-                ["T13"] = _codexView,
+                ["T13"] = _codexTarget,
                 ["T14"] = _finalEnhancePanel
             });
             _tutorialBinder.Initialize(
@@ -414,10 +427,17 @@ public class GameInstaller : MonoBehaviour
 
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
+        var recordEnhanceInputUseCase = new RecordEnhanceInputUseCase(
+            analyticsEventManager, runManager, enhanceManager, getNowMs);
         _analyticsInputBinder.Initialize(
-            new RecordEnhanceInputUseCase(analyticsEventManager, runManager, enhanceManager, getNowMs),
+            recordEnhanceInputUseCase,
             new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager, tutorialManager),
             recordFinalChargeUseCase, _finalEnhancePanel);
+        if (_equipmentClickView != null)
+        {
+            _equipmentClickView.Initialize(enhanceUseCase, recordEnhanceInputUseCase);
+        }
+
         _analyticsScreenBinder.Initialize(
             new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
             _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
