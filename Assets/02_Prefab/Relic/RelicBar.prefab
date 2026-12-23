@@ -836,11 +836,14 @@ MonoBehaviour:
   _glow: {fileID: 3356127680787248502}
   _shade: {fileID: 4999281199803427750}
   _energy: {fileID: 6131341724345989671}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _shield: {fileID: 2043722179568035826}
   _crack: {fileID: 2670745753338575509}
   _message: {fileID: 8720311523886709993}
-  _sparks: {fileID: 0}
-  _shards: {fileID: 0}
+  _burst:
+    _images: []
+    _spark: {fileID: 0}
+    _fragments: []
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -849,6 +852,11 @@ MonoBehaviour:
   _protect: {fileID: 0}
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
+  _lava: {fileID: 0}
+  _counter: {fileID: 0}
+  _accentMotion: {fileID: 0}
+  _echoes: []
+  _smoke: []
 --- !u!1 &384320212481195275
 GameObject:
   m_ObjectHideFlags: 0
@@ -3040,11 +3048,14 @@ MonoBehaviour:
   _glow: {fileID: 4290713118546169703}
   _shade: {fileID: 2994638399712244940}
   _energy: {fileID: 8448334794561799810}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _shield: {fileID: 4110423488169033854}
   _crack: {fileID: 1182122374796969666}
   _message: {fileID: 8944824570321844799}
-  _sparks: {fileID: 0}
-  _shards: {fileID: 0}
+  _burst:
+    _images: []
+    _spark: {fileID: 0}
+    _fragments: []
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -3053,6 +3064,11 @@ MonoBehaviour:
   _protect: {fileID: 0}
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
+  _lava: {fileID: 0}
+  _counter: {fileID: 0}
+  _accentMotion: {fileID: 0}
+  _echoes: []
+  _smoke: []
 --- !u!1 &1884439699992607274
 GameObject:
   m_ObjectHideFlags: 0
@@ -6836,6 +6852,8 @@ MonoBehaviour:
   _badge: {fileID: 1476469138750291191}
   _group: {fileID: 8634636146565039265}
   _motion: {fileID: 2574592466853292800}
+  _motionLayer: {fileID: 0}
+  _accents: []
 --- !u!1 &4549669781008826108
 GameObject:
   m_ObjectHideFlags: 0
@@ -6899,11 +6917,14 @@ MonoBehaviour:
   _glow: {fileID: 4202207770031499300}
   _shade: {fileID: 5791824005272641915}
   _energy: {fileID: 6746627949568915826}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _shield: {fileID: 6985945492625042159}
   _crack: {fileID: 6641729626387644648}
   _message: {fileID: 8624511068994802628}
-  _sparks: {fileID: 0}
-  _shards: {fileID: 0}
+  _burst:
+    _images: []
+    _spark: {fileID: 0}
+    _fragments: []
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -6912,6 +6933,11 @@ MonoBehaviour:
   _protect: {fileID: 0}
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
+  _lava: {fileID: 0}
+  _counter: {fileID: 0}
+  _accentMotion: {fileID: 0}
+  _echoes: []
+  _smoke: []
 --- !u!1 &4566029500528536814
 GameObject:
   m_ObjectHideFlags: 0
@@ -7399,11 +7425,14 @@ MonoBehaviour:
   _glow: {fileID: 2188303601911557798}
   _shade: {fileID: 3896719247705858292}
   _energy: {fileID: 7002933512523927205}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _shield: {fileID: 7818219213383717490}
   _crack: {fileID: 245576731989569027}
   _message: {fileID: 543776491013599272}
-  _sparks: {fileID: 0}
-  _shards: {fileID: 0}
+  _burst:
+    _images: []
+    _spark: {fileID: 0}
+    _fragments: []
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -7412,6 +7441,11 @@ MonoBehaviour:
   _protect: {fileID: 0}
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
+  _lava: {fileID: 0}
+  _counter: {fileID: 0}
+  _accentMotion: {fileID: 0}
+  _echoes: []
+  _smoke: []
 --- !u!1 &4705347474146509997
 GameObject:
   m_ObjectHideFlags: 0
@@ -9863,6 +9897,8 @@ MonoBehaviour:
   _badge: {fileID: 7898456832113970359}
   _group: {fileID: 7152891207846416935}
   _motion: {fileID: 3834998420789868697}
+  _motionLayer: {fileID: 0}
+  _accents: []
 --- !u!1 &6160664253386234819
 GameObject:
   m_ObjectHideFlags: 0
@@ -12674,6 +12710,7 @@ MonoBehaviour:
   _wave: {fileID: 2794549563160146096}
   _audio: {fileID: 0}
   _accents: []
+  _links: []
 --- !u!114 &2715400831703567699
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13036,11 +13073,14 @@ MonoBehaviour:
   _glow: {fileID: 111395843308101002}
   _shade: {fileID: 2146680857199218414}
   _energy: {fileID: 9052782075394099705}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _shield: {fileID: 1183881708045428522}
   _crack: {fileID: 7753197546070850901}
   _message: {fileID: 1073134285062915214}
-  _sparks: {fileID: 0}
-  _shards: {fileID: 0}
+  _burst:
+    _images: []
+    _spark: {fileID: 0}
+    _fragments: []
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -13049,6 +13089,11 @@ MonoBehaviour:
   _protect: {fileID: 0}
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
+  _lava: {fileID: 0}
+  _counter: {fileID: 0}
+  _accentMotion: {fileID: 0}
+  _echoes: []
+  _smoke: []
 --- !u!1 &7964563205206290889
 GameObject:
   m_ObjectHideFlags: 0
