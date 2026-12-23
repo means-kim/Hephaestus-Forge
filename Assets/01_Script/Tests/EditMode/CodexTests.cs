@@ -71,6 +71,46 @@ public class CodexTests
             .GetSetMethod(true).Invoke(_master, new object[] { new BalanceRuleSet("0.1.0", rows) });
     }
 
+    [Test]
+    public void LoreIsVisibleOnlyAfterRegistrationForAllItems()
+    {
+        string path = Path.Combine(Application.dataPath, "../supabase/migrations/20261223020000_codex_lore.sql");
+        string json = File.ReadAllText(path).Split(new[] { "$lore$" }, StringSplitOptions.None)[1];
+        var rows = JsonSerializer.Deserialize<JsonElement[]>(json).ToDictionary(row => row.GetProperty("id").GetString());
+        CollectionAssert.AreEquivalent(_items.Select(item => item.ContentId), rows.Keys);
+        Assert.AreEqual(55, rows.Count);
+        var source = JsonSerializer.SerializeToElement(new
+        {
+            name = "이름",
+            grade = "common",
+            price = 1,
+            lore = "이전 설명",
+            effect_text = "효과"
+        });
+        foreach (var rule in _items)
+        {
+            var row = rows[rule.ContentId];
+            var item = row.Deserialize<CodexItemDto>();
+            item.ContentId = rule.ContentId;
+            item.Category = rule.Category;
+            string hint = row.GetProperty("hint").GetString();
+            foreach (var entry in new[] { null, new CodexEntryDto { Status = "discovered" } })
+            {
+                var hidden = CodexCard.Create(item, entry, source);
+                Assert.IsNull(hidden.Description, rule.ContentId);
+                Assert.IsNull(hidden.Quote, rule.ContentId);
+                Assert.AreEqual(hint, hidden.DetailText(), rule.ContentId);
+            }
+
+            var registered = CodexCard.Create(item, new CodexEntryDto { Status = "registered" }, source);
+            string text = registered.DetailText();
+            StringAssert.Contains(row.GetProperty("description").GetString(), text);
+            StringAssert.Contains(row.GetProperty("quote").GetString() + "\n— 헤파이스토스", text);
+            StringAssert.Contains(hint, text);
+            StringAssert.DoesNotContain("이전 설명", text);
+        }
+    }
+
     [TestCase("equipment", "EQ-", 21, 2)]
     [TestCase("relic", "R", 20, 2)]
     [TestCase("synergy", "S", 6, 1)]

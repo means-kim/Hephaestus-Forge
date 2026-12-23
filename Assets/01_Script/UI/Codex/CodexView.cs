@@ -268,6 +268,12 @@ public class CodexView : MonoBehaviour
     {
         var card = _page.Cards[index];
         HideLinks();
+        _detail.text = card.DetailText();
+        if (!card.Registered)
+        {
+            return;
+        }
+
         var targets = _navigateLink.Related(card.ContentId);
         for (int i = 0; i < Math.Min(_links.Length, targets.Length); i++)
         {
@@ -275,7 +281,6 @@ public class CodexView : MonoBehaviour
             _links[i].Show(target, () => FollowAsync(card.ContentId, target.ContentId).Forget());
         }
 
-        _detail.text = $"{card.Name}  {card.Loadout}\n{card.Detail}\n{card.Description}";
         if (card.Highest.HasValue)
         {
             _detail.text += $"\n획득 레벨 {string.Join(", ", card.Levels)} · 최고 Lv.{card.Highest}";
