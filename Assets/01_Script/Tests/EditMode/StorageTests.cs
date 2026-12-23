@@ -476,6 +476,21 @@ public class StorageTests
     }
 
     [Test]
+    public void DetailShowsCountAndOnlySingleSelectedItem()
+    {
+        StorageSlots slots = Sample();
+        var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
+        var view = new StorageViewModel(slots, equipment.GetDisplay, Array.Empty<BuffStateDto>());
+        Guid first = slots[0].InstanceId;
+        Guid last = slots[4].InstanceId;
+        Assert.AreEqual("보관함 2/5", StorageDetailPopup.CountLabel(slots));
+        Assert.AreEqual(last, StorageDetailPopup.SelectedItem(view, new[] { last }).InstanceId);
+        Assert.IsNull(StorageDetailPopup.SelectedItem(view, Array.Empty<Guid>()));
+        Assert.IsNull(StorageDetailPopup.SelectedItem(view, new[] { first, last }));
+        Assert.IsNull(StorageDetailPopup.SelectedItem(view, new[] { Guid.NewGuid() }));
+    }
+
+    [Test]
     public void CombinedResultKeepsSaleAndSlot()
     {
         var result = JsonSerializer.Deserialize<StorageResponseDto>(
