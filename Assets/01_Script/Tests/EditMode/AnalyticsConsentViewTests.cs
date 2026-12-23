@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
@@ -10,6 +11,7 @@ public class AnalyticsConsentViewTests
     private FakeRepository _repository;
     private AnalyticsConsentManager _consent;
     private AnalyticsConsentView _view;
+    private List<bool> _visibility;
 
     [SetUp]
     public void SetUp()
@@ -22,6 +24,8 @@ public class AnalyticsConsentViewTests
             _repository, new AnalyticsRequestManager(_ => UniTask.CompletedTask), () => player);
         _consent.SignIn();
         _view = _instance.GetComponentInChildren<AnalyticsConsentView>(true);
+        _visibility = new List<bool>();
+        _instance.GetComponent<AnalyticsBinder>().VisibilityChanged += _visibility.Add;
         _view.Initialize(new AnalyticsConsentUseCase(_consent));
     }
 
@@ -45,12 +49,14 @@ public class AnalyticsConsentViewTests
         Assert.That(_view.gameObject.activeSelf, Is.True);
         Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Pending));
         Assert.That(_repository.Count, Is.EqualTo(0));
+        Assert.That(_visibility, Is.EqualTo(new[] { true }));
     }
 
     [TestCase("Card/Accept", AnalyticsParticipation.Accepted)]
     [TestCase("Card/Decline", AnalyticsParticipation.Declined)]
     public void 고르면_저장하고_닫으며_설정에서는_현재_상태와_닫기를_보여_준다(string button, AnalyticsParticipation expected)
     {
+        _view.Show(false);
         _view.Show(false);
         Click(button);
         Assert.That(_consent.Status, Is.EqualTo(expected));
@@ -59,8 +65,10 @@ public class AnalyticsConsentViewTests
         _view.Show(true);
         Assert.That(GetText("Card/Status"), Is.EqualTo(AnalyticsText.GetStatus(expected)));
         Click("Card/Close");
+        _view.Hide();
         Assert.That(_view.gameObject.activeSelf, Is.False);
         Assert.That(_repository.Count, Is.EqualTo(1));
+        Assert.That(_visibility, Is.EqualTo(new[] { true, false, true, false }));
     }
 
     [Test]
@@ -76,6 +84,7 @@ public class AnalyticsConsentViewTests
         Click("Card/Decline");
         Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.DeclineFailed));
         Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+        Assert.That(_visibility, Is.EqualTo(new[] { true }));
 
         Click("Card/Close");
         _view.Show(true);
