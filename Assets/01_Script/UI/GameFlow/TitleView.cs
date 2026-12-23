@@ -55,7 +55,13 @@ public class TitleView : MonoBehaviour
         _exit.onClick.AddListener(() => ExitRequested?.Invoke());
     }
 
-    private void OnEnable() => _music?.Play();
+    private void OnEnable()
+    {
+        if (_music != null)
+        {
+            _music.Play();
+        }
+    }
 
     public void Show(bool hasSave, bool codexComplete)
     {
@@ -80,8 +86,14 @@ public class TitleView : MonoBehaviour
             _logo.color = tint;
             _logo.enabled = _emblem == null || !_emblem.enabled;
         }
-        _book?.SetActive(codexComplete);
-        _seal?.SetActive(codexComplete);
+        if (_book != null)
+        {
+            _book.SetActive(codexComplete);
+        }
+        if (_seal != null)
+        {
+            _seal.SetActive(codexComplete);
+        }
     }
 
     private void ConfirmReplacement(bool show)
@@ -102,8 +114,14 @@ public class TitleView : MonoBehaviour
         _time = (_time + Time.unscaledDeltaTime) % 2.4f;
         if (previous < 0.3f && _time >= 0.3f)
         {
-            _strike?.Play();
-            _sparks?.Play();
+            if (_strike != null)
+            {
+                _strike.Play();
+            }
+            if (_sparks != null)
+            {
+                _sparks.Play();
+            }
         }
         float impact = Mathf.InverseLerp(0.3f, 0.55f, _time);
         if (_backdrop != null)
@@ -127,7 +145,10 @@ public class TitleView : MonoBehaviour
 
     private void OnDisable()
     {
-        _music?.Stop();
+        if (_music != null)
+        {
+            _music.Stop();
+        }
         if (_emblem != null)
         {
             _emblem.transform.localScale = _emblemScale;
