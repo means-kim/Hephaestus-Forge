@@ -116,7 +116,8 @@ public class SynergyPanelView : MonoBehaviour
         if (ids.Length > 0 && _completion != null)
         {
             float duration = (float)SynergyDisplay.Duration(change, _config);
-            await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots);
+            var accents = change.IsDual ? SynergyDisplay.AccentIds(change) : ids;
+            await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots, accents);
             CheckPurchase(change);
         }
     }

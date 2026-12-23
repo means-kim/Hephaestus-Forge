@@ -72,7 +72,8 @@ public class SynergyActivationEffectView : MonoBehaviour
             Array.TrueForAll(_slotGlows, glow => glow != null);
     }
 
-    public async UniTask PlayAsync(SynergyVisualCatalog catalog, SynergyDto[] rules, float duration, UserRelicDto[] slots)
+    public async UniTask PlayAsync(SynergyVisualCatalog catalog, SynergyDto[] rules, float duration,
+        UserRelicDto[] slots, string[] accentIds)
     {
         if (!isActiveAndEnabled || duration <= 0f)
         {
@@ -157,7 +158,7 @@ public class SynergyActivationEffectView : MonoBehaviour
                     played = true;
                     if (!frame.AccentFinished)
                     {
-                        PlayAccents(rules);
+                        PlayAccents(accentIds);
                     }
                 }
 
@@ -281,11 +282,12 @@ public class SynergyActivationEffectView : MonoBehaviour
         _wave.color = waveColor;
     }
 
-    private void PlayAccents(SynergyDto[] rules)
+    private void PlayAccents(string[] accentIds)
     {
-        foreach (var rule in rules)
+        // 이중 완성에서 기존 배지는 함께 보여도 소리와 입자는 새로 켜진 조합에만 적용한다.
+        foreach (var id in accentIds)
         {
-            var accent = Array.Find(_accents, item => item.Id == rule.SynergyId);
+            var accent = Array.Find(_accents, item => item.Id == id);
             if (accent?.Particles != null)
             {
                 accent.Particles.Play();

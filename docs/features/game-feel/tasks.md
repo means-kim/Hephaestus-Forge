@@ -21,6 +21,7 @@
 <a id="gf-01"></a>
 
 - [ ] GF-01 기존 리소스의 실제 재생을 확인한다. [기존 에셋 확인 기록](../../parallel/needed-assets.md#기존-에셋-확인-기록)의 173종 참조 조사에서 바뀐 부분만 갱신한다. 카탈로그 전용·클립·동적 로드·배포용을 구분하고 누락과 중복 재생을 기록한다.
+  - [#267 후보 대조와 파일 청취](../../parallel/audio-map.md#267-후보-확인-범위)에서 WAV 직접 참조 75/139종과 GF-05·10·15 승인 그림 참조 30/30종을 확인했다. 두 해상도 Play와 실제 믹스는 미확인이다.
   - `ae60742`의 씬 참조는 기존 173종 중 131종으로 22종 늘었다. 신규 30종은 별도 집계했다. **Unity 확인 필요**. 참조가 늘어난 화면과 카탈로그 전용 항목의 실제 재생·누락·중복을 대조한다.
 
 <a id="gf-02"></a>
@@ -108,6 +109,7 @@
 <a id="gf-12"></a>
 
 - [ ] GF-12 [REL-16](../relic/tasks.md)의 실제 발동 슬롯과 AN36 궤적, [SYN-15](../relic-synergy/tasks.md)의 최초·반복·이중 완성, [BUF-31~33·35~37](../buff/tasks.md)의 아이콘 이동·소멸을 연결한다. 파괴와 재탄생 장면은 GF-08에서만 합성한다.
+  - `ab67046`에서 이중 완성 배지와 새 효과 대상을 분리하고 HUD 양쪽 이름 폭을 조정했다. 독립 Mono에서 SynergyVisualTests 6건과 임시 중복 ID 검사 2건 통과. 실제 발동과 음향은 [후보 확인 범위](../../parallel/audio-map.md#267-후보-확인-범위)를 따른다.
   - [#159](https://github.com/means-kim/Hephaestus-Forge/pull/159) `5d67974`에서 S05 구매 완성을 유지하고 강화 발동 슬롯에서는 제외했다. `RelicVisualTests`·`RelicOverlayTests`의 슬롯과 소진, `SynergyVisualTests`의 완성 단계·이중 완성·S05 분리 검사를 재사용한다. 파괴·계승은 GF-08의 QA04·05·10만 참조한다.
   - **Unity 확인 필요**. 슬롯 순서·중복 음향은 QA07, 화면 취소와 복원은 QA15에서 함께 기록한다. `SynergyActivationFrameTests`의 구매 중단과 `BuffEffectVisualTests`·`BuffPresentationTests`의 슬롯 이동·시청 이력 검사를 참조한다.
   - 장착·재접속·마지막 소모와 R17~20 전용 효과를 비교한다. 일반·특별 첫 시청과 반복 스킵 후 입력 잠금·슬롯·풀 반환을 확인한다.
