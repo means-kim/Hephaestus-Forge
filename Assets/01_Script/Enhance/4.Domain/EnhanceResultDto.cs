@@ -106,6 +106,10 @@ public class EnhanceResultDto
     public RelicActionDto RelicChanges { get; set; }
 
     [Preserve]
+    [JsonPropertyName("synergy_changes")]
+    public EnhanceSynergyDto SynergyChanges { get; set; }
+
+    [Preserve]
     [JsonPropertyName("buff_events")]
     public BuffEventDto[] BuffEvents { get; set; }
 
