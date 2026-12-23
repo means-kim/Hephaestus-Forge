@@ -81,15 +81,42 @@ public class ForgeFeelTests
         Assert.AreEqual(2, sale.SoldSlots.Length);
         Assert.AreEqual(3, sale.SoldSlots[0]);
         Assert.AreEqual(0, sale.SoldSlots[1]);
-        Assert.AreEqual((0, 6), sale.ParticleLimits(5));
+        var tiers = new SaleParticleTiers();
+        Assert.AreEqual(0, tiers.Coins(sale.Gold), "초과분만 있는 골드는 표시하지 않는다.");
+        Assert.AreEqual(2, tiers.Gems(sale.Ether));
         Assert.AreEqual(12L, sale.Changes[1].Current);
         var repeated = new SaleSummary(response, balance, new[] { (a, 3), (a, 3), (b, 0) });
         Assert.AreEqual(2, repeated.SoldSlots.Length);
         Assert.AreEqual(0, repeated.SoldSlots[1]);
         Assert.AreEqual(0, new SaleSummary(response, balance).SoldSlots.Length);
-        response.TotalEther = 0;
-        Assert.AreEqual((0, 0), new SaleSummary(response, balance).ParticleLimits());
-        response.TotalGold = 1;
-        Assert.AreEqual((3, 0), new SaleSummary(response, balance).ParticleLimits());
+    }
+
+    [TestCase(0, 0)]
+    [TestCase(1, 3)]
+    [TestCase(99, 3)]
+    [TestCase(100, 5)]
+    [TestCase(999, 5)]
+    [TestCase(1000, 8)]
+    [TestCase(9999, 8)]
+    [TestCase(10000, 12)]
+    [TestCase(99999, 12)]
+    [TestCase(100000, 16)]
+    [TestCase(long.MaxValue, 16)]
+    public void SaleCoinsFollowReceivedGoldTier(long gold, int expected)
+    {
+        Assert.AreEqual(expected, new SaleParticleTiers().Coins(gold));
+    }
+
+    [TestCase(0, 0)]
+    [TestCase(1, 1)]
+    [TestCase(2, 2)]
+    [TestCase(3, 3)]
+    [TestCase(4, 4)]
+    [TestCase(5, 4)]
+    [TestCase(6, 6)]
+    [TestCase(999, 6)]
+    public void SaleGemsFollowReceivedEtherTier(int ether, int expected)
+    {
+        Assert.AreEqual(expected, new SaleParticleTiers().Gems(ether));
     }
 }
