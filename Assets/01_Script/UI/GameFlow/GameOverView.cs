@@ -30,6 +30,9 @@ public class GameOverView : MonoBehaviour
     private double _elapsed;
     private float Age => (float)_elapsed;
     private bool _paused;
+    private bool _focused = true;
+    private bool _effectsPaused;
+    private bool _resumeAsh;
     private bool _skipResumeFrame;
     private float _volume;
     private float _speed;
@@ -69,20 +72,55 @@ public class GameOverView : MonoBehaviour
             _extinguish.Play();
         }
         Draw();
+        SyncEffects(_paused || !_focused || !Application.isFocused);
     }
 
     private void OnApplicationPause(bool paused)
     {
         _paused = paused;
-        _skipResumeFrame |= paused;
+        SyncEffects(_paused || !_focused);
     }
 
-    private void OnApplicationFocus(bool focused) => _skipResumeFrame |= !focused;
+    private void OnApplicationFocus(bool focused)
+    {
+        _focused = focused;
+        SyncEffects(_paused || !_focused);
+    }
+
+    private void SyncEffects(bool hidden)
+    {
+        _skipResumeFrame |= hidden;
+        if (_input == null || _effectsPaused == hidden)
+        {
+            return;
+        }
+        // 채널 음소거만으로는 SE31의 재생 시간이 계속 흐른다.
+        _effectsPaused = hidden;
+        EndingBirthView.SetPaused(_extinguish, hidden);
+        if (_lava != null)
+        {
+            _lava.speed = hidden ? 0 : _speed * LavaSpeed(Age);
+        }
+        if (hidden && _ashSprite == null && _ash != null && _ash.isPlaying)
+        {
+            _ash.Pause();
+            _resumeAsh = true;
+        }
+        else if (!hidden && _resumeAsh)
+        {
+            _resumeAsh = false;
+            if (_ash != null && _ash.isPaused)
+            {
+                _ash.Play();
+            }
+        }
+    }
 
     private bool CanAdvance(bool focused)
     {
         // 탭 이탈 동안 Update가 멈춘 경우에도 첫 복귀 프레임의 경과량은 버린다.
-        bool hidden = _paused || !focused;
+        bool hidden = _paused || !_focused || !focused;
+        SyncEffects(hidden);
         bool advance = !hidden && !_skipResumeFrame;
         _skipResumeFrame = hidden;
         return advance;
@@ -170,6 +208,8 @@ public class GameOverView : MonoBehaviour
         }
         _input.Dispose();
         _input = null;
+        _effectsPaused = false;
+        _resumeAsh = false;
         _fallingAsh.Hide();
         _ashSprite = null;
         if (_forgeMusic != null)

@@ -11,6 +11,19 @@ public class RelicTextTests
     }
 
     [Test]
+    public void ExhaustedAndUnchargedRelicsExplainWhyTheyCannotTrigger()
+    {
+        var shield = new UserRelicDto { MaxUses = 5, ConsumedUses = 7 };
+        Assert.That(RelicText.Current(shield), Does.Contain("0/5 (횟수 소진)"));
+        shield.MaxUses = 9;
+        Assert.That(RelicText.Current(shield), Does.Contain("2/9").And.Not.Contain("소진"));
+        var heart = new UserRelicDto { MaxCharges = 3 };
+        Assert.That(RelicText.Current(heart), Does.Contain("0/3 (충전 필요)"));
+        heart.CurrentCharges = 1;
+        Assert.That(RelicText.Current(heart), Does.Contain("1/3").And.Not.Contain("충전 필요"));
+    }
+
+    [Test]
     [SetCulture("ko-KR")]
     public void MoveShowsRemainingUsesAndChargeCapByRelicName()
     {

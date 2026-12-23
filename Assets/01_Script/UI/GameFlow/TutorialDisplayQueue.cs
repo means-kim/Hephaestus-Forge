@@ -1,12 +1,13 @@
-using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // 발생 조건과 저장은 외부에서 처리한다. 이력 수신 전 들어온 안내도 보관한다.
 public class TutorialDisplayQueue
 {
-    private const string Final = "T14";
-    private readonly SortedSet<string> _pending = new(StringComparer.Ordinal);
+    private const string Final = TutorialRuleSet.Final;
+    private readonly HashSet<string> _pending = new();
     private readonly HashSet<string> _seen = new();
+    private TutorialRuleSet _rules = TutorialRuleSet.Default;
     private bool _loaded;
     private bool _skipped;
     private string _active;
@@ -21,6 +22,9 @@ public class TutorialDisplayQueue
     public bool HasFinal => _active == Final || _pending.Contains(Final);
 
     private bool Blocked => _skipped || Mandatory;
+
+    // 다음 안내부터 이 순서를 따른다. 보이는 안내는 바꾸지 않는다.
+    public void UseRules(TutorialRuleSet rules) => _rules = rules;
 
     public void Load(IEnumerable<string> completed, bool skipped)
     {
@@ -104,8 +108,9 @@ public class TutorialDisplayQueue
         {
             return;
         }
-        string next = _pending.Min;
-        if (next == null || (next == Final && !FinalReady))
+        // 아직 보일 수 없는 최종 강화 안내가 뒤 순서의 안내를 막지 않게 한다.
+        string next = _pending.Where(id => id != Final || FinalReady).OrderBy(_rules.GetOrder).FirstOrDefault();
+        if (next == null)
         {
             return;
         }

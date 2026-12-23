@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using NUnit.Framework;
@@ -255,6 +256,120 @@ public class TutorialTests
             new CurrencyBalance(new CurrencySnapshotDto { Ether = ether }));
         _sale.ExecuteAsync(summary).GetAwaiter().GetResult();
         Assert.AreEqual(expected, Pending());
+    }
+
+    // 규칙을 등록하지 않은 버전과 잘못 등록한 버전은 지금의 순서와 조건을 그대로 쓴다.
+    [TestCase("missing", false)]
+    [TestCase("count", true)]
+    [TestCase("order", true)]
+    [TestCase("first", true)]
+    [TestCase("trigger", true)]
+    [TestCase("level", true)]
+    [TestCase("final", true)]
+    [TestCase("key", true)]
+    [TestCase("type", true)]
+    public void UnusableRulesKeepCurrentGuides(string problem, bool hasError)
+    {
+        var rows = CreateRules();
+        switch (problem)
+        {
+            case "missing": rows.Clear(); break;
+            case "count": rows.RemoveAt(5); break;
+            case "order": rows[2]["display_order"] = 2; break;
+            case "first": rows[0]["display_order"] = 99; break;
+            case "trigger": rows[2]["trigger"] = "unknown"; break;
+            case "level": rows[2]["required_level"] = 3; break;
+            case "final": rows[13]["trigger"] = "codex"; break;
+            case "key": rows[2]["presentation_key"] = "T15"; break;
+            case "type": rows[2]["display_order"] = "3"; break;
+        }
+        var master = CreateMaster("test", rows);
+        var tutorial = new TutorialManager(_buffs, master);
+        Assert.AreEqual(hasError, tutorial.Rules.Error != null);
+        tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        tutorial.Observe(TutorialTrigger.Growth, 15);
+        CollectionAssert.AreEqual(new[] { "T02", "T03", "T04", "T05" }, tutorial.Changes(out _).Pending);
+        Assert.AreEqual("T03", tutorial.Rules.GetPresentationKey("T03"));
+    }
+
+    // 기본 규칙을 그대로 등록해도 결과가 같고, 바꾼 버전에서는 조건과 순서, 연출이 함께 바뀐다.
+    [Test]
+    public void RegisteredRulesFollowRunVersion()
+    {
+        var master = CreateMaster("same", CreateRules());
+        var tutorial = new TutorialManager(_buffs, master);
+        Assert.IsNull(tutorial.Rules.Error);
+        Assert.AreSame(tutorial.Rules, tutorial.Rules);
+        CollectionAssert.AreEqual(
+            TutorialRuleSet.Default.Find((TutorialTrigger)511, 99, true),
+            tutorial.Rules.Find((TutorialTrigger)511, 99, true));
+
+        var rows = CreateRules();
+        rows[1]["required_level"] = 7;
+        rows[4]["display_order"] = 1.5m;
+        rows.ForEach(row => row["display_order"] = (int)(System.Convert.ToDecimal(row["display_order"]) * 10));
+        rows[13]["display_order"] = 25;
+        rows[2]["presentation_key"] = "T13";
+        SetRules(master, "changed", rows);
+        Assert.AreEqual("T13", tutorial.Rules.GetPresentationKey("T03"));
+
+        var queue = new TutorialDisplayQueue();
+        tutorial.Loaded += (completed, skipped) =>
+        {
+            queue.UseRules(tutorial.Rules);
+            queue.Load(completed, skipped);
+        };
+        tutorial.Queued += queue.Enqueue;
+        tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        tutorial.Observe(TutorialTrigger.None, 6);
+        Assert.IsNull(queue.Current);
+        queue.SetFinalReady(false);
+        tutorial.Observe(TutorialTrigger.Growth, 99);
+        // 준비되지 않은 T14는 건너뛰고, 준비되면 자기 차례에 보인다.
+        foreach (string id in new[] { "T05", "T02", "T03" })
+        {
+            Assert.AreEqual(id, queue.Close(false));
+        }
+        Assert.AreEqual("T04", queue.Current);
+        queue.SetFinalReady(true);
+        Assert.AreEqual("T04", queue.Close(false));
+        Assert.AreEqual("T14", queue.Close(false));
+    }
+
+    private static List<Dictionary<string, object>> CreateRules()
+    {
+        var triggers = new[] { "first_strike", "level", "growth", "level", "level", "storage", "ether", "purchase",
+            "discovery", "activation", "destruction", "destruction_buff", "codex", "final_ready" };
+        return triggers.Select((trigger, index) => new Dictionary<string, object>
+        {
+            ["tutorial_id"] = $"T{index + 1:00}",
+            ["display_order"] = index + 1,
+            ["trigger"] = trigger,
+            ["required_level"] = index == 1 ? 5 : trigger == "level" ? 15 : 0,
+            ["presentation_key"] = $"T{index + 1:00}"
+        }).ToList();
+    }
+
+    private static MasterDataManager CreateMaster(
+        string version, List<Dictionary<string, object>> rows)
+    {
+        var master = new MasterDataManager(null, null, null);
+        SetRules(master, version, rows);
+        return master;
+    }
+
+    private static void SetRules(MasterDataManager master, string version,
+        List<Dictionary<string, object>> rows)
+    {
+        var rules = rows.Select((row, index) => new BalanceRuleDto
+        {
+            SystemType = TutorialRuleDto.SystemType,
+            ContentId = TutorialRuleDto.ContentId,
+            RuleLevel = index + 1,
+            RuleData = JsonSerializer.SerializeToElement(row)
+        }).ToList();
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).GetSetMethod(true)
+            .Invoke(master, new object[] { new BalanceRuleSet(version, rules) });
     }
 
     private PlaySaleEffectUseCase _sale;

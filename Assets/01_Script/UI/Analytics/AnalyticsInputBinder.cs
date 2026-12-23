@@ -15,8 +15,7 @@ public class AnalyticsInputBinder : MonoBehaviour
     private RecordEnhanceInputUseCase _recordEnhanceInputUseCase;
     private RecordShortcutUseCase _recordShortcutUseCase;
     private HoldButtonView _holdButton;
-    private bool _isKeyPressed;
-    private bool _isPointerPressed;
+    private static readonly System.Func<bool> IsPointerOverUi = () => EventSystem.current.IsPointerOverGameObject();
 
     public void Initialize(
         RecordEnhanceInputUseCase recordEnhanceInputUseCase, RecordShortcutUseCase recordShortcutUseCase,
@@ -50,14 +49,7 @@ public class AnalyticsInputBinder : MonoBehaviour
     // EnhanceInputView와 같은 방법으로 한 프레임의 입력을 한 번으로 친다.
     private void Update()
     {
-        bool isPointerValid = _isPointerPressed && !EventSystem.current.IsPointerOverGameObject();
-        bool isKeyboard = _isKeyPressed;
-        _isKeyPressed = false;
-        _isPointerPressed = false;
-        if (isKeyboard || isPointerValid)
-        {
-            _recordEnhanceInputUseCase?.Execute(isKeyboard);
-        }
+        _recordEnhanceInputUseCase?.ProcessPending(IsPointerOverUi);
     }
 
     private void OnEnhance(InputAction.CallbackContext context)
@@ -68,14 +60,7 @@ public class AnalyticsInputBinder : MonoBehaviour
             return;
         }
 
-        if (context.control.device is Pointer)
-        {
-            _isPointerPressed = true;
-        }
-        else
-        {
-            _isKeyPressed = true;
-        }
+        _recordEnhanceInputUseCase?.Press(context.control.device is not Pointer);
     }
 
     private void OnSell(InputAction.CallbackContext context)

@@ -27,9 +27,15 @@ public static class RelicText
     {
         if (item.MaxUses.HasValue)
         {
-            return $"남은 횟수 {Counter(item)}";
+            string reason = RelicStatSummary.RemainingUses(item) == 0 ? " (횟수 소진)" : "";
+            return $"남은 횟수 {Counter(item)}{reason}";
         }
-        return item.MaxCharges.HasValue ? $"충전 {Counter(item)}" : Counter(item);
+        if (item.MaxCharges.HasValue)
+        {
+            string reason = item.CurrentCharges == 0 ? " (충전 필요)" : "";
+            return $"충전 {Counter(item)}{reason}";
+        }
+        return Counter(item);
     }
 
     public static string Current(UserRelicDto item)

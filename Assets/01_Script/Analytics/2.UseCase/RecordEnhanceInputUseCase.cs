@@ -8,6 +8,8 @@ public class RecordEnhanceInputUseCase
     private readonly EnhanceManager _enhanceManager;
     private readonly Func<double> _getNowMs;
     private double? _previousMs;
+    private bool _keyPressed;
+    private bool _pointerPressed;
 
     public RecordEnhanceInputUseCase(
         AnalyticsEventManager eventManager, RunManager runManager, EnhanceManager enhanceManager, Func<double> getNowMs)
@@ -16,8 +18,34 @@ public class RecordEnhanceInputUseCase
         _runManager = runManager;
         _enhanceManager = enhanceManager;
         _getNowMs = getNowMs;
-        _runManager.Left += () => _previousMs = null;
-        _eventManager.Discarded += () => _previousMs = null;
+        _runManager.Left += Reset;
+        _eventManager.Discarded += Reset;
+    }
+
+    // 입력 콜백과 프레임 처리 사이에 참여 상태나 회차가 바뀌면 대기 중인 입력도 버린다.
+    private void Reset()
+    {
+        _previousMs = null;
+        _keyPressed = false;
+        _pointerPressed = false;
+    }
+
+    public void Press(bool isKeyboard)
+    {
+        _keyPressed |= isKeyboard;
+        _pointerPressed |= !isKeyboard;
+    }
+
+    public void ProcessPending(Func<bool> isPointerOverUi)
+    {
+        bool isKeyboard = _keyPressed;
+        bool isPointerValid = _pointerPressed && !isPointerOverUi();
+        _keyPressed = false;
+        _pointerPressed = false;
+        if (isKeyboard || isPointerValid)
+        {
+            Execute(isKeyboard);
+        }
     }
 
     public void Execute(bool isKeyboard)

@@ -24,7 +24,7 @@ public sealed class RunResultBinder : MonoBehaviour
         _requests = requests;
         _result.Initialize(get, id => relics.GetRelic(id).Name, id => synergies.GetSynergy(id).Name);
         _result.RetryRequested += Retry;
-        _result.TitleRequested += _choose.Title;
+        _result.TitleRequested += Title;
         _choose.Failed += Failed;
         _choose.ReturnedToTitle += Return;
         _get.Changed += CheckRetry;
@@ -32,8 +32,31 @@ public sealed class RunResultBinder : MonoBehaviour
 
     private void Retry(string runId)
     {
+        if (!CanRequest(runId))
+        {
+            return;
+        }
         _retry = runId;
         _choose.Retry(runId);
+    }
+
+    private void Title(string runId)
+    {
+        if (CanRequest(runId))
+        {
+            _choose.Title(runId);
+        }
+    }
+
+    private bool CanRequest(string runId)
+    {
+        // 결과 화면에는 회차 밖 잠금이 항상 있다. 통신 중에 눌린 선택만 돌려보낸다.
+        if (_requests.Status == RequestStatus.Idle)
+        {
+            return true;
+        }
+        _result.OnRequestFailed(runId);
+        return false;
     }
 
     private void Failed(string runId)
@@ -89,7 +112,7 @@ public sealed class RunResultBinder : MonoBehaviour
         if (_result != null)
         {
             _result.RetryRequested -= Retry;
-            _result.TitleRequested -= _choose.Title;
+            _result.TitleRequested -= Title;
         }
         _choose.Failed -= Failed;
         _choose.ReturnedToTitle -= Return;

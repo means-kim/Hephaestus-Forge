@@ -88,6 +88,19 @@ public class AnalyticsInputTests
     }
 
     [Test]
+    public void 재참여_직전의_대기_입력은_같은_프레임의_새_입력에_섞이지_않는다()
+    {
+        _enhanceInput.Press(false);
+        SignIn("declined");
+        _enhanceInput.Press(true);
+        SignIn("accepted");
+        _enhanceInput.Press(false);
+        _enhanceInput.ProcessPending(() => false);
+        _enhanceInput.ProcessPending(() => false);
+        Assert.That(Flush(), Is.EqualTo(new[] { "mouse_enhance {}" }));
+    }
+
+    [Test]
     public void 강화_입력의_수단과_직전_입력과의_간격을_남긴다()
     {
         _enhanceInput.Execute(false);

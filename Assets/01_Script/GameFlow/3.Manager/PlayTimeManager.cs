@@ -75,10 +75,13 @@ public class PlayTimeManager
     private async UniTask<bool> SaveCurrentAsync(bool suspend, bool periodic = false, bool leavingTab = false)
     {
         int generation = _generation;
+        var history = _buffManager.Presentation;
+        int session = history.Session;
         while (_saving != null)
         {
             await _saving.Task;
-            if (generation != _generation)
+            // 대기열에 들어온 시점의 로그인을 기준으로 한다. 다음 계정의 보류분을 대신 보내지 않는다.
+            if (generation != _generation || session != history.Session)
             {
                 return false;
             }
@@ -95,8 +98,6 @@ public class PlayTimeManager
         try
         {
             int revision = 0;
-            var history = _buffManager.Presentation;
-            int session = history.Session;
             var state = new PlayStateDto
             {
                 Presentation = history.SavableChanges(),

@@ -12,6 +12,7 @@ public class TutorialUseCase
     }
 
     public bool AllowsOtherInput => _manager.AllowsOtherInput && !_requests.IsInputLocked;
+    public TutorialRuleSet Rules => _manager.Rules;
     public bool CanStrike => _manager.Mandatory && !_requests.IsInputLocked;
 
     public void Bind(Action<string[], bool> load, Action<string[]> enqueue, Action firstSucceeded)

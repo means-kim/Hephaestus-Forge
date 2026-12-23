@@ -7,6 +7,7 @@ public class TutorialBinder : MonoBehaviour
     private TutorialUseCase _actions;
     private LeaveRunUseCase _leave;
     private Action _strike;
+    private TutorialRuleSet _rules;
 
     public bool CanStrike => _actions?.CanStrike == true;
     public bool AllowsOtherInput => _actions?.AllowsOtherInput == true;
@@ -22,11 +23,24 @@ public class TutorialBinder : MonoBehaviour
         _leave = leave;
         _strike = strike;
         _view.Initialize(requests, target, finalRates);
-        _actions.Bind(_view.LoadHistory, _view.Enqueue, _view.FirstSucceeded);
+        _actions.Bind(LoadHistory, _view.Enqueue, _view.FirstSucceeded);
         _view.StrikeRequested += Strike;
         _view.Completed += _actions.Complete;
         _view.Skipped += _actions.Skip;
         _leave.Left += _view.ResetHistory;
+    }
+
+    // 이력과 함께 이 회차 버전의 순서와 연출을 화면에 넘긴다.
+    private void LoadHistory(string[] completed, bool skipped)
+    {
+        var rules = _actions.Rules;
+        if (_rules != rules && rules.Error != null)
+        {
+            Debug.LogWarning(rules.Error);
+        }
+        _rules = rules;
+        _view.UseRules(rules);
+        _view.LoadHistory(completed, skipped);
     }
 
     public void Strike()
@@ -45,7 +59,7 @@ public class TutorialBinder : MonoBehaviour
         {
             return;
         }
-        _actions.Unbind(_view.LoadHistory, _view.Enqueue, _view.FirstSucceeded);
+        _actions.Unbind(LoadHistory, _view.Enqueue, _view.FirstSucceeded);
         _view.StrikeRequested -= Strike;
         _view.Completed -= _actions.Complete;
         _view.Skipped -= _actions.Skip;

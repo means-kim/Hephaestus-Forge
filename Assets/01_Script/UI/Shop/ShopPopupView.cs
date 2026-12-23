@@ -38,6 +38,9 @@ public class ShopPopupView : MonoBehaviour
     private int _drawId;
     private bool _needsDraw;
     private bool _popupOpen;
+    private bool _working;
+    private string _failure;
+    private Color _errorColor;
     private int _highest;
     private int _combo;
 
@@ -67,23 +70,104 @@ public class ShopPopupView : MonoBehaviour
         _redraw = redraw;
         _buy = buy;
         _toggle = toggle;
+        _errorColor = _error.color;
         _view.Changed += Redraw;
         _view.RefundChanged += Redraw;
         if (!SharedCancel)
         {
             _cancel.action.performed += Cancel;
         }
-        _refresh.onClick.AddListener(() => RefreshAsync().Forget());
+        _refresh.onClick.AddListener(() => RunActionAsync("상품 갱신 중…", RefreshAsync).Forget());
+        ShopActionHint.Bind(_refresh, ShowHint, () => RefreshHint(_data));
         _effects.BindCards(_cards, _popup.transform, _probability.font);
         for (int i = 0; i < _cards.Length; ++i)
         {
             int slot = i;
-            _cards[i].Bind(() => Select(slot), () => ToggleAsync(slot).Forget(), () => NotifyShortage(slot));
+            _cards[i].Bind(() => Select(slot),
+                () => RunActionAsync("잠금 변경 중…", () => ToggleAsync(slot)).Forget(), () => NotifyShortage(slot));
+            _cards[i].BindHints(ShowHint);
         }
         ShopShortageView.Bind(_refresh, () => NotifyShortage(null));
 
         _popup.SetActive(false);
         _replace.gameObject.SetActive(false);
+    }
+
+    internal static string RefreshHint(ShopViewData data)
+    {
+        if (!data.CanRefresh)
+        {
+            return $"갱신 비용 {data.Cost} 에테르 · {data.Cost - data.Ether} 에테르 부족";
+        }
+        return $"갱신 · {data.RefreshLabel} · 잠근 상품을 제외하고 다시 뽑습니다.";
+    }
+
+    private void ShowHint(string text)
+    {
+        if (_error == null || !_popupOpen)
+        {
+            return;
+        }
+        if (_working)
+        {
+            return;
+        }
+        _error.color = text == null ? _errorColor : new Color(1f, 0.93f, 0.76f);
+        _error.text = text ?? _failure ?? "";
+    }
+
+    private void ClearFeedback()
+    {
+        if (_popup != null)
+        {
+            ShopActionHint.ClearSelection(_popup.transform);
+        }
+        if (_cards != null)
+        {
+            foreach (var card in _cards)
+            {
+                card.ClearHover();
+            }
+        }
+        ShowHint(null);
+    }
+
+    private void SetWorking(bool working)
+    {
+        _working = working;
+        foreach (var card in _cards)
+        {
+            card.SetBusy(working);
+        }
+        _refresh.interactable = !working && _data?.CanRefresh == true;
+        if (_replace.gameObject.activeSelf)
+        {
+            _replace.SetWorking(working);
+        }
+    }
+
+    private async UniTask RunActionAsync(string message, Func<UniTask> action)
+    {
+        if (_working || !_open.CanInteract)
+        {
+            return;
+        }
+        _failure = null;
+        ClearFeedback();
+        ShowHint(message);
+        SetWorking(true);
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            if (this != null && _working)
+            {
+                SetWorking(false);
+                ClearFeedback();
+            }
+        }
     }
 
     private void BindLifetime(OpenShopUseCase open, LeaveRunUseCase leave)
@@ -142,7 +226,8 @@ public class ShopPopupView : MonoBehaviour
         }
 
         ShowPopup();
-        _error.text = "";
+        _failure = null;
+        ShowHint(null);
         await DrawAsync();
     }
 
@@ -156,6 +241,7 @@ public class ShopPopupView : MonoBehaviour
 
         if (_replace.gameObject.activeSelf)
         {
+            ClearFeedback();
             _replace.gameObject.SetActive(false);
             return;
         }
@@ -206,6 +292,11 @@ public class ShopPopupView : MonoBehaviour
             return;
         }
 
+        if (_working)
+        {
+            SetWorking(false);
+        }
+        ClearFeedback();
         _popupOpen = false;
         if (_music != null)
         {
@@ -297,7 +388,8 @@ public class ShopPopupView : MonoBehaviour
 
         _probability.text = $"첫 새 상품 · {odds}";
         _cost.text = cost;
-        _refresh.interactable = _data.CanRefresh;
+        _refresh.interactable = !_working && _data.CanRefresh;
+        ShowHint(null);
         if (displayed)
         {
             Displayed?.Invoke(_data.Version);
@@ -336,11 +428,13 @@ public class ShopPopupView : MonoBehaviour
         long version = _data.Version;
         if (card.State == ShopPurchaseState.ReplaceAvailable)
         {
-            _replace.Show(card, _open, target => PurchaseAsync(version, card.Slot, target).Forget());
+            ClearFeedback();
+            _replace.Show(card, _open, target =>
+                RunActionAsync("유물 교체 중…", () => PurchaseAsync(version, card.Slot, target)).Forget());
         }
         else if (card.State == ShopPurchaseState.Available)
         {
-            PurchaseAsync(version, card.Slot, null).Forget();
+            RunActionAsync("유물 구매 중…", () => PurchaseAsync(version, card.Slot, null)).Forget();
         }
     }
 
@@ -397,6 +491,7 @@ public class ShopPopupView : MonoBehaviour
             _choice = null;
             if (_warning != null && _warning.activeSelf)
             {
+                ShopActionHint.ClearSelection(_warning.transform);
                 _warning.SetActive(false);
             }
         }
@@ -432,7 +527,8 @@ public class ShopPopupView : MonoBehaviour
         }
         if (this != null && _error != null && response != null)
         {
-            _error.text = response.Success ? "" : response.Message;
+            _failure = response.Success ? null : response.Message;
+            ShowHint(null);
         }
     }
 

@@ -47,6 +47,19 @@ public class BuffEffectVisualTests
         Assert.IsTrue(new BuffEffectPlan(2, true, false, true, false).CanSkip);
     }
 
+    [TestCase(1, false)]
+    [TestCase(4, false)]
+    [TestCase(4, true)]
+    public void 긴_프레임_하나로_획득의_시작과_종료를_함께_지나지_않는다(int count, bool special)
+    {
+        var plan = new BuffEffectPlan(count, true, special, false, false, hasInheritance: true);
+        float time = plan.Start - 0.01f;
+        time += BuffEffectClock.Limit(3f);
+        Assert.GreaterOrEqual(time, plan.Appear(0));
+        Assert.Less(time, plan.Total);
+        Assert.AreEqual(0.02f, BuffEffectClock.Limit(0.02f));
+    }
+
     [Test]
     public void SpecialWaitsForFocusAndResumeBeforeAdvancing()
     {

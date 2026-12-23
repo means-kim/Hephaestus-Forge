@@ -9,20 +9,40 @@ public class TutorialManager
     private readonly HashSet<string> _completed = new();
     private readonly HashSet<string> _unsaved = new();
     private readonly BuffManager _buffs;
+    private readonly MasterDataManager _master;
+    private BalanceRuleSet _balance;
+    private TutorialRuleSet _rules = TutorialRuleSet.Default;
     private IDisposable _pause;
     private bool _skipped;
     private int _revision;
     private int _saved;
 
-    public TutorialManager(BuffManager buffs)
+    // 기획 데이터를 연결하지 않으면 기본 안내 규칙을 쓴다.
+    public TutorialManager(BuffManager buffs, MasterDataManager master = null)
     {
         _buffs = buffs;
+        _master = master;
     }
 
     public event Action<string[], bool> Loaded;
     public event Action<string[]> Queued;
     public event Action FirstSucceeded;
     public bool Ready { get; private set; }
+
+    // 현재 회차의 밸런스 버전에 등록된 안내 규칙. 버전이 바뀔 때만 다시 읽는다.
+    public TutorialRuleSet Rules
+    {
+        get
+        {
+            if (_balance != _master?.Rules)
+            {
+                _balance = _master.Rules;
+                _rules = TutorialRuleSet.Read(_balance);
+            }
+            return _rules;
+        }
+    }
+
     public bool Mandatory => Ready && !_completed.Contains("T01");
     public bool AllowsOtherInput => Ready && !Mandatory;
 
@@ -55,7 +75,7 @@ public class TutorialManager
         }
         else if (highest > 0 || active > 0)
         {
-            // 응답 유실 뒤 저장된 대기열과 단계 안내를 합쳐 T 번호순으로 한 번만 공개한다.
+            // 응답 유실 뒤 저장된 대기열과 단계 안내를 합쳐 한 번만 공개한다.
             Collect(TutorialTrigger.None, Math.Max(highest, active), active == 99);
         }
 
@@ -111,31 +131,13 @@ public class TutorialManager
     private List<string> Collect(TutorialTrigger triggers, int level, bool finalReady)
     {
         var added = new List<string>();
-        void Add(string id, bool condition)
+        foreach (string id in Rules.Find(triggers, level, finalReady))
         {
-            if (!condition || _completed.Contains(id))
-            {
-                return;
-            }
-            if (_pending.Add(id))
+            if (!_completed.Contains(id) && _pending.Add(id))
             {
                 added.Add(id);
             }
         }
-
-        Add("T02", level >= 5);
-        Add("T03", triggers.HasFlag(TutorialTrigger.Growth));
-        Add("T04", level >= 15);
-        Add("T05", level >= 15);
-        Add("T06", triggers.HasFlag(TutorialTrigger.Storage));
-        Add("T07", triggers.HasFlag(TutorialTrigger.Ether));
-        Add("T08", triggers.HasFlag(TutorialTrigger.Purchase));
-        Add("T09", triggers.HasFlag(TutorialTrigger.Discovery));
-        Add("T10", triggers.HasFlag(TutorialTrigger.Activation));
-        Add("T11", triggers.HasFlag(TutorialTrigger.Destruction));
-        Add("T12", triggers.HasFlag(TutorialTrigger.DestructionBuff));
-        Add("T13", triggers.HasFlag(TutorialTrigger.Codex));
-        Add("T14", finalReady);
         if (added.Count > 0)
         {
             _revision++;
