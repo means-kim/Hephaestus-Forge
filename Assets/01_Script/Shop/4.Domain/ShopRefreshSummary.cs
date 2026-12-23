@@ -6,7 +6,9 @@ public static class ShopRefreshSummary
     public static void CountFresh(ShopResponseDto result, ShopSlotDto[] slots, IEnumerable<RelicDto> catalog)
     {
         var legendary = catalog.Where(r => r.Grade == "legendary").Select(r => r.RelicId).ToHashSet();
-        var fresh = slots.Where(s => s.IsNewSlot && !s.IsLocked);
+        var fresh = slots.Where(s => s.IsNewSlot && !s.IsLocked).Where(s => !s.IsPurchased).ToArray();
+        result.RefreshOrder = fresh.OrderBy(s => legendary.Contains(s.RelicId))
+            .ThenBy(s => s.SlotIndex).Select(s => s.SlotIndex).ToArray();
         result.NewLegendaryCount = fresh.Count(s => legendary.Contains(s.RelicId));
         result.IsTripleLegendary = result.NewLegendaryCount == 3;
     }

@@ -60,7 +60,7 @@ public sealed class EndingBinder : MonoBehaviour
             playback.CollectionPercent.ToString("0.##"), categories, playback.Full,
             "세상에 존재하는 모든 명검의 경지를 넘어선 끝에 완성된 검.\n\n" +
             "화려한 장식도, 신성한 문양도 사라진 그 모습은 처음 모루 위에 올려놓았던 낡은 철검과 같았다.",
-            "이제야 알겠군. 내가 그토록 두드려 온 것은 쇳덩이가 아니었던 게야.");
+            "이제야 알겠군. 내가 그토록 두드려 온 것은 쇳덩이가 아니었던 게야.", _runId);
         return true;
     }
 

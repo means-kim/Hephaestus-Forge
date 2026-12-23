@@ -12,7 +12,7 @@ public class GameSceneWiringTests
     private static readonly HashSet<string> NotPlaced = new()
     {
         "_runResultBinder", "_runResultView", "_endingBinder", "_endingView", "_tutorialBinder", "_tutorialView",
-        "_pauseRunBinder", "_forgeMusicBinder", "_finalChallengeBinder", "_finalImpactView", "_saveScreenView", "_shopBinder", "_storageBinder",
+        "_pauseRunBinder", "_forgeMusicBinder", "_finalChallengeBinder", "_finalImpactView", "_saveScreenView", "_gameFeelView", "_shopBinder", "_storageBinder",
         "_storageSlotBarView", "_codexBinder", "_codexView"
     };
 

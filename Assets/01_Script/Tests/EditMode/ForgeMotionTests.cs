@@ -38,10 +38,10 @@ public class ForgeMotionTests
         Quaternion contact = _hammer.localRotation;
         Vector2 offset = _frame.anchoredPosition;
         Assert.That(contact, Is.Not.EqualTo(_rest));
-        Assert.That(offset, Is.Not.EqualTo(_origin));
+        Assert.That(offset, Is.EqualTo(_origin));
         Advance(0.03f);
         Assert.That(_hammer.localRotation, Is.EqualTo(contact));
-        Assert.That(_frame.anchoredPosition, Is.Not.EqualTo(offset));
+        Assert.That(_frame.anchoredPosition, Is.EqualTo(offset));
         for (int i = 0; i < 10; i++)
         {
             _view.Strike();
@@ -51,16 +51,35 @@ public class ForgeMotionTests
         AssertRest();
     }
 
+    [TestCase(2, 0.4f)]
+    [TestCase(3, 0.5f)]
+    [TestCase(4, 0.7f)]
+    [TestCase(5, 1f)]
+    [TestCase(6, 1.5f)]
+    [TestCase(7, 2f)]
+    public void FirstGrowthEndsAtStageBoundary(int stage, float seconds)
+    {
+        _view.ShowStage(1);
+        _view.ShowStage(stage, true);
+        var previous = (Behaviour)new SerializedObject(_view).FindProperty("_previous").objectReferenceValue;
+        Advance(seconds * 0.5f);
+        Assert.IsTrue(previous.enabled);
+        _view.ShowStage(stage - 1, true);
+        Advance(seconds * 0.5f);
+        AssertRest();
+        AssertStage($"BG{stage:00}_");
+    }
+
     [Test]
     public void LatestStageWinsAndRestoreCancelsImpact()
     {
         _view.ShowStage(3, true);
         Advance(0.1f);
         _view.ShowStage(7, true);
-        Advance(0.36f);
-        Assert.That(_frame.localScale.x, Is.GreaterThan(_scale.x));
+        Advance(1f);
+        Assert.That(_frame.localScale, Is.EqualTo(_scale));
         _view.ShowStage(7, true);
-        Advance(0.4f);
+        Advance(1f);
         AssertRest();
         AssertStage("BG07_");
         _view.Strike();
@@ -84,12 +103,12 @@ public class ForgeMotionTests
 
         _view.ShowStage(1);
         _view.ShowStage(7, true);
-        Advance(0.36f);
+        Advance(1f);
         Assert.AreEqual(0.5f, gods.alpha, 0.001f);
         Assert.IsFalse(gods.blocksRaycasts);
         Assert.IsFalse(pattern.interactable);
         _view.ShowStage(8, true);
-        Assert.AreEqual(0.5f, gods.alpha, 0.001f);
+        Assert.AreEqual(0, gods.alpha, 0.001f);
         InvokeView("OnDisable");
         Assert.AreEqual(0, gods.alpha);
         Assert.AreEqual(0, pattern.alpha);
@@ -114,6 +133,30 @@ public class ForgeMotionTests
         }
         Assert.Less(ForgeLighting.At(8).Heat, ForgeLighting.At(7).Heat);
         Assert.AreEqual(ForgeLighting.At(7).Brightness, ForgeLighting.At(8).Brightness, 0.001f);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FinalBackgroundWaitsForNeutralStrike(bool completed)
+    {
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var impact = _frame.gameObject.AddComponent<FinalImpactView>();
+        var strike = typeof(FinalImpactView).GetField("_strike", flags);
+        strike.SetValue(impact, System.Activator.CreateInstance(strike.FieldType));
+        typeof(ForgeStageView).GetField("_finalImpact", flags).SetValue(_view, impact);
+
+        _view.ShowStage(7);
+        _view.Strike();
+        _view.ShowStage(8, true);
+        Advance(0.14f);
+        AssertStage("BG07_");
+        Assert.That(_hammer.localRotation, Is.EqualTo(_rest));
+        strike.SetValue(impact, null);
+        var ended = typeof(FinalImpactView).GetField("StrikeEnded", flags);
+        ((System.Action<bool>)ended.GetValue(impact)).Invoke(completed);
+        AssertStage(completed ? "BG08_" : "BG07_");
+        Assert.IsNull(ended.GetValue(impact));
     }
 
     [Test]

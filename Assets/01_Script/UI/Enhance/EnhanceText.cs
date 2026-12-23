@@ -23,6 +23,19 @@ public static class EnhanceText
             : $"성공 {row.Success:0.#}%   대성공 {row.GreatSuccess:0.#}%   파괴 {row.Destroy:0.#}%";
     }
 
+    public static UnityEngine.Color32 ComboColor(int tier)
+    {
+        return tier switch
+        {
+            2 => new UnityEngine.Color32(255, 188, 114, 255),
+            3 => new UnityEngine.Color32(255, 145, 46, 255),
+            4 => new UnityEngine.Color32(255, 213, 74, 255),
+            5 => new UnityEngine.Color32(255, 66, 66, 255),
+            6 => new UnityEngine.Color32(255, 243, 196, 255),
+            _ => new UnityEngine.Color32(255, 242, 216, 255)
+        };
+    }
+
     public static string GetCombo(int combo)
     {
         return combo > 0 ? $"{combo} COMBO" : "";

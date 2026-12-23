@@ -12,6 +12,8 @@ public class CodexManager
     private readonly RequestStatusManager _status;
     private readonly CodexProgress _progress = new CodexProgress();
     private readonly CodexEventHistory _history = new CodexEventHistory();
+    private readonly HashSet<string> _knownArt = new();
+    private readonly HashSet<string> _pendingArt = new();
     private UniTaskCompletionSource _completion;
     private int _resumeVersion;
     private readonly Func<IDisposable> _pausePlay;
@@ -35,6 +37,7 @@ public class CodexManager
     }
 
     public event Action Changed;
+    public event Action Resumed;
     public event Action<bool> OpenChanged;
     public event Action<bool> CompletionChanged;
     public bool Completing => _completion != null;
@@ -42,6 +45,7 @@ public class CodexManager
     public bool CoverSeen => _state.CoverSeen;
     public string LastCategory => _state.LastCategory ?? "equipment";
     public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
+    public bool TakeReveal(string id) => IsOpen && _pendingArt.Remove(id);
     public CodexGrowthDto Growth => _state?.Growth;
     public CodexConfigDto Config => _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
 
@@ -51,6 +55,7 @@ public class CodexManager
         ApplySnapshot(snapshot, true);
         _history.Resume(snapshot);
         _resumeVersion++;
+        Resumed?.Invoke();
         Changed?.Invoke();
     }
 
@@ -127,6 +132,20 @@ public class CodexManager
         if (resume)
         {
             _progress.ResetConfirmed();
+            _knownArt.Clear();
+            _pendingArt.Clear();
+        }
+        // 상점에서 발견만 한 유물은 등록 전까지 실루엣을 유지한다.
+        foreach (var entry in snapshot.Entries)
+        {
+            if (entry.Status != "registered" && entry.Category != "synergy")
+            {
+                continue;
+            }
+            if (_knownArt.Add(entry.ContentId) && !resume && _state != null)
+            {
+                _pendingArt.Add(entry.ContentId);
+            }
         }
         _progress.Overlay(snapshot);
         _state = snapshot;

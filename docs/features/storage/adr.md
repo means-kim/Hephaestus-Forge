@@ -269,7 +269,9 @@ Domain 클래스 (순수 C#, 표시와 버튼 활성화 판단용, §0-3.2)
 
 #### 보관함 내부 이동
 
-서버가 출발·도착 슬롯과 장비 UUID를 검증한다. API-01에서 공개 호출 경로를 확정한 뒤 연결한다. 클라이언트가 배열 전체를 제출할 수 없다.
+STO-06은 [API-01](../data-save/api-fixed.md#보관함-내부-이동과-교환)의 `move_storage_slot`을 사용한다. payload에 `from_slot`, `to_slot`, `source_equipment_id`, `target_equipment_id`를 보낸다. 0~4번 칸과 양쪽 장비 인스턴스 UUID를 검사하며 빈 도착지는 명시적인 null이다. 클라이언트가 배열 전체를 제출할 수 없다.
+
+공통 요청에서 본인 세션·회차·저장 버전과 재전송 여부를 확인한 뒤 `_storage_move_slot`을 한 번 호출한다. 요청 중에는 입력을 막고 성공한 응답의 장비 스냅샷으로만 위치를 바꾼다. 거절·취소되면 드래그 이미지를 원위치로 돌린다. 대기 중 상태가 다시 로드됐다면 늦은 응답으로 덮지 않는다.
 
 - `p_from_slot`에 장비가 있어야 한다. `p_to_slot`이 비었으면 이동, 장비가 있으면 두 장비 위치를 교환한다(§9.3).
 - 같은 슬롯이면 `SAME_SLOT`. 클라이언트는 같은 슬롯 드롭을 RPC 없이 복귀 처리한다(§9.1).
@@ -358,7 +360,7 @@ _storage_first_empty_slot(p_user uuid) returns int  -- 없으면 null
 | UseCase | `ResolveStorageInputUseCase` | 버튼, 숫자키, 드롭 입력을 `StorageAction`으로 바꿈(Domain 정책 호출) |
 | Manager | `StorageManager` | 슬롯 상태와 `StorageState` 보관, `StorageConfigDto` 보관, Domain 호출, `StorageRepository` 호출, 서버 상태 반영 |
 | Domain | 2.2의 클래스와 DTO | `StorageConfigDto`, `StorageResponseDto`, `StorageResultDto` |
-| Repository | `StorageRepository` | `store_equipment`, `swap_equipment` 및 명세 확정 후 슬롯 이동을 연결한다. |
+| Repository | `StorageRepository` | `store_equipment`, `swap_equipment`, `move_storage_slot`을 연결한다. |
 
 - 응답 반영: UseCase가 응답의 `state_changes`를 `EquipmentManager`, `StorageManager`, `EnhanceManager`에 넘긴다. 판매 후 보관이면 `CurrencyManager`, `RelicManager`, `ShopManager`에도 넘기고, 판매 연출은 `SellManager`로 `SaleSummary`를 만들어 요청한다.
 - 자동 보관 결과는 `EnhanceUseCase`가 강화 응답 안의 보관 결과를 `StorageManager`에 반영하고 `StorageEffectView`에 연출을 요청한다.
