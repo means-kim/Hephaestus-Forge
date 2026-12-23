@@ -9,7 +9,7 @@
            count(*) filter (where event_type='codex_registered' and content_id is null) as missing_id,
            (array_agg(prior_ms+elapsed_ms order by occurred_at,event_sequence,event_id)
                 filter (where event_type='codex_completed'))[1] as complete_ms
-    from cumulative join public.game_events using(run_id)
+    from cumulative join public.game_events using(run_id) where event_source='server'
     group by cohort,aid
 ), sized as (
     select *, ($1::jsonb -> (cohort->>'game') ->> (cohort->>'balance'))::int as catalogue_size

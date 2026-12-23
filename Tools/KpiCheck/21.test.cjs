@@ -49,4 +49,14 @@ module.exports = async ({ db, query, assert }) => {
     assert(clears.every(r => r.is_first === false))
     assert.deepEqual(clears.find(r => r.cohort.game === 'qa2').cohort,
         {game:'qa2',balance:'0.1.0',round:2,group:'B'})
+    await db.exec(`
+        call hit(1,1,0,1,200);
+        call hit(1,2,1,2,400);
+        update enhancement_logs set request_id=md5('repeated')::uuid;
+        call hit(2,2,1,2,400);
+        update game_runs set run_statistics='{"attempt_count":1}' where run_id=md5('run3')::uuid;
+    `)
+    const changed=(await query('21-samples.sql')).filter(r=>r.scope==='total')
+    assert.equal(changed.find(r=>r.sample==='invalid').runs,3)
+    assert.equal(changed.find(r=>r.sample==='partial').runs,4)
 }

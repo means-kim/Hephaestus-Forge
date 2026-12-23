@@ -29,6 +29,14 @@ module.exports = async ({ db, query, assert }) => {
     assert.equal(b.reached_pct, null)
     assert.equal(b.review_rate, null)
     assert.equal(b.median_seconds, 0)
+    // 판정과 통과가 함께 있어도 한 건이다. 시각 불일치는 따로 보인다.
+    await db.exec(`
+        call event_at(1,78,'milestone_reached','15');
+        call event_at(3,11,'milestone_reached','15');
+    `)
+    const matched=(await query('23-milestones.sql')).find(r=>r.cohort.group==='A' && r.level===15)
+    assert.deepEqual([matched.reached_runs,matched.marked_runs,matched.mismatched_runs,+matched.mean_seconds],
+        [3,2,2,56])
     // +5 목표 100%에서 9/10은 검토, 10/10은 정상이다.
     for (let n = 6; n <= 13; n++) {
         await db.exec(`call play(${n},${n},'game_over'); call hit(${n},1,4,5,10000);`)

@@ -47,4 +47,14 @@ module.exports = async ({ db, query, assert }) => {
         normal.p95_ms,+normal.timeout_request_pct],[2,1,2,1050,1050,1905,50])
     assert(Math.abs(+normal.timeout_send_pct-100/3)<1e-8)
     assert.equal(net.find(r => r.request_type === 'enhance_final').mean_ms,null)
+    await db.exec(`
+        call event_at(1,1,'mouse_enhance');
+        call event_at(1,2,'keyboard_enhance');
+        update game_events set event_data='{"interval_ms":300}',request_id=md5('hit1')::uuid
+            where event_type in ('mouse_enhance','keyboard_enhance');
+        update enhancement_logs set input_interval_ms=null where attempt_number=1;
+    `)
+    const ambiguous=(await query('26-probability.sql')).find(r=>!r.is_final && !r.is_tutorial
+        && r.distribution==='regular' && r.result==='destroy')
+    assert.deepEqual([ambiguous.attempts,ambiguous.input_samples,+ambiguous.mean_input_ms],[2,1,220])
 }
