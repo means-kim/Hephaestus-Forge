@@ -11,6 +11,40 @@ public class RelicTextTests
     }
 
     [Test]
+    [SetCulture("ko-KR")]
+    public void MoveShowsRemainingUsesAndChargeCapByRelicName()
+    {
+        var shield = new UserRelicDto { RelicId = "R11", MaxUses = 9, ConsumedUses = 2, Multiplier = 1.75m };
+        var heart = new UserRelicDto
+        {
+            RelicId = "R18",
+            SlotIndex = 2,
+            MaxCharges = 5,
+            CurrentCharges = 4,
+            Interval = 3,
+            TriggerProgress = 2,
+            Multiplier = 1.75m
+        };
+        var nextShield = shield.AtSlot(2);
+        nextShield.MaxUses = 5;
+        nextShield.Multiplier = 1m;
+        var nextHeart = heart.AtSlot(0);
+        nextHeart.MaxCharges = 3;
+        nextHeart.CurrentCharges = 3;
+        nextHeart.Interval = 5;
+        nextHeart.Multiplier = 1m;
+        var move = new RelicMovePreview
+        {
+            Before = new RelicStatSummary(new[] { shield, heart }),
+            After = new RelicStatSummary(new[] { nextHeart, nextShield })
+        };
+        string text = RelicText.Preview(move, id => id == "R11" ? "아테나의 방패" : "헤파이스토스의 심장");
+        Assert.That(text, Does.Contain("아테나의 방패  ×1.75 → ×1").And.Contain("남은 횟수 7/9 → 3/5"));
+        Assert.That(text, Does.Contain("충전 4/5 → 3/3").And.Contain("주기 3 → 5회"));
+        Assert.That(RelicText.Current(heart), Does.Contain("공명의 수정 적용 중 ×1.75").And.Contain("주기 진행 2/3"));
+    }
+
+    [Test]
     public void PreviewComparesRelicsAcrossSlotChanges()
     {
         var before = new UserRelicDto { SlotIndex = 0, RelicId = "R11", Multiplier = 1m };

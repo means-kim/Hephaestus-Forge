@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 
 public static class RelicText
@@ -14,7 +15,41 @@ public static class RelicText
             return $"{RelicStatSummary.RemainingUses(item)}/{item.MaxUses}";
         }
 
-        return item?.MaxCharges != null ? $"{item.CurrentCharges}/{item.MaxCharges}" : "";
+        if (item?.MaxCharges != null)
+        {
+            return $"{item.CurrentCharges}/{item.MaxCharges}";
+        }
+        return item?.RelicId == "R12" ? $"무료 {item.FreeStock}" : "";
+    }
+
+    private static string Usage(UserRelicDto item)
+    {
+        if (item.MaxUses.HasValue)
+        {
+            return $"남은 횟수 {Counter(item)}";
+        }
+        return item.MaxCharges.HasValue ? $"충전 {Counter(item)}" : Counter(item);
+    }
+
+    public static string Current(UserRelicDto item)
+    {
+        decimal scale = item.Multiplier ?? 1m;
+        string text = scale > 1m ? $"공명의 수정 적용 중 ×{scale:0.##}" : $"효과 ×{scale:0.##}";
+        string usage = Usage(item);
+        if (usage.Length > 0)
+        {
+            text += $"   {usage}";
+        }
+        if (item.Interval > 0)
+        {
+            text += item.RelicId switch
+            {
+                "R07" => $"   누적 실패 {item.GrowthCount}회",
+                "R14" => $"   누적 파괴 {item.GrowthCount}회",
+                _ => $"   주기 진행 {item.TriggerProgress}/{item.Interval}"
+            };
+        }
+        return text;
     }
 
     public static string Stats(RelicStatSummary stats)
@@ -23,16 +58,27 @@ public static class RelicText
             $"비용 ×{stats.CostMultiplier:0.##}    추가 강화 +{stats.AdditionalLevel}    판매 ×{stats.SaleMultiplier:0.##}    보호 {stats.ProtectionUses}회";
     }
 
-    public static string Preview(RelicMovePreview preview)
+    public static string Preview(RelicMovePreview preview, Func<string, string> name = null)
     {
         string text = "이동 후 예상 효과\n" + Stats(preview.After);
         foreach (var item in preview.After.Slots)
         {
             var old = preview.Before.Slots.First(x => x.RelicId == item.RelicId);
-            if (old.Multiplier != item.Multiplier)
+            decimal from = old.Multiplier ?? 1m;
+            decimal to = item.Multiplier ?? 1m;
+            if (from != to)
             {
-                string color = item.Multiplier > old.Multiplier ? "#94E4B0" : "#FF997D";
-                text += $"\n<color={color}>{item.RelicId}  ×{old.Multiplier:0.##} → ×{item.Multiplier:0.##}</color>";
+                string color = to > from ? "#94E4B0" : "#FF997D";
+                string label = name == null ? item.RelicId : name(item.RelicId);
+                text += $"\n<color={color}>{label}  ×{from:0.##} → ×{to:0.##}</color>";
+                if (Counter(old) != Counter(item))
+                {
+                    text += $"   {Usage(old)} → {Counter(item)}";
+                }
+                if (old.Interval != item.Interval)
+                {
+                    text += $"   주기 {old.Interval} → {item.Interval}회";
+                }
             }
         }
 

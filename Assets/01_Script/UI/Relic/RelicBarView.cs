@@ -189,6 +189,12 @@ public class RelicBarView : MonoBehaviour
 
         _detail.text = Describe(_selected);
         _summary.text = RelicText.Stats(state);
+        // 이동 응답이 도착해도 포인터가 그대로면 슬롯 진입 이벤트가 다시 오지 않는다.
+        var hovered = Views.FirstOrDefault(slot => slot.IsHovered);
+        if (hovered != null)
+        {
+            Hover(hovered.Index);
+        }
     }
 
     private Sprite Icon(RelicDto info)
@@ -302,11 +308,8 @@ public class RelicBarView : MonoBehaviour
         }
 
         var info = _definition(item.RelicId);
-        string counter = RelicText.Counter(item);
-        string usage = item.MaxUses.HasValue ? "남은 횟수" : "충전";
-        string count = counter.Length > 0 ? $"   {usage} {counter}" : "";
         return $"{info.Name}   ·   {_grade(info.Grade).Name}\n{info.EffectText}\n" +
-            $"효과 ×{item.Multiplier:0.##}{count}\n{_synergy?.Invoke(item.RelicId)}";
+            $"{RelicText.Current(item)}\n{_synergy?.Invoke(item.RelicId)}";
     }
 
     private void Toggle()
@@ -401,7 +404,7 @@ public class RelicBarView : MonoBehaviour
             slot.ShowLinks(_state, result.After);
         }
 
-        ShowTooltip(RelicText.Preview(result));
+        ShowTooltip(RelicText.Preview(result, id => _definition(id).Name));
     }
 
     private void ShowTooltip(string text)
