@@ -179,3 +179,8 @@ dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn --inclu
 
 - [x] FLW-34·50 조건 판정과 안내 대기열 연결용 UseCase, FLW-12 안내 저장 변경분과 롤백 시험 작성
 - [ ] FLW-12·34·50 강화 RPC의 T01 키 대조, SQL 적용, 씬 입력과 도움말 연결, 최종 확률 표시와 Unity 확인
+
+## 게임필 연동 · 대장간과 종료 화면
+
+- [ ] [GF-09·11](../game-feel/tasks.md) FLW-51·53·54·58에서 단계별 시간과 다중 돌파, 홀드 취소, 최종 세 결과의 첫 1초 화면·음향 일치를 검사한다.
+- [ ] [GF-16](../game-feel/tasks.md) FLW-39·52·55·56·60에서 초심 → 상세 → 도감 → 본편 → 크레딧 → 결과, 중단 복원과 게임 오버 차단을 QA10~12·15로 검증한다.
