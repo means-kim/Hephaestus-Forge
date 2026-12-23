@@ -23,7 +23,9 @@ public static class GameFeelArtAssignment
         ("GameFlow/FinalChallenge", typeof(FinalChallengeView), 1),
         ("GameFlow/FinalChallenge", typeof(FinalImpactView), 1),
         ("GameFlow/ForgeStage", typeof(ForgeStageView), 1),
+        ("GameFlow/GameOver", typeof(GameOverView), 1),
         ("Relic/RelicBar", typeof(RelicEffectView), 5),
+        ("Relic/RelicBar", typeof(SynergyTriggerEffectView), 2),
         ("Shop/Shop", typeof(ShopCardView), 3),
         ("Codex/Codex", typeof(CodexView), 1),
         ("Codex/Codex", typeof(CodexPresentationView), 1)
@@ -117,8 +119,8 @@ public static class GameFeelArtAssignment
         VisitPrefabs(catalog, button, Mode.Write, errors, initial);
         RequireValid(errors);
         RequireValid(AssignedErrors(initial));
-        Debug.Log(initial ? "그림 30종과 UI25·R17 지정 완료. 나머지 화면은 전체 할당이 필요합니다."
-            : "그림 30종과 프리팹 6개 확인 완료. GameScene은 별도로 연결하고 검사하세요.");
+        Debug.Log(initial ? $"그림 {entries.Length}종과 UI25·R17 지정 완료. 나머지 화면은 전체 할당이 필요합니다."
+            : $"그림 {entries.Length}종과 프리팹 {Targets.Select(t => t.File).Distinct().Count()}개 확인 완료. GameScene은 별도로 연결하고 검사하세요.");
     }
 
     private enum Mode { Preflight, Write, Verify }
