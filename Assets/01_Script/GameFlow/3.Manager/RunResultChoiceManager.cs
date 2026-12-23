@@ -39,6 +39,14 @@ public class RunResultChoiceManager
         {
             throw new ArgumentException("조회한 회차와 결과가 다릅니다.");
         }
+
+        // 같은 종료 단계의 기록은 고정값이다. 교체하면 진행 중인 저장 응답이 무효가 된다.
+        var current = _results.Current?.Report;
+        if (report != null && current != null && report.RunId == current.RunId
+            && report.Status == current.Status && report.EndingPhase == current.EndingPhase)
+        {
+            return;
+        }
         _results.Restore(report);
     }
 

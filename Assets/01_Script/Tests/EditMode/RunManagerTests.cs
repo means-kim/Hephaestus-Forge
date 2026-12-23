@@ -146,6 +146,49 @@ public class RunManagerTests
         };
     }
 
+    [TestCase("old", true)]
+    [TestCase("other", false)]
+    public void OnlyMatchingCheckKeepsPendingTitleConfirmation(string restoredId, bool expected)
+    {
+        var results = new RunResultManager();
+        var server = new Confirmation();
+        var confirmed = new RunEntryDto { Run = new RunSummaryDto { RunId = "old", Status = "game_over" } };
+        var manager = new RunResultChoiceManager(results, _runManager, _runVersion, server,
+            entry => entry == confirmed ? null : Finished(entry.Run.RunId));
+        RunEntryDto Check(string id) => new RunEntryDto { Run = new RunSummaryDto { RunId = id, Status = "game_over" } };
+        int titles = 0;
+        manager.ReturnedToTitle += () => titles++;
+        manager.RestoreCheck(Check("old"));
+        var pending = manager.ChooseAsync("old", false);
+        manager.RestoreCheck(Check(restoredId));
+        server.Pending.TrySetResult(new RpcResponseDto<RunEntryDto> { Success = true, Result = confirmed });
+        Assert.AreEqual(expected, pending.GetAwaiter().GetResult());
+        Assert.AreEqual(expected ? null : restoredId, results.Current?.Report.RunId);
+        Assert.AreEqual(expected ? 1 : 0, titles);
+    }
+
+    [Test]
+    public void RepeatedEndingCheckKeepsSnapshotUntilPhaseAdvances()
+    {
+        var results = new RunResultManager();
+        string phase = "ending";
+        var manager = new RunResultChoiceManager(results, _runManager, _runVersion, new Confirmation(), entry =>
+        {
+            var report = Finished(entry.Run.RunId);
+            report.Status = "cleared";
+            report.EndingPhase = phase;
+            return report;
+        });
+        var entry = new RunEntryDto { Run = new RunSummaryDto { RunId = "old", Status = "cleared" } };
+        manager.RestoreCheck(entry);
+        var before = results.Current;
+        manager.RestoreCheck(entry);
+        Assert.AreSame(before, results.Current);
+        phase = "credits";
+        manager.RestoreCheck(entry);
+        Assert.AreEqual("credits", results.Current.Report.EndingPhase);
+    }
+
     [Test]
     public void TitleConfirmsOnlyDisplayedResultAndRejectsDuplicateChoices()
     {
