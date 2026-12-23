@@ -155,7 +155,8 @@
   - 추가한 범위(2026-12-23): 튜토리얼 표시·완료·건너뛰기와 첫 강화 중 잘못된 입력, 일시정지와 계속하기, 엔딩 장면과 회차 결과 화면의 체류 시간.
   - 추가한 범위(2026-12-23): 상점·보관함·도감의 열고 닫기와 체류 시간, 상점 미구매 종료. EditMode 시험으로 확인했다.
   - 추가한 범위(2026-12-23): 도움말 다시 열기와 고른 도감 카드. 상점·보관함·도감 체류, 미구매 종료, 도움말, `game_error`가 `GameInstaller` 연결 뒤 행동마다 한 건인지 `AnalyticsWiringTests`로 확인했다. 화면 상태를 바꿔 본 시험이고 실제 입력은 아니다.
-  - QA11 본편 복귀(4차 `678e7de6`, #346 수정 전). `qa4-fresh-frames.txt`의 새 Space 입력(18199 프레임) 뒤 `qa4-book55-order.txt`에서 초심 → 도감 완성 0~4.993초 → 본편 0.008초 순서를 확인했다. `qa4-storyReload.txt` 이후 `qa4-second-order.txt`의 첫 본편 표본은 7.162초다. 본편 복귀는 관찰했으나 0초부터 재생했는지, 화면 열림·닫힘이 한 번씩 기록됐는지는 미확인이다. 크레딧 재로드는 별도 확인한다.
+  - QA11 본편 복귀(4차 `678e7de6`, #346 수정 전). `qa4-fresh-frames.txt`의 새 Space 입력(18199 프레임) 뒤 `qa4-book55-order.txt`에서 초심 → 도감 완성 0~4.993초 → 본편 0.008초 순서를 확인했다. `qa4-storyReload.txt` 이후 `qa4-second-order.txt`의 첫 본편 표본은 7.162초다. 본편 복귀는 관찰했으나 0초부터 재생했는지, 화면 열림·닫힘이 한 번씩 기록됐는지는 미확인이다.
+  - QA11 크레딧 복귀(같은 후보, game-feel 선별 관찰). 크레딧 3.035초에 재로드한 뒤 20:36:30의 `load_game`에서 등록 55종·클리어 1회가 유지됐다(`qa4-creditReload.txt`·`qa4-creditafter.txt`). `qa4-credittrack-order.txt`의 첫 연출은 본편을 거치지 않은 크레딧 0.000초였다. `qa4-result.txt`는 크레딧 3.446초 표본이므로 결과 화면 근거에서 제외했다. 분석 제출 횟수는 미확인이다.
   - 이전 점검 기록 — `GameInstaller`와 씬 연결(claude-stage2), 연결 뒤 실제 입력으로 확인. 도움말 다시 열기(`TutorialView`가 열림을 알려야 한다), 반복된 버프 연출 건너뛰기, 상점·보관함·도감 화면.
 - [ ] ANA-16 §15에서 요청 ID별 전송 순번·시각·실제 지연·타임아웃·재시도·입력 차단·세션 갱신·충돌·재동기화·장애를 구분한다. 응답 없는 요청의 수신 시각과 응답 코드는 NULL로 둔다.
   - 서버 거절(2026-12-23) SAV-07(07878c23)의 start_game INVALID_GAME_STATE, 도감(040be7c9)과 BUF-35(f5367b48)의 update_play_state REQUEST_CONFLICT·INVALID_REQUEST를 대조했다. AnalyticsNetworkTests의 .NET 응답 대역 3건에서 각각 요청 ID와 거절 코드를 가진 network_request 실패 한 건만 남았다. 백그라운드 입력 차단은 없었다. load_game 동기화 거절은 기존 시험으로 구분한다. 통합 SQL 실행은 미확인이다.
