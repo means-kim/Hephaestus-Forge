@@ -49,6 +49,7 @@ public class CodexView : MonoBehaviour
 
     internal bool SharedCancel { get; set; }
     internal event Action Opened;
+    public event Action<string> ContentSelected;
 
     public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get,
         NavigateCodexLinkUseCase navigateLink)
@@ -73,7 +74,7 @@ public class CodexView : MonoBehaviour
         for (int i = 0; i < _cards.Length; i++)
         {
             int index = i;
-            _cards[i].onClick.AddListener(() => Select(index));
+            _cards[i].onClick.AddListener(() => Select(index, true));
         }
 
         if (isActiveAndEnabled)
@@ -347,7 +348,7 @@ public class CodexView : MonoBehaviour
         int selected = Array.FindIndex(page.Cards, card => card.ContentId == _selected);
         if (selected >= 0)
         {
-            Select(selected);
+            Select(selected, false);
         }
     }
 
@@ -358,7 +359,7 @@ public class CodexView : MonoBehaviour
         image.enabled = image.sprite != null;
     }
 
-    private void Select(int index)
+    private void Select(int index, bool userInitiated)
     {
         if (_page == null || index < 0 || index >= _page.Cards.Length || _showingCover)
         {
@@ -372,6 +373,10 @@ public class CodexView : MonoBehaviour
         }
         HideLinks();
         _detail.text = card.Registered ? card.DetailText() : card.PreviewText();
+        if (userInitiated)
+        {
+            ContentSelected?.Invoke(card.ContentId);
+        }
         if (!card.Registered && !card.Discovered)
         {
             return;
@@ -440,7 +445,7 @@ public class CodexView : MonoBehaviour
 
         Render(page);
         _enter.Display(page.Category);
-        Select(Array.FindIndex(_page.Cards, c => c.ContentId == target));
+        Select(Array.FindIndex(_page.Cards, c => c.ContentId == target), true);
     }
 
     private void ToggleKey(InputAction.CallbackContext context) => Toggle();
