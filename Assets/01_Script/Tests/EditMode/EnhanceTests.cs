@@ -687,6 +687,29 @@ public class EnhanceTests
     }
 
     [Test]
+    public void 특수_연출을_다시_연결하면_이전_구독은_남지_않는다()
+    {
+        var root = new GameObject();
+        try
+        {
+            var view = root.AddComponent<SpecialEnhanceEffectView>();
+            var old = new PlayEnhanceEffectUseCase(null, null, null, null, null, null);
+            var current = new PlayEnhanceEffectUseCase(null, null, null, null, null, null);
+            view.Initialize(old);
+            view.Initialize(current);
+            view.Initialize(current);
+            var field = typeof(PlayEnhanceEffectUseCase).GetField(nameof(current.SpecialRequested),
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNull(field.GetValue(old));
+            Assert.AreEqual(1, ((Delegate)field.GetValue(current)).GetInvocationList().Length);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 응답_직전_입력은_같은_프레임에_잠금이_풀려도_남지_않는다()
     {
         var root = new GameObject();
