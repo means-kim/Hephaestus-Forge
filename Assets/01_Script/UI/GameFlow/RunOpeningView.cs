@@ -23,7 +23,8 @@ public class RunOpeningView : MonoBehaviour
     private Color _ironColor;
     private bool _retry;
     private bool _paused;
-    private float _age;
+    private double _elapsed;
+    private float Age => (float)_elapsed;
 
     public event Action Finished;
 
@@ -53,7 +54,7 @@ public class RunOpeningView : MonoBehaviour
             _ironColor = _iron.color;
         }
         _rest = _sword.anchoredPosition;
-        _age = 0;
+        _elapsed = 0;
         _blocker.SetActive(true);
         if (retry && _sparks != null)
         {
@@ -73,8 +74,13 @@ public class RunOpeningView : MonoBehaviour
         {
             return;
         }
-        float before = _age;
-        _age += FrameSeconds(Time.unscaledDeltaTime, Application.isFocused && !_paused);
+        Advance(FrameSeconds(Time.unscaledDeltaTime, Application.isFocused && !_paused));
+    }
+
+    private void Advance(float seconds)
+    {
+        float before = Age;
+        _elapsed += seconds;
         if (CrossedImpact(before) && !_retry)
         {
             if (_impact != null)
@@ -87,14 +93,14 @@ public class RunOpeningView : MonoBehaviour
             }
         }
         Draw();
-        if (_age >= Duration(_retry))
+        if (Age >= Duration(_retry))
         {
             Restore();
             Finished?.Invoke();
         }
     }
 
-    private bool CrossedImpact(float before) => before < 2 && _age >= 2;
+    private bool CrossedImpact(float before) => before < 2 && Age >= 2;
 
     public static float Duration(bool retry) => retry ? 1 : 5;
 
@@ -103,7 +109,7 @@ public class RunOpeningView : MonoBehaviour
 
     private void Draw()
     {
-        float heat = Heat(_retry, _age);
+        float heat = Heat(_retry, Age);
         if (_retry && _iron != null)
         {
             float gray = _ironColor.grayscale;
@@ -111,8 +117,8 @@ public class RunOpeningView : MonoBehaviour
         }
         _forge.alpha = _forgeAlpha * heat;
         _dark.alpha = 1 - heat;
-        float fall = _retry ? 1 : Mathf.InverseLerp(1.5f, 2, _age);
-        float shake = Mathf.InverseLerp(2, 2.5f, _age);
+        float fall = _retry ? 1 : Mathf.InverseLerp(1.5f, 2, Age);
+        float shake = Mathf.InverseLerp(2, 2.5f, Age);
         Vector2 recoil = Vector2.up * (Mathf.Sin(shake * 36) * (1 - shake) * 14);
         _sword.anchoredPosition = _rest + Vector2.up * (900 * (1 - fall * fall));
         if (_frame != null)
@@ -123,11 +129,11 @@ public class RunOpeningView : MonoBehaviour
         {
             _sword.anchoredPosition += recoil;
         }
-        _line.SetActive(!_retry && _age is >= 2.5f and < 4);
+        _line.SetActive(!_retry && Age is >= 2.5f and < 4);
         for (int i = 0; i < _panels.Length; i++)
         {
             float start = Duration(_retry) - 1 + 0.6f * i / _panels.Length;
-            _panels[i].alpha = _panelAlpha[i] * Mathf.InverseLerp(start, start + 0.4f, _age);
+            _panels[i].alpha = _panelAlpha[i] * Mathf.InverseLerp(start, start + 0.4f, Age);
         }
     }
 

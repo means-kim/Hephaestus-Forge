@@ -5,8 +5,11 @@ using UnityEngine;
 
 public class RunOpeningTests
 {
-    [Test]
-    public void InterruptedOpeningRestoresHiddenAndTranslucentGroups()
+    [TestCase(false, 30)]
+    [TestCase(true, 60)]
+    [TestCase(true, 120)]
+    [TestCase(true, 144)]
+    public void OpeningReleasesInputOnBoundaryAndRestoresInterruptedGroups(bool retry, int fps)
     {
         var root = new GameObject("Opening");
         try
@@ -35,10 +38,22 @@ public class RunOpeningTests
             fields.ApplyModifiedPropertiesWithoutUndo();
 
             var requests = new RequestStatusManager();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            int finished = 0;
+            view.Finished += () => finished++;
+            view.Play(requests, retry);
+            var advance = typeof(RunOpeningView).GetMethod("Advance", Flags);
+            for (int i = 0; i < fps * (retry ? 1 : 5); i++)
+            {
+                Assert.IsTrue(requests.IsInputLocked);
+                advance.Invoke(view, new object[] { 1f / fps });
+            }
+            Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
+
             view.Play(requests, false);
             Assert.IsTrue(requests.IsInputLocked);
             Assert.AreEqual(0, forge.alpha);
-            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(RunOpeningView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.IsFalse(requests.IsInputLocked);
             Assert.AreEqual(0.45f, forge.alpha);
@@ -53,6 +68,7 @@ public class RunOpeningTests
             typeof(RunOpeningView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.AreEqual(0.7f, hidden.alpha);
             Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
         }
         finally
         {
