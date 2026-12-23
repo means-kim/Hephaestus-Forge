@@ -5,8 +5,9 @@ import { auditEnhance } from './model.mjs';
 const Rounds = 15;
 const execution = uuid();
 const old = await Player.enter('CoreTestC');
-await old.startNew(execution);
+// 응답이 늦으면 서버의 시작 시각이 더 이르므로 요청하기 전부터 잰다.
 const runStartedAt = Date.now();
+await old.startNew(execution);
 await old.send('update_target_level', { target_level: null, is_enabled: false });
 const resent = old.request(old.enhancePayload());
 const first = await old.raw('enhance_equipment', resent);
@@ -30,7 +31,8 @@ const writes = [
     ['refresh_shop', { shop_version: product.shop_version }], ['toggle_shop_lock', product], ['purchase_relic', product],
     ['move_relic', { from_slot: 0, to_slot: 1 }], ['update_target_level', { target_level: 5, is_enabled: true }],
     ['update_play_state', { play_time: { elapsed_ms: 1, active_ms: 1 } }], ['start_game', { execution_id: execution }],
-    ['load_game', { mode: 'resume', execution_id: execution }], ['update_ending_phase', { run_id: old.runId, phase: 'result' }]
+    ['load_game', { mode: 'resume', execution_id: execution }], ['update_ending_phase', { run_id: old.runId, phase: 'result' }],
+    ['check_recovery', { action: null }], ['finish_run', {}]
 ];
 const refusedBy = async (player, fields) => {
     const wrong = [];
@@ -110,7 +112,7 @@ equal('작은 누계는 무시', (await playTime()).elapsed_ms, elapsed);
 await save({ play_time: { elapsed_ms: 1e12, active_ms: 1e12 } });
 const capped = await playTime();
 const real = Date.now() - runStartedAt;
-check('실제로 흐른 시간보다 길게 저장되지 않는다', capped.elapsed_ms <= real + 2000 && capped.active_ms <= capped.elapsed_ms, `${capped.elapsed_ms} / 실제 약 ${real}`);
+check('실제로 흐른 시간보다 길게 저장되지 않는다', capped.elapsed_ms <= real && capped.active_ms <= capped.elapsed_ms, `${capped.elapsed_ms} / 실제 약 ${real}`);
 equal('음수 시간 거절', (await save({ play_time: { elapsed_ms: -1, active_ms: 0 } })).error_code, 'INVALID_REQUEST');
 const gold = current.currency.gold;
 await save({ current_gold: 999999, currency: { gold: 999999 }, equipment_state: { current_level: 99 } });
