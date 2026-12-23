@@ -25,6 +25,7 @@ public class SellTests
     private RelicManager _relicManager;
     private SellManager _sellManager;
     private RequestStatusManager _status;
+    private BatchRepository _repository;
 
     [SetUp]
     public void SetUp()
@@ -37,8 +38,9 @@ public class SellTests
         var synergy = new SynergyManager(masterData, _relicManager);
         _buffManager = new BuffManager(_status, new BuffTimer(() => 0));
         var shop = new ShopManager(null, masterData, _status, currency, _relicManager, synergy, _buffManager);
+        _repository = new BatchRepository();
         _sellManager = new SellManager(
-            null, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
+            _repository, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
             new RunStateManager(currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
     }
 
@@ -117,6 +119,61 @@ public class SellTests
     }
 
     [Test]
+    public void 무상_일괄_판매는_확인과_연출_중_재입력을_막고_외부_잠금은_보존한다()
+    {
+        var item = Equipment(50, 50, 2);
+        var animation = new UniTaskCompletionSource();
+        var pending = _sellManager.SellBatchAsync(new[] { item }, _ =>
+        {
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsTrue(_buffManager.IsTimerPaused);
+            return UniTask.FromResult(true);
+        }, summary =>
+        {
+            Assert.AreEqual((0, 0), summary.ParticleLimits());
+            CollectionAssert.AreEqual(new[] { 2 }, summary.SoldSlots);
+            return animation.Task;
+        });
+        Assert.AreEqual(SaleState.Animating, _sellManager.State);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsTrue(_buffManager.IsTimerPaused);
+        Assert.IsNull(_sellManager.SellBatchAsync(new[] { item }, null, null).GetAwaiter().GetResult());
+        Assert.AreEqual(1, _repository.Calls);
+        using (_status.LockInput())
+        {
+            animation.TrySetResult();
+            Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsFalse(_buffManager.IsTimerPaused);
+        }
+        Assert.IsTrue(_sellManager.CanSell);
+    }
+
+    private sealed class BatchRepository : SellRepository
+    {
+        public BatchRepository() : base(null)
+        {
+        }
+
+        public int Calls { get; private set; }
+
+        public override UniTask<RpcResponseDto<SellResponseDto>> SellBatchAsync(IReadOnlyList<Guid> equipmentIds)
+        {
+            Calls++;
+            return UniTask.FromResult(new RpcResponseDto<SellResponseDto>
+            {
+                Success = true,
+                StateChanges = Parse(@"{""currency"":{""run_stats"":{},""lifetime_stats"":{}}}"),
+                Result = new SellResponseDto
+                {
+                    SaleType = "bulk",
+                    Sold = new[] { new SoldItemDto { EquipmentId = equipmentIds[0] } }
+                }
+            });
+        }
+    }
+
+    [Test]
     public void 취소하면_요청_없이_끝나고_확인하는_동안_B02를_멈춘다()
     {
         var states = new List<SaleState>();
@@ -133,6 +190,7 @@ public class SellTests
 
         Assert.That(response, Is.Null);
         Assert.That(isPausedWhileConfirming, Is.True);
+        Assert.IsFalse(_status.IsInputLocked);
         Assert.That(canSellWhileConfirming, Is.False);
         Assert.That(_buffManager.IsTimerPaused, Is.False);
         Assert.That(states, Is.EqualTo(new[] { SaleState.AwaitingConfirmation, SaleState.Idle }));

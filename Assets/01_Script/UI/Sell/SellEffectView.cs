@@ -95,7 +95,9 @@ public class SellEffectView : MonoBehaviour
         StopPlayback();
         int playId = _playCount;
         var limits = summary.ParticleLimits();
-        if (limits == (0, 0))
+        // 보관 장비는 실수령이 없어도 판매된 칸을 거래당 한 번의 연출로 표시한다.
+        bool hasReward = limits != (0, 0);
+        if (!hasReward && !summary.IsStorage)
         {
             return;
         }
@@ -111,7 +113,7 @@ public class SellEffectView : MonoBehaviour
             }
             origin = camera.WorldToScreenPoint(_equipment.position);
         }
-        if (_sound != null)
+        if (hasReward && _sound != null)
         {
             _sound.Play();
         }
