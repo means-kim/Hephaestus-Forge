@@ -11,6 +11,22 @@
 | 3 | ANA-24·25: 파괴 복구, 최초 엔딩, 이탈 |
 | 4 | ANA-26·27: 확률 대조와 보조 지표 |
 
+위 1~4는 끝났다. 이어서 원본 문서의 QA 사례를 서버 함수와 대조한다.
+
+| 순서 | 브랜치 | 작업 |
+| --- | --- | --- |
+| 5 | `test/case-enhance` | [ENH-31](../features/enhance/tasks.md), [CUR-15](../features/currency/tasks.md) |
+| 6 | `test/case-equipment` | [EQ-16](../features/equipment/tasks.md), [SEL-18](../features/sell/tasks.md) |
+| 7 | `test/case-relic` | [REL-19](../features/relic/tasks.md), [SYN-19](../features/relic-synergy/tasks.md) |
+| 8 | `test/case-buff` | [BUF-39](../features/buff/tasks.md) |
+| 9 | `test/balance-sim` | 모의 플레이로 구간별 버프 지급 빈도와 복구 속도(BUF-38), 회차 시간과 엔딩까지의 도전 횟수(FLW-61), 도감 완성 회차(CDX-35)를 추정 |
+
+- 기능마다 `docs/qa/cases/<기능명>.md`에 사례 ID, 기대값, 실제값, 판정(통과·실패·미확인)을 적는다. 확정본이 원본과 다르면 확정본을 기대값으로 쓰고 차이를 적는다. 화면이나 실제 서버가 필요한 사례는 미확인으로 둔다.
+- 시험은 PGlite에 마이그레이션을 적용해 공개 RPC와 내부 함수로 실행한다. 스크립트는 `Tools/CaseCheck/`에 두고, 기능마다 나눠 한 번 실행이 1분 안에 끝나게 한다. 각 기능 폴더의 기존 `verify*.sql`이 확인한 사례는 다시 만들지 않고 근거로 적는다.
+- 확률은 정해진 추첨값으로 경계를 확인한다. 모의 플레이는 시행 수와 신뢰 구간, 가정한 플레이 방식을 적고 실제 플레이 결과처럼 쓰지 않는다.
+- 상점·보관함·도감의 사례(SHP-22, STO-17, CDX-36)는 `codex-stage2`가 맡는다.
+- 문제를 찾으면 고치지 않는다. 재현 방법과 함께 PR의 "수정 요청"에 담당 세션별로 적는다.
+
 ## 방법
 
 - 집계는 읽기 전용 `select` 파일로 `docs/qa/sql/`에 만든다. 마이그레이션이나 DB 함수는 만들지 않는다.
@@ -23,5 +39,5 @@
 
 ## 범위
 
-- 수정할 수 있는 곳은 `docs/qa/sql/`, `Tools/KpiCheck/`, 분석 작업표의 ANA-21~27 항목뿐이다. 나머지 분석 문서와 코드는 `claude-analytics`가 맡는다.
+- 수정할 수 있는 곳은 `docs/qa/sql/`, `docs/qa/cases/`, `Tools/KpiCheck/`, `Tools/CaseCheck/`, 분석 작업표의 ANA-21~27 항목뿐이다. 다른 기능의 작업표는 고치지 않고, 체크해도 되는 항목과 근거를 PR에 적는다. 나머지 분석 문서와 코드는 `claude-analytics`가 맡는다.
 - Unity는 쓰지 않는다. 순서마다 PR을 올리고, 시험을 통과하면 `main`에 합친다.

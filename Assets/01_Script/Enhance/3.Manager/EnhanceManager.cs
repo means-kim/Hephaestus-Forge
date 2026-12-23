@@ -93,10 +93,12 @@ public class EnhanceManager
 
     // Judge가 None일 때만 부른다. strike는 타격까지, reveal은 결과 공개부터의 연출이다.
     public UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
+        PlayTimeDto playTime,
         Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
     {
         Guid equipmentId = _equipmentManager.Active.InstanceId;
-        return RunAsync(() => _enhanceRepository.EnhanceAsync(equipmentId, _buffManager.TimerSample), strike, reveal);
+        return RunAsync(
+            () => _enhanceRepository.EnhanceAsync(equipmentId, _buffManager.TimerSample, playTime), strike, reveal);
     }
 
     public UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(

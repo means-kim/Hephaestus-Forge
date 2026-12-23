@@ -213,7 +213,7 @@ public class EnhanceTests
         _enhanceManager.Changed += () => states.Add(_enhanceManager.State);
         _repository.Response = Response(Result("success", 10, 11), 11, 4);
 
-        var task = _enhanceManager.EnhanceAsync(_ => strike.Task, _ => UniTask.CompletedTask);
+        var task = _enhanceManager.EnhanceAsync(null, _ => strike.Task, _ => UniTask.CompletedTask);
         Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.Unavailable));
         // 응답이 300ms 뒤에 왔으므로 더 기다리지 않는다.
         _nowMs = 300;
@@ -236,7 +236,7 @@ public class EnhanceTests
         result.Evolution.FirstReachedIndices = new[] { 3 };
         _repository.Response = Response(result, 15, 4);
 
-        var task = _enhanceManager.EnhanceAsync(_ => strike.Task, _ => reveal.Task);
+        var task = _enhanceManager.EnhanceAsync(null, _ => strike.Task, _ => reveal.Task);
         _nowMs = 300;
         _repository.Complete();
 
@@ -259,7 +259,7 @@ public class EnhanceTests
     {
         _repository.Response = new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.InsufficientGold };
         var task = _enhanceManager.EnhanceAsync(
-            _ => throw new AssertionException("연출하면 안 된다."), _ => throw new AssertionException("연출하면 안 된다."));
+            null, _ => throw new AssertionException("연출하면 안 된다."), _ => throw new AssertionException("연출하면 안 된다."));
         _nowMs = 300;
         _repository.Complete();
 
@@ -395,7 +395,8 @@ public class EnhanceTests
             _completion.TrySetResult(Response);
         }
 
-        public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(Guid equipmentId, BuffTimerSampleDto buffTimer)
+        public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
+            Guid equipmentId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
         {
             return _completion.Task;
         }

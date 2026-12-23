@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class SynergyPanelView : MonoBehaviour
+{
+    [SerializeField] private SynergyVisualCatalog _catalog;
+    [SerializeField] private Image _panel;
+    [SerializeField] private TMP_Text _activeCount;
+    [SerializeField] private SynergyBadgeView[] _rows;
+    [SerializeField] private SynergyBadgeView[] _hud;
+    [SerializeField] private SynergyActivationEffectView _completion;
+    [SerializeField] private SynergyTriggerEffectView[] _triggers;
+
+    private GetSynergyStatusUseCase _status;
+    private GetRelicSummaryUseCase _summary;
+    private SynergyConfigDto _config;
+    private Func<string, SynergyDto> _rule;
+    private Func<string, string> _relicName;
+    private Func<string, string> _hint;
+    private Func<int> _combo;
+    private SynergyStatus[] _snapshot = Array.Empty<SynergyStatus>();
+    private UserRelicDto[] _slots = Array.Empty<UserRelicDto>();
+    private int _revision;
+    private int _nextTrigger;
+    private SynergyChangeDto _lastChange;
+
+    public void Initialize(GetSynergyStatusUseCase status, GetRelicSummaryUseCase summary, SynergyConfigDto config,
+        Func<string, SynergyDto> rule, Func<string, string> relicName, Func<string, string> hint, Func<int> combo)
+    {
+        _status = status;
+        _summary = summary;
+        _config = config;
+        _rule = rule;
+        _relicName = relicName;
+        _hint = hint;
+        _combo = combo;
+        _panel.sprite = _catalog.Get("UI01");
+        _panel.type = Image.Type.Sliced;
+    }
+
+    // 복원과 장비 상태 변경은 완성 이벤트를 만들지 않는다.
+    public async UniTask RefreshAsync()
+    {
+        int revision = ++_revision;
+        var status = await _status.ExecuteAsync();
+        if (this == null || revision != _revision)
+        {
+            return;
+        }
+
+        var summary = await _summary.ExecuteAsync(_combo());
+        if (this == null || revision != _revision)
+        {
+            return;
+        }
+
+        _snapshot = status;
+        _slots = summary.Slots;
+        var owned = new HashSet<string>(summary.Slots.Select(s => s.RelicId));
+        int active = 0;
+        int row = 0;
+        foreach (var item in status.OrderBy(s => _rule(s.SynergyId).SortOrder))
+        {
+            var rule = _rule(item.SynergyId);
+            bool hidden = item.Discovery == SynergyDiscoveryState.Undiscovered;
+            string details = SynergyDisplay.Details(item, rule, owned, _relicName, _hint(item.SynergyId));
+            _rows[row++].Show(_catalog, rule, hidden, details);
+            if (item.IsActive)
+            {
+                _hud[active++].Show(_catalog, rule, false);
+            }
+        }
+
+        _activeCount.text = $"활성 시너지 {active}개";
+        for (; active < _hud.Length; active++)
+        {
+            _hud[active].gameObject.SetActive(false);
+        }
+
+        for (; row < _rows.Length; row++)
+        {
+            _rows[row].gameObject.SetActive(false);
+        }
+    }
+
+    // ShopEffectView가 유물 획득 연출 직후 호출한다.
+    public async UniTask CompleteAsync(SynergyChangeDto change)
+    {
+        if (!isActiveAndEnabled || change == _lastChange)
+        {
+            return;
+        }
+
+        _lastChange = change;
+        await RefreshAsync();
+        if (this == null || !isActiveAndEnabled)
+        {
+            return;
+        }
+
+        if (_lastChange != change)
+        {
+            return;
+        }
+
+        var ids = SynergyDisplay.CelebrationIds(change, _snapshot);
+        if (ids.Length > 0)
+        {
+            float duration = (float)SynergyDisplay.Duration(change, _config);
+            await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots);
+        }
+    }
+
+    // 실제 발동한 결과만 전달받는다. 소진 직후 비활성화된 유물도 표시한다.
+    public void PlayTriggers(IEnumerable<string> triggeredIds)
+    {
+        if (!isActiveAndEnabled || _triggers.Length == 0)
+        {
+            return;
+        }
+
+        foreach (string id in triggeredIds.Distinct())
+        {
+            _triggers[_nextTrigger].Play(_catalog, _rule(id));
+            _nextTrigger = (_nextTrigger + 1) % _triggers.Length;
+        }
+    }
+
+    private void OnDisable()
+    {
+        _revision++;
+    }
+}

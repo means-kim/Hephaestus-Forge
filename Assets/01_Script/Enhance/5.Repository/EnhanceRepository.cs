@@ -13,11 +13,13 @@ public class EnhanceRepository
     }
 
     // buffTimer는 입력을 접수한 순간의 B02 경과 시간이고 B02가 없으면 null이다.
-    public virtual UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(Guid equipmentId, BuffTimerSampleDto buffTimer)
+    // playTime은 이 강화로 게임 오버가 됐을 때 회차 시간으로 확정한다.
+    public virtual UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
+        Guid equipmentId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
     {
         return _gameRequestManager.SendAsync<EnhanceResultDto>("enhance_equipment", new Dictionary<string, object>
         {
-            { "equipment_id", equipmentId }, { "buff_timer", buffTimer }
+            { "equipment_id", equipmentId }, { "buff_timer", buffTimer }, { "play_time", playTime }
         });
     }
 

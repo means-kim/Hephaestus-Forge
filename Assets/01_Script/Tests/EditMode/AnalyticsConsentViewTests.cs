@@ -1,0 +1,127 @@
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Events;
+
+public class AnalyticsConsentViewTests
+{
+    private GameObject _instance;
+    private FakeRepository _repository;
+    private AnalyticsConsentManager _consent;
+    private AnalyticsConsentView _view;
+
+    [SetUp]
+    public void SetUp()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Analytics/AnalyticsConsent.prefab");
+        _instance = Object.Instantiate(prefab);
+        _repository = new FakeRepository();
+        var player = new PlayerStateDto { SessionId = "session", Profile = new ProfileDto { LoginId = "tester" }, Analytics = new AnalyticsPreferenceDto() };
+        _consent = new AnalyticsConsentManager(
+            _repository, new AnalyticsRequestManager(_ => UniTask.CompletedTask), () => player);
+        _consent.SignIn();
+        _view = _instance.GetComponentInChildren<AnalyticsConsentView>(true);
+        _view.Initialize(new AnalyticsConsentUseCase(_consent));
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Object.DestroyImmediate(_instance);
+    }
+
+    [Test]
+    public void 상세_보기만_열고_닫으면_선택_대기를_유지한다()
+    {
+        Assert.That(_view.gameObject.activeSelf, Is.False);
+        _view.Show(false);
+        Assert.That(Find("Card/Close").activeSelf, Is.False);
+
+        Click("Card/Detail");
+        Assert.That(Find("Detail").activeSelf, Is.True);
+        Click("Detail/Card/Close");
+        Assert.That(Find("Detail").activeSelf, Is.False);
+        Assert.That(_view.gameObject.activeSelf, Is.True);
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Pending));
+        Assert.That(_repository.Count, Is.EqualTo(0));
+    }
+
+    [TestCase("Card/Accept", AnalyticsParticipation.Accepted)]
+    [TestCase("Card/Decline", AnalyticsParticipation.Declined)]
+    public void 고르면_저장하고_닫으며_설정에서는_현재_상태와_닫기를_보여_준다(string button, AnalyticsParticipation expected)
+    {
+        _view.Show(false);
+        Click(button);
+        Assert.That(_consent.Status, Is.EqualTo(expected));
+        Assert.That(_view.gameObject.activeSelf, Is.False);
+
+        _view.Show(true);
+        Assert.That(GetText("Card/Status"), Is.EqualTo(AnalyticsText.GetStatus(expected)));
+        Click("Card/Close");
+        Assert.That(_view.gameObject.activeSelf, Is.False);
+        Assert.That(_repository.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void 저장하지_못하면_알리고_닫을_수_있게_한다()
+    {
+        _repository.IsOffline = true;
+        _view.Show(false);
+        Click("Card/Accept");
+        Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.Failed));
+        Assert.That(Find("Card/Close").activeSelf, Is.True);
+        Assert.That(Get(Find("Card/Accept").GetComponent("Button"), "interactable"), Is.True);
+
+        Click("Card/Decline");
+        Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.DeclineFailed));
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+    }
+
+    private GameObject Find(string path)
+    {
+        return _view.transform.Find(path).gameObject;
+    }
+
+    private string GetText(string path)
+    {
+        return (string)Get(Find(path).GetComponent("TextMeshProUGUI"), "text");
+    }
+
+    private void Click(string path)
+    {
+        ((UnityEvent)Get(Find(path).GetComponent("Button"), "onClick")).Invoke();
+    }
+
+    // 테스트 어셈블리는 UI와 TMP를 참조하지 않으므로 이름으로 읽는다.
+    private static object Get(Component component, string property)
+    {
+        return component.GetType().GetProperty(property).GetValue(component);
+    }
+
+    private class FakeRepository : AnalyticsRepository
+    {
+        public FakeRepository() : base(null, null)
+        {
+        }
+
+        public int Count { get; private set; }
+        public bool IsOffline { get; set; }
+
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        {
+            Count++;
+            if (IsOffline)
+            {
+                return UniTask.FromException<RpcResponseDto<AnalyticsPreferenceDto>>(
+                    new RequestFailedException(RequestFailure.Transient, null));
+            }
+
+            return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
+            {
+                Success = true,
+                Result = new AnalyticsPreferenceDto { ParticipationStatus = request.Payload.GetProperty("status").GetString() }
+            });
+        }
+    }
+}
