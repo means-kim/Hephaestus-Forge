@@ -86,4 +86,18 @@ with raw_events as (
     from classified
 ), eligible as (
     select * from ranked where sample = 'observed'
+), gaps as (
+    -- 참여 중에는 5초마다 보내는 저장의 통신 기록이 남는다. 저장 간격 5초와 제한 시간 10초를 더한 15초보다
+    -- 누계가 더 벌어지면 관측하지 못한 구간이다. 저장 기록이 없는 회차는 잴 수 없으므로 행이 없다.
+    select run_id, coalesce(sum(step) filter (where step > 15000),0) as gap_ms,
+           coalesce(sum(greatest(active_step,0)) filter (where step > 15000),0) as gap_active_ms
+    from (
+        select run_id, elapsed_ms - lag(elapsed_ms) over passed as step,
+               active_ms - lag(active_ms) over passed as active_step
+        from checked where run_id is not null and elapsed_ms is not null
+        window passed as (partition by run_id order by elapsed_ms, active_ms)
+    ) steps
+    where run_id in (select run_id from public.network_logs
+                     where request_type = 'update_play_state' and elapsed_ms is not null)
+    group by run_id
 )
