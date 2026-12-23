@@ -11,6 +11,9 @@ public class CodexPageEffectsView : MonoBehaviour
     [SerializeField] private AudioSource _turnSound;
     [SerializeField] private Image _bookOverlay;
     [SerializeField] private Sprite[] _bookFrames = System.Array.Empty<Sprite>();
+    // 책 펼침 그림은 본문과 다른 객체에서 재생된다. 그동안 실루엣 해제를 미뤄 그림 아래에서 끝나지 않게 한다.
+    internal CodexPageEffectsView Opening { get; set; }
+    private bool OpeningBook => Opening != null && Opening._playing;
     private readonly List<(Image Icon, Vector3 Scale, Color Color)> _reveals = new(12);
     private float _revealTime;
     private float _bookTime;
@@ -152,7 +155,7 @@ public class CodexPageEffectsView : MonoBehaviour
         {
             return;
         }
-        _revealTime += Time.unscaledDeltaTime;
+        _revealTime = OpeningBook ? 0 : _revealTime + Time.unscaledDeltaTime;
         float t = Mathf.Clamp01(_revealTime / _seconds);
         foreach (var item in _reveals)
         {

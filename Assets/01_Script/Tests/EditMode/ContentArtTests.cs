@@ -121,17 +121,31 @@ public class ContentArtTests
         }
         var motion = overlay.GetComponent<CodexPageEffectsView>();
         Assert.AreSame(_catalog.Find("SS17").Frames, typeof(CodexPageEffectsView).GetField("_bookFrames", Fields).GetValue(motion));
+        var page = (CodexPageEffectsView)typeof(CodexView).GetField("_effects", Fields).GetValue(book);
+        Assert.AreSame(motion, page.Opening);
+        Assert.IsNotNull(book.GaugeSprite);
+        presentation.BindGauge(book.GaugeSprite);
+        var gauge = (Image)typeof(CodexPresentationView).GetField("_gauge", Fields).GetValue(presentation);
+        presentation.BindGauge(book.GaugeSprite);
+        Assert.AreSame(gauge, typeof(CodexPresentationView).GetField("_gauge", Fields).GetValue(presentation));
+        Assert.IsFalse(gauge.enabled);
         var item = new CodexPresentation { Categories = new[] { "relic" }, Complete = true };
+        Call(presentation, "DrawCompletion", item, 0.5f);
+        Assert.IsTrue(gauge.enabled);
+        Assert.AreEqual(0.5f, gauge.fillAmount);
+        var laurel = (GameObject)typeof(CodexPresentationView).GetField("_laurel", Fields).GetValue(presentation);
+        Assert.IsFalse(laurel.activeSelf);
         Call(presentation, "DrawCompletion", item, 1f);
         var wax = (Image)typeof(CodexPresentationView).GetField("_wax", Fields).GetValue(presentation);
         Assert.AreSame(_catalog.Find("SS20").Frames[0], wax.sprite);
         Call(presentation, "DrawCompletion", item, 3f);
         Assert.IsFalse(wax.enabled);
-        foreach (string field in new[] { "_stamp", "_emblem" })
+        foreach (string field in new[] { "_stamp", "_laurel", "_emblem" })
         {
             var mark = (GameObject)typeof(CodexPresentationView).GetField(field, Fields).GetValue(presentation);
             Assert.IsTrue(mark.activeSelf);
-            Assert.AreSame(_catalog.Find(field == "_stamp" ? "UI29" : "UI31").Frames[0], mark.GetComponent<Image>().sprite);
+            string id = field switch { "_stamp" => "UI29", "_laurel" => "UI27", _ => "UI31" };
+            Assert.AreSame(_catalog.Find(id).Frames[0], mark.GetComponent<Image>().sprite);
         }
     }
 }

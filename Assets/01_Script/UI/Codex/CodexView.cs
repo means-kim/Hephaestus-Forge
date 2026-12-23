@@ -48,6 +48,7 @@ public class CodexView : MonoBehaviour
     private int _session;
     private string _selected;
     internal Func<string, Sprite> ResolveIcon { get; set; }
+    internal Sprite GaugeSprite => _growthPanel != null ? _growthPanel.GaugeSprite : null;
 
     internal bool SharedCancel { get; set; }
     internal event Action Opened;
@@ -111,6 +112,10 @@ public class CodexView : MonoBehaviour
         }
         _bookMotion = overlay.gameObject.AddComponent<CodexPageEffectsView>();
         _bookMotion.BindBook(overlay, frames);
+        if (_effects != null)
+        {
+            _effects.Opening = _bookMotion;
+        }
     }
 
     private void OnEnable()
