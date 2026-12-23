@@ -163,13 +163,15 @@ public sealed class GameFeelView : MonoBehaviour
 
     private void SuspendStrike()
     {
-        _suspended = true;
-        if (_plan == null)
+        _finalClock?.Suspend();
+        if (_suspended)
         {
             return;
         }
-        // 재생 이력은 유지하고 화면을 숨기는 동안 확대·섬광·히트 스톱을 걷어 낸다.
-        _finalClock?.Suspend();
+        _suspended = true;
+        // 본편이나 게임 오버로 넘어가 자세가 끝난 뒤에도 소리와 입자는 남아 있을 수 있다.
+        _finishClearSound = false;
+        ClearPresentation();
         RestorePose();
     }
 
