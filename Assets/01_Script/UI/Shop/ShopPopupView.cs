@@ -1,5 +1,6 @@
 using System;
 using Cysharp.Threading.Tasks;
+using Cysharp.Threading.Tasks.Triggers;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -360,12 +361,19 @@ public class ShopPopupView : MonoBehaviour
         {
             _warningMessage.text = "강화할 방법이 모두 사라질 수 있습니다. 계속하시겠습니까?";
             _warning.SetActive(true);
-            return await _choice.Task;
+            if (!_warning.activeInHierarchy)
+            {
+                return false;
+            }
+            // 경고만 숨겨지면 상시 활성인 상점의 OnDisable은 호출되지 않는다.
+            var hidden = _warning.GetAsyncDisableTrigger().OnDisableAsync();
+            var (answered, approved) = await UniTask.WhenAny(_choice.Task, hidden);
+            return answered && approved;
         }
         finally
         {
             _choice = null;
-            if (_warning != null)
+            if (_warning != null && _warning.activeSelf)
             {
                 _warning.SetActive(false);
             }
