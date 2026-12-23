@@ -27,6 +27,9 @@ public class EndingView : MonoBehaviour
     private string _codex;
     private int _shown;
     private bool _clicked;
+    private bool _paused;
+
+    private void OnApplicationPause(bool paused) => _paused = paused;
 
     public event Action<Phase> Entered;
     public event Action Finished;
@@ -71,7 +74,18 @@ public class EndingView : MonoBehaviour
             return;
         }
         Phase before = _sequence.Current;
-        _sequence.Tick(Time.unscaledDeltaTime);
+        if (before is Phase.Story or Phase.Credits)
+        {
+            if (before == Phase.Credits && !_credits.HasViewport)
+            {
+                return;
+            }
+            _sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !_paused);
+        }
+        else
+        {
+            _sequence.Tick(Time.unscaledDeltaTime);
+        }
         if (before == Phase.Detail)
         {
             // 공유 액션의 활성 상태를 바꾸지 않고 해당 바인딩의 실제 키만 확인한다.

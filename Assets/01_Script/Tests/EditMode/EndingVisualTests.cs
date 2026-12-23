@@ -55,6 +55,21 @@ public class EndingVisualTests
         Assert.AreEqual(Phase.Done, sequence.Current);
     }
 
+    [TestCase(Phase.Story)]
+    [TestCase(Phase.Credits)]
+    public void BackgroundTimeAndResumeFrameCannotSkipPresentation(Phase phase)
+    {
+        var sequence = new EndingSequence(phase, false, false);
+        sequence.Tick(16);
+        sequence.TickPresentation(50, false);
+        Assert.AreEqual(16, sequence.Age);
+        sequence.TickPresentation(50, true);
+        Assert.AreEqual(phase, sequence.Current);
+        Assert.AreEqual(16.1f, sequence.Age, 0.001f);
+        sequence.TickPresentation(0.02f, true);
+        Assert.AreEqual(16.12f, sequence.Age, 0.001f);
+    }
+
     [Test]
     public void ResizePreservesCreditProgress()
     {

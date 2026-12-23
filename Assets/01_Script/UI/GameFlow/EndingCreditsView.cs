@@ -10,6 +10,8 @@ public class EndingCreditsView : MonoBehaviour
     private float _distance;
     private Vector2 _size;
 
+    public bool HasViewport => _viewport.rect.width > 0 && _viewport.rect.height > 0;
+
     public void Begin(EndingSequence sequence)
     {
         _body.color = Color.white;
@@ -17,12 +19,16 @@ public class EndingCreditsView : MonoBehaviour
         _body.richText = true;
         _body.text = EndingCreditText.Compose(_developer, _additionalCredits);
         Canvas.ForceUpdateCanvases();
-        Measure(sequence);
+        _size = Vector2.zero;
         Draw(sequence);
     }
 
     public void Draw(EndingSequence sequence)
     {
+        if (!HasViewport)
+        {
+            return;
+        }
         if (_viewport.rect.size != _size)
         {
             Measure(sequence);
