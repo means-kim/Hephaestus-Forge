@@ -75,9 +75,32 @@ public class CodexManager
         return CodexGrowthRow.Build(Growth, Config, Items("equipment").Sum(i => i.StartGold), currency, basis);
     }
 
+    private bool CanPresent(string runId, bool afterDetail)
+    {
+        if (RequestContext == null)
+        {
+            return true;
+        }
+        var current = RequestContext();
+        if (current.SessionId == null || current.SessionId != _owner?.SessionId)
+        {
+            return false;
+        }
+        if (runId == null || runId != _owner?.RunId)
+        {
+            return false;
+        }
+        // 초심 상세는 회차를 떠나 RunVersion이 비워진 뒤에도 같은 로그인에서 이어진다.
+        return current.RunId == runId || (afterDetail && current.RunId == null);
+    }
+
     public UniTask AfterEnhanceAsync(string runId, EnhanceResultDto result, Func<CodexPresentation, UniTask> show)
     {
         if (result?.CodexEvents == null || result.CodexEvents.Length == 0)
+        {
+            return UniTask.CompletedTask;
+        }
+        if (!CanPresent(runId, false))
         {
             return UniTask.CompletedTask;
         }
@@ -103,7 +126,10 @@ public class CodexManager
         var events = _detailEvents;
         try
         {
-            await PlayAsync(events, show);
+            if (CanPresent(runId, true))
+            {
+                await PlayAsync(events, show);
+            }
         }
         finally
         {
@@ -115,14 +141,21 @@ public class CodexManager
         }
     }
 
+    // 구매 응답을 반영한 뒤에도 유물과 시너지 연출 사이에 로그아웃할 수 있다.
+    public UniTask AfterPurchaseAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
+    {
+        return CanPresent(_owner?.RunId, false) ? PlayAsync(events, show) : UniTask.CompletedTask;
+    }
+
     public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
     {
         int version = _resumeVersion;
+        var context = RequestContext?.Invoke();
         while (_completion != null)
         {
             await _completion.Task;
             // 이어하기 전에 대기하던 연출은 새 회차의 이력과 잠금을 건드리지 않는다.
-            if (version != _resumeVersion)
+            if (version != _resumeVersion || context != RequestContext?.Invoke())
             {
                 return;
             }

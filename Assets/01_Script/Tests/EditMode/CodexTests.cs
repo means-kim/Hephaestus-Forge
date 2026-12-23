@@ -532,6 +532,85 @@ public class CodexTests
     }
 
     [Test]
+    public void DestructionFinishingAfterRunChangeCannotConsumeNewCompletion()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        string run = "old";
+        manager.RequestContext = () => ("session", run);
+        manager.Resume(State());
+        int shows = 0;
+        var play = new PlayCodexEventsUseCase(manager, _ =>
+        {
+            shows++;
+            return UniTask.CompletedTask;
+        });
+        var result = new EnhanceResultDto
+        {
+            IsDestroyed = true,
+            CodexEvents = new[] { new CodexEventDto { CompletedCategories = new[] { "buff" } } }
+        };
+        run = "new";
+        manager.Resume(State());
+        play.AfterEnhanceAsync("old", result).GetAwaiter().GetResult();
+        Assert.AreEqual(0, shows);
+        play.AfterEnhanceAsync("new", result).GetAwaiter().GetResult();
+        Assert.AreEqual(1, shows);
+        Assert.IsFalse(status.IsInputLocked);
+    }
+
+    [TestCase("session", null, 1)]
+    [TestCase(null, null, 0)]
+    [TestCase("other", null, 0)]
+    [TestCase("session", "next", 0)]
+    public void DetailAllowsRunExitButNotAChangedOwner(string session, string run, int expected)
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        var context = ("session", "run");
+        manager.RequestContext = () => context;
+        manager.Resume(State());
+        int shows = 0;
+        var play = new PlayCodexEventsUseCase(manager, _ =>
+        {
+            shows++;
+            return UniTask.CompletedTask;
+        });
+        play.AfterEnhanceAsync("run", new EnhanceResultDto
+        {
+            IsCleared = true,
+            CodexEvents = new[] { new CodexEventDto { IsComplete = true } }
+        }).GetAwaiter().GetResult();
+        context = (session, run);
+        play.AfterDetailAsync("run").GetAwaiter().GetResult();
+        Assert.AreEqual(expected, shows);
+        Assert.IsFalse(status.IsInputLocked);
+    }
+
+    [Test]
+    public void QueuedShopCompletionDropsOnLogoutBeforeNextSnapshot()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        string session = "first";
+        manager.RequestContext = () => (session, "run");
+        manager.Resume(State());
+        var finish = new UniTaskCompletionSource();
+        int count = 0;
+        var play = new PlayCodexEventsUseCase(manager, _ => ++count == 1 ? finish.Task : UniTask.CompletedTask);
+        var first = play.ExecuteAsync(JsonSerializer.Deserialize<JsonElement>(@"[{""completed_categories"":[""relic""]}]"));
+        var queued = play.ExecuteAsync(JsonSerializer.Deserialize<JsonElement>(@"[{""completed_categories"":[""buff""]}]"));
+        session = null;
+        finish.TrySetResult();
+        first.GetAwaiter().GetResult();
+        queued.GetAwaiter().GetResult();
+        play.ExecuteAsync(JsonSerializer.Deserialize<JsonElement>(@"[{""completed_categories"":[""equipment""]}]"))
+            .GetAwaiter().GetResult();
+        Assert.AreEqual(1, count);
+        Assert.IsFalse(status.IsInputLocked);
+    }
+
+    [Test]
     public void ResumeDropsPendingDetailAndReplacesPreviousAccountHistory()
     {
         var status = new RequestStatusManager();
