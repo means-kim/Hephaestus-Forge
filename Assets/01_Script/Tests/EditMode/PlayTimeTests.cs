@@ -213,6 +213,53 @@ public class PlayTimeTests
         AssertTime(0, 0);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ReturningTabWithOpenBookWaitsOnlyForOtherLocks(bool leave)
+    {
+        Enter(0, 0);
+        var book = new CodexManager(null, null, _buffs, _status, null);
+        book.Resume(new CodexStateDto
+        {
+            Entries = Array.Empty<CodexEntryDto>(),
+            Growth = new CodexGrowthDto { Target = 55 },
+            LastCategory = "synergy"
+        });
+        var open = new OpenCodexUseCase(book);
+        Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        var actions = new PauseRunUseCase(pause, () => false, () => false, () => false);
+        actions.Changed += () => open.SyncPause(actions.State != PauseState.Playing, actions.Available);
+        using (_status.LockInput())
+        {
+            pause.SetAway(true);
+            pause.SetAway(false);
+            Assert.AreEqual(PauseState.Waiting, actions.State);
+        }
+        pause.Refresh();
+        Assert.AreEqual(PauseState.Paused, actions.State);
+        Assert.IsTrue(open.IsOpen);
+        Assert.IsTrue(open.ReadingSuspended);
+        if (leave)
+        {
+            actions.SaveAndLeaveAsync().GetAwaiter().GetResult();
+            Assert.IsFalse(open.IsOpen);
+            Enter(0, 0);
+        }
+        else
+        {
+            actions.Continue();
+            Assert.IsTrue(open.IsOpen);
+            Assert.IsFalse(open.ReadingSuspended);
+            Assert.AreEqual("synergy", open.LastCategory);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+            open.Close();
+        }
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     [Test]
     public void ReturningTabWaitsForRequestAndAnimationThenRequiresContinue()
     {

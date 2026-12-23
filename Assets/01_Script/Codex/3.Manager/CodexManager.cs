@@ -48,6 +48,7 @@ public class CodexManager
     public event Action<bool> CompletionChanged;
     public bool Completing => _completion != null;
     public bool IsOpen => _buffPause != null;
+    public bool ReadingSuspended => IsOpen && _readingLock == null;
     public bool CoverSeen => _state.CoverSeen;
     public string LastCategory => _state.LastCategory ?? "equipment";
     public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
@@ -266,6 +267,17 @@ public class CodexManager
             Close();
             throw;
         }
+    }
+
+    // 탭 이탈 시 열람 잠금만 일시정지에 넘긴다. 책과 시간 정지, 완성 연출은 유지한다.
+    public void SuspendReading(bool suspended)
+    {
+        if (!IsOpen || suspended == ReadingSuspended)
+        {
+            return;
+        }
+        _readingLock?.Dispose();
+        _readingLock = suspended ? null : _status.LockInput();
     }
 
     public void Close()

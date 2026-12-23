@@ -34,6 +34,19 @@ public class CodexBinder : MonoBehaviour
 
     public UniTask FlushAsync() => _enter.FlushAsync();
 
+    internal void SyncPause(bool paused, bool available)
+    {
+        if (_open?.IsOpen != true)
+        {
+            return;
+        }
+        _open.SyncPause(paused, available);
+        if (!_open.IsOpen && _book != null)
+        {
+            _book.EndSession();
+        }
+    }
+
     public void UpdateHighestLevel(int highest) => _book.UpdateHighestLevel(highest);
 
     public bool TryDismiss()

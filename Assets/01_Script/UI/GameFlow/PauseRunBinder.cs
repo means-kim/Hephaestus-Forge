@@ -18,6 +18,15 @@ public class PauseRunBinder : MonoBehaviour
         _view.Initialize(actions);
         _actions = actions;
         _actions.CancelPendingInput += CancelPendingInput;
+        _actions.Changed += SyncBook;
+    }
+
+    private void SyncBook()
+    {
+        if (_codex != null)
+        {
+            _codex.SyncPause(_actions.State != PauseState.Playing, _actions.Available);
+        }
     }
 
     private void CancelPendingInput()
@@ -37,6 +46,7 @@ public class PauseRunBinder : MonoBehaviour
         if (_actions != null)
         {
             _actions.CancelPendingInput -= CancelPendingInput;
+            _actions.Changed -= SyncBook;
         }
     }
 

@@ -164,6 +164,10 @@ public class CodexView : MonoBehaviour
 
     public void Close()
     {
+        if (_open.ReadingSuspended)
+        {
+            return;
+        }
         if (_showingCover || !_open.IsOpen)
         {
             return;
@@ -182,7 +186,7 @@ public class CodexView : MonoBehaviour
         }
     }
 
-    private void EndSession()
+    internal void EndSession()
     {
         ++_session;
         _page = null;
@@ -214,6 +218,10 @@ public class CodexView : MonoBehaviour
 
     public void Bookmark(int index)
     {
+        if (_open.ReadingSuspended)
+        {
+            return;
+        }
         if (_open.IsOpen && !_showingCover && index >= 0 && index < Categories.Length)
         {
             DisplayAsync(Categories[index]).Forget();
@@ -222,6 +230,10 @@ public class CodexView : MonoBehaviour
 
     public void Turn(int step)
     {
+        if (_open?.ReadingSuspended == true)
+        {
+            return;
+        }
         if (step == 0 || _page == null)
         {
             return;
@@ -408,6 +420,10 @@ public class CodexView : MonoBehaviour
 
     private void Select(int index, bool userInitiated)
     {
+        if (userInitiated && _open.ReadingSuspended)
+        {
+            return;
+        }
         if (_page == null || index < 0 || index >= _page.Cards.Length || _showingCover)
         {
             return;
@@ -484,6 +500,10 @@ public class CodexView : MonoBehaviour
 
     private async UniTask FollowAsync(string origin, string target)
     {
+        if (_open.ReadingSuspended)
+        {
+            return;
+        }
         var page = await _navigateLink.ExecuteAsync(origin, target);
         if (!_book.activeInHierarchy)
         {

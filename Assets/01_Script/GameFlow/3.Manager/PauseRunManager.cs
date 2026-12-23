@@ -80,6 +80,7 @@ public class PauseRunManager
         if (State == PauseState.Playing)
         {
             Freeze();
+            Refresh();
         }
         if (State != PauseState.Saving)
         {
