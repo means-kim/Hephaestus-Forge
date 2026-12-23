@@ -23,10 +23,12 @@ public class GetRelicInfoUseCase
         return Read<RelicGradeDto>("relic", "relic_grades").First(rule => rule.Grade == grade);
     }
 
-    // 이 유물이 들어간 활성 시너지의 이름과 효과. 없으면 빈 문자열이다.
+    // 이 유물이 들어간 등록된 활성 시너지의 이름과 효과. 없으면 빈 문자열이다.
     public string GetActiveSynergies(string relicId)
     {
-        var activeIds = _synergyManager.GetStatus().Where(status => status.IsActive).Select(status => status.SynergyId).ToHashSet();
+        var activeIds = _synergyManager.GetStatus()
+            .Where(status => status.IsActive && status.Discovery == SynergyDiscoveryState.Completed)
+            .Select(status => status.SynergyId).ToHashSet();
         IEnumerable<string> texts = Read<SynergyDto>("synergy", "synergies")
             .Where(synergy => activeIds.Contains(synergy.SynergyId) && synergy.RequiredRelicIds.Contains(relicId))
             .Select(synergy => $"{synergy.Name}: {synergy.EffectText}");

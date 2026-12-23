@@ -327,7 +327,9 @@ public class GameInstaller : MonoBehaviour
         _sellEffectView.Initialize(playSaleEffectUseCase);
         // Tab 직후에는 StorageInputBinder.Update가 아직 입력을 잠그지 않았다.
         bool StorageBlocksGameplay() => _storageBinder != null && _storageBinder.BlocksGameplay;
-        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay();
+        bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
+            _targetLevelPanel.gameObject.activeInHierarchy;
+        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay() || HasEnhancePopup();
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
@@ -467,8 +469,6 @@ public class GameInstaller : MonoBehaviour
 
         if (_storageBinder != null)
         {
-            bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
-                _targetLevelPanel.gameObject.activeInHierarchy;
             _storageBinder.IsOtherPopupOpen = () => _relicBarView.IsOpen || HasEnhancePopup();
             _storageBinder.Initialize(
                 new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager, playEquipmentEffectUseCase),
