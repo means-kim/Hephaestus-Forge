@@ -57,6 +57,8 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private TutorialView _tutorialView;
     [SerializeField] private AnalyticsTutorialBinder _analyticsTutorialBinder;
     [SerializeField] private PauseRunBinder _pauseRunBinder;
+    [SerializeField] private ForgeMusicBinder _forgeMusicBinder;
+    [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
 
     private void Awake()
     {
@@ -236,6 +238,19 @@ public class GameInstaller : MonoBehaviour
         _probabilityDetailPopup.Initialize(getEnhanceDisplayUseCase);
         _targetLevelPanel.Initialize(setEnhanceTargetUseCase, getEnhanceDisplayUseCase);
         _finalEnhancePanel.Initialize(finalEnhanceUseCase, getEnhanceDisplayUseCase);
+        if (_forgeMusicBinder != null)
+        {
+            _forgeMusicBinder.Initialize(getForgeStageUseCase, leaveRunUseCase);
+        }
+
+        if (_finalChallengeBinder != null)
+        {
+            var watchFinalChallengeUseCase = new WatchFinalChallengeUseCase(authManager);
+            _finalChallengeBinder.Initialize(
+                getEnhanceDisplayUseCase, leaveRunUseCase, recordFinalChargeUseCase,
+                watchFinalChallengeUseCase.HasSeen, watchFinalChallengeUseCase.MarkSeen);
+        }
+
         if (hasResultScreens)
         {
             _runResultBinder.Initialize(
@@ -257,6 +272,12 @@ public class GameInstaller : MonoBehaviour
             var holdCancelBinder = holdButton.gameObject.AddComponent<HoldCancelBinder>();
             holdCancelBinder.Initialize(holdButton, () =>
             {
+                if (_finalChallengeBinder != null)
+                {
+                    _finalChallengeBinder.CancelHold();
+                    return;
+                }
+
                 holdButton.CancelHold();
                 recordFinalChargeUseCase.Cancel();
             });
