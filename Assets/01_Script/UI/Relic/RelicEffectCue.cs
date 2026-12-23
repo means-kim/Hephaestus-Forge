@@ -13,6 +13,7 @@ public sealed class RelicEffectCue
     public bool Full { get; private set; }
     public bool Absorbs { get; private set; }
     public bool BreaksChain => RelicId == "R19" && Absorbs;
+    public bool ShowsShield => Absorbs && !BreaksChain;
     public bool IsChargingOnly => Charging && !Releases;
     private bool Releases => Absorbs || Consumed;
     public int Priority => Absorbs ? 0 : RelicId is "R17" or "R18" or "R19" or "R20" ? 1 : 2;
@@ -23,6 +24,35 @@ public sealed class RelicEffectCue
         return voices < 2 && (Depleted || !Absorbs || !resultOwnsProtectionSound);
     }
 
+    public string ActionText(int appliedDelta, bool showConsumption)
+    {
+        // 계약의 단계 하락과 충전 소모를 두 번의 하락처럼 표시하지 않는다.
+        if (BreaksChain)
+        {
+            return $"하락 {appliedDelta}";
+        }
+        return showConsumption && Consumed ? Message + "  −1" : Message;
+    }
+
+    private static bool MatchesProtection(EnhanceProtectionDto protection, string id, int index)
+    {
+        if (protection?.RelicId != id || string.IsNullOrEmpty(id))
+        {
+            return false;
+        }
+        if (protection.SlotIndex.HasValue && protection.SlotIndex != index)
+        {
+            return false;
+        }
+        return id switch
+        {
+            "R11" or "R18" => protection.Type == "full",
+            "R19" => protection.Type == "replace_drop",
+            "R16" => protection.Type == "drop_nullify",
+            _ => false
+        };
+    }
+
     public static RelicEffectCue ForSlot(RelicActionDto changes, EnhanceProtectionDto protection, int index)
     {
         if (changes == null)
@@ -31,6 +61,10 @@ public sealed class RelicEffectCue
         }
         var removed = Array.Find(changes.Removed ?? Array.Empty<RelicEventDto>(),
             e => e?.SlotIndex == index && e.Reason == "depleted");
+        if (removed?.RelicId == "R11" && !MatchesProtection(protection, "R11", index))
+        {
+            removed = null;
+        }
         var cue = new RelicEffectCue { RelicId = removed?.RelicId, Depleted = removed != null };
         foreach (var entry in changes.Events ?? Array.Empty<RelicEventDto>())
         {
@@ -47,11 +81,7 @@ public sealed class RelicEffectCue
             switch (entry.Type)
             {
                 case "protect":
-                    if (protection?.SlotIndex is int slot && slot != index)
-                    {
-                        continue;
-                    }
-                    if (protection?.RelicId != entry.RelicId)
+                    if (!MatchesProtection(protection, entry.RelicId, index))
                     {
                         continue;
                     }
@@ -83,6 +113,10 @@ public sealed class RelicEffectCue
                     cue.Message ??= cue.Full ? "충전 완료" : "충전";
                     break;
                 case "consume":
+                    if (entry.RelicId is "R11" or "R18" or "R19" && !MatchesProtection(protection, entry.RelicId, index))
+                    {
+                        continue;
+                    }
                     cue.Consumed = true;
                     break;
                 default:

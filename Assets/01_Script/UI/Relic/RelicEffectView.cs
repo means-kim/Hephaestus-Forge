@@ -41,6 +41,7 @@ public class RelicEffectView : MonoBehaviour
     private string _owner;
     private string _ownerRelicId;
     private string _playing;
+    private bool _showingProtection;
     private int _version;
     private RelicPathGraphic _path;
     private Transform _pathParent;
@@ -159,6 +160,15 @@ public class RelicEffectView : MonoBehaviour
         ResetLayer();
     }
 
+    public void ClearProtection()
+    {
+        if (_showingProtection)
+        {
+            _version++;
+            ResetLayer(stopAudio: false);
+        }
+    }
+
     public async UniTask AcquireAsync(Sprite icon, RelicGradeDto grade, RelicAssetCatalog catalog, string key)
     {
         if (!isActiveAndEnabled || _moving == null)
@@ -223,6 +233,7 @@ public class RelicEffectView : MonoBehaviour
 
         int version = Begin(icon, grade);
         _playing = cue.RelicId;
+        _showingProtection = cue.Absorbs;
         _depleting = cue.Depleted;
         if (cue.Message != null)
         {
@@ -232,7 +243,7 @@ public class RelicEffectView : MonoBehaviour
                 var trigger = _trigger != null || catalog == null ? _trigger : catalog.GetSound(key);
                 Sound(cue.Absorbs ? _protect : trigger);
             }
-            string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
+            string message = cue.ActionText(appliedDelta, false);
             float seconds = cue.IsProtection ? _protectSeconds : 0.35f;
             bool fork = cue.RelicId == "R17" && !cue.IsChargingOnly;
             var lightning = fork && _gameFeelArt != null ? _gameFeelArt.Find("SS13") : null;
@@ -299,14 +310,14 @@ public class RelicEffectView : MonoBehaviour
                     _accentMotion.Play(state, 0, 0f);
                 }
             }
-            string consumed = cue.Consumed ? message + "  −1" : message;
+            string consumed = cue.ActionText(appliedDelta, true);
             void DrawAction(float t)
             {
                 float pulse = Pulse(t, 0f, 0.95f);
                 float beat = cue.RelicId == "R18" ? Mathf.Abs(Mathf.Sin(2f * Mathf.PI * t)) : pulse;
                 Pose(_slot.position, 1f + beat * 0.25f, cue.Full ? Pulse(t, 0.6f, 1f) : beat);
                 DrawMotion(t, pulse);
-                if (cue.Absorbs)
+                if (cue.ShowsShield)
                 {
                     Protect(t);
                     if (t < 0.5f)
@@ -355,6 +366,7 @@ public class RelicEffectView : MonoBehaviour
             return;
         }
 
+        _showingProtection = false;
         if (cue.Depleted)
         {
             if (audible)
@@ -539,6 +551,7 @@ public class RelicEffectView : MonoBehaviour
             _accentMotion.Rebind();
         }
         _playing = null;
+        _showingProtection = false;
         _depleting = false;
         HideGraphics();
         _burst.Clear();
