@@ -46,6 +46,13 @@ Node.js 24.21.0과 PGlite 0.6.4에서 로컬 SQL 63개를 읽었다. `node Tools
 
 이 절의 실행은 메모리 DB에서 롤백했다. 실제 저장 손상 유도·인증·화면은 미확인이다. `remaining.cjs`에 경로 이름을 주면 해당 경로만 실행하고 인자 없이 실행하면 전체를 검사한다.
 
+## #244 후속 · 종료 단계 요청의 소유자
+
+`node Tools/CaseCheck/data-save.cjs`의 ENDING_OWNER_OK 통과(SAV-06·08·10). PGlite에서 A의 +100 credits 확정과 B의 게임 오버 result를 동시에 준비했다. update_ending_phase는 공통 회차 인자를 비우고 본문에 회차를 보낸다.
+
+- B의 authenticated 역할로 A의 credits 요청을 복사하면 REQUEST_CONFLICT였다. 결과·버전은 null, 상태 변경은 빈 객체였다. 새 ID로 A의 회차를 confirmed로 바꾸면 INVALID_GAME_STATE였다. B에는 거절 요청 한 행만 추가됐고 A 원문은 유지됐다.
+- A가 result에서 재도전한 다음 이전 credits 요청을 보내면 최초 응답을 반환했다. 새 ID로 이전 회차 확인을 보내면 INVALID_GAME_STATE였다. 두 경우 모두 새 회차의 저장·회차·진행·통계·백업·도감이 유지됐다. 이전 응답의 화면 차단은 Unity 미확인이다.
+
 ## 원본 판정표
 
 원본의 조건과 기대값을 유지하고 12건을 추가로 확인했다. 아래 표와 [서버 확인 §5](../server-check.md)의 경로 시험은 별도로 센다. 재접속은 같은 계정의 새 모의 세션과 실행 ID로 서버 응답과 저장을 대조했다. 실제 클라이언트 종료나 인증 서비스 복원까지 필요한 항목은 열어 뒀다.
