@@ -87,9 +87,8 @@
 - 두 요청의 `result`는 `{"run": {"run_id","status","balance_version_id","resume_count","highest_level","forge_stage"}, "is_codex_complete", "buff_events"}`이다. 저장이 없으면 `run`이 null이다.
 - `state_changes`는 `_run_state(p_user)`가 만드는 전체 상태다. 장비, `currency`, `relics`, `synergy`, `synergy_records`, `buffs`, `shop`, `codex`, `enhance`, `run`이 들어간다. `check`에는 없다.
 - 조회도 `_run_request`를 거치므로 저장 버전은 1 오른다. 게임 상태는 바뀌지 않는다.
-- `_run_finish(p_user, 'replaced')`는 교체 마감만 한다. 게임 오버·포기·클리어와 종료 횟수는 FLW-10에서 더한다.
 - `game_runs.initial_state`에는 시작할 때의 `statistics`와 `codex_growth`를, `final_state`에는 종료할 때의 재화·단계·유물·시너지·`codex_growth`를 남긴다.
-- `result.run`에는 저장한 `elapsed_ms`와 `active_ms`도 들어간다. 회생 재검사와 미확인 결과 복원은 아직 없다.
+- `result.run`에는 저장한 `elapsed_ms`와 `active_ms`도 들어간다. 미확인 결과는 아래 "종료와 결과 확인"의 `run_result`로 온다. 회생 재검사는 아직 없다.
 
 클라이언트는 `RunManager`가 회차 출입을 맡는다. 회차 밖에서는 `RequestStatusManager.LockInput()`으로 게임 입력을, `BuffManager.PauseTimer()`로 B02를 멈춘다. 통신에 끝내 실패하거나 세션이 끝나면 `GameRequestManager.Interrupted`로 회차에서 나온다. 응답이 어긋나면 `ReloadState`가 `sync`로 다시 맞춘다. 화면 연결은 `UI/Core/TitleBinder`가 맡는다. 대장간 단계는 `RunStateManager.ForgeStageChanged(단계, 연출 여부)`로 알린다.
 
@@ -106,6 +105,30 @@
 - 튜토리얼과 시청 기록(FLW-12)은 아직 받지 않는다.
 
 클라이언트는 `GameFlow/3.Manager/PlayTimeManager`가 맡는다. 실제 시간은 B02와 정지 사유가 같으므로 `BuffManager.ActiveMs`를 쓴다. 새 화면은 `BuffManager.PauseTimer()`만 부르면 두 시간이 함께 멈춘다. 전체 시간은 회차 밖, 1초를 넘긴 응답 대기, 탭·창 이탈에서만 멈춘다. 주기 저장은 진행을 막지 않으므로 응답 대기로 세지 않고 B02도 멈추지 않는다. 저장에 실패하면 다음 누계가 대신하고, 세션이 끝났으면 회차에서 나온다. 타이틀로 나가기 전에는 `PlayTimeManager.SaveAsync()`의 결과를 기다린다.
+
+### 구현 계약 (종료와 결과 확인)
+
+`supabase/migrations/20261223010000_run_finish.sql`에 있다. 시험은 [verify-finish.sql](./verify-finish.sql)이다.
+
+- **마감은 `_run_finish(p_user, p_status)` 하나로만 한다.** `game_over`, `abandoned`, `cleared`, `replaced`를 받는다. 진행 중이 아니면 `INVALID_GAME_STATE`로 거절하므로 두 번 마감되지 않는다. 교체는 어느 종료 횟수에도 넣지 않는다. 나머지는 버프와 시너지 대기 효과를 지우고 `game_saves.ending_phase`를 정한다.
+- **클리어는 `enhance_final`과 같은 거래에서 마감한다.** 초심 등록과 성장까지 반영한 뒤에 마감한다. payload의 `play_time`(`{"elapsed_ms","active_ms"}`)은 홀드를 끝낸 순간의 누계이고, 이 값이 엔딩 시간이 된다. 요청의 통신 시간은 넣지 않는다. 시작 연출이 생기면 그 시간을 `clear_ms`에서 빼야 한다.
+- **아직 확인하지 않은 결과는 `run_result`로 온다.** `start_game`과 `load_game`의 `result.run_result`, 클리어한 `enhance_final`의 `result.run_result`에 있다. 진행 중이거나 확인을 마쳤으면 null이다. 종료한 회차의 `resume`과 `sync`는 거절하므로 타이틀의 `check`로 받는다.
+
+| `run_result` | 내용 |
+| --- | --- |
+| `run_id`, `status`, `ending_phase` | 끝난 회차와 종료 사유, 확인 단계 |
+| `elapsed_ms`, `clear_ms` | 대표 시간과 엔딩 시간. 클리어가 아니면 `clear_ms`는 null이다. |
+| `statistics` | 회차의 `run_statistics`. 결과별 횟수, 최대 콤보, 재화 합계. 한 번도 없던 항목은 키가 없다. |
+| `initial_growth`, `final_state.codex_growth` | 성장의 이전과 다음 게임 값. 차이가 이번 증가량이다. |
+| `final_state.new_records` | 갱신한 기록의 키: `highest_level`, `max_combo`, `highest_sale_price`, `fastest_clear_ms` |
+| `final_state.statistics` | 종료 시점의 누적 기록. 엔딩 회상에 쓴다. |
+| `final_state`의 나머지 | 재화, 장비 종류와 단계, 최고 단계, 대장간 단계, 유물, 활성 시너지 |
+
+**결과 확인은 `update_ending_phase`로 한다.** payload는 `{"run_id","phase"}`이고 요청의 `run_id`는 비운다. 단계는 `ending`(본편) → `credits` → `result` → `confirmed` 순이며 건너뛰면 `INVALID_GAME_STATE`다. 게임 오버와 포기는 `result`에서 시작한다. 지난 단계를 다시 보내면 지금 상태를 돌려준다. ‘타이틀로’는 `confirmed`를 보내고, ‘다시 도전’은 `start_game`만 보낸다. 새 회차가 저장을 바꾸는 순간 확인도 끝난다.
+
+- 초심 탄생부터 본편 시작 전까지 끊겼을 때 재개할 화면은 SYS-12 §7의 미결정 사항이다. 지금은 +100 확정 직후부터 `ending`이므로 본편부터 재개하게 된다. 탄생이나 상세 화면에서 재개하기로 정하면 단계를 하나 더한다.
+- 게임 오버와 포기를 확정하는 요청은 회생 판정(§4)과 함께 만든다.
+- 클라이언트는 아직 `run_result`를 읽지 않는다. 엔딩과 결과 화면이 생기기 전까지는 클리어 연출이 끝나면 `FinalEnhanceUseCase`가 회차에서 나와 타이틀을 연다.
 
 ## 4. 회생 판정
 

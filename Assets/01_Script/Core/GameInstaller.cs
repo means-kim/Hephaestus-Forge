@@ -119,7 +119,8 @@ public class GameInstaller : MonoBehaviour
             enhanceManager, currencyManager, sellManager, showCurrencyChangesUseCase, playEquipmentEffectUseCase,
             playSaleEffectUseCase);
         var enhanceUseCase = new EnhanceUseCase(enhanceManager, playEnhanceEffectUseCase, showCurrencyChangesUseCase);
-        var finalEnhanceUseCase = new FinalEnhanceUseCase(enhanceManager, playEnhanceEffectUseCase);
+        var finalEnhanceUseCase = new FinalEnhanceUseCase(
+            enhanceManager, playTimeManager, runManager, playEnhanceEffectUseCase);
         var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
         var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
