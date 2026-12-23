@@ -9,7 +9,7 @@ public class RunResultChoiceManager
     private readonly RunVersion _version;
     private readonly GameFlowRepository _repository;
     private readonly Func<RunEntryDto, RunResultDto> _read;
-    private bool _busy;
+    private RunResultSummary _pending;
 
     public RunResultChoiceManager(RunResultManager results, RunManager runs, RunVersion version,
         GameFlowRepository repository, Func<RunEntryDto, RunResultDto> read)
@@ -52,13 +52,18 @@ public class RunResultChoiceManager
 
     public async UniTask<bool> ChooseAsync(string runId, bool retry)
     {
-        if (_busy)
-        {
-            return false;
-        }
         var current = _results.Current;
         if (current?.CanChoose != true || current.Report.RunId != runId)
         {
+            return false;
+        }
+        if (_pending != null)
+        {
+            // 같은 화면의 중복 선택은 잠금을 유지한다. 재접속한 화면은 다시 누를 수 있어야 한다.
+            if (_pending != current)
+            {
+                Failed?.Invoke(runId);
+            }
             return false;
         }
         if (_runs.IsPlaying || _version.RunId != null)
@@ -67,7 +72,7 @@ public class RunResultChoiceManager
             return false;
         }
 
-        _busy = true;
+        _pending = current;
         bool success = false;
         try
         {
@@ -87,7 +92,11 @@ public class RunResultChoiceManager
             catch (RequestAbandonedException)
             {
                 // 응답만 잃었을 수 있다. start_game이나 confirmed를 새 요청으로 반복하지 않는다.
-                success = await RecoverAsync(runId, retry);
+                if (_results.Current != current)
+                {
+                    return false;
+                }
+                success = await RecoverAsync(current, retry);
             }
 
             if (!success || _results.Current != current)
@@ -108,7 +117,7 @@ public class RunResultChoiceManager
         }
         finally
         {
-            _busy = false;
+            _pending = null;
             if (!success && _results.Current == current)
             {
                 Failed?.Invoke(runId);
@@ -116,18 +125,20 @@ public class RunResultChoiceManager
         }
     }
 
-    private async UniTask<bool> RecoverAsync(string runId, bool retry)
+    private async UniTask<bool> RecoverAsync(RunResultSummary current, bool retry)
     {
+        string runId = current.Report.RunId;
         var entry = await _runs.CheckAsync();
+        // 로그아웃 후 같은 회차를 다시 조회해도 이전 세션의 재도전을 이어받지 않는다.
+        if (_results.Current != current)
+        {
+            return false;
+        }
         if (!retry)
         {
             return Confirmed(entry, runId);
         }
         if (!entry.HasRunInProgress || entry.Run.RunId == runId)
-        {
-            return false;
-        }
-        if (_results.Current?.Report.RunId != runId)
         {
             return false;
         }
