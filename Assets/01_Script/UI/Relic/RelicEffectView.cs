@@ -27,7 +27,50 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private AudioClip _deplete;
     [SerializeField] private float _protectSeconds = 0.5f;
 
+    [SerializeField] private RectTransform _lava;
+    [SerializeField] private RectTransform _counter;
+    [SerializeField] private Animator _accentMotion;
+    [SerializeField] private Image[] _echoes = System.Array.Empty<Image>();
+    [SerializeField] private Image[] _smoke = System.Array.Empty<Image>();
+
+    private Vector3 _counterRest;
+    private Quaternion _energyRest;
+    private string _owner;
+    private string _playing;
     private int _version;
+    private RelicPathGraphic _path;
+    private bool _depleting;
+
+    public void RefreshOwner(UserRelicDto item, RectTransform counter = null)
+    {
+        if (_counter == null && counter != null)
+        {
+            _counter = counter;
+            _counterRest = counter.localScale;
+        }
+        bool replaced = item?.RelicId != _playing || _owner != item?.InstanceId;
+        // 마지막 사용 응답에서 빈칸으로 갱신돼도 원래 아이콘의 소멸까지 재생한다.
+        if (item == null && _depleting)
+        {
+            replaced = false;
+        }
+        if (_playing != null && replaced)
+        {
+            _version++;
+            ResetLayer();
+        }
+        _owner = item?.InstanceId;
+    }
+
+    private bool HasMotion()
+    {
+        if (_accentMotion == null || !_accentMotion.isActiveAndEnabled)
+        {
+            return false;
+        }
+        return _accentMotion.runtimeAnimatorController != null;
+    }
+
     private System.IDisposable _protectionLock;
     private Color _color;
     private float _artworkAlpha;
@@ -66,6 +109,11 @@ public class RelicEffectView : MonoBehaviour
             return;
         }
 
+        _energyRest = _energy.transform.localRotation;
+        if (_counter != null)
+        {
+            _counterRest = _counter.localScale;
+        }
         _iconScale = _copy.transform.localScale;
         _shieldScale = _shield.transform.localScale;
         _messageOrigin = _message.rectTransform.anchoredPosition;
@@ -79,7 +127,9 @@ public class RelicEffectView : MonoBehaviour
         ResetLayer();
     }
 
-    private void OnDisable()
+    private void OnDisable() => CancelPlayback();
+
+    internal void CancelPlayback()
     {
         _version++;
         ResetLayer();
@@ -131,7 +181,8 @@ public class RelicEffectView : MonoBehaviour
     }
 
     public async UniTask PlayAsync(RelicEffectCue cue, Sprite icon, RelicGradeDto grade,
-        RelicAssetCatalog catalog, string key, RequestStatusManager status = null)
+        RelicAssetCatalog catalog, string key, RequestStatusManager status = null,
+        bool audible = true, int appliedDelta = 0)
     {
         if (!isActiveAndEnabled || _moving == null)
         {
@@ -139,15 +190,70 @@ public class RelicEffectView : MonoBehaviour
         }
 
         int version = Begin(icon, grade);
+        _playing = cue.RelicId;
+        _depleting = cue.Depleted;
         if (cue.Message != null)
         {
             var accent = catalog != null ? catalog.GetAccent(key) : null;
-            Accent(catalog, key, cue.IsProtection ? _protect : _trigger);
+            if (audible)
+            {
+                Accent(catalog, key, cue.Absorbs ? _protect : _trigger);
+            }
+            string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
+            void DrawMotion(float t, float pulse)
+            {
+                bool incoming = cue.IsChargingOnly;
+                Vector3 source = incoming ? _equipment.position : _slot.position;
+                Vector3 target = incoming ? _slot.position : _equipment.position;
+                if (cue.RelicId == "R18" && incoming)
+                {
+                    source = _lava != null ? _lava.position : _slot.position;
+                    target = _equipment.position;
+                }
+                if (cue.RelicId == "R17" || cue.BreaksChain)
+                {
+                    if (_path == null)
+                    {
+                        _path = RelicPathGraphic.Create(_energy.transform.parent);
+                        _path.transform.SetSiblingIndex(_energy.transform.GetSiblingIndex());
+                    }
+                    _path.Draw(cue.RelicId, source, target, t);
+                }
+                if (cue.BreaksChain)
+                {
+                    DrawTrail(_smoke, source, target, t, true);
+                }
+                float travel = Ease(t, 0f, cue.Absorbs ? 0.36f : 0.8f);
+                if (cue.RelicId == "R20")
+                {
+                    travel = ReturnTravel(t);
+                    DrawTrail(_echoes, source, target, t, false);
+                    _energy.transform.localRotation = _energyRest * Quaternion.Euler(0, 0, -360f * t);
+                }
+                _energy.transform.position = Vector3.Lerp(source, target, travel);
+                Show(_energy, cue.Absorbs ? new Color32(98, 207, 255, 255) : _color, pulse);
+                if (_counter != null && cue.Charging)
+                {
+                    _counter.localScale = _counterRest * (1f + 0.25f * Pulse(t, 0.5f, 1f));
+                }
+            }
+
+            if (!cue.IsChargingOnly && HasMotion())
+            {
+                int state = Animator.StringToHash(cue.RelicId);
+                if (_accentMotion.HasState(0, state))
+                {
+                    _accentMotion.Play(state, 0, 0f);
+                }
+            }
+            string consumed = cue.Consumed ? message + "  −1" : message;
             void DrawAction(float t)
             {
-                float pulse = Pulse(t, 0f, 0.8f);
-                Pose(_slot.position, 1f + pulse * 0.25f, pulse);
-                if (cue.IsProtection)
+                float pulse = Pulse(t, 0f, 0.95f);
+                float beat = cue.RelicId == "R18" ? Mathf.Abs(Mathf.Sin(2f * Mathf.PI * t)) : pulse;
+                Pose(_slot.position, 1f + beat * 0.25f, cue.Full ? Pulse(t, 0.6f, 1f) : beat);
+                DrawMotion(t, pulse);
+                if (cue.Absorbs)
                 {
                     Protect(t);
                     if (t < 0.5f)
@@ -156,18 +262,18 @@ public class RelicEffectView : MonoBehaviour
                     }
                     else
                     {
-                        _burst.Draw(_equipment.position, (t - 0.5f) * 2, _color, grade.Grade, true);
+                        // 보호는 검 파편 대신 푸른 불꽃을 장비 쪽으로 모은다.
+                        _burst.Draw(_equipment.position, 2f * (1f - t), new Color32(98, 207, 255, 255),
+                            grade.Grade, false, accent);
                     }
                 }
                 else
                 {
-                    _energy.transform.position = Vector3.Lerp(_slot.position, _equipment.position, Ease(t, 0.1f, 0.8f));
-                    Show(_energy, _color, pulse);
                     _burst.Draw(_energy.transform.position, t, _color, grade.Grade, false, accent);
                 }
 
                 float rise = Ease(t, cue.IsProtection ? 0.5f : 0f, 1f);
-                _message.text = cue.Consumed && t >= 0.8f ? cue.Message + "  −1" : cue.Message;
+                _message.text = t >= 0.8f ? consumed : message;
                 _message.rectTransform.anchoredPosition = _messageOrigin + Vector2.up * (64f * rise);
                 _message.alpha = rise > 0f ? 1f - Ease(t, 0.85f, 1f) : 0f;
             }
@@ -198,11 +304,14 @@ public class RelicEffectView : MonoBehaviour
 
         if (cue.Depleted)
         {
-            Sound(_deplete);
+            if (audible && cue.Message == null)
+            {
+                Sound(_deplete);
+            }
             await AnimateAsync(version, 0.32f, t =>
             {
                 float shake = Mathf.Sin(t * 40f) * (1f - t);
-                Pose(_slot.position, 1f - Ease(t, 0.45f, 0.7f), 0f);
+                Pose(_slot.position, 1f - Ease(t, 0.45f, 0.7f), Pulse(t, 0f, 0.6f) * Mathf.Abs(Mathf.Sin(t * 18f)));
                 _copy.rectTransform.anchoredPosition += Vector2.right * (shake * 7f);
                 _crack.transform.position = _copy.transform.position;
                 Show(_crack, Color.white, Pulse(t, 0f, 0.65f));
@@ -213,6 +322,63 @@ public class RelicEffectView : MonoBehaviour
         Finish(version);
     }
 
+    public static float ReturnTravel(float t)
+    {
+        return Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)));
+    }
+
+    // 전용 이미지가 준비된 칸만 사용한다. 잔상은 원본이 돌아오는 경로를 뒤따른다.
+    private static void DrawTrail(Image[] images, Vector3 start, Vector3 end, float time, bool smoke)
+    {
+        if (images == null)
+        {
+            return;
+        }
+        for (int i = 0; i < images.Length; i++)
+        {
+            var image = images[i];
+            if (image == null || image.sprite == null)
+            {
+                continue;
+            }
+            float delay = (float)(i + 1) / (images.Length + 1);
+            float t = Mathf.Clamp01(time - delay * 0.22f);
+            float alpha = Pulse(t, 0, 1) * (1 - delay) * (1 - Ease(time, 0.8f, 1f));
+            var rect = image.rectTransform;
+            if (smoke)
+            {
+                rect.position = Vector3.Lerp(start, end, delay);
+                rect.anchoredPosition += new Vector2(Mathf.Sin(i * 3 + t * 7) * 16, t * 96);
+                rect.localScale = Vector3.one * (0.5f + t);
+                Show(image, new Color32(79, 39, 109, 255), alpha);
+            }
+            else
+            {
+                rect.position = Vector3.Lerp(start, end, ReturnTravel(t));
+                rect.localRotation = Quaternion.Euler(0, 0, -360f * t);
+                Show(image, Color.white, alpha);
+            }
+        }
+    }
+
+    private static void ClearTrail(Image[] images)
+    {
+        if (images == null)
+        {
+            return;
+        }
+        foreach (var image in images)
+        {
+            if (image != null)
+            {
+                Hide(image);
+                image.rectTransform.anchoredPosition3D = Vector3.zero;
+                image.rectTransform.localRotation = Quaternion.identity;
+                image.rectTransform.localScale = Vector3.one;
+            }
+        }
+    }
+
     private void Protect(float t)
     {
         float strength = Ease(t, 0f, 0.16f) * (1f - Ease(t, 0.36f, 0.8f));
@@ -221,7 +387,7 @@ public class RelicEffectView : MonoBehaviour
         float impact = Pulse(t, 0.36f, 0.5f);
         _shield.rectTransform.anchoredPosition += Vector2.right * (impact * Mathf.Sin(t * 120f) * 10f);
         _shield.transform.localScale = _shieldScale * (Ease(t, 0.16f, 0.36f) - impact * 0.2f);
-        Show(_shield, _color, 1f - Ease(t, 0.5f, 0.8f));
+        Show(_shield, new Color32(98, 207, 255, 255), 1f - Ease(t, 0.5f, 0.8f));
     }
 
     private int Begin(Sprite icon, RelicGradeDto grade)
@@ -316,6 +482,16 @@ public class RelicEffectView : MonoBehaviour
     {
         // 참조가 사라져도 이전 연출의 잠금이 다음 입력까지 남지 않게 한다.
         ReleaseProtection();
+        if (_path != null)
+        {
+            _path.enabled = false;
+        }
+        if (_playing != null && HasMotion())
+        {
+            _accentMotion.Rebind();
+        }
+        _playing = null;
+        _depleting = false;
         HideGraphics();
         _burst.Clear();
         if (_audio != null)
@@ -331,6 +507,14 @@ public class RelicEffectView : MonoBehaviour
             _slotArtwork.alpha = _artworkAlpha;
         }
 
+        if (_counter != null)
+        {
+            _counter.localScale = _counterRest;
+        }
+        if (_energy != null)
+        {
+            _energy.transform.localRotation = _energyRest;
+        }
         for (int i = 0; i < _moving.Length; i++)
         {
             if (_moving[i] != null)
@@ -356,6 +540,8 @@ public class RelicEffectView : MonoBehaviour
 
     private void HideGraphics()
     {
+        ClearTrail(_echoes);
+        ClearTrail(_smoke);
         Hide(_copy);
         Hide(_glow);
         Hide(_energy);

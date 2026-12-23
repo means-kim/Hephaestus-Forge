@@ -41,6 +41,16 @@ public class EnhanceFeelInputTests
         Assert.That(Create(result, 19).Has(GameFeelEvent.Milestone), Is.EqualTo(expected));
     }
 
+    [TestCase("success", true)]
+    [TestCase("great_success", false)]
+    public void 확정_성공은_일반_성공일_때만_따로_강조한다(string type, bool expected)
+    {
+        EnhanceResultDto result = Result(type, 10, 11);
+        result.BuffEvents = new[] { new BuffEventDto { Type = "consume", BuffId = "B05" } };
+
+        Assert.That(Create(result, 10).Has(GameFeelEvent.Guaranteed), Is.EqualTo(expected));
+    }
+
     [Test]
     public void 축복은_실제로_파괴되어_버프를_얻었을_때만_온다()
     {

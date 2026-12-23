@@ -1,0 +1,164 @@
+using System;
+using System.Collections;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine.TestTools;
+
+// 이전 계정의 요청에 늦게 온 응답이 새로 로그인한 계정에 영향을 주지 않는지 확인한다.
+public class GameRequestSessionTests
+{
+    private FakeAuthRepository _authRepository;
+    private FakeRpcRepository _rpc;
+    private AuthManager _auth;
+    private RunVersion _version;
+    private GameRequestManager _requests;
+    private int _interrupted;
+    private int _reloaded;
+    private int _changed;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _authRepository = new FakeAuthRepository();
+        _rpc = new FakeRpcRepository();
+        var requestManager = new RequestManager(new RequestStatusManager());
+        _auth = new AuthManager(_authRepository, null, requestManager);
+        _version = new RunVersion();
+        _requests = new GameRequestManager(_rpc, _auth, requestManager, _version);
+        _interrupted = _reloaded = _changed = 0;
+        _requests.Interrupted += () => _interrupted++;
+        _requests.StateChangesReceived += _ => _changed++;
+        _requests.ReloadState = () =>
+        {
+            _reloaded++;
+            return UniTask.CompletedTask;
+        };
+        SignIn("old", "run-old");
+    }
+
+    [UnityTest]
+    public IEnumerator 계정을_바꾼_뒤_온_이전_응답은_새_세션을_바꾸지_않는다(
+        [Values(null, RpcErrorCode.SessionReplaced, RpcErrorCode.VersionConflict)] string errorCode,
+        [Values] bool isBackground) => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<bool> request = isBackground
+            ? _requests.SendBackgroundAsync("save_play_state", null)
+            : SendAsync();
+        SignIn("new", "run-new");
+        _rpc.Complete(errorCode);
+
+        Assert.That(await request, Is.False);
+        Assert.That(_auth.Player.SessionId, Is.EqualTo("new"));
+        Assert.That(_version.RunId, Is.EqualTo("run-new"));
+        Assert.That(_version.SaveVersion, Is.EqualTo(1));
+        Assert.That((_authRepository.SignOuts, _interrupted, _reloaded, _changed), Is.EqualTo((0, 0, 0, 0)));
+    });
+
+    [UnityTest]
+    public IEnumerator 계정을_바꾼_뒤_온_회차_응답은_포기한_요청이_된다() => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<RpcResponseDto<JsonElement>> request = _requests.EnterAsync<JsonElement>("load_game", null, null, null);
+        SignIn("new", "run-new");
+        _rpc.Complete(null);
+
+        bool isAbandoned = false;
+        try
+        {
+            await request;
+        }
+        catch (RequestAbandonedException)
+        {
+            isAbandoned = true;
+        }
+
+        Assert.That(isAbandoned, Is.True);
+        Assert.That((_version.RunId, _interrupted), Is.EqualTo(("run-new", 0)));
+    });
+
+    [UnityTest]
+    public IEnumerator 지금_세션이_끝났다는_응답은_로그아웃하고_회차를_멈춘다() => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<bool> request = SendAsync();
+        _rpc.Complete(RpcErrorCode.SessionReplaced);
+
+        bool isEnded = false;
+        try
+        {
+            await request;
+        }
+        catch (AuthFailureException)
+        {
+            isEnded = true;
+        }
+
+        Assert.That(isEnded, Is.True);
+        Assert.That((_auth.Player, _authRepository.SignOuts, _interrupted), Is.EqualTo(((PlayerStateDto)null, 1, 1)));
+    });
+
+    [UnityTest]
+    public IEnumerator 지금_세션의_성공은_저장_버전을_올린다() => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<bool> request = SendAsync();
+        _rpc.Complete(null);
+
+        Assert.That(await request, Is.True);
+        Assert.That((_version.SaveVersion, _changed), Is.EqualTo(((long?)9, 1)));
+    });
+
+    private async UniTask<bool> SendAsync()
+    {
+        return await _requests.SendAsync<JsonElement>("enhance", null) != null;
+    }
+
+    private void SignIn(string sessionId, string runId)
+    {
+        typeof(AuthManager).GetProperty(nameof(AuthManager.Player))
+            .SetValue(_auth, new PlayerStateDto { SessionId = sessionId });
+        _version.Start(runId, 1);
+    }
+
+    private class FakeAuthRepository : AuthRepository
+    {
+        public FakeAuthRepository() : base(null)
+        {
+        }
+
+        public int SignOuts { get; private set; }
+
+        public override DateTime? SessionExpiresAt => null;
+
+        public override UniTask SignOutAsync()
+        {
+            SignOuts++;
+            return UniTask.CompletedTask;
+        }
+    }
+
+    // 시험에서 정한 순간에 응답한다.
+    private class FakeRpcRepository : GameRpcRepository
+    {
+        private Action<string> _complete;
+
+        public FakeRpcRepository() : base(null)
+        {
+        }
+
+        public void Complete(string errorCode)
+        {
+            _complete(errorCode);
+        }
+
+        public override UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+        {
+            var source = new UniTaskCompletionSource<RpcResponseDto<TResult>>();
+            _complete = errorCode => source.TrySetResult(new RpcResponseDto<TResult>
+            {
+                Success = errorCode == null,
+                ErrorCode = errorCode,
+                SaveVersion = 9
+            });
+            return source.Task;
+        }
+    }
+}

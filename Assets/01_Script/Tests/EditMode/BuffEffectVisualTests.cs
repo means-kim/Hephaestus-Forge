@@ -24,7 +24,6 @@ public class BuffEffectVisualTests
     public void SpecialUsesItsOwnHistoryAndSimultaneousAwards()
     {
         var plan = new BuffEffectPlan(4, true, true, true, false);
-        Assert.AreEqual(3f, 1f + plan.Total);
         Assert.AreEqual(0.75f, plan.Duration);
         Assert.AreEqual(plan.Appear(0), plan.Appear(3));
         Assert.IsFalse(plan.CanSkip);
@@ -47,8 +46,59 @@ public class BuffEffectVisualTests
         for (int count = 0; count <= 4; count++)
         {
             var plan = new BuffEffectPlan(count, true, true, false, true);
-            Assert.AreEqual(3f, 1f + plan.Total);
             Assert.AreEqual(count > 0, plan.CanSkip);
+        }
+    }
+
+    [Test]
+    public void FinalDestructionRevealsOneBladeAcrossAllAwardCounts()
+    {
+        for (int count = 0; count <= 4; count++)
+        {
+            var plan = new BuffEffectPlan(count, true, true, false, true);
+            Assert.AreEqual(FinalImpactSequence.DestructionSeconds, FinalImpactSequence.StrikeSeconds + plan.Total);
+            int openings = 0;
+            float previous = 0;
+            for (int frame = 0; frame <= 120; frame++)
+            {
+                float progress = plan.ReplacementProgress(frame / 60f);
+                Assert.GreaterOrEqual(progress, previous);
+                if (previous == 0 && progress > 0)
+                {
+                    openings++;
+                }
+                previous = progress;
+            }
+            Assert.AreEqual(1, openings);
+            Assert.AreEqual(1f, previous, 0.0001f);
+            Assert.AreEqual(0f, plan.RebirthAlpha(0, 0.2f));
+        }
+        var protectedPlan = new BuffEffectPlan(0, false, false, false, false, hasInheritance: true);
+        Assert.AreEqual(0f, protectedPlan.ReplacementProgress(3));
+        Assert.AreEqual(0f, protectedPlan.RebirthAlpha(0, 0.2f));
+    }
+
+    [Test]
+    public void InheritanceStagesShareTheExistingBladeReveal()
+    {
+        foreach (bool special in new[] { false, true })
+        {
+            var plan = new BuffEffectPlan(4, true, special, true, true, hasInheritance: true);
+            int next = 0;
+            for (int frame = 0; frame <= 120; frame++)
+            {
+                float t = plan.Total * frame / 120;
+                if (plan.RebirthAlpha(next, t) > 0)
+                {
+                    next++;
+                }
+                if (plan.ReplacementProgress(t) > 0)
+                {
+                    Assert.AreEqual(4, next);
+                    Assert.AreEqual(0f, plan.RebirthAlpha(3, t));
+                }
+            }
+            Assert.AreEqual(4, next);
         }
     }
 

@@ -121,6 +121,18 @@
 - `connection_lost`는 자동 재시도까지 모두 응답을 받지 못했을 때 한 번만 남긴다. 한 번의 시간 초과는 `network_logs`에만 있다. 그 뒤 처음으로 응답을 받으면 `connection_restored`를 남기고, `duration_ms`는 두 이벤트 사이의 시간이다.
 - `state_resynchronized`는 어긋난 화면을 `load_game`의 `sync`로 다시 맞춘 것이다. 이어하기는 넣지 않는다. `save_version_conflict`는 `VERSION_CONFLICT` 거절이다.
 
+#### 오류 기록
+
+`RecordErrorUseCase`가 맡는다. `AnalyticsErrorBinder`가 유니티의 예외 로그를 받아 처리하지 못한 예외를 `game_error`로 남긴다. UniTask의 `Forget`에서 난 예외도 이 로그로 온다.
+
+- **예외 문구와 호출 스택은 보내지 않는다.** 로그인 ID, 토큰, 요청 본문이 섞일 수 있다. 기기 안에서 읽어 아래 값만 꺼내고 버린다.
+- `error_type`은 예외 형식 이름이다. 다시 던진 예외는 맨 처음 원인을 쓴다. 이름으로 읽을 수 없으면 `unknown`이다.
+- `error_system`은 호출 스택에서 예외가 난 곳에 가장 가까운 기능이다. 공통 코드에서만 났으면 `other`, 빌드가 호출 스택을 주지 않으면 `unknown`이다.
+- `game_state`는 `playing`과 `outside_run`(타이틀, 결과 화면)이다. `network_state`는 게임 요청의 상태 `idle`, `waiting`, `delayed`, `failed`다. `previous_action`은 직전에 남긴 클라이언트 행동 이벤트의 이름이고 통신 기록은 뺀다. `build_type`은 `editor`, `development`, `release`다. `response_code`는 통신 기록에 있으므로 비운다.
+- 같은 회차, 기능, 형식의 오류가 10초 넘게 끊기지 않고 되풀이되면 한 건이다. 매 프레임 나는 오류가 대기열을 채우지 않게 한다.
+- 플레이어가 타이틀로 돌아가기를 고른 것(`RequestAbandonedException`)과 세션이 끝난 것(`AuthFailureException`)은 오류로 세지 않는다. 분석이 낸 오류도 되풀이를 막으려고 남기지 않는다.
+- WebGL은 지금 설정(`webGLExceptionSupport: 1`)에서 코드가 직접 던진 예외만 알린다. null 참조나 배열 범위 오류는 남지 않을 수 있으므로 0건을 오류가 없었다는 뜻으로 읽지 않는다.
+
 #### 입력과 화면 기록
 
 다른 기능의 화면을 고치지 않고 `UI/Analytics/`의 컴포넌트가 입력 액션과 공개된 상태를 지켜본다. 회차 밖의 입력은 남기지 않는다.
@@ -136,6 +148,9 @@
 - `tutorial_completed`는 보내지 않는다. 안내는 여러 회차에 걸쳐 나와 클라이언트가 전체 시간을 알 수 없으므로 T01~T14의 `tutorial_step_completed`에서 파생한다. 일부 단계를 관측하지 못한 계정은 판단하지 않는다.
 - 첫 강화 안내 중에 누른 단축키는 `input_blocked` 대신 `tutorial_invalid_input`으로 남긴다. 안내가 보이지 않을 때 건너뛰면 `tutorial_skip`의 `content_id`는 `none`이다.
 - 엔딩의 각 장면과 회차 결과는 창으로 센다. 이미 회차 밖이라 `run_id`가 비어 있고, 같은 접속의 순서로 앞의 회차와 잇는다. 시간에는 탭을 떠나 있던 동안도 들어간다.
+- 상점, 보관함, 도감의 `duration_ms`는 화면이 열려 있던 시간이다. 확인창, 응답 대기, 연출, 탭을 떠나 있던 동안도 들어간다. 도감은 표지를 보여 주는 시간부터 센다.
+- `shop_exit_without_purchase`는 상점을 연 때와 닫은 때의 회차 구매 횟수가 같으면 `shop_close`에 이어 남긴다. 갱신과 잠금만 하고 닫은 것도 들어간다. 회차가 끊겨 닫혔으면 보낸 구매의 결과를 알 수 없으므로 `shop_close`만 남긴다. 이때 `run_id`는 비어 있다.
+- `inventory_open`은 관리 화면이나 보관할 칸을 고르는 화면을 연 것이다. 항상 보이는 보관함 칸, 드래그, 단축키로 바로 보관한 것은 세지 않는다.
 - 엔딩과 게임 오버는 건너뛸 수 없으므로 `presentation_skip`의 대상은 반복된 버프 획득 연출뿐이다.
 
 | 값 | 쓰는 것 |

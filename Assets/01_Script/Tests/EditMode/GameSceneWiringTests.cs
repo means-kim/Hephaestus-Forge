@@ -17,7 +17,8 @@ public class GameSceneWiringTests
     {
         ["StorageDragController"] = new[] { "_image" },
         ["EnhanceInfoView"] = new[] { "_comboFrame", "_laurel" },
-        ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade" },
+        ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade",
+            "_hammerAudio", "_destruction", "_greatBackdrop", "_secondRing", "_pillar", "_shieldLight" },
         ["ShopEffectView"] = new[] { "_flip", "_goldRing" },
         ["ShopProductView"] = new[] { "_grayscale" },
         ["StorageSlotBarView"] = new[] { "_effects" },
@@ -26,12 +27,15 @@ public class GameSceneWiringTests
         ["CodexPresentationView"] = new[] { "_gauge", "_wax", "_stamp", "_laurel", "_emblem", "_registration", "_category", "_complete" },
         ["SynergyBadgeView"] = new[] { "_details" },
         ["RelicSlotView"] = new[] { "_rightLink", "_previewLink" },
-        ["RelicEffectView"] = new[] { "_burst._spark", "_audio", "_common", "_rare", "_legendary", "_trigger", "_protect", "_deplete" },
+        ["CurrencyNoticeView"] = new[] { "_etherTrail" },
+        ["RelicEffectView"] = new[] { "_lava", "_counter", "_accentMotion", "_burst._spark", "_audio", "_common", "_rare", "_legendary", "_trigger", "_protect", "_deplete" },
         ["SynergyActivationEffectView"] = new[] { "_audio" },
+        ["SynergyTriggerEffectView"] = new[] { "_motionLayer" },
         ["FinalChallengeView"] = new[] { "_challengeButton", "_chargeSound", "_cancelSound" },
         ["FinalImpactView"] = new[] { "_hud", "_circle", "_bolts", "_anvil", "_hammer" },
         ["BuffEffectView"] = new[] { "_styles.Acquire", "_styles.Consume", "_styles.End" },
-        ["BuffDestructionView"] = new[] { "_ambient" },
+        ["BuffDestructionView"] = new[] { "_ambient", "_activeBlade", "_smoke" },
+        ["SellEffectView"] = new[] { "_soldSilhouette" },
         ["GameOverView"] = new[] { "_music", "_lava", "_hud", "_monochrome", "_ash", "_extinguish" },
         ["EndingView"] = new[] { "_creditsMusic" },
         ["EndingBirthView"] = new[] { "_birthSound", "_ring", "_whiteSword" },
@@ -75,7 +79,7 @@ public class GameSceneWiringTests
                 .Select(field => $"{component.name} {type}.{field}"));
         }
 
-        Assert.That(missing, Is.Empty);
+        Assert.That(string.Join("\n", missing), Is.Empty);
     }
 
     [Test]

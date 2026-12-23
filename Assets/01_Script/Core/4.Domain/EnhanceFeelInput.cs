@@ -40,8 +40,9 @@ public static class EnhanceFeelInput
         EnhanceResultDto result = plan.Result;
         // 10단위 구간은 도전에 실패해도 오므로 오른 때만 성장으로 본다.
         bool isRaised = result.LevelAfter > result.LevelBefore;
-        var acquired = result.BuffEvents?.Any(item => item.Type == "acquire") == true;
+        bool acquired = result.BuffEvents?.Any(item => item.Type == "acquire") == true;
         return Pick(GameFeelEvent.Final, result.IsFinal)
+            | Pick(GameFeelEvent.Guaranteed, plan.Impact == EnhanceImpact.Guaranteed)
             | Pick(GameFeelEvent.Birth, result.IsCleared)
             | Pick(GameFeelEvent.Growth, isRaised && result.Evolution.FirstReachedIndices.Length > 0)
             | Pick(GameFeelEvent.Milestone, isRaised && result.Special.Boundaries.Length > 0)

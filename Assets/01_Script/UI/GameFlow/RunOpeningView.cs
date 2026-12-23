@@ -33,7 +33,14 @@ public class RunOpeningView : MonoBehaviour
         {
             return;
         }
-        _panelAlpha = Array.ConvertAll(_panels, panel => panel.alpha);
+        if (_panelAlpha == null || _panelAlpha.Length != _panels.Length)
+        {
+            _panelAlpha = new float[_panels.Length];
+        }
+        for (int i = 0; i < _panels.Length; i++)
+        {
+            _panelAlpha[i] = _panels[i].alpha;
+        }
         _forgeAlpha = _forge.alpha;
         if (_frame != null)
         {
@@ -132,9 +139,17 @@ public class RunOpeningView : MonoBehaviour
         {
             return;
         }
-        _input.Dispose();
+        var input = _input;
         _input = null;
-        _sword.anchoredPosition = _rest;
+        input.Dispose();
+        if (_impact != null)
+        {
+            _impact.Stop();
+        }
+        if (_sword != null)
+        {
+            _sword.anchoredPosition = _rest;
+        }
         if (_frame != null)
         {
             _frame.anchoredPosition = _frameRest;
@@ -147,13 +162,28 @@ public class RunOpeningView : MonoBehaviour
         {
             _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
-        _forge.alpha = _forgeAlpha;
-        _dark.alpha = 0;
-        _line.SetActive(false);
+        if (_forge != null)
+        {
+            _forge.alpha = _forgeAlpha;
+        }
+        if (_dark != null)
+        {
+            _dark.alpha = 0;
+        }
+        if (_line != null)
+        {
+            _line.SetActive(false);
+        }
         for (int i = 0; i < _panels.Length; i++)
         {
-            _panels[i].alpha = _panelAlpha[i];
+            if (_panels[i] != null)
+            {
+                _panels[i].alpha = _panelAlpha[i];
+            }
         }
-        _blocker.SetActive(false);
+        if (_blocker != null)
+        {
+            _blocker.SetActive(false);
+        }
     }
 }

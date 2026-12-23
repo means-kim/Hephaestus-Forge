@@ -6,16 +6,22 @@ using Cysharp.Threading.Tasks;
 
 public class CodexManager
 {
+    // 전체 상태를 다시 받기 전에도 로그아웃과 회차 전환을 감지한다.
+    public Func<(string SessionId, string RunId)> RequestContext { private get; set; }
+
     private readonly MasterDataManager _master;
     private readonly CodexRepository _repository;
     private readonly BuffManager _buffs;
     private readonly RequestStatusManager _status;
-    private readonly CodexProgress _progress = new CodexProgress();
+    private CodexProgress _progress = new CodexProgress();
+    private (string SessionId, string RunId)? _owner;
     private readonly CodexEventHistory _history = new CodexEventHistory();
     private readonly HashSet<string> _knownArt = new();
     private readonly HashSet<string> _pendingArt = new();
     private UniTaskCompletionSource _completion;
     private int _resumeVersion;
+    private string _detailRun;
+    private CodexEventDto[] _detailEvents;
     private readonly Func<IDisposable> _pausePlay;
     private IDisposable _buffPause;
     private IDisposable _playPause;
@@ -54,6 +60,8 @@ public class CodexManager
     {
         ApplySnapshot(snapshot, true);
         _history.Resume(snapshot);
+        _detailRun = null;
+        _detailEvents = null;
         _resumeVersion++;
         Resumed?.Invoke();
         Changed?.Invoke();
@@ -65,6 +73,46 @@ public class CodexManager
         var table = _master.Rules.GetAll("shop", "shop_probability_table").Select(BalanceRuleSet.Read<ShopProbabilityDto>);
         var basis = ShopGradeWeightCalculator.Calculate(table, highest, new[] { "common", "rare", "legendary" });
         return CodexGrowthRow.Build(Growth, Config, Items("equipment").Sum(i => i.StartGold), currency, basis);
+    }
+
+    public UniTask AfterEnhanceAsync(string runId, EnhanceResultDto result, Func<CodexPresentation, UniTask> show)
+    {
+        if (result?.CodexEvents == null || result.CodexEvents.Length == 0)
+        {
+            return UniTask.CompletedTask;
+        }
+        if (!result.IsCleared)
+        {
+            return PlayAsync(result.CodexEvents, show);
+        }
+        if (string.IsNullOrEmpty(runId))
+        {
+            throw new ArgumentException("초심 상세 확인에는 회차 키가 필요합니다.", nameof(runId));
+        }
+        _detailRun = runId;
+        _detailEvents = result.CodexEvents;
+        return UniTask.CompletedTask;
+    }
+
+    public async UniTask AfterDetailAsync(string runId, Func<CodexPresentation, UniTask> show)
+    {
+        if (_detailEvents == null || _detailRun != runId)
+        {
+            return;
+        }
+        var events = _detailEvents;
+        try
+        {
+            await PlayAsync(events, show);
+        }
+        finally
+        {
+            if (_detailEvents == events)
+            {
+                _detailRun = null;
+                _detailEvents = null;
+            }
+        }
     }
 
     public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
@@ -131,6 +179,15 @@ public class CodexManager
 
         if (resume)
         {
+            var context = RequestContext?.Invoke();
+            // 같은 로그인 안에서는 실패한 읽음 저장을 재시도하되 다른 세션으로 넘기지 않는다.
+            if (_owner?.SessionId != context?.SessionId)
+            {
+                _progress = new CodexProgress();
+            }
+            _owner = context;
+            _saving = null;
+            _flushAgain = false;
             _progress.ResetConfirmed();
             _knownArt.Clear();
             _pendingArt.Clear();
@@ -293,6 +350,10 @@ public class CodexManager
 
     public UniTask FlushAsync()
     {
+        if (_owner != RequestContext?.Invoke())
+        {
+            return UniTask.CompletedTask;
+        }
         if (_saving != null)
         {
             _flushAgain = true;
@@ -319,7 +380,12 @@ public class CodexManager
             {
                 _flushAgain = false;
                 var changes = _progress.Capture();
-                if (await _repository.SaveAsync(changes))
+                bool saved = await _repository.SaveAsync(changes);
+                if (_saving != completion || _owner != RequestContext?.Invoke())
+                {
+                    break;
+                }
+                if (saved)
                 {
                     _progress.Confirm(changes);
                 }
@@ -328,12 +394,18 @@ public class CodexManager
         }
         catch (Exception error)
         {
-            _saving = null;
+            if (_saving == completion)
+            {
+                _saving = null;
+            }
             completion.TrySetException(error);
             return;
         }
 
-        _saving = null;
+        if (_saving == completion)
+        {
+            _saving = null;
+        }
         completion.TrySetResult();
     }
 

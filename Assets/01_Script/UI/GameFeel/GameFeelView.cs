@@ -19,11 +19,31 @@ public sealed class GameFeelView : MonoBehaviour
     private bool _sounded;
     private bool _burst;
     private bool _paused;
+    private bool _connected;
 
     public void Initialize(GameFeelUseCase feel)
     {
+        if (_feel == feel)
+        {
+            return;
+        }
         Disconnect();
         _feel = feel;
+        if (isActiveAndEnabled)
+        {
+            Connect();
+        }
+    }
+
+    private void OnEnable() => Connect();
+
+    private void Connect()
+    {
+        if (_connected || _feel == null)
+        {
+            return;
+        }
+        _connected = true;
         _feel.Requested += Play;
         _feel.Cancelled += ResetEffects;
     }
@@ -149,22 +169,21 @@ public sealed class GameFeelView : MonoBehaviour
         }
     }
 
-    private void OnDisable()
-    {
-        _feel?.Cancel();
-    }
+    private void OnDisable() => Disconnect();
 
     private void OnDestroy() => Disconnect();
 
     private void Disconnect()
     {
-        if (_feel == null)
+        if (!_connected)
         {
             return;
         }
-        _feel.Cancel();
+        // 먼저 구독을 해제한다. 비활성화 뒤 파괴될 때 새 회차를 다시 취소하지 않는다.
+        _connected = false;
         _feel.Requested -= Play;
         _feel.Cancelled -= ResetEffects;
-        _feel = null;
+        ResetEffects();
+        _feel.Cancel();
     }
 }
