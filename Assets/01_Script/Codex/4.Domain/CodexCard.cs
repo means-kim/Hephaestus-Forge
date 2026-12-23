@@ -14,6 +14,7 @@ public class CodexCard
     public string Hint { get; private set; }
     public string Description { get; private set; }
     public string Quote { get; private set; }
+    public string Reward { get; internal set; }
     public string AssetKey { get; private set; }
     public bool IsNew { get; private set; }
     public bool Registered { get; private set; }
@@ -119,6 +120,11 @@ public class CodexCard
         if (Detail != Hint)
         {
             text += $"\n{Detail}";
+        }
+
+        if (!string.IsNullOrEmpty(Reward))
+        {
+            text += $"\n{Reward}";
         }
 
         if (!string.IsNullOrEmpty(Description))
