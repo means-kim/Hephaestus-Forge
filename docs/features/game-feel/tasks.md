@@ -123,6 +123,7 @@
   - 강화·장비 측 전달(#164). StrikePlayed에서 실제 일반 타격 원본과 피치를 보낸다. Unity 확인 필요. 회차 ID와 함께 EndingBirthView.RememberFirstStrike에 연결해 QA11에서 첫 타격 회상과 초심 공개 후 상세 확인을 검증한다. EnhanceStorageTests.FinalSendsPlayTimeAndLeavesRunOnlyAfterClear와 EndingVisualTests.RequiresReleaseAndOnlyOneCompletion을 참조한다.
   - [#164](https://github.com/means-kim/Hephaestus-Forge/pull/164)의 최종 성공은 `RunManager.Left`로 한 번 전달한다. `EndingView`는 초심 7초 공개 뒤 상세를 한 번 연다. 새 입력 뒤 [#196](https://github.com/means-kim/Hephaestus-Forge/pull/196)의 `AfterDetailAsync(runId)` 완료를 기다린다. `EndingVisualTests`·`EndingPanelTests`·`FlowBinderTests`와 `CodexTests.CompletionReturnsOnceAfterDetailOrDestruction`을 참조한다.
   - 게임 오버·포기·재도전은 [#180](https://github.com/means-kim/Hephaestus-Forge/pull/180)의 `FullRunTests`와 `RecoveryVisualTests`·`RunOpeningTests`를 참조한다. 공용 설치 코드 연결 후 실제 화면과 소리는 Unity 확인 필요.
+  - 공용 연결(#201). StrikePlayed를 회차 ID와 함께 RememberFirstStrike에 넘긴다. 최종 성공의 도감 연출은 상세 확인까지 보류하며 `WatchCodexTests`에서 확인한다. `EndingView`가 `AfterDetailAsync`를 부르는 연결은 codex-flow에 요청했다. Unity 확인 필요.
   - **남은 확인** 초심·엔딩·게임 오버·재점화 전환과 자동 재개를 확인한다.
 
 <a id="gf-17"></a>
