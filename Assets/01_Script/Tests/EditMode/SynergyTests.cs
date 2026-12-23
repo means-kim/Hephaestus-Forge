@@ -118,7 +118,8 @@ public class SynergyTests
             Candidates = candidates["R06"]
         };
         Assert.IsTrue(card.HighlightSynergy);
-        StringAssert.Contains("시너지 완성 가능 · S01, S03", card.Description());
+        // 상점 카드에는 완성 가능 여부만 보여 주고 시너지 이름은 넣지 않는다.
+        StringAssert.EndsWith("\n시너지 완성 가능", card.Description());
         card.Slot.IsPurchased = true;
         Assert.IsFalse(card.HighlightSynergy);
         StringAssert.DoesNotContain("시너지 완성 가능", card.Description());
@@ -126,8 +127,8 @@ public class SynergyTests
         CollectionAssert.AreEqual(candidates["R06"], dual.Activated);
         var single = SynergyEvaluator.Preview(_rules, owned, "R06", "R11", 5);
         CollectionAssert.AreEqual(new[] { "S01" }, single.Activated);
-        StringAssert.Contains("완성 S01, S03", dual.Describe());
-        StringAssert.DoesNotContain("S03", single.Describe());
+        StringAssert.Contains("완성 티케의 축복, 신들의 가호 /", dual.Describe());
+        StringAssert.DoesNotContain("신들의 가호", single.Describe());
         Assert.Throws<ArgumentException>(() => SynergyEvaluator.Preview(_rules, owned, "R06", null, 5));
     }
 
@@ -139,9 +140,29 @@ public class SynergyTests
         CollectionAssert.AreEqual(new[] { "S01" }, preview.Maintained);
         CollectionAssert.AreEqual(new[] { "S03" }, preview.Deactivated);
         CollectionAssert.IsEmpty(preview.Activated);
-        Assert.AreEqual("완성 없음 / 유지 S01 / 해제 S03", preview.Describe());
+        Assert.AreEqual("완성 없음 / 유지 티케의 축복 / 해제 신들의 가호", preview.Describe());
         CollectionAssert.AreEqual(new[] { "S01", "S03" },
             SynergyEvaluator.Active(_rules, new HashSet<string>(owned.Reverse())));
+    }
+
+    [TestCase("noNames")]
+    [TestCase("missingId")]
+    [TestCase("blankName")]
+    public void PreviewHidesIdWhenNameIsUnavailable(string reason)
+    {
+        var names = new Dictionary<string, string>();
+        if (reason == "blankName")
+        {
+            names["S01"] = " ";
+        }
+        var preview = new SynergyPreview
+        {
+            Names = reason == "noNames" ? null : names,
+            Activated = new[] { "S01" },
+            Maintained = new string[0],
+            Deactivated = new string[0]
+        };
+        Assert.AreEqual("완성 알 수 없는 시너지 / 유지 없음 / 해제 없음", preview.Describe());
     }
 
     [Test]

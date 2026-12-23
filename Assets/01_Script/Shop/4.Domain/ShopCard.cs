@@ -15,7 +15,7 @@ public class ShopCard
     {
         // 팝업은 긴 이름 뒤에 가격 단위 한 글자만 다음 줄로 밀리지 않도록 가격 줄을 분리한다.
         string separator = compact ? " · " : "\n";
-        string synergy = HighlightSynergy ? "\n시너지 완성 가능 · " + string.Join(", ", Candidates) : "";
+        string synergy = HighlightSynergy ? "\n시너지 완성 가능" : "";
         return $"{Relic.Name}{separator}{PriceLabel}\n{Relic.EffectText}{synergy}";
     }
     public ShopReplacement[] Choices { get; set; } = Array.Empty<ShopReplacement>();
