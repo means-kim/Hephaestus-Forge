@@ -48,6 +48,18 @@ public class RelicDragResponseTests
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(_root);
 
+    [Test]
+    public void DestroyedCachedSlotIsSkippedBeforeReadingItsTransform()
+    {
+        var slot = Get<RelicSlotView[]>("_views")[0];
+        Object.DestroyImmediate(slot);
+        Assert.IsTrue(slot == null);
+        Assert.IsFalse(ReferenceEquals(slot, null));
+        _bar.AcquireAsync(new ShopResponseDto { RelicSlot = 0 }).GetAwaiter().GetResult();
+        _bar.Show(_current);
+        Assert.AreEqual(4, Get<RelicSlotView[]>("_views").Length);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void InterruptedAcquisitionCannotHandOffToSynergyOrCodex(bool reopen)
