@@ -344,6 +344,37 @@ public class AnalyticsNetworkTests
     }
 
     [Test]
+    public void 재참여_후_재시도에_철회_전_늦은_응답과_입력_차단_시간을_섞지_않는다()
+    {
+        RpcRequestDto request = CreateRequest();
+        _status.Begin();
+        Action<string, Exception> previous = _network.StartAttempt(Rpc, request, false);
+        _nowMs += RequestPolicy.GetLimit(Rpc).TotalMilliseconds;
+        Assert.That(_consent.ChooseAsync(false).GetAwaiter().GetResult(), Is.True);
+        _nowMs += RequestPolicy.RetryDelays[0].TotalMilliseconds;
+        Assert.That(_network.StartAttempt(Rpc, request, false), Is.Null);
+        _nowMs += RequestPolicy.GetLimit(Rpc).TotalMilliseconds + RequestPolicy.RetryDelays[1].TotalMilliseconds;
+        Assert.That(_consent.ChooseAsync(true).GetAwaiter().GetResult(), Is.True);
+
+        Action<string, Exception> current = _network.StartAttempt(Rpc, request, false);
+        _nowMs += 500;
+        previous(RpcErrorCode.VersionConflict, null);
+        _nowMs += 1500;
+        current(null, null);
+        _status.End();
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request" }));
+        Assert.That(sent.Single().GetProperty("request_id").GetString(), Is.EqualTo(request.RequestId));
+        JsonElement data = Data(sent).Single();
+        Assert.That(data.GetProperty("attempt_index").GetInt32(), Is.EqualTo(3));
+        Assert.That(data.GetProperty("retry_count").GetInt32(), Is.EqualTo(2));
+        Assert.That(data.GetProperty("is_success").GetBoolean(), Is.True);
+        Assert.That(data.GetProperty("latency_ms").GetInt64(), Is.EqualTo(2000));
+        Assert.That(data.TryGetProperty("input_block_ms", out _), Is.False);
+    }
+
+    [Test]
     public void 분석_전송은_통신_기록을_만들지_않는다()
     {
         _network.RecordSessionRefreshed();

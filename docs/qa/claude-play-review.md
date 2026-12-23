@@ -1,10 +1,10 @@
 # 실제 Play 독립 검토
 
-2026-12-23 19:34 KST · 담당 `claude-verify` · [회차 검증 기록](full-run.md) · [인수 기준 QA01~15](../features/game-feel/tasks.md) · [재현 시험](../../Assets/01_Script/Tests/EditMode/ClaudePlayRegressionTests.cs)
+2026-12-23 20:00 KST · 담당 `claude-verify` · [회차 검증 기록](full-run.md) · [인수 기준 QA01~15](../features/game-feel/tasks.md) · [재현 시험](../../Assets/01_Script/Tests/EditMode/ClaudePlayRegressionTests.cs)
 
 Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처와 기록, 같은 커밋의 코드, EditMode XML을 따로 읽고 대조한 결과다. 직접 플레이하거나 실제 서버에 접속하지 않았다.
 
-**출시 전에 고쳐야 할 결함이 하나 있다(CPR-07). 보관함 상세 창에서 연 교체 확인을 마우스로 누를 수 없다. 하단 보관함에서 바로 교체하는 길은 된다. QA01~15 중 끝까지 확인된 항목은 아직 없다.** 실제 회차는 저장 후 이어하기, 잠금, 판매, 보관, 하단 교체, 유물 구매·이동을 거쳐 +22까지 도달했다.
+**지금까지 본 범위에서 출시를 막는 결함은 남아 있지 않다. QA01~15 중 끝까지 확인된 항목은 아직 없다.** 첫 안내 중 일시정지(#285)와 보관함 상세·만석 창의 교체(CPR-07)는 `7ced9867`에서 고쳐진 것을 확인했다. +99 이후와 게임오버는 아직 한 번도 보지 못했으므로 출시해도 된다는 뜻은 아니다. 이전 버전 `f99e700d`의 회차는 유물 구매·이동을 거쳐 +22까지 도달했다.
 
 ## 검토한 버전
 
@@ -13,30 +13,35 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 | 원본 | `7972111` | 통합 전 | 로그인·가입 화면만 |
 | 후보 | `be893a9` | #269·#275·#280 없음 | 로그인·가입 화면, 포커스 복귀 |
 | 격리 후보 | `f99e700d` | #274에 가입 폼 위치 수정 추가. #275·#280 없음. 인증은 고정 모의, 서버는 메모리 PGlite | 회차 화면과 입력. Play를 다시 시작하면 DB가 초기화되므로 재실행 복구와 실제 서버 저장은 판정하지 않는다 |
+| 격리 후보 2 | `7ced9867` | 전체 EditMode 1,306건을 통과한 `dd4f0dcc`와 제품 코드·씬이 같다. #293·#299 없음. 인증과 서버는 위와 같은 모의 | 19:51부터의 `qa2-*` 기록. 입력은 실제 마우스가 아니라 Unity 이벤트로 넣었다 |
 | EditMode | `743c0ec2` | #274와 같은 트리 | 1,254/1,254, FullRun 13/13, 대응 기능 시험 401/401. 화면 통과로 세지 않는다 |
 
-아래 파일은 모두 `codex-visual/Logs/visual-play/`에 있다. 19:33:12에 Play를 끝낸 시점까지의 기록을 봤다. CPR-01을 고친 #291과 CPR-02를 고친 #287은 이 Play에 들어 있지 않다.
+아래 파일은 모두 `codex-visual/Logs/visual-play/`에 있다. 19:33:12에 Play를 끝낸 시점까지의 기록을 봤다. CPR-01을 고친 #291과 CPR-02를 고친 #287은 `local-*`를 남긴 이 Play에 들어 있지 않다. `qa2-*`는 19:55:58까지 봤으며 두 수정이 모두 들어 있다.
 
 ## 찾은 문제
 
 | ID | 문제 | 근거 | 담당 |
 | --- | --- | --- | --- |
-| **CPR-07 · 출시 전 수정** | 보관함 상세 창에서 연 교체 확인의 교체 버튼을 눌러도 뒤쪽 상세 창이 클릭을 가져간다 | `local-hitdepth.txt`, `local-swapped.png`, 아래 설명 | integration (수정 중) |
-| CPR-01 | 다음 타격이 0.32초 안에 오면 앞 타격의 기록음(SE25)이 나지 않는다 | 아래 설명과 재현 시험 | flow (#291에서 수정, 통합 전) |
-| CPR-02 | 콤보 장식 틀(UI26)이 글자보다 작고 글자 앞에 그려져 `COMBO`의 가운데를 가린다. 두 해상도와 1·5·8콤보에서 같다 | `local-first.png`, `local-hud1440.png`, `local-high.png`, `local-high2.png` | forge (#287에서 수정, 화면 재확인 전) |
+| CPR-07 · 해결 | 보관함 상세 창에서 연 교체 확인의 교체 버튼을 눌러도 뒤쪽 상세 창이 클릭을 가져간다 | `local-hitdepth.txt`, `local-swapped.png`, 아래 설명 | #280과 통합 수정으로 해결 |
+| CPR-01 | 다음 타격이 0.32초 안에 오면 앞 타격의 기록음(SE25)이 나지 않는다 | 아래 설명과 재현 시험 | #291에서 해결. 실제 청취는 미확인 |
+| CPR-02 | 콤보 장식 틀(UI26)이 글자보다 작고 글자 앞에 그려져 `COMBO`의 가운데를 가린다. 두 해상도와 1·5·8콤보에서 같다 | `local-first.png`, `local-hud1440.png`, `local-high.png`, `local-high2.png` | 1콤보 두 해상도에서 해결(`qa2-first.png`, `qa2-first1440.png`). 5콤보 이상 확인 대기 |
 | CPR-03 | 시너지 목록의 설명이 카드 오른쪽 노란 장식 위까지 이어져 줄 끝 글자가 겹친다. 두 해상도에서 같다 | `local-relic.png`, `local-shop1440.png` | visual |
 | CPR-04 | 공통 효과의 입자·섬광·정지 참조 세 개가 씬에서 비어 있다. `f99e700d`에도 남아 있다. 승인된 공통 그림이 없어 비워 둔 것이다 | GameScene의 GameFeelView(2086096486) `_particles`·`_flash`·`_hit` | 사용자 결정 대기 |
-| CPR-05 | 보관함에서 고른 칸의 노란 선택 표시가 칸보다 작게 그려져 검 끝, 칸 번호, 이름 끝을 가린다 | 선택 전 `local-openstorage.png`, 선택 후 `local-choice.png`(1440×1080) | visual |
+| CPR-05 | 보관함에서 고른 칸의 노란 선택 표시가 칸보다 작게 그려져 검 끝, 칸 번호, 이름 끝을 가린다 | 선택 전 `local-openstorage.png`, 선택 후 `local-choice.png`(1440×1080). `qa2-cancel.png`에도 남아 있다 | visual |
 | CPR-06 | 안내 창이 안내 대상의 조작부를 가린다. 보관 안내는 3~5번 칸의 아래쪽을, 첫 구매 뒤의 유물 안내는 상점의 구매·잠금 버튼 줄을 덮는다. ‘다음’을 누르면 사라진다 | `local-store.png`, `local-bought.png`(1440×1080) | claude-stage2 |
 | CPR-08 | 산 상품의 그림 위에 `품절` 글자가 배경 없이 겹쳐 읽기 어렵다. 상점 카드와 하단 작은 카드가 같다 | `local-bought.png`, `local-high.png` | visual |
-| CPR-09 | 1920×1080에서 장비 이름이 모루 받침과 겹쳐 글자 가운데에 줄이 지나간다 | `local-high.png`, `local-high2.png` | visual |
+| CPR-09 | 1920×1080에서 장비 이름이 모루 받침과 겹쳐 글자 가운데에 줄이 지나간다 | `local-high.png`, `local-high2.png` | 해결(`qa2-first.png`) |
 
-### CPR-07 교체 확정 불가
+### CPR-07 교체 확정
 
 - **원인**: 씬에서 보관함의 상세·만석·교체 확인 창 캔버스가 모두 순서 2다. 순서가 같으면 Unity는 화면의 앞뒤가 아니라 창 안의 깊이로 클릭 대상을 고른다. 실제 기록에서 상세 창의 `Details`는 18, 교체 버튼은 6이었다.
-- **범위**: 상세 창에서 교체하는 경로에서 확인했다. 만석 창에서 교체하는 경로도 순서 값이 같지만 실제로 눌러 보지는 않았다. 하단 보관함에서 바로 교체하면 뒤에 상세 창이 없어 성공한다(`local-rackaccept.txt`, `swap_equipment` 응답 1건). `14292dcf`와 #280의 씬도 같은 값이다. 판매 확인 창은 순서 10이라 해당하지 않는다.
-- **제안**: 교체 확인 창만 3으로 올린다. 일시정지 창 5보다 아래다.
+- **범위**: 상세 창에서 교체하는 경로에서 확인했다. 만석 창에서 교체하는 경로도 순서 값이 같았다. 하단 보관함에서 바로 교체하면 뒤에 상세 창이 없어 성공한다(`local-rackaccept.txt`, `swap_equipment` 응답 1건). `14292dcf`와 #280의 씬도 같은 값이다. 판매 확인 창은 순서 10이라 해당하지 않는다.
+- **수정 확인**: 교체 확인 창의 순서가 3이 됐다. `qa2-swap.txt`에서 `Accept:6:3`이 `Details:18:2`보다 앞에 있고 `swap_equipment` 응답이 1건 나왔다. 두 +1 검의 ID가 서로 바뀌었고, 취소하면 상세 창의 선택이 유지됐다. 저장 후 이어하기 뒤에도 바뀐 ID와 990G가 같았다. 만석 창에서도 `Accept:6:3`이 `Full:0:2`보다 앞에서 눌려 응답이 1건 늘고 ID가 서로 바뀌었다(`qa2-fullswap.txt`).
 - **시험**: 통합 담당이 순서 값을 올리고 `GameSceneWiringTests`에 순서 검사를 넣는다. 겹치지 않도록 여기에는 시험을 두지 않는다. 실제 클릭은 수정된 화면에서 다시 확인한다. 최초 발견과 기록은 visual과 game-feel이 했다.
+
+### 첫 안내 중 일시정지 (#285)
+
+1920×1080에서 ESC, 에디터의 Scene 탭으로 나갔다 복귀, 일시정지 버튼의 세 경로를 봤다. 모두 `Resume:3:22`가 `FirstStrike:0:10`보다 앞에서 눌리고 +0 안내로 돌아왔다. 그동안 강화 요청은 0건이었고 이후 Space 한 번으로 +1이 됐다(`qa2-esc.txt`, `qa2-pause.txt`, `qa2-first.png`). 출시를 막지 않는다. 브라우저 탭 전환과 1440×1080은 보지 않았다.
 
 ### CPR-01 기록음 누락
 
@@ -45,6 +50,7 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 - **기대**: [음원 연결표](../parallel/audio-map.md)는 SE25를 기록이 있는 공통 타격마다 한 번으로 정한다. QA07은 알림 누락 0건을 요구한다.
 - **재현**: 기록을 세운 타격 0.2초 뒤에 기록 없는 타격을 보내고 0.6초를 진행한다. `RecordSoundSurvivesNextStrikeAtMinimumInterval`이 실패한다.
 - **수정 확인**: #291의 `ff5e01ec`를 읽고 `GameFeelView.cs`를 엔진 대역으로 실행했다. 재현 시험 3건이 모두 통과했다. 기록음을 화면 연출과 따로 예약하고, 새 회차와 일반 취소에서는 지운다. 그래서 `Ignore`를 지웠다. #291보다 먼저 합치면 이 시험이 실패한다.
+- **새 Play**: `7ced9867`의 단발 강화에서 기록음이 한 번 났다(`qa2-first-events.txt`). Space를 0.008초와 0.202초에 눌렀을 때는 두 번째 입력이 받아들여지지 않아 강화가 1회였다(`qa2-pair.txt`). 0.012초와 0.269초에 눌렀을 때는 강화 응답이 2건이었고, 첫 타격의 기록음이 0.367초에 시작해 0.946초까지 재생됐다(`qa2-pair26.txt`). 두 번째 응답 시각은 기록에 없다. 첫 응답과 같은 0.05초가 걸렸다면 기록음보다 앞선 약 0.32초여서, 수정 전에 소리가 지워지던 순서다. 소리는 재생 표시로만 확인했다.
 - **함께 볼 것**: +100 성공 직후 회차를 나갈 때 기록음이 멈추던 순서도 #291이 고쳤다. 최종 도전 재생에서 소리로 확인한다.
 
 ### CPR-02 콤보 장식
@@ -57,17 +63,17 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 
 | QA | 실제 Play에서 본 것 | 판정과 남은 조건 |
 | --- | --- | --- |
-| QA01 | 0.2초 간격 입력 5회 → 강화 3회, 991 → 956G(11+12+12), +1 → +3. 남은 입력이 뒤늦게 실행되지 않았다 | 일부. 늦은 응답·재전송과 접촉 프레임은 없다. 서버가 메모리 DB라 실제 지연과 다르다 |
+| QA01 | 0.2초 간격 입력 5회 → 강화 3회, 991 → 956G(11+12+12), +1 → +3. 남은 입력이 뒤늦게 실행되지 않았다 | 일부. `7ced9867`에서는 0.26초 간격 2회가 모두 처리됐다. 늦은 응답·재전송과 접촉 프레임은 없다. 서버가 메모리 DB라 실제 지연과 다르다 |
 | QA02 | 없음 | 미확인. 통신 중단을 재현하지 않았다 |
 | QA03 | 일반 성공과 유지로 보이는 결과 1회(비용 11·12·12, 콤보 1). 결과별 화면은 일반 성공만 있다 | 일부. 나머지 결과의 화면이 없다 |
 | QA04·05 | 없음. +22까지의 외형 변화는 정지 화면으로만 있다 | 미확인 |
 | QA06 | 콤보 1·5·8 표시. +19 → +22에서 콤보 5 → 8, 비용 202G가 맞다 | 일부. CPR-02가 있고 구간 도착 순간은 없다 |
 | QA07 | 없음 | 미확인. CPR-01 수정과 CPR-04 결정 뒤 확인한다 |
-| QA08 | 잠금 1칸, +1 판매 1회, 빈칸 보관 1회, 하단 교체 1회, +15 판매 1회(646 → 1,171G, 에테르 0 → 1), 유물 구매 1회(에테르 1 → 0), 유물 1번 → 4번 칸 이동 | 일부. 일괄·자동·연속 판매와 만석이 없고 상세 교체는 CPR-07로 막혔다 |
+| QA08 | 잠금 1칸, +1 판매 1회, 빈칸 보관 1회, 하단 교체 1회, +15 판매 1회(646 → 1,171G, 에테르 0 → 1), 유물 구매 1회(에테르 1 → 0), 유물 1번 → 4번 칸 이동. `7ced9867`에서 상세 교체와 취소, 만석 교체, 판매 후 보관(904 → 915G, 들고 있던 검이 5번 칸으로, 새 검 +0, 이어하기 뒤 유지), 5개 일괄 판매(표시 67G, 915 → 982G) 각 1회 | 일부. 자동 판매, 일괄 판매의 저장 후 유지, 에테르 0·1의 입자 차이, 무료 교체, 연속 판매가 없다 |
 | QA09~12 | 없음 | 미확인. +99 저장이 필요하다 |
 | QA13 | 없음 | 미확인. 세 플랫폼 60초 측정이 필요하다 |
-| QA14 | 성공 효과, 10단위 도전 연출과 HUD 일부 | 일부. CPR-02·03·05·08·09가 있다. 가입 폼 겹침은 QA14가 아니라 로그인 화면 결함이다 |
-| QA15 | 이탈 뒤 일시정지 유지, 저장 후 타이틀 → 이어하기로 회차 화면 복귀 | 일부. 확대 도중 이탈이 아니고 같은 Play 안의 복귀다 |
+| QA14 | 성공 효과, 10단위 도전 연출과 HUD 일부 | 일부. CPR-03·05·08이 있다. 가입 폼 겹침은 QA14가 아니라 로그인 화면 결함이다 |
+| QA15 | 이탈 뒤 일시정지와 계속하기, 저장 후 타이틀 → 이어하기로 회차 화면 복귀 | 일부. 확대 도중 이탈이 아니고 같은 Play 안의 복귀다 |
 
 ## 기록을 읽을 때 주의할 점
 
@@ -84,13 +90,45 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 
 ## 재개 조건
 
-1. 일괄·자동·연속 판매, 만석, 실패·하락·파괴 화면이 기록되면 QA03·08을 다시 대조한다.
+1. 자동·연속 판매와 실패·하락·파괴 화면이 기록되면 QA03·08을 다시 대조한다.
 2. +99 저장에서 최종 도전을 시작할 수 있으면 QA10~12와 CPR-01의 +100 순서를 본다. 방어 뒤 첫 프레임의 새 홀드는 #275 `5480581` 이후 버전에서만 판정한다.
-3. #287·#291과 CPR-07 수정이 합쳐진 버전에서 같은 화면을 다시 본다. CPR-03·05·06·08·09도 고쳐지면 같은 방법으로 확인한다.
+3. CPR-01은 실제 청취, CPR-02는 5콤보 이상에서 다시 본다. CPR-03·05·06·08은 고쳐진 버전에서 같은 화면으로 확인한다.
+
+## 출시 전과 출시 뒤로 나눈 남은 확인
+
+진행이 막히거나, 저장을 잃거나, 보상이 두 번 들어갈 수 있는 것을 출시 전으로 뒀다. 출시 전 필수 9가지는 총괄이 확정했다. 범위를 줄이려면 사용자에게 묻는다. 격리 Play 기록은 1 → 2 → 3 → 9 순서로 판정한다.
+
+### 출시 전 반드시 볼 것
+
+| 순서 | 볼 것 | 막는 조건 | 방법 |
+| --- | --- | --- | --- |
+| 1 | +99 → +100 → 초심 → 엔딩 → 결과 → 새 게임 (QA10·11) | 중간에 멈춤, 결과나 보상이 두 번 처리됨 | `final-success` |
+| 2 | +99 방어, 파괴, 계승 뒤 계속 진행 (QA10·05) | 입력이 돌아오지 않음, 방어 잔량이나 축복이 틀림 | `final-protect`, `final-destroy`, `final-inherit` |
+| 3 | 게임오버와 구제 (QA12) | 구제할 수 있는데 끝남, 새 게임을 시작할 수 없음 | `over`, `rescue` |
+| 4 | 강화 응답을 잃은 뒤 복구 (QA02) | 골드가 두 번 빠짐, 입력이 계속 잠김 | `qa02-before`, `qa02-after` |
+| 5 | R19와 S05가 겹친 파괴 (QA04) | 막아야 할 파괴가 일어남 | `qa04` |
+| 6 | 엔딩 도중 저장하고 나간 뒤 이어하기 | 엔딩이 사라지거나 +100 보상이 반복됨 | `final-success` 뒤 크레딧에서 이탈 |
+| 7 | WebGL의 실제 로그인·저장·재접속·브라우저 탭 전환·마우스·소리, 계정 전환 | 저장을 잃음, 조작이나 소리가 되지 않음, A에서 로그아웃하고 B로 로그인했을 때 A의 회차나 재화가 보임 | 빌드한 뒤 통합 일정에서. 새 계정은 만들지 않고 기존 시험 계정만 쓴다. 격리 Play로 대신할 수 없다 |
+| 8 | WebGL에서 60초 연속 강화 (QA13 일부) | 멈추거나 계속 느려짐 | 7과 함께 |
+| 9 | 자동 판매와 일괄 판매, 각각 저장 후 이어하기 (QA08) | 팔리면 안 되는 장비(보관 중인 장비, 목표에 닿지 않은 장비, +99)가 팔림, 표시 금액과 잔액이 다름, 이어하기 뒤 금액이나 장비가 달라짐 | `auto-sale`, `auto-99` |
+
+장비 잠금은 [보관함 원문](../features/storage/spec-original.md)에서 지원하지 않으므로 9번의 조건에 넣지 않았다.
+
+### 출시 뒤에 봐도 되는 것
+
+- 글자와 장식 겹침: CPR-03(시너지 설명), CPR-05(선택 표시), CPR-08(품절 글자)
+- CPR-06: 안내 창이 버튼을 가리지만 ‘다음’으로 닫힌다. #300이 합쳐지면 다음 Play에서 함께 본다
+- CPR-02의 5콤보 이상과 콤보 구간 강조(QA06), 여러 효과가 겹칠 때의 확대·섬광 횟수(QA07)
+- 연속 판매와 무료 교체의 연출(QA08)
+- 결과 8종을 소리 없이 구분하는지(QA03), 하락 뒤 배경과 오라(QA09), 시트 경계(QA14), 타격 확대 도중 이탈(QA15)
+- 기록음의 실제 청취(CPR-01, +100은 #299 이후), WebGL 외 플랫폼의 성능(QA13 나머지)
+- +100과 도감 전체 완성이 겹치는 5초 연출. 보상은 연출보다 먼저 지급되므로 표시 문제로 본다
+
+CPR-04(공통 효과 그림)는 사용자 결정이 먼저다.
 
 ## 아직 보지 못한 항목의 준비 절차
 
-격리 Play에서 +99, 파괴, 방어, 계승, 게임오버 상태를 바로 만든다. 메모리 DB에만 쓰고 제품 코드와 SQL은 바꾸지 않는다. `7ced9867`의 SQL로 11가지 사례를 모두 실행해 아래 서버 결과를 확인했다. 화면은 아직 보지 않았다. 결과를 정해 놓는 방식이므로 확률의 근거로는 쓰지 않는다.
+격리 Play에서 +99, 파괴, 방어, 계승, 게임오버 상태를 바로 만든다. 메모리 DB에만 쓰고 제품 코드와 SQL은 바꾸지 않는다. `7ced9867`의 SQL로 13가지 사례를 모두 실행해 아래 서버 결과를 확인했다. 화면은 아직 보지 않았다. 결과를 정해 놓는 방식이므로 확률의 근거로는 쓰지 않는다.
 
 ### 붙이기
 
@@ -115,11 +153,18 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 | QA10 | `final-protect` | Space 1회 → 1.5초 유지 → 손을 떼고 다시 1.5초 유지 | 첫 도전은 R11 방어로 +99 유지, 계속 누르고 있어도 다시 도전하지 않는다. 두 번째는 +100 | 타격 뒤 2.5초 녹화 |
 | QA10 | `final-destroy` | Space 1회 → 1.5초 유지 | 파괴 뒤 +0, 축복 4개. 첫 1초는 위의 성공·방어와 같다 | 타격 뒤 3초 녹화 |
 | QA10·05 | `final-inherit` | Space 1회 → 1.5초 유지 | 파괴 뒤 +49 계승, 축복 4개와 확정 대성공 | 타격 뒤 3초 녹화 |
-| QA11 | `final-success` 두 번 | 첫 번째는 +100 뒤 입력하지 않는다. 두 번째는 새 게임에서 다시 만들고 문장마다 클릭한다 | 문장 순서가 같고 강조는 두 곳, 크레딧은 자동으로 흐른다 | 문장별 화면, 크레딧 시작과 끝 시각 |
+| QA08 | `auto-sale` | 목표가 +21인지 확인하고 Space 1회 → 저장하고 이어하기 → 상세에서 전체 선택 후 판매 → 다시 저장하고 이어하기 | +20 → +21에서 확인 창 없이 자동 판매. 비용 67G, 판매 1,550G로 잔액 1,001,483G, 에테르 0 → 2, 새 검 +0. 보관된 +10~+14 다섯 개는 그대로다. 일괄 판매는 표시 금액만큼 늘고 두 번의 이어하기 뒤에도 같다 | 자동 판매 순간, 판매 전후 잔액, 이어하기 두 번의 화면 |
+| QA08 | `auto-99` | 목표가 +99인지 확인하고 Space 1회 | +99에서 팔리지 않고 멈춘다. 보관된 다섯 개도 그대로다 | +99 화면, 보관함 |
+| QA11 | `final-success` 두 번 | 두 번 모두 +100 뒤 손을 떼고, 초심 탄생 7초가 끝나 상세가 나오면 계속하기·Space·Enter 중 하나를 한 번 누른다. 도감 연출이 나오면 끝까지 기다린다. 본편부터 첫 번째는 입력하지 않고, 두 번째는 새 게임에서 다시 만들어 문장마다 클릭한다 | 상세는 새로 누를 때까지 유지된다. 이후 문장 순서가 같고 강조는 두 곳, 크레딧은 자동으로 흐른다. 본편과 크레딧 전체를 건너뛸 수는 없다 | 상세 화면, 문장별 화면, 크레딧 시작과 끝 시각 |
 | QA12 | `rescue` | Space 1회 | 0G이지만 R08(1에테르)을 사면 강화할 수 있다. 3초 차단과 게임오버가 없고 가능한 행동을 안내한다 | 안내 화면, 상점 구매 뒤 강화 |
 | QA12 | `over` | Space 1회, 차단 중 Space와 클릭 | 3초 동안 입력이 막히고 ‘불꽃이 꺼졌다’ 뒤 결과로 간다. 새 게임을 시작하면 색·배경·음량이 원래대로다 | 0·1·2·3초 화면, 새 게임 첫 화면 |
+| QA15 | 사례 없음 | 일반 강화의 타격 확대 중에 타이틀로 나갔다가 이어하기 | 카메라·색·음량·재생속도가 원래대로다. 효과 풀의 개수가 나가기 전과 같다 | 확대 순간, 복귀 화면, 전후 풀 개수 |
 
-각 사례의 `case-log.txt`도 함께 남긴다. 추천 순서는 QA10 세 결과, QA11, QA12, QA05·04, QA09, QA02다.
+**+100의 기록음(SE25)은 #299가 들어간 버전에서만 판정한다.** `7ced9867`에는 #291만 있다. 응답이 온 시점에 따라 +100에서 기록음이 빠질 수 있어, 이 버전에서 들리지 않아도 새 결함으로 세지 않는다.
+
+`final-success`는 도감 완성을 만들지 않는다. +100과 도감 전체 완성이 겹칠 때의 5초 통합 연출은 이 절차로 확인되지 않으며 미확인으로 남긴다.
+
+각 사례의 `case-log.txt`도 함께 남긴다. 순서는 QA10·11, QA12, QA08 자동 판매, QA02·04, QA09다. 이미 예전 도구를 붙인 복사본은 `cases.cjs`만 새 내용으로 바꾸면 된다.
 
 <details><summary>cases.cjs</summary>
 
@@ -138,6 +183,8 @@ const cases = {
     'final-protect': {level: 98, gold: 1e8, relics: ['R11'], rolls: 'success,destroy,success'},
     'final-destroy': {level: 98, gold: 1e8, rolls: 'success,destroy'},
     'final-inherit': {level: 98, gold: 1e8, relics: S05, rolls: 'success,destroy'},
+    'auto-sale': {level: 20, gold: 1e6, stored: 5, target: 21, rolls: 'success'},
+    'auto-99': {level: 98, gold: 1e8, stored: 5, target: 99, rolls: 'success'},
     'over': {level: 0, gold: 10, rolls: 'failure', shop: ['R01', 'R04', 'R05']},
     'rescue': {level: 0, gold: 10, ether: 1, rolls: 'failure', shop: ['R01', 'R08', 'R11']}
 }
@@ -157,6 +204,9 @@ async function setup(db, c) {
             end $f$;`)
         hooked = true
     }
+    const put = level => q(`update public.game_saves set current_level=$1::int, highest_level=greatest(highest_level,$1::int),
+        equipment_state=equipment_state||jsonb_build_object('current_level',$1::int,'highest_level',$1::int,
+            'initial_level',0,'equipment_id',$2::text)`, [level, 'EQ-' + String(1 + Math.floor(level / 5)).padStart(3, '0')])
     await q(`update public.game_saves g set current_level=$1::int, highest_level=$1::int, current_gold=$2, current_ether=$3,
         current_combo=0, inventory_state='[]', relic_state='[]', destruction_buffs='[]', pending_effects='[]',
         play_state=play_state-'paused_equipment_id',
@@ -165,6 +215,14 @@ async function setup(db, c) {
         equipment_state=equipment_state||jsonb_build_object('current_level',$1::int,'highest_level',$1::int,
             'initial_level',0,'equipment_id',$4::text)`,
         [c.level, c.gold, c.ether || 0, 'EQ-' + String(1 + Math.floor(c.level / 5)).padStart(3, '0')])
+    // 보관함을 +10~+14로 채우고 다시 준비할 단계로 맞춘다.
+    for (let slot = 0; slot < (c.stored || 0); slot++) {
+        await put(10 + slot)
+        await q('select public._storage_store_active(auth.uid(),$1)', [slot])
+    }
+    if (c.stored) await put(c.level)
+    await q('update public.player_progress set target_enabled=$1, target_level=coalesce($2::int,target_level) where player_id=auth.uid()',
+        [!!c.target, c.target || null])
     for (const [slot, relic] of (c.relics || []).entries())
         await q('select public._relic_equip(auth.uid(),$1,$2,$3)', [relic, slot, 1])
     if (c.shop)
@@ -202,7 +260,8 @@ async function handle(db, name, run) {
     if (/^enhance_/.test(name)) {
         const v = JSON.parse(text), r = v.result || {}
         log([name, v.success, r.initial_result, r.final_result, r.level_before + '->' + r.level_after, 'destroyed=' + r.is_destroyed,
-            'inherited=' + r.inherited_level, 'cost=' + r.actual_cost, 'flow=' + v.state_changes?.flow?.status].join(' '))
+            'inherited=' + r.inherited_level, 'cost=' + r.actual_cost, 'auto=' + (r.auto_action?.type ?? null), 'sold=' + (r.auto_action?.sale?.total_gold ?? null),
+            'gold=' + v.state_changes?.currency?.gold, 'flow=' + v.state_changes?.flow?.status].join(' '))
     }
     return text
 }

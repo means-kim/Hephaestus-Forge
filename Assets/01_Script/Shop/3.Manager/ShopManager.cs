@@ -242,7 +242,7 @@ public class ShopManager
             return UniTask.FromResult<RpcResponseDto<ShopResponseDto>>(null);
         }
 
-        return RunAsync(version, () => _repository.ToggleAsync(version, slot), play);
+        return RunAsync(version, () => _repository.ToggleAsync(version, slot), play, toggleIndex: slot.SlotIndex);
     }
 
     private bool IsOffered(ShopSlotDto slot, bool checkLock = false)
@@ -313,8 +313,28 @@ public class ShopManager
         return card;
     }
 
+    private static void ValidateToggle(ShopStateDto original, ShopStateDto snapshot, int index)
+    {
+        // 잠금 이동은 상품을 다시 뽑지 않고 이전 잠금만 해제한다.
+        if (snapshot.ShopVersion != original.ShopVersion)
+        {
+            throw new JsonException("잠금 응답에서 상품 버전이 변경되었습니다.");
+        }
+        foreach (var slot in original.Slots)
+        {
+            var next = snapshot.Slots[slot.SlotIndex];
+            bool locked = slot.SlotIndex == index && !slot.IsLocked;
+            bool changed = next.RelicId != slot.RelicId || next.IsPurchased != slot.IsPurchased;
+            if (changed || next.IsLocked != locked)
+            {
+                throw new JsonException("잠금 응답의 상품이나 잠금 위치가 올바르지 않습니다.");
+            }
+        }
+    }
+
     private async UniTask<RpcResponseDto<ShopResponseDto>> RunAsync(long version,
-        Func<UniTask<RpcResponseDto<ShopResponseDto>>> send, Func<ShopResponseDto, UniTask> play, bool refresh = false)
+        Func<UniTask<RpcResponseDto<ShopResponseDto>>> send, Func<ShopResponseDto, UniTask> play,
+        bool refresh = false, int? toggleIndex = null)
     {
         if (!CanInteract || version != Snapshot.ShopVersion)
         {
@@ -347,6 +367,10 @@ public class ShopManager
             var changes = response.StateChanges;
             var snapshot = changes.GetProperty("shop").Deserialize<ShopStateDto>();
             Validate(snapshot);
+            if (toggleIndex.HasValue)
+            {
+                ValidateToggle(original, snapshot, toggleIndex.Value);
+            }
             // 구매와 잠금 전환은 잠금을 해제할 수 있지만 갱신은 같은 칸의 상품을 유지한다.
             if (refresh)
             {
@@ -359,11 +383,26 @@ public class ShopManager
                     }
                 }
             }
+            // 도감이나 시너지 복원 실패로 잠긴 상품은 남고 구매 대금만 차감되는 일을 막는다.
+            CodexStateDto codex = null;
+            if (_codex != null && changes.TryGetProperty("codex", out var book))
+            {
+                codex = book.Deserialize<CodexStateDto>();
+                CodexManager.ValidateSnapshot(codex);
+            }
             if (changes.TryGetProperty("relics", out _))
             {
-                _relics.Apply(changes.Deserialize<RelicChangesDto>());
                 var records = changes.GetProperty("synergy_records").Deserialize<SynergyRecordDto[]>();
                 var pending = changes.GetProperty("synergy").GetProperty("pending").Deserialize<PendingEffectDto[]>();
+                if (records == null || pending == null)
+                {
+                    throw new JsonException("구매 응답의 시너지 상태가 누락되었습니다.");
+                }
+                if (records.Any(record => record == null) || pending.Any(effect => effect == null))
+                {
+                    throw new JsonException("구매 응답의 시너지 항목이 누락되었습니다.");
+                }
+                _relics.Apply(changes.Deserialize<RelicChangesDto>());
                 _synergy.Restore(records, pending);
             }
 
@@ -378,9 +417,9 @@ public class ShopManager
             }
 
             _buffs.ApplyStateChanges(changes);
-            if (_codex != null && changes.TryGetProperty("codex", out var book))
+            if (codex != null)
             {
-                _codex.Restore(book.Deserialize<CodexStateDto>());
+                _codex.Restore(codex);
             }
 
             ApplyShop(snapshot);
