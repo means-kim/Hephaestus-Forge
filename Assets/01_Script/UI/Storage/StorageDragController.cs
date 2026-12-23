@@ -12,10 +12,13 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     private Vector3 _origin;
     private bool _dragging;
+    private bool _canStart;
+    private int _generation;
 
     public void OnInitializePotentialDrag(PointerEventData data)
     {
         data.useDragThreshold = false;
+        _canStart = !_dragging;
     }
 
     public void OnDrag(PointerEventData data)
@@ -27,17 +30,18 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
         if (!_dragging)
         {
-            if (Vector2.Distance(data.position, data.pressPosition) < _bar.Config.DragThresholdPx)
+            if (!_canStart || Vector2.Distance(data.position, data.pressPosition) < _bar.Config.DragThresholdPx)
             {
                 return;
             }
 
-            if (!_bar.BeginDrag(_point, _slot))
+            if (!_bar.BeginDrag(_point, _slot, RestoreImage))
             {
                 return;
             }
 
             data.eligibleForClick = false;
+            _canStart = false;
             _origin = _image.transform.position;
             _dragging = true;
             _image.blocksRaycasts = false;
@@ -62,38 +66,44 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         var target = hit == null ? null : hit.GetComponentInParent<StorageDragController>();
         bool accepted = _bar.Drop(_point, _slot, target == null ? DragPoint.Invalid : target._point,
             target == null ? -1 : target._slot);
-        ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration).Forget();
+        if (_dragging)
+        {
+            ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration).Forget();
+        }
     }
 
     private async UniTask ReturnAsync(float duration)
     {
         Vector3 start = _image.transform.position;
+        int generation = _generation;
         for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
         {
             _image.transform.position = Vector3.Lerp(start, _origin, t / duration);
             await UniTask.Yield(destroyCancellationToken);
-            if (!_dragging)
+            if (generation != _generation)
             {
                 return;
             }
         }
 
-        ResetDrag();
+        _bar.EndDrag();
     }
 
-    private void OnDisable() => ResetDrag();
-
-    private void ResetDrag()
+    private void OnDisable()
     {
-        if (!_dragging)
+        _canStart = false;
+        if (_dragging)
         {
-            return;
+            _bar.EndDrag();
         }
+    }
 
+    private void RestoreImage()
+    {
+        _generation++;
+        _dragging = false;
         _image.transform.position = _origin;
         _image.alpha = 1f;
         _image.blocksRaycasts = true;
-        _dragging = false;
-        _bar.EndDrag();
     }
 }
