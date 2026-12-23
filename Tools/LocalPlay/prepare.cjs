@@ -1,0 +1,28 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const {execFileSync} = require('node:child_process')
+const {tmpdir} = require('node:os')
+const sha = execFileSync('git', ['rev-parse','--verify','HEAD'], {encoding:'utf8'}).trim()
+const root = fs.mkdtempSync(path.join(tmpdir(), 'hf-play-' + sha.slice(0,8) + '-'))
+const archive = path.join(root,'source.tar')
+const modules = path.join(tmpdir(), 'hf-kpi-pglite-064', 'node_modules')
+require.resolve('@electric-sql/pglite', {paths:[modules]})
+execFileSync('git',['archive','-o',archive,sha,'Assets','Packages','ProjectSettings',
+    'Tools/CaseCheck/auth.sql','Tools/CaseCheck/player.sql','supabase/migrations'])
+execFileSync('tar',['-xf',archive,'-C',root])
+fs.unlinkSync(archive)
+const repo = path.join(root,'Assets/01_Script/Core/5.Repository')
+const rpc = fs.readFileSync(path.join(repo,'SupabaseRpc.cs'),'utf8')
+const marker = '    public static RequestFailure ToFailure('
+if (!rpc.includes(marker)) throw Error('Check RPC test dependencies')
+const source = fs.readFileSync(path.join(__dirname,'Offline.cs.txt'),'utf8')
+    .replace('__NODE__',process.execPath).replace('__MODULES__',modules)
+    .replace(/\}\s*#endif\s*$/,rpc.slice(rpc.indexOf(marker))+'\n#endif\n')
+for (const file of ['AuthRepository','SupabaseClientFactory','UnityWebRequestHandler','SupabaseApi'])
+    fs.writeFileSync(path.join(repo,file+'.cs'),'// Offline Editor copy\n')
+fs.writeFileSync(path.join(repo,'SupabaseRpc.cs'),source)
+fs.copyFileSync(path.join(__dirname,'memory.cjs'),path.join(root,'memory.cjs'))
+execFileSync(process.execPath,['memory.cjs','--smoke'],{
+    cwd:root,env:{NODE_PATH:modules,SystemRoot:process.env.SystemRoot},stdio:'inherit'
+})
+console.log(sha,root)

@@ -9,6 +9,70 @@ using UnityEngine.TestTools;
 
 public class SaveRequestLifecycleTests
 {
+    // 타이틀에서 A의 저장 조회가 끝나기 전에 B가 로그인한 경우를 재현한다.
+    [UnityTest]
+    public IEnumerator PreviousLoginCannotRetryLoad(
+        [Values(RequestFailure.Unauthorized, RequestFailure.Unexpected)] RequestFailure failure)
+        => UniTask.ToCoroutine(async () =>
+    {
+        var status = new RequestStatusManager();
+        var session = new Session();
+        var manager = new RequestManager(status);
+        var auth = new AuthManager(session, null, manager);
+        void Login(string id) => typeof(AuthManager).GetProperty(nameof(AuthManager.Player))
+            .SetValue(auth, new PlayerStateDto { SessionId = id });
+        Login("A");
+        var rpc = new LoadRpc();
+        var version = new RunVersion();
+        var game = new GameRequestManager(rpc, auth, manager, version);
+        int interruptions = 0;
+        game.Interrupted += () => interruptions++;
+        var pending = game.EnterAsync<RunEntryDto>("load_game", null, null, new { mode = "check" });
+        Login("B");
+        version.Start("B-run", 7);
+        rpc.First.TrySetException(new RequestFailedException(failure, null));
+        bool askedRetry = status.Status == RequestStatus.Failed;
+        if (askedRetry)
+        {
+            new RequestStatusUseCase(status).Retry();
+        }
+        try
+        {
+            await pending;
+            Assert.Fail("다른 계정의 저장 조회가 성공했습니다.");
+        }
+        catch (RequestAbandonedException)
+        {
+            Assert.AreEqual("B", auth.Player?.SessionId);
+            Assert.AreEqual(("B-run", (long?)7), (version.RunId, version.SaveVersion));
+            Assert.Zero(interruptions);
+            Assert.Zero(session.Refreshes);
+            Assert.IsFalse(askedRetry);
+            Assert.AreEqual(1, rpc.Attempts);
+            Assert.AreEqual(RequestStatus.Idle, status.Status);
+            Assert.IsFalse(status.IsInputLocked);
+        }
+    });
+
+    private sealed class LoadRpc : GameRpcRepository
+    {
+        public LoadRpc() : base(null)
+        {
+        }
+
+        public int Attempts { get; private set; }
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> First { get; } = new();
+
+        public override UniTask<RpcResponseDto<T>> CallAsync<T>(string rpcName, RpcRequestDto request)
+        {
+            if (++Attempts == 1)
+            {
+                return (UniTask<RpcResponseDto<T>>)(object)First.Task;
+            }
+            return UniTask.FromResult(new RpcResponseDto<T> { Success = true, RequestId = request.RequestId });
+        }
+    }
+
     // #257의 도감 저장 역순 도착을 클라이언트에서 재현한다.
     [UnityTest]
     public IEnumerator LateUnauthorizedCannotResendOlderBookmark() => UniTask.ToCoroutine(async () =>
@@ -30,6 +94,8 @@ public class SaveRequestLifecycleTests
         var refresh = new UniTaskCompletionSource();
         typeof(AuthManager).GetField("_refreshing", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(auth, refresh.Task);
+        typeof(AuthManager).GetField("_refreshOwner", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(auth, auth.Player);
         rpc.First.TrySetException(new RequestFailedException(RequestFailure.Unauthorized, null));
         refresh.TrySetResult();
         await UniTask.Yield();
@@ -172,6 +238,13 @@ public class SaveRequestLifecycleTests
 
         public override DateTime? SessionExpiresAt => null;
         public override UniTask SignOutAsync() => UniTask.CompletedTask;
+        public int Refreshes { get; private set; }
+
+        public override UniTask RefreshSessionAsync()
+        {
+            Refreshes++;
+            throw new AuthFailureException(AuthFailure.SessionExpired);
+        }
     }
 
     private sealed class ResetRpc : GameRpcRepository

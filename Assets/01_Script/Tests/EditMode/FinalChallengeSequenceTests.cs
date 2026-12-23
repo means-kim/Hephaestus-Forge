@@ -2,6 +2,24 @@ using NUnit.Framework;
 
 public class FinalChallengeSequenceTests
 {
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void FirstGaugeRequiresResumedEquipmentAndObservedReset(bool resume, bool cleared)
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(0.99f);
+        sequence.Leave();
+        Assert.IsTrue(sequence.Enter(true, resume, cleared));
+        sequence.AdvanceEntry(1);
+        sequence.ObserveGauge(0.7f);
+        Assert.AreEqual(resume && cleared, sequence.Heartbeat);
+        sequence.ObserveGauge(0.99f);
+        Assert.AreEqual(resume && cleared, sequence.Silent);
+        sequence.ObserveGauge(0);
+        AssertRestored(sequence);
+    }
+
     [TestCase("success", false, 1f)]
     [TestCase("destroy", true, 2.5f)]
     [TestCase("destroy", false, 3f)]
@@ -183,6 +201,60 @@ public class FinalChallengeSequenceTests
         sequence.ObserveGauge(fill);
         AssertRestored(sequence);
         Assert.IsFalse(sequence.Active);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FinalStrikeStartsOnNextFrameRegardlessOfResponseOrder(bool beforeUpdate)
+    {
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/02_Prefab/GameFlow/FinalChallenge.prefab");
+        var root = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var impact = root.GetComponent<FinalImpactView>();
+            var feel = root.AddComponent<GameFeelView>();
+            var requests = new RequestStatusManager();
+            var buffs = new BuffUseCase(new BuffManager(requests, new BuffTimer(() => 0)));
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(FinalImpactView).GetField("_requests", Flags).SetValue(impact, requests);
+            typeof(FinalImpactView).GetField("_buffs", Flags).SetValue(impact, buffs);
+            void Call(object view, string method, params object[] args) =>
+                view.GetType().GetMethod(method, Flags).Invoke(view, args);
+            var result = new EnhanceResultDto
+            {
+                IsFinal = true,
+                IsCleared = true,
+                InitialResult = "success",
+                LevelBefore = 99,
+                LevelAfter = 100,
+                Evolution = new EnhanceEvolutionDto { FirstReachedIndices = System.Array.Empty<int>() },
+                Special = new EnhanceSpecialDto { Boundaries = System.Array.Empty<int>() }
+            };
+            var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 99, 100);
+            var plan = new EnhancePresentationPlan(result, diff, 0);
+            int start = UnityEngine.Time.frameCount;
+            Call(impact, "Begin", plan);
+            Call(feel, "Play", new GameFeelPlan(EnhanceFeelInput.Create(plan, "run", "hit", 99)));
+            var clock = (FinalImpactClock)typeof(GameFeelView).GetField("_finalClock", Flags).GetValue(feel);
+            // 편집기 포커스와 무관하게 시작 프레임의 순서만 비교한다.
+            clock.Advance(0, true);
+            for (int i = 0; i <= 10; i++)
+            {
+                if (i > 0 || beforeUpdate)
+                {
+                    Call(feel, "AdvanceFrame", start + i, 0.1f, true);
+                }
+                Call(impact, "AdvanceFrame", start + i, 0.1f, true);
+                Assert.AreEqual(i * 0.1f, clock.Age, 0.0001f);
+                Assert.AreEqual(i < 10, impact.IsStriking);
+                Assert.AreEqual(i < 10, requests.IsInputLocked);
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     private static FinalChallengeSequence Ready()

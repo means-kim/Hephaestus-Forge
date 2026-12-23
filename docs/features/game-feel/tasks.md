@@ -27,6 +27,8 @@
 <a id="gf-02"></a>
 
 - [ ] GF-02 회차와 확정 요청별로 전면 효과를 한 번 선택한다(AN39). 실제 발동 슬롯과 알림은 모두 남긴다. QA01·07에서 요청 재전송과 동시 발동을 확인한다.
+  - [x] CPR-01 · SE25. 0.2초 뒤 다음 타격이 화면을 교체해도 각 일반 기록음은 원래 0.32초 시점에 재생한다. +100은 공통 1초 후 시작한 기록음만 회차 종료 시 이어 간다. 명시적 취소·비활성화·새 회차에서는 정지하고 예약을 지운다.
+  - .NET 10 격리 검사에서 #284의 005cabcd 연타 사례, 기록 5연타, +100 직후 EndRun 정지까지 3건 실패 후 수정했다. #284의 검사 3건을 임시 사본에서 Ignore 해제해 재사용하고 호출·정지 대역 7건과 숨김·회차 교체 회귀 시험 1건까지 11건 통과했다. 실제 Play의 혼합 음량만으로 개별 SE25 재생 횟수는 판정하지 않는다.
   - **남은 확인** #167의 공통 계획이 실제 겹친 판정과 재전송에서 한 번만 실행되는지 확인한다.
   - [후속 격리 검사](../game-flow/final-check.md#후속-검사--5deca4f)에서 현행 WatchGameFeelUseCase는 plan.RequestId를 전달하며 EnhanceFeelInputTests와 RunVersionTests로 회차 복귀 후 중복 요청과 새 요청을 구분했다. 실제 슬롯 동시 발동은 미확인이다.
   - [#154](https://github.com/means-kim/Hephaestus-Forge/pull/154)에서 `GameRequestManager.SendAsync` → `RunVersion.TryAdvance` → `EnhanceManager.PresentAsync` → `StrikeRequested`를 대조했다. 같은 저장 버전은 타격 전에 탈락한다. 같은 회차를 이어 할 때도 처리한 요청을 기억한다. `RunVersionTests`·`EnhanceFeelInputTests`·`GameFeelTests`를 참조한다.
@@ -35,6 +37,11 @@
 <a id="gf-03"></a>
 
 - [ ] GF-03 공통 재생기 한 곳에서 정지·진동·줌(AN28~30), 입자 수명(AN40), 취소와 복원을 처리한다. 각 화면은 효과를 요청하고 개별 확대·섬광을 중복 실행하지 않는다. 기존 GameInstaller·씬 연결을 확인하고 누락만 담당자에게 요청한다. 종료 검증은 QA15를 사용한다.
+  - [x] #269 포함 후보 d57f3e8b 정적 대조. GameInstaller의 GameFeelView(2086096486)는 연결됐다. StrikeRequested → WatchGameFeelUseCase → GameFeelUseCase.PlayAsync → Requested → GameFeelView.Play·Advance 경로에서 아래 세 참조는 0이며 GameSceneWiringTests도 선택 항목으로 둔다. 통합에 대조를 요청했다.
+    - _particles가 없으면 일반 0.14초·최종 0.9초의 공통 전경 방출을 건너뛴다. 별도 ForgeStage 프리팹의 ForgeSparkView는 공통 풀에 포함하지 않는다.
+    - _hit가 없으면 일반 0.14~0.185초·최종 0.8~0.9초 Animator 정지를 건너뛴다. 일반 망치의 45ms 정지는 ForgeStageView가 회전값으로 따로 처리한다.
+    - _flash가 없으면 대성공·성장 등에서 공통 0.1초 섬광이 없다. 장비 승급 섬광은 별도다. 최종 공통 타격은 연결해도 섬광이 없다.
+  - [x] 일반 대성공 0.15초에 화면을 숨길 때 배율·재생 속도·섬광 원복 누락을 수정했다. .NET 10 대역에서 세 참조 없음·각각 하나·모두 연결 5건 실패 후 수정해 5건 통과. 신규 GameFeelTests의 포커스·일시 중단 2건도 대역 통과. 복귀 시 동일 요청과 입자 재방출을 막고 회차 종료 시 회수했다. 실제 Play·EditMode·QA13 측정은 미확인이다.
   - 담당 화면 전달(#182). ForgeTeardownTests에서 강화·장비·판매 참조의 파괴 순서와 버프 풀·반동·타이머·잠금 해제를 다룬다. Unity 확인 필요. QA15에서 외부 참조와 화면을 각각 먼저 종료하고 재진입 시 잔여 효과·중복 입력을 함께 확인한다.
   - **남은 확인** 확대·진동 중 취소와 장면 전환 뒤 원상복귀를 실측한다.
   - [#184](https://github.com/means-kim/Hephaestus-Forge/pull/184)의 `GameFeelTests`에서 비활성화 뒤 파괴할 때 다음 회차를 취소하지 않도록 구독 해제를 보완했다. `ae60742`의 GameInstaller에는 조건부 초기화가 있지만 GameScene의 `_gameFeelView`는 비어 있어 #154에 연결을 요청했다. Unity 확인 필요.
@@ -127,6 +134,7 @@
 <a id="gf-14"></a>
 
 - [ ] GF-14 [SHP-16·17](../shop/tasks.md)의 잠금 유지·카드 전환·획득에서 [CDX-27~29·33](../codex/tasks.md)의 책 펼침과 통합 완성까지 연결한다. 구매 후 도감 재생 주체는 CDX-29 한 곳이다.
+  - 실제 Play 진입 차단(visual 전달, 2026-12-23). 원본 `7972111` 1920×1080과 후보 `be893a9` 1920×1080·1440×1080에서 로그인 → OpenSignUpButton → BackButton 복귀 후 분실 경고와 타이틀이 겹쳤다. 후보 콘솔 오류·경고 0건이다. 근거는 visual의 `Logs/visual-play/candidate-{1920,1440}-{form,back}.png`와 `candidate-{1920,1440}.txt`다. 외부 로그인·가입 제출 없이 사용할 격리 회차가 없어 상점·보관함·도감 조작은 미확인이다. 해당 후보에는 #269·275와 stage2 후속 입력 수정이 포함되지 않았다.
   - [x] `CodexTests.RestoredFinalDetailDoesNotWaitForOldShopOrLoseItsLockToLateCallback`에서 이전 상점의 미완료 콜백을 남긴 채 다음 회차를 복원했다. +100 상세 전 미재생, 상세 후 장비·버프·전체 동시 완성 5초 설정 1회, 이전 콜백 도착 시 새 잠금 유지와 종료 시 해제를 확인했다. 실제 화면 전환은 미확인이다.
   - [x] GF-14 거래 로직(2026-12-23). 기존 구매 응답 대역을 재사용한 `EnhanceStorageTests.FullBookReplayKeepsLockedOfferAndReturnsToShopOnce`에서 잠긴 2번 상품 유지, 구매 1회 → 유물 → 시너지 → 전체 도감 5초 설정 1회 → 상점 입력 복귀를 확인했다. 도감 대기 중 동일 이벤트 재전달 및 재구매도 포함한다. ShopTests·CodexTests와 상점 연동 2건을 합쳐 별도 .NET NUnitLite 105건 통과. 시험 복사본의 Application.dataPath는 로컬 Assets 경로로 대체했다. 실제 5초 경과·화면·음향·+100 동시 완성은 미확인이다.
   - 갱신은 `ShopTests.RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards`와 `OnlyFreshLegendariesCount`를 참조한다. 잠긴 상품은 뒤집기와 신규 전설 집계에서 제외한다.

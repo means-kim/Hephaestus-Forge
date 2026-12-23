@@ -195,6 +195,68 @@ public class PlayTimeTests
     }
 
     [Test]
+    public void 주기_저장과_동시_이탈은_성공한_동일_본문만_생략한다(
+        [Values] bool delayed, [Values] bool success, [Values] bool changed)
+    {
+        Enter(0, 0);
+        _saves.IsSaved = success;
+        var reply = _saves.Pending = delayed ? new UniTaskCompletionSource<bool>() : null;
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        if (changed)
+        {
+            _tutorial.Load(new TutorialHistoryDto { Completed = new[] { "T01" } });
+            _tutorial.Observe(TutorialTrigger.Ether, 0);
+        }
+        _playTime.SetAway(true);
+        _saves.Pending = null;
+        reply?.TrySetResult(success);
+        Assert.AreEqual(success && !changed ? 1 : 2, _saves.Sent.Count);
+        _playTime.SetAway(false);
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.AreEqual(10000, _saves.Sent[^1].PlayTime.ElapsedMs);
+    }
+
+    [Test]
+    public void 바인더의_동시_포커스와_일시정지가_같은_저장을_반복하지_않는다([Values] bool delayed)
+    {
+        Enter(0, 0);
+        var root = new UnityEngine.GameObject("PlayTime");
+        try
+        {
+            var binder = root.AddComponent<PlayTimeBinder>();
+            void Notify(string name, params object[] args) => typeof(PlayTimeBinder)
+                .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(binder, args);
+            var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+            binder.Initialize(new TrackPlayTimeUseCase(_playTime, pause));
+            var reply = _saves.Pending = delayed ? new UniTaskCompletionSource<bool>() : null;
+            _nowMs += 5000;
+            Notify("Update");
+            Notify("OnApplicationFocus", false);
+            Notify("OnApplicationPause", true);
+            _nowMs += 14000;
+            Notify("OnApplicationPause", false);
+            Notify("OnApplicationFocus", true);
+            _saves.Pending = null;
+            reply?.TrySetResult(true);
+            pause.Continue();
+            _nowMs += 4999;
+            Notify("Update");
+            Assert.AreEqual(1, _saves.Sent.Count);
+            _nowMs++;
+            Notify("Update");
+            Assert.AreEqual(2, _saves.Sent.Count);
+            Assert.AreEqual(10000, _saves.Sent[1].PlayTime.ElapsedMs);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 보내는_동안에는_겹쳐_보내지_않고_직접_저장하면_끝난_뒤_최신_값을_보낸다()
     {
         Enter(0, 0);

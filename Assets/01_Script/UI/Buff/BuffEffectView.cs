@@ -50,7 +50,19 @@ public class BuffEffectView : MonoBehaviour
     public event Action SpecialSkipped;
 
     public bool IsPlaying => _finished != null;
-    private bool SessionChanged => _buffs != null && _session != _buffs.PresentationSession;
+
+    private bool SyncSession()
+    {
+        if (_buffs == null || _session == _buffs.PresentationSession)
+        {
+            return false;
+        }
+
+        // 파괴 대기가 끝난 뒤에도 잔해·슬롯 반동·발동 입자가 풀에 남아 있을 수 있다.
+        _session = _buffs.PresentationSession;
+        CancelPlayback();
+        return true;
+    }
 
     public void Initialize(BuffUseCase buffs, RequestStatusManager requests)
     {
@@ -88,6 +100,8 @@ public class BuffEffectView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
+        // 계정 전환 직후 첫 Update보다 새 응답이 먼저 오면 이전 대기에 합치지 않는다.
+        SyncSession();
         if (_finished != null)
         {
             // 파괴 응답을 다시 전달받아도 같은 발동과 종료음을 두 번 재생하지 않는다.
@@ -108,7 +122,7 @@ public class BuffEffectView : MonoBehaviour
             {
                 if (destroyed && item.Type == "acquire")
                 {
-                    _awards.Add(item);
+                    BuffEffectPlan.AddAward(_awards, item);
                 }
                 else
                 {
@@ -120,7 +134,6 @@ public class BuffEffectView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
-        _session = _buffs.PresentationSession;
         _buffs.ReadPresentation(ref seenNormal, ref seenSpecial);
         _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial,
             hasInheritance: inheritance != null);
@@ -206,12 +219,7 @@ public class BuffEffectView : MonoBehaviour
 
     private void Update()
     {
-        if ((IsPlaying || (_destruction != null && _destruction.HasBlessingTail)) && SessionChanged)
-        {
-            CancelPlayback();
-            return;
-        }
-        if (!_clock.CanAdvance())
+        if (SyncSession() || !_clock.CanAdvance())
         {
             return;
         }
@@ -304,9 +312,8 @@ public class BuffEffectView : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_skipPending && SessionChanged)
+        if (_skipPending && SyncSession())
         {
-            CancelPlayback();
             return;
         }
         // 강화 입력의 Update가 끝날 때까지 잠금을 유지한다.

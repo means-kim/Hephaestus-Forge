@@ -18,6 +18,22 @@ public class BuffEffectPlan
     public bool CanSkipAt(float elapsed) => CanSkip && elapsed >= Start;
     public float Flight => Total - 0.16f;
 
+    // 한 파괴 안에서 같은 지급만 걸러낸다. 종류가 같거나 식별자가 없는 지급은 합치지 않는다.
+    public static void AddAward(List<BuffEventDto> awards, BuffEventDto item)
+    {
+        if (item.InstanceId is System.Guid id && id != System.Guid.Empty)
+        {
+            foreach (var award in awards)
+            {
+                if (award.InstanceId == id)
+                {
+                    return;
+                }
+            }
+        }
+        awards.Add(item);
+    }
+
     // 축복을 건너뛰어도 공개 구간은 그대로다. 활성 장비 복귀까지 한 번만 열린다.
     public float ReplacementProgress(float elapsed)
     {

@@ -67,6 +67,32 @@ public class AnalyticsWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 누른_뒤_계정이나_장비가_바뀌면_이전_클릭을_폐기한다(bool changeAccount)
+    {
+        var view = Find<EquipmentClickView>();
+        var useCase = (EnhanceUseCase)Get(view, "_enhanceUseCase");
+        object manager = Get(useCase, "_enhanceManager");
+        object equipment = Get(manager, "_equipmentManager");
+        EquipmentInstance Sword() => new(new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = 1 });
+        Set(equipment, "Active", Sword());
+        view.Initialize(useCase, null, () => true);
+        var click = new UnityEngine.EventSystems.PointerEventData(null) { eligibleForClick = true };
+        view.OnPointerDown(click);
+        Assert.That(click.eligibleForClick, Is.True);
+        if (changeAccount)
+        {
+            ((BuffManager)Get(manager, "_buffManager")).Presentation.BeginAccount();
+        }
+        else
+        {
+            Set(equipment, "Active", Sword());
+        }
+        view.OnPointerClick(click);
+        Assert.That(click.eligibleForClick, Is.False);
+    }
+
     [Test]
     public void 연결한_화면에서_행동마다_한_번만_남긴다()
     {
@@ -112,6 +138,8 @@ public class AnalyticsWiringTests
         Act();
         Assert.That(_events.WaitingCount, Is.EqualTo(OncePerAction.Length));
         Call(_consentBinder, "SignOut");
+        // 실제 로그아웃은 회차 종료를 통해 열린 안내와 도움말도 닫는다.
+        Call(Find<TutorialView>(), "ResetHistory");
         Assert.That(_events.WaitingCount, Is.EqualTo(0));
         Assert.That(_events.LastAction, Is.Null);
 

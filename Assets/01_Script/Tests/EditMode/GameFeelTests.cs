@@ -4,6 +4,58 @@ using NUnit.Framework;
 
 public class GameFeelTests
 {
+    [TestCase("OnApplicationFocus", false)]
+    [TestCase("OnApplicationPause", true)]
+    public void HidingGreatSuccessRestoresPoseWithoutRepeatingRequest(string signal, bool hidden)
+    {
+        var root = new UnityEngine.GameObject("GreatSuccess", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var frame = (UnityEngine.RectTransform)root.transform;
+            var flash = root.AddComponent<UnityEngine.CanvasGroup>();
+            var hit = root.AddComponent<UnityEngine.Animator>();
+            var view = root.AddComponent<GameFeelView>();
+            flash.alpha = 0.12f;
+            hit.speed = 1.25f;
+            var scale = frame.localScale;
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Bind(string name, object value) => typeof(GameFeelView).GetField(name, Flags).SetValue(view, value);
+            void Call(string name, params object[] args) => typeof(GameFeelView).GetMethod(name, Flags).Invoke(view, args);
+            void AssertRestored()
+            {
+                Assert.AreEqual(scale, frame.localScale);
+                Assert.AreEqual(0.12f, flash.alpha, 0.0001f);
+                Assert.AreEqual(1.25f, hit.speed);
+            }
+            Bind("_frame", frame);
+            Bind("_flash", flash);
+            Bind("_hit", hit);
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            feel.BeginRun("run");
+            view.Initialize(feel);
+            var input = new GameFeelInput("run", "hit", GameFeelResult.GreatSuccess, GameFeelEvent.Growth);
+            Assert.IsTrue(feel.PlayAsync(input).GetAwaiter().GetResult());
+            Call("Advance", 0.1f, true);
+            Call("Advance", 0.05f, true);
+            Assert.Greater(frame.localScale.x, scale.x);
+            Assert.Greater(flash.alpha, 0.12f);
+            Assert.Zero(hit.speed);
+            Call(signal, hidden);
+            AssertRestored();
+            Call(signal, !hidden);
+            Call("Advance", 0.01f, true);
+            Assert.Greater(flash.alpha, 0.12f);
+            Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
+            feel.EndRun();
+            AssertRestored();
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void FinalZoomResumesOnlyAfterBothSignals(bool focusFirst)
@@ -167,6 +219,51 @@ public class GameFeelTests
         CollectionAssert.AreEqual(new[] { GameFeelEvent.FullCodex }, replaced.FollowUps);
         var destroyed = new GameFeelPlan(new GameFeelInput("a", "hit", GameFeelResult.Destroyed, flags));
         CollectionAssert.AreEqual(new[] { GameFeelEvent.Blessing, GameFeelEvent.FullCodex }, destroyed.FollowUps);
+    }
+
+    [Test]
+    public void PendingRecordWaitsForVisibleTimeAndCannotCrossRuns()
+    {
+        var root = new UnityEngine.GameObject("PendingRecord");
+        var clip = UnityEngine.AudioClip.Create("Record", 480, 1, 48000, false);
+        try
+        {
+            var view = root.AddComponent<GameFeelView>();
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            view.Initialize(feel);
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(GameFeelView).GetField("_record", Flags).SetValue(view, clip);
+            var advance = typeof(GameFeelView).GetMethod("Advance", Flags);
+            var source = typeof(GameFeelView).GetField("_recordSource", Flags);
+            void Frame(bool visible) => advance.Invoke(view, new object[] { 0.1f, visible });
+            void Strike(string run, GameFeelEvent events)
+            {
+                var input = new GameFeelInput(run, "hit", GameFeelResult.Success, events);
+                Assert.IsTrue(feel.PlayAsync(input).GetAwaiter().GetResult());
+            }
+
+            feel.BeginRun("first");
+            Strike("first", GameFeelEvent.Record);
+            Frame(true);
+            Frame(true);
+            Frame(false);
+            Frame(false);
+            Assert.IsNull(source.GetValue(view));
+            feel.EndRun();
+            feel.BeginRun("next");
+            Strike("next", GameFeelEvent.None);
+            for (int i = 0; i < 4; i++)
+            {
+                Frame(true);
+            }
+            Assert.IsNull(source.GetValue(view));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(clip);
+        }
     }
 
     [Test]

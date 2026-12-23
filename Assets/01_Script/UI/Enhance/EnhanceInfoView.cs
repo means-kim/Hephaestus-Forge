@@ -15,6 +15,7 @@ public class EnhanceInfoView : MonoBehaviour
 
     private readonly ForgeArtLayer _frameArt = new();
     private readonly ForgeArtLayer _laurelArt = new();
+    private RectTransform _comboBackdrop;
     private GameFeelArtCatalog _art;
     private int _tier;
     private bool _hasCombo;
@@ -27,14 +28,34 @@ public class EnhanceInfoView : MonoBehaviour
 
     private void DrawComboArt()
     {
-        if (_comboText == null)
+        if (_comboText == null || !_hasCombo || _art == null)
         {
+            _frameArt.Hide();
+            _laurelArt.Hide();
             return;
         }
 
         var anchor = _comboText.rectTransform;
-        _frameArt.Draw(anchor, _hasCombo ? _art?.Find("UI26") : null, 0);
-        _laurelArt.Draw(anchor, _tier == ComboTier.Platinum ? _art?.Find("UI27") : null, 0);
+        // 텍스트 자식은 글자 위에 그려진다. 같은 부모의 바로 앞 순서에 장식을 한 번만 만든다.
+        if (_comboBackdrop == null)
+        {
+            var backdrop = new GameObject("ComboBackdrop", typeof(RectTransform));
+            backdrop.layer = anchor.gameObject.layer;
+            _comboBackdrop = (RectTransform)backdrop.transform;
+            _comboBackdrop.SetParent(anchor.parent, false);
+            _comboBackdrop.SetSiblingIndex(anchor.GetSiblingIndex());
+        }
+        _comboBackdrop.anchorMin = anchor.anchorMin;
+        _comboBackdrop.anchorMax = anchor.anchorMax;
+        _comboBackdrop.anchoredPosition = anchor.anchoredPosition;
+        _comboBackdrop.localScale = anchor.localScale;
+
+        // UI26은 가운데 2/3가 비어 있다. 자릿수가 바뀌어도 양쪽에 6씩 여백을 둔다.
+        float width = _comboText.preferredWidth + 12;
+        float height = _comboText.fontSize;
+        _frameArt.Draw(_comboBackdrop, _art.Find("UI26"), 0, size: new Vector2(width * 1.5f, height * 2));
+        _laurelArt.Draw(_comboBackdrop, _tier == ComboTier.Platinum ? _art.Find("UI27") : null, 0,
+            size: new Vector2(width * 1.75f, height * 2.5f));
     }
 
     private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;

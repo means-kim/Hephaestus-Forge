@@ -72,6 +72,7 @@ P0 → P1 → P2 순서로 구현한다. 모든 항목은 구현과 검증을 �
 - [x] CDX-15 도감 계층별 클래스·DTO·Repository를 ADR §6대로 구성하고 `GameInstaller`에 주입한다. 기획표는 시작 시 한 번 읽고 UI에서 Repository를 직접 호출하지 않는다.
   - **확인 근거** GameInstaller의 도감 의존성 생성과 CodexTests, #166의 EditMode 기록을 대조했다.
 - [ ] CDX-16 기본 도감 화면에 4개 카테고리, 카드·등록 수·수집률·성장 현황과 B/Esc/X 입력을 연결한다. 열람 시 강화·B02·플레이 시간 정지 토큰을 적용한다.
+  - [x] CDX-16 Esc 단독 닫기. visual의 `f99e700d` 격리 Play 1440×1080에서 Card0 선택 후 Esc 한 번에 도감만 닫히고 일반 버튼이 복귀했다. `Logs/visual-play/local-cardclose.txt`, `local-card0.png`, `local-closecard.png` 근거다. 상점·보관함과 중첩된 경우 및 책갈피의 서버 저장은 이 관찰로 판정하지 않는다.
   - **남은 확인** 배치한 도감에서 B·Esc·닫기와 열람 중 진행 정지를 실제 입력으로 확인한다.
 
 ## P0. 통과 기준

@@ -16,6 +16,7 @@ public class AnalyticsEventManager
     private readonly AnalyticsQueue _queue = new();
     private long _eventSequence;
     private bool _isSending;
+    private int _sendingGeneration;
     private bool _sendsRest;
 
     // 결과를 모르는 요청. 다음에 보낼 때 같은 ID와 내용으로 먼저 보낸다.
@@ -94,21 +95,27 @@ public class AnalyticsEventManager
 
     private async UniTask SendAsync()
     {
-        // 이미 보내는 중이면 그 반복이 이어서 보낸다.
-        if (_isSending)
+        // 이전 참여의 응답이 늦어도 새 참여의 잔여 전송은 화면을 떠나기 전에 시작한다.
+        if (_isSending && (!_sendsRest || _sendingGeneration == _generation || !HasWork()))
         {
             return;
         }
 
         _isSending = true;
+        int owner = _sendingGeneration = _generation;
         try
         {
             int retries = 0;
-            while (HasWork())
+            while (owner == _sendingGeneration && HasWork())
             {
-                int generation = _generation;
-                await SendBatchAsync(generation);
-                if (generation != _generation || !_queue.HasRetry)
+                owner = _sendingGeneration = _generation;
+                await SendBatchAsync(owner);
+                if (owner != _sendingGeneration)
+                {
+                    return;
+                }
+
+                if (owner != _generation || !_queue.HasRetry)
                 {
                     retries = 0;
                 }
@@ -124,14 +131,18 @@ public class AnalyticsEventManager
                 if (_queue.HasRetry)
                 {
                     await _requestManager.DelayAsync(retries);
-                    retries = generation == _generation ? retries + 1 : 0;
+                    retries = owner == _generation ? retries + 1 : 0;
                 }
             }
         }
         finally
         {
-            _isSending = false;
-            _sendsRest = false;
+            // 새 전송이 시작됐으면 이전 응답이 새 전송의 상태를 지우지 않는다.
+            if (owner == _sendingGeneration)
+            {
+                _isSending = false;
+                _sendsRest = false;
+            }
         }
     }
 

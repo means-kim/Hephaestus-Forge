@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // HUD를 제외한 전용 래퍼 하나만 움직인다. 기존 강화 입력과 전역 시간은 건드리지 않는다.
@@ -14,6 +15,10 @@ public sealed class GameFeelView : MonoBehaviour
 
     [SerializeField] private AudioClip _record;
 
+    private const float NormalDuration = 0.32f;
+    private readonly Queue<double> _recordDue = new();
+    private double _recordTime;
+    private bool _finishClearSound;
     private AudioSource _recordSource;
     private GameFeelUseCase _feel;
     private GameFeelPlan _plan;
@@ -23,6 +28,7 @@ public sealed class GameFeelView : MonoBehaviour
     private float _speed;
     private float _age;
     private FinalImpactClock _finalClock;
+    private int _strikeFrame;
     private bool _sounded;
     private bool _burst;
     private bool _paused;
@@ -72,10 +78,16 @@ public sealed class GameFeelView : MonoBehaviour
         if (plan.Focus == GameFeelFocus.Final)
         {
             _finalClock = new FinalImpactClock();
+            _strikeFrame = Time.frameCount;
             if (Hidden || !Application.isFocused)
             {
                 _finalClock.Suspend();
             }
+        }
+        else if (_record != null && plan.Input.Has(GameFeelEvent.Record))
+        {
+            // 다음 타격이 화면을 교체해도 이전 기록음은 원래 타격의 종료 시점에 낸다.
+            _recordDue.Enqueue(_recordTime + NormalDuration);
         }
         _age = 0;
         _burst = false;
@@ -109,26 +121,50 @@ public sealed class GameFeelView : MonoBehaviour
 
     private void SuspendStrike()
     {
-        if (_finalClock == null)
+        if (_plan == null)
         {
             return;
         }
-        // 최종 타격의 시간과 이미 재생한 효과는 유지하고 확대와 정지만 풀어 둔다.
-        _finalClock.Suspend();
+        // 재생 이력은 유지하고 화면을 숨기는 동안 확대·섬광·히트 스톱을 걷어 낸다.
+        _finalClock?.Suspend();
         RestorePose();
     }
 
-    private void Update() => Advance(Time.unscaledDeltaTime, Application.isFocused);
+    private void Update() => AdvanceFrame(Time.frameCount, Time.unscaledDeltaTime, Application.isFocused);
+
+    private void AdvanceFrame(int frame, float delta, bool focused)
+    {
+        // 응답이 Update 뒤에 도착해도 FinalImpactView와 같은 다음 프레임부터 센다.
+        if (_finalClock != null && _strikeFrame == frame)
+        {
+            return;
+        }
+        Advance(delta, focused);
+    }
 
     private void Advance(float delta, bool focused)
     {
-        if (_plan == null || Hidden)
+        if (Hidden)
         {
             return;
         }
         if (!focused)
         {
             SuspendStrike();
+            return;
+        }
+        float step = Mathf.Clamp(delta, 0, 0.1f);
+        if (_recordDue.Count > 0)
+        {
+            _recordTime += step;
+            while (_recordDue.Count > 0 && _recordDue.Peek() <= _recordTime)
+            {
+                _recordDue.Dequeue();
+                PlayRecord();
+            }
+        }
+        if (_plan == null)
+        {
             return;
         }
         bool final = _finalClock != null;
@@ -139,7 +175,7 @@ public sealed class GameFeelView : MonoBehaviour
         }
         else
         {
-            _age += Mathf.Min(0.1f, delta);
+            _age += step;
         }
         float contact = final ? 0.9f : 0.14f;
         float elapsed = _age - contact;
@@ -187,20 +223,30 @@ public sealed class GameFeelView : MonoBehaviour
             float pulse = elapsed < 0 ? 0 : 1 - Mathf.Clamp01(elapsed / 0.1f);
             _flash.alpha = Mathf.Lerp(_alpha, 1, pulse);
         }
-        if (_age >= (final ? FinalImpactClock.StrikeSeconds : 0.32f))
+        if (_age >= (final ? FinalImpactClock.StrikeSeconds : NormalDuration))
         {
             // 공통 타격이 끝나기 전에는 최종 결과를 소리로 알리지 않는다.
-            if (_record != null && _plan.Input.Has(GameFeelEvent.Record))
+            if (final && _plan.Input.Has(GameFeelEvent.Record))
             {
-                if (_recordSource == null)
-                {
-                    _recordSource = gameObject.AddComponent<AudioSource>();
-                    _recordSource.playOnAwake = false;
-                }
-                _recordSource.PlayOneShot(_record);
+                _finishClearSound = _plan.Input.Has(GameFeelEvent.Birth);
+                PlayRecord();
             }
             RestoreFrame();
         }
+    }
+
+    private void PlayRecord()
+    {
+        if (_record == null)
+        {
+            return;
+        }
+        if (_recordSource == null)
+        {
+            _recordSource = gameObject.AddComponent<AudioSource>();
+            _recordSource.playOnAwake = false;
+        }
+        _recordSource.PlayOneShot(_record);
     }
 
     private void RestoreFrame()
@@ -235,7 +281,13 @@ public sealed class GameFeelView : MonoBehaviour
     private void ResetEffects()
     {
         RestoreFrame();
-        if (_recordSource != null)
+        _recordDue.Clear();
+        _recordTime = 0;
+        // +100 공통 타격 직후 회차가 끝난다. 초심으로 넘어갈 때만 시작한 기록음을 끝까지 둔다.
+        bool clearing = _finishClearSound && _connected;
+        bool keepSound = clearing && !_feel.HasActiveRun;
+        _finishClearSound = false;
+        if (_recordSource != null && !keepSound)
         {
             _recordSource.Stop();
         }

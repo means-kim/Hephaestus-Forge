@@ -71,11 +71,18 @@ SHP-02의 재접속과 SHP-11의 응답 유실·동시 요청은 [서버 확인 
 
 - [x] SHP-13 기획·슬롯·상태·응답 DTO와 `ShopRepository`, `ShopManager`를 만든다. 구매 가능 상태·교체 후 잔액·표시 확률을 `GetShopViewUseCase`에 연결한다.
 - [ ] SHP-14 `OpenShopUseCase`로 버튼과 축소 슬롯에서 팝업을 연다. 닫기·Esc·외부 클릭, 배경음 복구, NEW 해제와 입력 차단을 검증한다. 팝업 대기 상태에서는 유물 이동을 허용한다. B02를 정지하고 다른 정지 사유까지 모두 사라질 때만 재개한다.
+  - [x] SHP-14 외부 클릭 연결. `be893a9`·`d57f3e8b`에서 없던 배경 버튼을 [#280](https://github.com/means-kim/Hephaestus-Forge/pull/280)에서 추가했다. `93aa6908`의 Shop.prefab에서 OutsideClose → ShopPopupView.Close 영구 이벤트 1개를 대조했다. visual이 수정 후 Play 중 별도 Canvas에 복제한 Popup을 1920×1080에서 검사했다. (8,8)은 OutsideClose, 내부 (1543,962)는 Surface, 중앙은 Description에 맞았다. 근거는 visual의 `Logs/visual-play/isolated-ray.txt`다.
+  - [x] SHP-15 잠금 이동. visual의 #280 전 `f99e700d` 격리 Play 1440×1080에서 1번 → 2번 잠금 이동을 확인했다. `Logs/visual-play/local-locking.txt`에 두 Lock 입력과 `local-lockA.png`, `local-lockB.png`가 대응한다.
+  - [x] SHP-14 가격 표기. 격리 Play `f99e700d` 1440×1080의 `local-reached.png`와 `local-bought.png`에서 +15 판매(646G + 525G → 1171G) 후 첫 구매 시 1·3번 카드의 르가 단독 줄로 밀렸다. 팝업만 가격 줄을 분리했다. 부족 색상·구매 완료·축소 툴팁 NUnitLite 2건 통과. 긴 효과와 시너지 2개를 넣고 세 카드의 실제 글자 범위를 검사하는 `PopupFitsLongEffectAndTwoSynergiesInsideEachDescription`은 컴파일만 확인했다. EditMode 및 두 해상도에서 버튼 가림 여부는 미확인이다.
+  - SHP-14·15 남은 확인. #280 반영 후 내부 빈칸 클릭은 유지, 외부 클릭은 한 창만 닫기, 잠금 이동 후 갱신 중 Esc는 메뉴 중복 없이 2번 잠금 유지와 두 칸 전환을 확인한다.
+  - [x] SHP-14 닫기 분기. `ShopPopupView.Close`와 `CloseAsync`를 추출한 임시 .NET 시험에서 실제 ShopManager와 대역 패널을 사용했다. 회생 판정 중 닫기는 무시하고 경고 중에는 경고만 취소한다. 경고 없음과 경고 취소 두 경우 모두 교체창 → 상점 순서로 닫고 재입력해도 상점 숨김은 1회였다. 실제 배경 클릭은 별도 확인 대상이다.
   - **남은 확인** 새 팝업의 씬 배치 후 단축키·외부 클릭·음악 복구와 NEW 해제를 대조한다.
 - [ ] SHP-15 `RefreshShopUseCase`와 `ToggleShopLockUseCase`로 카드·잠금·확률 정보를 갱신한다. 자동 갱신은 팝업을 열지 않고 버튼과 축소 상품만 갱신한다.
+- [x] SHP-15 잠금 이동 응답. `LockTransferRejectsStaleClicksAtSameShopVersion`에서 이전 잠금 유지와 비대상 카드 교환을 모의한 성공 응답이 반영되는 문제를 재현했다. 상품·잠금 검증 후 두 응답 모두 기존 상태를 보존하고 효과음 콜백 없이 입력을 복구한다. 정상 이동·잠금 거절·NEW 유지 포함 독립 NUnitLite 5건 통과. 실제 화면·음향은 미확인이다.
   - [x] SHP-15~17 후속 모의 응답 검사. `InvalidRefreshPreservesShopAndOtherManagers`에서 수동 갱신이 잠금을 풀거나 같은 칸의 상품을 바꿔도 반영하던 문제를 수정했다. `OnlyFreshLegendariesCount`에서 잠긴 전설 1개와 신규 2개는 두 칸만 뒤집고 일반 전설음 2회, 신규 3개는 특별음 1회로 계산했다. `ReplacementRequiresCurrentEquipmentAndSettlement("cancel")`에서 위험 경고 취소 후 구매 요청 0회, 재조회 시 R17 반환 4·예상 잔액 3·S01 완성, 기존 장착과 잔액 유지를 확인했다. .NET NUnitLite 관련 16건 통과. 실제 카드 표시·청취는 미확인이다.
   - **남은 확인** 실제 카드에서 갱신과 잠금, 무료 잔량·확률을 재접속 전후로 확인한다.
 - [ ] SHP-16 `PurchaseRelicUseCase`에 교체 대상·반환량과 시너지 완성·해제 미리보기를 연결한다. 응답 후 유물 획득 → 시너지 완성 → 통합 도감 완성 순으로 재생하고 대기·연출 중 중복 입력을 차단한다.
+- [x] SHP-16·CDX-29 구매 실패 시 상태 보존. `PurchaseUpdatesOnlyCurrentManagersBeforeAnimation`에서 잘못된 도감 성장 목표와 시너지 기록 누락을 모의해 유물·잔액 일부가 먼저 바뀌는 현상을 재현했다. 두 경우 모두 상태 반영 전에 거절해 기존 잠금·유물·잔액·미확인 수를 보존하고 구매 연출 없이 상점을 닫을 수 있다. 구매 거절·복원·통합 도감 복귀 포함 독립 NUnitLite 10건 통과. #280 외부 클릭의 실제 회차 입력은 미확인이다.
   - [x] `ShopTests.ReplacementRequiresCurrentEquipmentAndSettlement`에 다른 상품의 교체 미리보기와 반환 후에도 부족한 선택을 추가했다. 두 경우 모두 수정 전 모의 구매 요청이 나갔고 수정 뒤 0회다. 정상 선택은 1회다. 교체창 재진입 시 이전 선택도 초기화한다. 화면 재진입은 Unity 확인이 남았다.
   - **남은 확인** 교체 미리보기와 구매 뒤 유물·시너지·도감 순서를 실기에서 확인한다.
 - [ ] SHP-17 일반 갱신·전설 등장·새 상품 3개 모두 전설인 경우의 연출을 구분한다. 잠긴 전설은 새로 추첨한 개수에 넣지 않는다.

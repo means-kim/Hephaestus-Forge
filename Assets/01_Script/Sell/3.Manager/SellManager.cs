@@ -120,6 +120,7 @@ public class SellManager
         }
 
         // 확인, 응답 대기와 연출이 끝날 때까지 B02를 멈춘다.
+        int session = _buffManager.Presentation.Session;
         using IDisposable pause = _buffManager.PauseTimer();
         try
         {
@@ -132,7 +133,7 @@ public class SellManager
                     confirmed = await confirm(preview);
                 }
                 // 확인창의 잠금만 반환한 뒤 외부 잠금을 다시 검사한다.
-                if (!confirmed || IsBlockedByOthers)
+                if (!confirmed || IsBlockedByOthers || session != _buffManager.Presentation.Session)
                 {
                     return null;
                 }
@@ -140,6 +141,10 @@ public class SellManager
 
             SetState(SaleState.Requesting);
             RpcResponseDto<SellResponseDto> response = await send();
+            if (session != _buffManager.Presentation.Session)
+            {
+                return null;
+            }
             if (response?.Success == true)
             {
                 using IDisposable animationLock = _requestStatusManager.LockInput();

@@ -16,6 +16,9 @@ public class TutorialView : MonoBehaviour
     [SerializeField] private CanvasGroup _glow;
     [SerializeField] private RectTransform _arrow;
 
+    // 안내 대상 목록에서 일시정지 버튼을 찾는 이름이다. 없으면 화면 전체를 첫 강화로 받는다.
+    public const string PauseTarget = "Pause";
+
     private readonly Vector3[] _corners = new Vector3[4];
     private TutorialDisplayQueue _queue = new();
     private RequestStatusManager _requests;
@@ -28,6 +31,7 @@ public class TutorialView : MonoBehaviour
     private Vector2 _arrowPosition;
     private float _alpha;
     private bool _highlighted;
+    private (float Anchor, float Height)? _panelPlace;
 
     public event Action StrikeRequested;
     public event Action<string> Completed;
@@ -66,6 +70,11 @@ public class TutorialView : MonoBehaviour
         _requests = requests;
         _target = target;
         _finalRates = finalRates;
+        if (!_firstStrike.TryGetComponent(out TutorialStrikeArea area))
+        {
+            area = _firstStrike.gameObject.AddComponent<TutorialStrikeArea>();
+        }
+        area.Initialize(() => _target(PauseTarget));
         ResetHistory();
     }
 
@@ -78,8 +87,8 @@ public class TutorialView : MonoBehaviour
 
     public void LoadHistory(IEnumerable<string> completed, bool skipped)
     {
+        // 재동기화로 읽던 도움말을 닫지 않는다. 회차를 벗어날 때는 ResetHistory가 닫는다.
         _queue.Load(completed, skipped);
-        _help = null;
         Refresh();
     }
 
@@ -105,12 +114,31 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
+        // 자동 안내로 이미 떠 있는 내용을 도움말로 겹쳐 열면 같은 문구를 두 번 닫아야 한다.
+        if (_queue.Current == id)
+        {
+            _help = null;
+            Refresh();
+            return;
+        }
         if (_help != id && TutorialCopy.Get(id).Line != null)
         {
             _help = id;
             Refresh();
             HelpOpened?.Invoke();
         }
+    }
+
+    // 열린 도움말만 닫는다. ESC가 일시정지보다 먼저 부른다.
+    public bool TryDismissHelp()
+    {
+        if (_help == null)
+        {
+            return false;
+        }
+        _help = null;
+        Refresh();
+        return true;
     }
 
     private bool Available() => _requests != null && !_requests.IsInputLocked;
@@ -123,9 +151,10 @@ public class TutorialView : MonoBehaviour
         }
     }
 
+    // 안내를 닫는 일은 거래가 아니다. 도감 열람이나 타격 중의 입력 잠금과 관계없이 받는다.
     private void Next()
     {
-        if (!Available() || RequiresFirstStrike)
+        if (RequiresFirstStrike)
         {
             return;
         }
@@ -140,7 +169,7 @@ public class TutorialView : MonoBehaviour
 
     public void SkipAll()
     {
-        if (!Available() || _help != null)
+        if (_help != null)
         {
             return;
         }
@@ -160,6 +189,11 @@ public class TutorialView : MonoBehaviour
             return;
         }
         _panel.SetActive(_id != null);
+        if (_panel.TryGetComponent(out Graphic background))
+        {
+            // 안내판에 가려진 구매 버튼 등이 눌리지 않게 한다. 첫 강화는 안내판 위를 눌러도 받는다.
+            background.raycastTarget = !RequiresFirstStrike;
+        }
         _firstStrike.gameObject.SetActive(RequiresFirstStrike);
         _next.gameObject.SetActive(!RequiresFirstStrike);
         _skip.gameObject.SetActive(_help == null && _queue.CanSkip);
@@ -168,9 +202,34 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
+        PlacePanel();
         var copy = TutorialCopy.Get(_id);
         _line.text = copy.Line;
-        _hint.text = _id == "T14" ? $"{copy.Hint}\n{_finalRates()}" : copy.Hint;
+        _hint.text = copy.Hint;
+        ShowFinalRates();
+    }
+
+    // 안내를 읽는 동안에도 유물 구매나 버프 만료로 확률이 바뀐다. 최종 강화 화면과 같은 값을 유지한다.
+    private void ShowFinalRates()
+    {
+        if (_id != "T14")
+        {
+            return;
+        }
+        string hint = TutorialCopy.Get(_id).Hint;
+        string rates = _finalRates();
+        _hint.text = string.IsNullOrEmpty(rates) ? hint : $"{hint}\n{rates}";
+    }
+
+    // 유물 안내(T08~T10)는 상점이나 유물 창 위에 뜬다. 세로 중앙은 구매 버튼과 창 닫기 버튼 사이다.
+    private void PlacePanel()
+    {
+        var panel = (RectTransform)_panel.transform;
+        _panelPlace ??= (panel.anchorMin.y, panel.anchoredPosition.y);
+        var (anchor, height) = _id is "T08" or "T09" or "T10" ? (0.5f, 0f) : _panelPlace.Value;
+        panel.anchorMin = new Vector2(panel.anchorMin.x, anchor);
+        panel.anchorMax = new Vector2(panel.anchorMax.x, anchor);
+        panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, height);
     }
 
     private void OnDisable() => RestoreHighlight();
@@ -203,6 +262,7 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
+        ShowFinalRates();
         var target = _target(_id);
         bool visible = target != null && target.gameObject.activeInHierarchy;
         visible &= _glow != null && _arrow != null;

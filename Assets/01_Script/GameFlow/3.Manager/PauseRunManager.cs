@@ -84,7 +84,7 @@ public class PauseRunManager
         }
         if (State != PauseState.Saving)
         {
-            _time.SaveAsync().Forget();
+            _time.SaveOnTabExitAsync().Forget();
         }
     }
 

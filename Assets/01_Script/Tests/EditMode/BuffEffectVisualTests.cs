@@ -3,6 +3,20 @@ using NUnit.Framework;
 
 public class BuffEffectVisualTests
 {
+    [Test]
+    public void 한_파괴에서_동일한_지급만_한번_표시한다()
+    {
+        var awards = new System.Collections.Generic.List<BuffEventDto>();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        Guid?[] ids = { first, second, first, null, null };
+        foreach (var id in ids)
+        {
+            BuffEffectPlan.AddAward(awards, new BuffEventDto { Type = "acquire", BuffId = "B01", InstanceId = id });
+        }
+        CollectionAssert.AreEqual(new Guid?[] { first, second, null, null }, awards.ConvertAll(item => item.InstanceId));
+    }
+
     [TestCase(1, 0.3f)]
     [TestCase(2, 0.5f)]
     [TestCase(3, 0.7f)]
