@@ -67,6 +67,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
     [SerializeField] private FinalImpactView _finalImpactView;
     [SerializeField] private SaveScreenView _saveScreenView;
+    [SerializeField] private GameFeelView _gameFeelView;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -256,6 +257,13 @@ public class GameInstaller : MonoBehaviour
         {
             _finalImpactView.Initialize(
                 playEnhanceEffectUseCase, leaveRunUseCase, requestStatusManager, buffUseCase);
+        }
+
+        if (_gameFeelView != null)
+        {
+            var gameFeelUseCase = new GameFeelUseCase(new GameFeelManager());
+            new WatchGameFeelUseCase(gameFeelUseCase, playEnhanceEffectUseCase, runManager, runStateManager);
+            _gameFeelView.Initialize(gameFeelUseCase);
         }
 
         _recoveryBinder.Initialize(
