@@ -16,6 +16,8 @@ public class ForgeStageView : MonoBehaviour
     [SerializeField] private RectTransform _hammer;
     [SerializeField] private ForgeLightView _light;
     [SerializeField] private ForgeSparkView _sparks;
+    [SerializeField] private CanvasGroup _pattern;
+    [SerializeField] private CanvasGroup _silhouettes;
 
     private RectTransform _frame;
     private Vector2 _origin;
@@ -24,7 +26,8 @@ public class ForgeStageView : MonoBehaviour
     private float _growth = GrowthDuration;
     private float _swing = SwingDuration;
     private float _impact = ImpactDuration;
-    private float _heat;
+    private ForgeLighting _from = ForgeLighting.At(1);
+    private ForgeLighting _target = ForgeLighting.At(1);
 
     private void Awake()
     {
@@ -32,6 +35,7 @@ public class ForgeStageView : MonoBehaviour
         _origin = _frame.anchoredPosition;
         _scale = _frame.localScale;
         _rest = _hammer.localRotation;
+        ApplyFrame();
     }
 
     public void ShowStage(int stage, bool animate = false)
@@ -47,7 +51,8 @@ public class ForgeStageView : MonoBehaviour
             return;
         }
 
-        _heat = (stage - 1f) / (_backgrounds.Length - 1);
+        _from = _from.FadeTo(_target, GrowthFade);
+        _target = ForgeLighting.At(stage);
         if (!animate || !isActiveAndEnabled)
         {
             _background.sprite = next;
@@ -104,11 +109,18 @@ public class ForgeStageView : MonoBehaviour
         ApplyFrame();
     }
 
+    private float GrowthFade => Mathf.SmoothStep(0f, 1f, _growth / GrowthDuration);
+
     private void ApplyFrame()
     {
-        float fade = Mathf.SmoothStep(0f, 1f, _growth / GrowthDuration);
+        float fade = GrowthFade;
+        ForgeLighting light = _from.FadeTo(_target, fade);
+        float value = light.Brightness;
+        _background.color = new Color(value, value, value, 1f);
         _previous.enabled = fade < 1f;
-        _previous.color = new Color(1f, 1f, 1f, 1f - fade);
+        _previous.color = new Color(value, value, value, 1f - fade);
+        SetDecoration(_pattern, light.Pattern);
+        SetDecoration(_silhouettes, light.Silhouettes);
 
         float pulse = 4f * fade * (1f - fade);
         float kick = Mathf.Pow(1f - _impact / ImpactDuration, 3f);
@@ -116,8 +128,18 @@ public class ForgeStageView : MonoBehaviour
         Vector2 recoil = new Vector2(Mathf.Sin(_impact * 93f) * 4f, -Mathf.Cos(_impact * 72f) * 8f);
         _frame.localScale = _scale * (1f + zoom);
         _frame.anchoredPosition = _origin + recoil * kick + Vector2.up * (145f * zoom);
-        _light.Show(pulse, _impact / ImpactDuration, _heat);
+        _light.Show(pulse, _impact / ImpactDuration, light.Heat);
         _sparks.Show(_impact / ImpactDuration);
+    }
+
+    private static void SetDecoration(CanvasGroup group, float alpha)
+    {
+        if (group != null)
+        {
+            group.blocksRaycasts = false;
+            group.interactable = false;
+            group.alpha = alpha;
+        }
     }
 
     private void ResetMotion()

@@ -18,6 +18,10 @@ public class ForgeLightView : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
+        if (_heat > 0f)
+        {
+            Glow(mesh, 240f + 240f * _heat, new Color(1f, 0.6f, 0.2f, 0.18f * _heat));
+        }
         float flash = Mathf.Pow(1f - _age, 5f);
         if (_pulse > 0f)
         {
