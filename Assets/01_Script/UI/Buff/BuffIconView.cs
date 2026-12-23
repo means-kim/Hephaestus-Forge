@@ -61,6 +61,11 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             _counter.transform.localScale = _rest * (1f + 0.3f * Mathf.Sin(_pulse * Mathf.PI));
         }
 
+        if (_item.IsApplicable && _item.RemainingUses == 1)
+        {
+            _frame.canvasRenderer.SetAlpha(0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 10f));
+        }
+
         if (!_item.DurationMs.HasValue)
         {
             return;
@@ -68,7 +73,7 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
         double ms = _owner.RemainingMs;
         _gauge.fillAmount = BuffDisplayText.Fill(ms, _item.DurationMs.Value);
-        bool blink = BuffDisplayText.Blink(ms, _owner.Paused);
+        bool blink = _item.IsApplicable && BuffDisplayText.Blink(ms, _owner.Paused);
         _frame.canvasRenderer.SetAlpha(blink ? 0.65f + 0.35f * Mathf.Cos(Time.unscaledTime * 10f) : 1f);
         int seconds = BuffDisplayText.Seconds(ms);
         if (_seconds != seconds)
@@ -81,8 +86,14 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private void ResetPose()
     {
         _pulse = 0;
-        _counter.transform.localScale = _rest;
-        _frame.canvasRenderer.SetAlpha(1f);
+        if (_counter != null)
+        {
+            _counter.transform.localScale = _rest;
+        }
+        if (_frame != null)
+        {
+            _frame.canvasRenderer.SetAlpha(1f);
+        }
     }
 
     private void OnDisable()

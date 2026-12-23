@@ -42,6 +42,9 @@ public class AnalyticsEventManager
 
     public int WaitingCount => _queue.Count;
 
+    // 마지막으로 남긴 플레이어의 행동. 통신과 오류 기록은 행동이 아니다.
+    public string LastAction { get; private set; }
+
     // 참여 중이 아니면 아무것도 만들지 않는다.
     public void Record(string eventType, string contentId, AnalyticsEventDataDto data, string requestId)
     {
@@ -64,6 +67,7 @@ public class AnalyticsEventManager
             RequestId = requestId,
             Data = data
         });
+        LastAction = AnalyticsEventType.IsAction(eventType) ? eventType : LastAction;
         _coolingCount = Math.Max(0, _coolingCount - 1);
         if (_coolingCount == 0)
         {
@@ -179,6 +183,7 @@ public class AnalyticsEventManager
     {
         _generation++;
         _queue.Clear();
+        LastAction = null;
         _unknownRequest = null;
         _coolingCount = 0;
     }

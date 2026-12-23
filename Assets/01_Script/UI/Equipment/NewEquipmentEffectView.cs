@@ -36,8 +36,18 @@ public class NewEquipmentEffectView : MonoBehaviour
 
         _playing = false;
         _playCount++;
-        _landSound.Stop();
-        Pose(1);
+        if (_landSound != null)
+        {
+            _landSound.Stop();
+        }
+        if (_spark != null)
+        {
+            _spark.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        if (_equipment != null)
+        {
+            Pose(1);
+        }
     }
 
     private void OnDestroy() => Unsubscribe();

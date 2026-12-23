@@ -18,8 +18,24 @@ public class SellConfirmPopup : MonoBehaviour
 
     public void Initialize()
     {
-        _sellButton.onClick.AddListener(() => Choose(true));
-        _cancelButton.onClick.AddListener(() => Choose(false));
+        _sellButton.onClick.AddListener(Confirm);
+        _cancelButton.onClick.AddListener(Cancel);
+    }
+
+    private void Confirm() => Choose(true);
+
+    private void Cancel() => Choose(false);
+
+    private void OnDestroy()
+    {
+        if (_sellButton != null)
+        {
+            _sellButton.onClick.RemoveListener(Confirm);
+        }
+        if (_cancelButton != null)
+        {
+            _cancelButton.onClick.RemoveListener(Cancel);
+        }
     }
 
     public async UniTask<bool> ConfirmAsync(SalePreview preview)

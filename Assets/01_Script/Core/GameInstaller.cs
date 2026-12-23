@@ -290,6 +290,14 @@ public class GameInstaller : MonoBehaviour
         _enhanceInputView.Initialize(enhanceUseCase);
         _hammerView.Initialize(playEnhanceEffectUseCase);
         _enhanceResultEffectView.Initialize(playEnhanceEffectUseCase);
+        if (_endingView != null)
+        {
+            // 엔딩에서 이번 회차의 첫 타격음을 다시 들려준다.
+            var endingBirthView = _endingView.GetComponentInChildren<EndingBirthView>(true);
+            _enhanceResultEffectView.StrikePlayed += (clip, pitch) =>
+                endingBirthView.RememberFirstStrike(runVersion.RunId, clip, pitch);
+        }
+
         _specialEnhanceEffectView.Initialize(playEnhanceEffectUseCase);
         _enhanceInfoView.Initialize(getEnhanceDisplayUseCase);
         _probabilityDetailPopup.Initialize(getEnhanceDisplayUseCase);
@@ -343,7 +351,8 @@ public class GameInstaller : MonoBehaviour
                 new OpenCodexUseCase(codexManager), new EnterCodexCategoryUseCase(codexManager),
                 new GetCodexViewUseCase(codexManager), new NavigateCodexLinkUseCase(codexManager), tutorialUseCase,
                 _contentIcons.GetContent);
-            new WatchCodexUseCase(codexManager, requestStatusManager, playEnhanceEffectUseCase, showCodex);
+            new WatchCodexUseCase(
+                new PlayCodexEventsUseCase(codexManager, showCodex), requestStatusManager, playEnhanceEffectUseCase, runManager);
             watchRunContextUseCase.Changed += (highestLevel, _) => _codexBinder.UpdateHighestLevel(highestLevel);
         }
 
@@ -433,6 +442,8 @@ public class GameInstaller : MonoBehaviour
 
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
+        _analyticsFlushBinder.gameObject.AddComponent<AnalyticsErrorBinder>().Initialize(new RecordErrorUseCase(
+            analyticsEventManager, analyticsConsentManager, runManager, equipmentManager, requestStatusManager, getNowMs));
         var recordEnhanceInputUseCase = new RecordEnhanceInputUseCase(
             analyticsEventManager, runManager, enhanceManager, getNowMs);
         _analyticsInputBinder.Initialize(

@@ -19,6 +19,25 @@ public class PlayEquipmentEffectUseCase
 
     public event Action FinalEvolutionCompleted;
 
+    public event Action<Guid, float> Growth;
+
+    public Guid? ActiveId => _equipmentManager.Active?.InstanceId;
+
+    public void ShowGrowth(Guid equipmentId, int level, int[] firstReached)
+    {
+        if (ActiveId != equipmentId || firstReached.Length == 0)
+        {
+            return;
+        }
+
+        int arrival = _equipmentManager.CreateResolver().GetIndex(level);
+        float seconds = EquipmentEvolutionDiff.AccentSeconds(arrival, firstReached);
+        if (seconds > 0)
+        {
+            Growth?.Invoke(equipmentId, seconds);
+        }
+    }
+
     // EquipmentManager에 최신 상태를 적용한 뒤 부른다.
     public async UniTask ExecuteAsync(EquipmentEffect effect)
     {
