@@ -99,6 +99,18 @@
 - **저장하지 못한 철회:** 서버에는 아직 참여로 남아 있다. 실행 중에는 계정별로 기억해 두었다가 그 계정으로 다시 로그인하면 거절 상태로 시작하고 철회를 다시 보낸다. 게임을 완전히 끄면 이 기억도 사라지므로, 실패했을 때 화면에서 다시 시도하도록 알린다.
 - 서버에 저장된 원본은 어느 경우에도 바꾸지 않는다. 만료 시각은 ANA-31에서 정한다.
 
+#### 통신 기록
+
+`AnalyticsNetworkManager`가 맡는다. `GameRequestManager`가 서버로 보낼 때마다 `StartAttempt`를 부르고, 끝나면 돌려받은 함수를 부른다. 참여 중이 아니면 아무것도 만들지 않고, 참여하기 전에 보낸 요청의 결과도 남기지 않는다. 분석 전송은 `GameRequestManager`를 거치지 않으므로 통신 기록을 만들지 않는다. 로그인과 기획 데이터 요청도 거치지 않아 남지 않는다.
+
+- **`attempt_index`는 같은 요청 ID로 서버에 보낸 횟수다.** 1부터 센다. 토큰을 갱신하고 다시 보낸 것도 한 번이다. `retry_count`는 여기서 1을 뺀 값이다.
+- **`is_success`는 서버가 요청을 받아들였을 때만 참이다.** 골드 부족 같은 거절은 거짓이고 `response_code`는 200, `error_type`은 거절 코드다. 그래서 통신 실패는 `response_code`가 비었거나 200이 아닌 것으로 센다.
+- 응답을 받지 못하면 `received_at`, `latency_ms`, `response_code`가 비고 `error_type`이 `NETWORK_TIMEOUT`(제한 시간 초과) 또는 `NETWORK_ERROR`(서버에 닿지 못함)다. 제한 시간이 지난 뒤에 온 응답은 게임이 쓰지 않으므로 시간 초과로 남긴다. 그 밖에 `HTTP_ERROR`, `INVALID_RESPONSE`가 있다.
+- `latency_ms`는 기기 시계와 무관한 시간으로 재고 줄이거나 자르지 않는다. `received_at`은 `sent_at`에 이 값을 더한 것이다.
+- `input_block_ms`는 요청이 입력을 막기 시작해서 풀 때까지다. 재시도 간격과 다시 시도할지 묻는 시간을 포함하고, 그 요청의 마지막 시도에만 적는다. 연출이 막은 시간은 넣지 않는다. 입력을 막지 않는 저장(`update_play_state`)은 비운다.
+- `connection_lost`는 자동 재시도까지 모두 응답을 받지 못했을 때 한 번만 남긴다. 한 번의 시간 초과는 `network_logs`에만 있다. 그 뒤 처음으로 응답을 받으면 `connection_restored`를 남기고, `duration_ms`는 두 이벤트 사이의 시간이다.
+- `state_resynchronized`는 어긋난 화면을 `load_game`의 `sync`로 다시 맞춘 것이다. 이어하기는 넣지 않는다. `save_version_conflict`는 `VERSION_CONFLICT` 거절이다.
+
 #### 클라이언트가 보내는 이벤트
 
 LOG-01 §2~15 중 클라이언트가 맡는 것만 적는다. 나머지는 서버가 기록한다(ANA-06~13). `!`는 필수 값이고, `content_id`는 표시한 이벤트에서만 필수다.
