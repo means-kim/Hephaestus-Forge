@@ -8,6 +8,9 @@ public class SellActiveEquipmentUseCase
     private readonly EquipmentManager _equipmentManager;
     private readonly PlaySaleEffectUseCase _playSaleEffectUseCase;
 
+    // Tab 직후에는 공용 입력 바인더가 아직 판매 버튼을 끄기 전일 수 있다.
+    public Func<bool> IsStorageBlocked { private get; set; }
+
     public SellActiveEquipmentUseCase(
         SellManager sellManager, EquipmentManager equipmentManager, PlaySaleEffectUseCase playSaleEffectUseCase)
     {
@@ -18,7 +21,7 @@ public class SellActiveEquipmentUseCase
 
     public UniTask<RpcResponseDto<SellResponseDto>> ExecuteAsync(Func<SalePreview, UniTask<bool>> confirm)
     {
-        return _equipmentManager.Active == null
+        return _equipmentManager.Active == null || IsStorageBlocked?.Invoke() == true
             ? UniTask.FromResult<RpcResponseDto<SellResponseDto>>(null)
             : _sellManager.SellAsync(_equipmentManager.Active, confirm, _playSaleEffectUseCase.ExecuteAsync);
     }

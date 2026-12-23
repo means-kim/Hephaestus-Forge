@@ -2115,9 +2115,76 @@ public class EnhanceStorageTests
         }
     }
 
+    [TestCase(0)]
+    [TestCase(50)]
+    public void TabAndActiveSaleRespectFirstInputBeforeNextUpdate(int level)
+    {
+        Restore(level, new EquipmentInstanceDto[5]);
+        var storage = new ResolveStorageInputUseCase(_storage);
+        var sale = new SellActiveEquipmentUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
+        IDisposable menu = null;
+        sale.IsStorageBlocked = () => menu != null;
+        bool OpenTab()
+        {
+            if (!storage.Available)
+            {
+                return false;
+            }
+            menu = storage.Pause();
+            return true;
+        }
+        int prompts = 0;
+        var choice = new UniTaskCompletionSource<bool>();
+        UniTask<bool> Confirm(SalePreview preview)
+        {
+            prompts++;
+            return choice.Task;
+        }
+
+        // Tab과 F 사이에 공용 입력 바인더의 Update가 아직 실행되지 않았다.
+        Assert.IsTrue(OpenTab());
+        var blocked = sale.ExecuteAsync(Confirm);
+        Assert.AreEqual(0, _batch.ActiveCalls);
+        Assert.AreEqual(0, prompts);
+        Assert.IsNull(blocked.GetAwaiter().GetResult());
+        menu.Dispose();
+        menu = null;
+
+        var first = sale.ExecuteAsync(Confirm);
+        if (level == 50)
+        {
+            Assert.AreEqual(1, prompts);
+            Assert.IsFalse(OpenTab());
+            Assert.AreEqual(SaleState.AwaitingConfirmation, _sell.State);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+            choice.TrySetResult(false);
+            Assert.IsNull(first.GetAwaiter().GetResult());
+            Assert.AreEqual(0, _batch.ActiveCalls);
+            choice = new UniTaskCompletionSource<bool>();
+            first = sale.ExecuteAsync(Confirm);
+            choice.TrySetResult(true);
+        }
+        Assert.AreEqual(1, _batch.ActiveCalls);
+        Assert.IsFalse(OpenTab());
+        _batch.ActiveReply.TrySetResult(new RpcResponseDto<SellResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
+        Assert.IsFalse(first.GetAwaiter().GetResult().Success);
+        Assert.IsTrue(OpenTab());
+        menu.Dispose();
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     private sealed class BatchSale : SellRepository
     {
         public BatchSale() : base(null) { }
+
+        public int ActiveCalls { get; private set; }
+        public UniTaskCompletionSource<RpcResponseDto<SellResponseDto>> ActiveReply { get; } = new();
+
+        public override UniTask<RpcResponseDto<SellResponseDto>> SellAsync(Guid equipmentId)
+        {
+            ActiveCalls++;
+            return ActiveReply.Task;
+        }
 
         public List<Guid[]> Requests { get; } = new();
 
