@@ -26,6 +26,8 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private SellEffectView _sellEffectView;
     [SerializeField] private RelicBarView _relicBarView;
     [SerializeField] private RelicBarBinder _relicBarBinder;
+    [SerializeField] private SynergyBinder _synergyBinder;
+    [SerializeField] private BuffBarView _buffBarView;
     [SerializeField] private EnhanceInputView _enhanceInputView;
     [SerializeField] private HammerView _hammerView;
     [SerializeField] private EnhanceResultEffectView _enhanceResultEffectView;
@@ -107,12 +109,12 @@ public class GameInstaller : MonoBehaviour
         var getRelicReplacePreviewUseCase = new GetRelicReplacePreviewUseCase(relicManager);
         var getRelicSummaryUseCase = new GetRelicSummaryUseCase(relicManager);
         var getRelicInfoUseCase = new GetRelicInfoUseCase(masterDataManager, synergyManager);
-        // 시너지 화면(SYN-15)을 만들면 아래 세 객체를 넘긴다.
         var getSynergyStatusUseCase = new GetSynergyStatusUseCase(synergyManager);
         var getSynergyCandidatesUseCase = new GetSynergyCandidatesUseCase(synergyManager);
         var previewSynergyChangeUseCase = new PreviewSynergyChangeUseCase(synergyManager);
-        // 버프 화면(BUF-22)을 만들면 넘긴다.
+        var getSynergyInfoUseCase = new GetSynergyInfoUseCase(masterDataManager);
         var buffUseCase = new BuffUseCase(buffManager);
+        var getBuffInfoUseCase = new GetBuffInfoUseCase(masterDataManager);
         // 상점 화면 프리팹을 만들면 ShopPopupView.Bind에 넘긴다.
         var openShopUseCase = new OpenShopUseCase(shopManager);
         var getShopViewUseCase = new GetShopViewUseCase(
@@ -171,7 +173,12 @@ public class GameInstaller : MonoBehaviour
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
             getRelicInfoUseCase.GetActiveSynergies);
-        _relicBarBinder.Initialize(getSalePreviewUseCase, getShopViewUseCase, getEnhanceDisplayUseCase);
+        _relicBarBinder.Initialize(
+            getSalePreviewUseCase, getShopViewUseCase, getEnhanceDisplayUseCase, playEnhanceEffectUseCase);
+        _synergyBinder.Initialize(
+            getSynergyStatusUseCase, getRelicSummaryUseCase, getSynergyInfoUseCase, getRelicInfoUseCase,
+            getEnhanceDisplayUseCase, playEnhanceEffectUseCase, _relicBarBinder);
+        _buffBarView.Initialize(buffUseCase, getBuffInfoUseCase.GetName, getBuffInfoUseCase.GetEffect);
         _enhanceInputView.Initialize(enhanceUseCase);
         _hammerView.Initialize(playEnhanceEffectUseCase);
         _enhanceResultEffectView.Initialize(playEnhanceEffectUseCase);
