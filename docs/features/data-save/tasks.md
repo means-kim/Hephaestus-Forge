@@ -127,7 +127,9 @@ ad84d4b1에 #304의 35b88395 TutorialManager를 조합한 임시 .NET 대역과 
 | B 시작 후 도착해 INVALID_GAME_STATE로 거절 | 비어 있음 | B 저장 행 불변, +0·1000G 유지 |
 | B 시작 전에 저장하고 성공 응답만 지연 | T02·T04·T05·T14 | +0·1000G 유지 |
 
-두 경우 모두 B의 회차·활성 장비 ID·저장 버전이 유지됐다. A의 저장 호출은 최초와 수동 재시도 두 번이며 B에서 PauseState.Playing, RequestStatus.Idle, SaveScreenState.Closed, 입력 잠금 해제를 확인했다. 두 번째 경우 T14는 B 시작 응답부터 들어 있었다. 계정 대기열의 최종 강화 안내를 +0에서 표시할지 통합과 stage2에 전달했다. 실제 화면 표시와 네트워크 전송 시각은 미확인이다.
+두 경우 모두 B의 회차·활성 장비 ID·저장 버전이 유지됐다. A의 저장 호출은 최초와 수동 재시도 두 번이며 B에서 PauseState.Playing, RequestStatus.Idle, SaveScreenState.Closed, 입력 잠금 해제를 확인했다. 두 번째 경우 T14는 B 시작 응답부터 들어 있었다. 실제 네트워크 전송 시각은 미확인이다.
+
+**SAV-29 · T14 표시 기대 결과** 안내 이력은 계정 단위이므로 새 회차에서도 미완료 T14를 저장 이력의 `pending`에 유지한다. +0 화면에서는 T14를 숨기고 다른 안내를 막지 않는다. 다시 +99 장비가 최종 강화 대기 상태가 되면 T14를 한 번 표시한다. 닫으면 완료로 저장하고 이후 이어하기에서 다시 표시하지 않는다. #321 후보 c13d5eac의 `StoredFinalGuideWaitsForFinalEquipment`는 대기열의 보류와 해제를 다룬다. 실제 Play에서 표시·닫기와 재접속 후 완료 유지는 미확인이다.
 
 ### SAV-07 · 새 회차 규칙을 처음 받지 못한 경우
 
