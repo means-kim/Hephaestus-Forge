@@ -28,11 +28,16 @@ public class FinalEnhanceUseCase
             return;
         }
 
+        string runId = _runManager.Run?.RunId;
         RpcResponseDto<EnhanceResultDto> response = await _enhanceManager.EnhanceFinalAsync(
             Guid.NewGuid(), _playTimeManager.Current,
             _playEnhanceEffectUseCase.StrikeAsync, _playEnhanceEffectUseCase.RevealAsync);
-        // 클리어하면 서버에서 회차가 끝난다. 엔딩과 결과 화면이 생기기 전까지는 연출 뒤에 타이틀로 나간다.
-        if (response?.Result?.IsCleared == true)
+        // 공통 타격이 끝난 뒤에만 Left 경로로 전달한다. 초심 공개와 상세 확인은 게임 진행이 맡는다.
+        if (response?.Success != true || response.Result is not { IsFinal: true, IsCleared: true })
+        {
+            return;
+        }
+        if (runId != null && _runManager.Run?.RunId == runId)
         {
             _runManager.Leave();
         }

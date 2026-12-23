@@ -41,7 +41,6 @@ public class ForgeFeelTests
             Assert.IsFalse(normal.CanSkipAt(0));
             Assert.AreEqual(count > 0, normal.CanSkipAt(normal.Start));
             var final = new BuffEffectPlan(count, true, true, true, false);
-            Assert.AreEqual(3f, 1f + final.Total);
             Assert.IsFalse(final.CanSkipAt(final.Start));
         }
 

@@ -3,7 +3,6 @@ using System.Reflection;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 public class ForgeTeardownTests
@@ -17,7 +16,7 @@ public class ForgeTeardownTests
     {
         _root = new GameObject("연출");
         _root.SetActive(false);
-        _external = new GameObject("외부 참조", typeof(RectTransform), typeof(Image));
+        _external = new GameObject("외부 참조", typeof(RectTransform));
     }
 
     [TearDown]
@@ -35,12 +34,18 @@ public class ForgeTeardownTests
     public void ResultRestoresSurvivorsInEitherOrder(bool externalFirst)
     {
         var view = _root.AddComponent<EnhanceResultEffectView>();
-        var shard = new GameObject("남은 파편", typeof(RectTransform), typeof(Image));
+        // EditMode 어셈블리에 uGUI 참조를 추가하지 않고 실제 직렬화 필드 타입을 사용한다.
+        Type image = typeof(EnhanceResultEffectView).GetField("_burst", Fields).FieldType;
+        var shard = new GameObject("남은 파편", typeof(RectTransform));
         shard.transform.SetParent(_root.transform);
         Set(view, "_playEnhanceEffectUseCase", new PlayEnhanceEffectUseCase(null, null, null, null, null, null));
         Set(view, "_shakeRoot", _external.transform);
-        Set(view, "_burst", _external.GetComponent<Image>());
-        Set(view, "_shards", new[] { _external.GetComponent<Image>(), shard.GetComponent<Image>() });
+        Component burst = _external.AddComponent(image);
+        Set(view, "_burst", burst);
+        Array shards = Array.CreateInstance(image, 2);
+        shards.SetValue(burst, 0);
+        shards.SetValue(shard.AddComponent(image), 1);
+        Set(view, "_shards", shards);
         _external.transform.localPosition = Vector3.one;
         if (externalFirst)
         {

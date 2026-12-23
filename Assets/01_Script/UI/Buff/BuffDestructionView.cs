@@ -18,6 +18,9 @@ public class BuffDestructionView : MonoBehaviour
     [SerializeField] private SpriteRenderer _activeBlade;
     [SerializeField] private Image[] _maskedPieces;
     [SerializeField] private CanvasGroup _smoke;
+    // 잔불, 파편 수렴, 회오리, 날개 순서. 승인된 레이어가 없으면 기존 검만 표시한다.
+    [SerializeField] private CanvasGroup[] _rebirth;
+    private Color _bladeColor;
     private Sprite _brokenBlade;
     private float _volume;
 
@@ -61,6 +64,7 @@ public class BuffDestructionView : MonoBehaviour
         {
             _volume = _ambient.volume;
         }
+        _bladeColor = _replacement.color;
         _replacement.sprite = replacement;
         _inheritance.text = inheritance ?? "";
         _message.text = "신들의 축복\n강철은 부서졌으나,\n그대의 의지는 꺾이지 않았다.";
@@ -80,7 +84,7 @@ public class BuffDestructionView : MonoBehaviour
     public void Draw(BuffEffectPlan plan, float t, bool skipped = false, bool debrisOnly = false)
     {
         bool special = plan.Special;
-        float finish = Mathf.InverseLerp(plan.Total - 0.28f, plan.Total, t);
+        float finish = plan.ReplacementProgress(t);
         float split = special ? Mathf.InverseLerp(0.45f, plan.Start, t) : Mathf.InverseLerp(0.18f, 0.5f, t);
         float debris = special ? Mathf.Sin(split * Mathf.PI) : Mathf.InverseLerp(0.8f, 0.7f, t);
         bool blessing = !skipped && plan.Count > 0;
@@ -117,6 +121,15 @@ public class BuffDestructionView : MonoBehaviour
             _played = true;
         }
         _inheritance.alpha = light;
+        for (int i = 0; i < (_rebirth?.Length ?? 0); i++)
+        {
+            CanvasGroup layer = _rebirth[i];
+            if (layer != null)
+            {
+                layer.blocksRaycasts = false;
+                layer.alpha = plan.RebirthAlpha(i, t);
+            }
+        }
         if (debrisOnly)
         {
             _inheritance.alpha = _fire.alpha = 0;
@@ -124,6 +137,7 @@ public class BuffDestructionView : MonoBehaviour
             return;
         }
         _replacement.enabled = _replacement.sprite != null && finish > 0;
+        _replacement.color = plan.HasInheritance ? Color.Lerp(Color.black, _bladeColor, finish) : _bladeColor;
         _replacement.rectTransform.anchoredPosition = Vector2.up * (210 * (1 - (finish * finish)));
         _fire.alpha = Mathf.InverseLerp(0.5f, 1, finish);
     }
@@ -137,6 +151,10 @@ public class BuffDestructionView : MonoBehaviour
         if (_blessing != null)
         {
             _blessing.Stop();
+        }
+        if (_replacement != null)
+        {
+            _replacement.color = _bladeColor;
         }
         _brokenBlade = null;
         DrawPieces(0, 0);
