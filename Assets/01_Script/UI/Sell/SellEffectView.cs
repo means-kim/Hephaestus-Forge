@@ -1,5 +1,6 @@
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.UI;
 
 // 팔린 장비 자리에서 금화가 골드 표시로 날아가는 연출을 재생한다.
 public class SellEffectView : MonoBehaviour
@@ -11,7 +12,10 @@ public class SellEffectView : MonoBehaviour
     private const float Stagger = 0.4f;
     private const float Spread = 90f;
 
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private RectTransform[] _coins;
+    private Image[] _coinImages;
+    private Color[] _coinColors;
     [SerializeField] private Transform _equipment;
     [SerializeField] private RectTransform _goldIcon;
     [SerializeField] private AudioSource _sound;
@@ -31,6 +35,20 @@ public class SellEffectView : MonoBehaviour
         {
             StopPlayback();
             Unsubscribe();
+        }
+
+        if (_gameFeelArt != null && _coins != null)
+        {
+            _coinImages = new Image[_coins.Length];
+            _coinColors = new Color[_coins.Length];
+            for (int i = 0; i < _coins.Length; i++)
+            {
+                if (_coins[i] != null && _coins[i].TryGetComponent(out Image image))
+                {
+                    _coinImages[i] = image;
+                    _coinColors[i] = image.color;
+                }
+            }
         }
 
         _playSaleEffectUseCase = playSaleEffectUseCase;
@@ -98,6 +116,7 @@ public class SellEffectView : MonoBehaviour
             _sound.Play();
         }
         int count = summary.IsStorage ? summary.SoldSlots.Length : 1;
+        var spin = _gameFeelArt?.Find("SS16");
         int shown = -1;
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
         {
@@ -119,6 +138,10 @@ public class SellEffectView : MonoBehaviour
             }
 
             float move = Mathf.InverseLerp(MoveStart, MoveEnd, progress);
+            if (spin != null)
+            {
+                DrawCoins(spin.FrameAt(elapsed), limits.Coins);
+            }
             Pose(_coins, limits.Coins, summary, origin, move, false);
             Pose(_ether, limits.Gems, summary, origin, move, true);
             await UniTask.Yield(destroyCancellationToken);
@@ -190,8 +213,22 @@ public class SellEffectView : MonoBehaviour
         }
     }
 
+    private void DrawCoins(Sprite frame, int limit)
+    {
+        int count = Mathf.Min(limit, _coinImages?.Length ?? 0);
+        for (int i = 0; i < count; i++)
+        {
+            if (_coinImages[i] != null)
+            {
+                _coinImages[i].overrideSprite = frame;
+                _coinImages[i].color = frame != null ? Color.white : _coinColors[i];
+            }
+        }
+    }
+
     private void Clear()
     {
+        DrawCoins(null, _coinImages?.Length ?? 0);
         Hide(_coins);
         Hide(_ether);
         Hide(_storageHighlights);

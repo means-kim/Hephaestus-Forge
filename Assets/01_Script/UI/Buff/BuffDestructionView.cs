@@ -4,6 +4,12 @@ using UnityEngine.UI;
 
 public class BuffDestructionView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private readonly ForgeArtLayer _cracks = new();
+    private readonly ForgeArtLayer _shatter = new();
+    private readonly ForgeArtLayer _whirl = new();
+    private readonly ForgeArtLayer _wings = new();
+
     [SerializeField] private CanvasGroup _shade;
     [SerializeField] private CanvasGroup _crack;
     [SerializeField] private CanvasGroup _beam;
@@ -130,6 +136,7 @@ public class BuffDestructionView : MonoBehaviour
                 layer.alpha = plan.RebirthAlpha(i, t);
             }
         }
+        DrawArt(plan, t);
         if (debrisOnly)
         {
             _inheritance.alpha = _fire.alpha = 0;
@@ -140,6 +147,31 @@ public class BuffDestructionView : MonoBehaviour
         _replacement.color = plan.HasInheritance ? Color.Lerp(Color.black, _bladeColor, finish) : _bladeColor;
         _replacement.rectTransform.anchoredPosition = Vector2.up * (210 * (1 - (finish * finish)));
         _fire.alpha = Mathf.InverseLerp(0.5f, 1, finish);
+    }
+
+    private void DrawArt(BuffEffectPlan plan, float t)
+    {
+        if (_gameFeelArt == null || !plan.Destroyed)
+        {
+            HideArt();
+            return;
+        }
+
+        var center = (RectTransform)transform;
+        _cracks.Draw(center, _gameFeelArt.Find("SS07"), t - (plan.Special ? 0.12f : 0), _crack.alpha);
+        _shatter.Draw(center, _gameFeelArt.Find("SS08"), t - (plan.Special ? 0.45f : 0.18f));
+        _whirl.Draw(center, _gameFeelArt.Find("SS14"), plan.RebirthElapsed(2, t), plan.RebirthAlpha(2, t));
+        _wings.Draw(center, _gameFeelArt.Find("SS15"), plan.RebirthElapsed(3, t), plan.RebirthAlpha(3, t));
+    }
+
+    private void OnDisable() => HideArt();
+
+    private void HideArt()
+    {
+        _cracks.Hide();
+        _shatter.Hide();
+        _whirl.Hide();
+        _wings.Hide();
     }
 
     public void Close()

@@ -3,18 +3,106 @@ using UnityEngine;
 // 강화 결과를 받으면 대장간 망치를 한 번 내려친다.
 public class HammerView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private ForgeStageView _forgeStageView;
 
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
+        ResetImpact();
         Unsubscribe();
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.StrikeRequested += Strike;
     }
 
-    private void Strike(EnhancePresentationPlan plan) => _forgeStageView.Strike();
+    // ForgeStageView.Advance와 동일한 접촉·잔광 구간. 결과음 시계와 분리한다.
+    private const float Contact = 0.14f;
+    private const float ImpactDuration = 0.38f;
+    private readonly ForgeArtLayer _burst = new();
+    private readonly ForgeArtLayer _rays = new();
+    private readonly ForgeArtLayer _dust = new();
+    private readonly ForgeArtLayer _sparks = new();
+    private RectTransform _contactPoint;
+    private float _swing = Contact;
+    private float _impact = ImpactDuration;
+
+    private void Strike(EnhancePresentationPlan plan)
+    {
+        _forgeStageView.Strike();
+        if (_gameFeelArt == null || !isActiveAndEnabled)
+        {
+            return;
+        }
+        if (plan.Result.IsFinal || !_forgeStageView.isActiveAndEnabled)
+        {
+            ResetImpact();
+            return;
+        }
+        if (_contactPoint == null)
+        {
+            var sparks = _forgeStageView.GetComponentInChildren<ForgeSparkView>(true);
+            _contactPoint = sparks != null ? sparks.rectTransform : null;
+        }
+        _swing = 0;
+    }
+
+    private void Update()
+    {
+        if (_swing >= Contact && _impact >= ImpactDuration)
+        {
+            return;
+        }
+        if (_forgeStageView == null || !_forgeStageView.isActiveAndEnabled)
+        {
+            ResetImpact();
+            return;
+        }
+        if (Application.isFocused)
+        {
+            Advance(Mathf.Min(Time.deltaTime, 0.1f));
+        }
+    }
+
+    private void Advance(float delta)
+    {
+        _impact += delta;
+        if (_swing < Contact)
+        {
+            _swing += delta;
+            if (_swing >= Contact)
+            {
+                _impact = _swing - Contact;
+            }
+        }
+        if (_impact >= ImpactDuration || _gameFeelArt == null)
+        {
+            HideImpact();
+            return;
+        }
+        float fade = 1 - _impact / ImpactDuration;
+        _rays.Draw(_contactPoint, _gameFeelArt.Find("FX16"), _impact, fade);
+        _burst.Draw(_contactPoint, _gameFeelArt.Find("FX15"), _impact, fade);
+        _dust.Draw(_contactPoint, _gameFeelArt.Find("FX17"), _impact, fade);
+        _sparks.Draw(_contactPoint, _gameFeelArt.Find("SS05"), _impact);
+    }
+
+    private void OnDisable() => ResetImpact();
+
+    private void ResetImpact()
+    {
+        _swing = Contact;
+        _impact = ImpactDuration;
+        HideImpact();
+    }
+
+    private void HideImpact()
+    {
+        _burst.Hide();
+        _rays.Hide();
+        _dust.Hide();
+        _sparks.Hide();
+    }
 
     private void OnDestroy() => Unsubscribe();
 

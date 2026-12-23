@@ -15171,6 +15171,7 @@ MonoBehaviour:
   - {fileID: 1814087612581630027}
   _goldCover: {fileID: 8520107979813756475}
   _effects: {fileID: 7188076636856199849}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _links:
   - {fileID: 1589398169565436204}
   - {fileID: 4897512638083725287}
@@ -22019,6 +22020,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aad366cf1ce396f48b20751aac81fbb0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::CodexPresentationView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _panel: {fileID: 8856247372144025074}
   _shade: {fileID: 1009891246765938818}
   _title: {fileID: 1440489101640860175}
@@ -22044,6 +22046,12 @@ MonoBehaviour:
   - {fileID: 2429453642445358179}
   _goldCover: {fileID: 7908080388520347360}
   _entryGlow: {fileID: 964491010289386409}
+  _gauge: {fileID: 0}
+  _wax: {fileID: 0}
+  _waxFrames: []
+  _stamp: {fileID: 0}
+  _laurel: {fileID: 0}
+  _emblem: {fileID: 0}
   _book: {fileID: 3445255221591506594}
   _sparks: {fileID: 70838488551128546}
   _audio: {fileID: 7027537941765267435}
@@ -22462,6 +22470,8 @@ MonoBehaviour:
   - {fileID: 2995301097430728910}
   _dust: {fileID: 1981671374615288889}
   _turnSound: {fileID: 8469543801339806552}
+  _bookOverlay: {fileID: 0}
+  _bookFrames: []
   _seconds: 0.22
 --- !u!1 &7817735171553557880
 GameObject:

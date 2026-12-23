@@ -7,6 +7,7 @@ using UnityEngine.UI;
 
 public class CodexPresentationView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private CanvasGroup _panel;
     [SerializeField] private GameObject _shade;
     [SerializeField] private TMP_Text _title;
@@ -35,6 +36,7 @@ public class CodexPresentationView : MonoBehaviour
 
     private void Awake()
     {
+        BindArt();
         if (_entryGlow != null)
         {
             _glowColor = _entryGlow.color;
@@ -43,6 +45,40 @@ public class CodexPresentationView : MonoBehaviour
         var main = _sparks.main;
         main.useUnscaledTime = true;
         Hide();
+    }
+
+    private void BindArt()
+    {
+        if (_gameFeelArt == null)
+        {
+            return;
+        }
+        CodexArt.Apply(_goldCover, _gameFeelArt.Find("UI30")?.FrameAt(0));
+        var frames = CodexArt.Frames(_gameFeelArt, "SS20", 6);
+        if (frames != null)
+        {
+            _waxFrames = frames;
+            if (_wax == null)
+            {
+                _wax = CodexArt.Layer(_book.transform, "SS20", new Vector2(96, 96), new Vector2(0, -80));
+            }
+        }
+        _stamp = BindMark(_stamp, "UI29", new Vector2(0, -80));
+        _emblem = BindMark(_emblem, "UI31", new Vector2(394, 213));
+    }
+
+    private GameObject BindMark(GameObject target, string id, Vector2 position)
+    {
+        var sprite = _gameFeelArt.Find(id)?.FrameAt(0);
+        if (sprite != null)
+        {
+            if (target == null)
+            {
+                target = CodexArt.Layer(_book.transform, id, new Vector2(96, 96), position).gameObject;
+            }
+            CodexArt.Apply(target, sprite);
+        }
+        return target;
     }
 
     public async UniTask ShowAsync(CodexPresentation item)
