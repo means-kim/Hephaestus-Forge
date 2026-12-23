@@ -880,6 +880,43 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void ReopeningWithEmptySlotRejectsStaleSaleBeforeStore()
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        items[4] = null;
+        Restore(15, items);
+        _exchange.Reject = true;
+        var result = _storage.SellAndStoreAsync(2, _ => UniTask.FromResult(true), null);
+        Assert.AreEqual(0, _exchange.StoreCalls);
+        Assert.IsNull(result.GetAwaiter().GetResult());
+        Assert.IsTrue(_storage.Available);
+    }
+
+    [Test]
+    public void BulkConfirmationRejectsReentryAndCanRetryAfterCancel()
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        var bulk = new BulkSellUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
+        foreach (var item in items)
+        {
+            Assert.IsTrue(bulk.Toggle(item.InstanceId));
+        }
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            var choice = new UniTaskCompletionSource<bool>();
+            var pending = bulk.ExecuteAsync(_ => choice.Task);
+            Assert.IsNull(bulk.ExecuteAsync(_ => throw new InvalidOperationException()).GetAwaiter().GetResult());
+            Assert.IsNull(_storage.SellAndStoreAsync(2, null, null).GetAwaiter().GetResult());
+            choice.TrySetResult(false);
+            Assert.IsNull(pending.GetAwaiter().GetResult());
+            Assert.AreEqual(5, bulk.SelectedIds.Count);
+            Assert.IsTrue(_storage.Available);
+            Assert.IsFalse(_buffs.IsTimerPaused);
+        }
+    }
+
+    [Test]
     public void SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement()
     {
         var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
@@ -911,6 +948,7 @@ public class EnhanceStorageTests
         Assert.AreEqual(1, notices);
         Assert.AreEqual(sold, _exchange.Sold);
         Assert.AreEqual(_active, _exchange.Stored);
+        Assert.IsNull(_storage.SellAndStoreAsync(2, null, null).GetAwaiter().GetResult());
         Assert.IsNull(_storage.StoreAsync(1, null).GetAwaiter().GetResult());
         animation.TrySetResult();
         Assert.IsTrue(pending.GetAwaiter().GetResult().Success);

@@ -24,6 +24,14 @@ public class StorageBinder : MonoBehaviour
 
     public bool TryDismiss() => BlocksGameplay && _bar.TryDismiss();
 
+    internal void CancelPendingInput()
+    {
+        if (BlocksGameplay)
+        {
+            _bar.CancelPendingInput();
+        }
+    }
+
     private void Opened() => _tutorial.Notify(TutorialTrigger.Storage);
 
     private void OnDestroy()

@@ -460,6 +460,16 @@ public class StorageSlotBarView : MonoBehaviour
         }
     }
 
+    // 탭 이탈 시 미확정 입력만 취소하고 기존 메뉴와 전송한 거래는 유지한다.
+    internal void CancelPendingInput()
+    {
+        CancelConfirmation();
+        if (_dragInput != null && !_busy)
+        {
+            EndDrag();
+        }
+    }
+
     private void CancelConfirmation()
     {
         if (_swapPopup != null)

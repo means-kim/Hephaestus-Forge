@@ -196,6 +196,11 @@ public class StorageManager
             return null;
         }
 
+        // 만석 화면의 이전 선택으로 빈칸이 생긴 뒤에도 판매하지 않는다.
+        if (action == StorageAction.OpenFullManagement && slots.EmptyCount != 0)
+        {
+            return null;
+        }
         EquipmentInstance target = slots[index];
         if ((target == null) != (action == StorageAction.Store))
         {
