@@ -2,6 +2,56 @@
 
 2026-12-23 · `main` 86a5cd8 · Node.js 24 · PGlite 0.6.4 · 마이그레이션 62개 · [실행 준비](../../../Tools/CaseCheck/README.md)
 
+## 실제 플레이 연결과 저장 미확인 9건 · 2026-12-23
+
+**연결 점검.** KPI 환경의 TCP 54321~54323·5432·8000·8080·3000에 대기 중인 서비스가 없었다. 로컬 Supabase 구성과 승인된 로컬 로그인·저장 데이터도 확인되지 않았다. GameInstaller → SupabaseClientFactory는 외부 SupabaseApi.Url을 사용한다. ServerCheck의 과거 시험 계정은 로컬 계정으로 간주하지 않았다. CaseCheck의 메모리 DB와 모의 JWT는 Unity용 Auth·REST 주소를 제공하지 않는다. 서비스 기동, 가입·로그인 제출, 실서버 호출은 하지 않았다.
+
+**실제 Play Mode는 visual 보고에 한정한다.** 원본 `7972111` 1920×1080, 후보 `be893a9` 1920×1080·1440×1080에서 GameScene 로그인 → OpenSignUpButton → BackButton을 눌렀다. 양쪽에서 분실 경고와 타이틀이 겹쳤다. 후보는 19:12:23·19:12:52 KST에 관찰했고 콘솔 오류·경고 0건이었다. 19:13:22 재진입 시 두 입력이 비었고 자동 진입하지 않았다. 요청 수는 계측하지 않았다. visual 보관 근거는 `Logs/visual-play/candidate-{1920,1440}-{form,back}.png`, `candidate-{1920,1440}.txt`, `reentry.txt`다. #269·275와 별도 대역 결과는 이 관찰에 포함하지 않는다.
+
+| [저장 표](data-save.md) | 부분 근거와 미확인 사유 | 재개 조건 |
+| --- | --- | --- |
+| TC-01·02·03 | 가입 화면 왕복만 확인했다. 가입 성공·중복 거절·자동 로그인은 미확인이다. | 신규 가입 금지 유지. 승인된 별도 인증 시험 근거 필요 |
+| TC-04 | 로그인 전 재진입에서 자동 진입이 없었다. 로그인 이력은 없다. | save가 로그인 이력이 있는 격리 환경의 재실행 결과 확인 |
+| TC-11 | save의 모의 시계와 KPI의 시간 함수 결과는 아래에 구분했다. | visual의 실제 5초 주기·종료 전 전송 시각과 수신 기록을 KPI가 대조 |
+| TC-17·18 | 전경 요청의 세션 전환 위험을 아래에 기록했다. 실제 재시도 간격·오류 UI·토큰 갱신은 미확인이다. | 격리된 전경 요청 실패 완료부터 1·2·4초 후 재시도와 요청 ID를 KPI가 대조하고 save가 UI·재인증 확인 |
+| TC-22 | 실제 개발자 조작과 테스트 로그 분리는 미확인이다. | #152 보류 유지. 승인된 조작·회차·로그 연계 근거 필요 |
+| TC-23 | save의 .NET 버튼 대역에서 2.9초에 포커스를 잃으면 게이지 0, 취소 후 닫힘, 초기화 호출 없음. | save가 실제 경고·홀드 취소 관찰. 초기화 실행 및 계정 유지 확인은 별도 승인 필요 |
+
+**TC-11.** save가 `df4fdca`와 `e8087bd1`의 모의 저장소에서 5초 Update와 이탈을 같은 시각에 발생시키고 복귀 후 진행했다. 즉시 성공과 복귀까지 지연된 성공 모두 5000·5000·10000ms였다. 이탈을 4초 늦추면 5000·9000·14000ms였다. KPI는 `node Tools/CaseCheck/play-time-boundary.cjs`로 두 열의 전체·활동 시간을 같은 값으로 놓고 기존 _play_save_time을 최소 모의 표에서 실행했다. 최종 누계 10000·14000ms, 늦은 표본 5000·10000·5000ms도 최종 10000ms였다. 세 경우 모두 중복 가산 없이 롤백했다. 공개 RPC 수신은 확인하지 않았다.
+
+**TC-17·18.** 주기 저장 SendBackgroundAsync는 한 번 보내므로 전경 요청과 분리한다. save의 `d57f3e8b` .NET 인증·RPC 대역에서 A의 load_game(check) 대기 → B로 교체 → A의 늦은 Unauthorized 순으로 실행하면 갱신 거절 시 B가 비워졌고, 갱신 성공 시 A 본문이 재전송됐다. Unexpected 뒤 타이틀 경고 취소 → 수동 재시도에서도 두 번째 전송을 관찰했다. KPI가 확인한 해당 버전 코드에서 GameRequestManager.ExecuteAsync는 응답 뒤에 세션을 비교하고 AuthManager.CallWithSessionAsync는 갱신 직후 재호출한다. Core 담당에게 전달했다. 실제 플레이에서 같은 전환이 가능한지는 미확인이다.
+
+### 플레이 후보와 세 로컬 계약
+
+`be893a9`는 로그인 전 관찰 후보이다. 후속 `f99e700d`는 `7d5e6586`과 스크립트·SQL이 같고 GameScene의 가입 폼 위치만 바뀌었다. #275와 아래 SQL 세 개는 포함되지 않았다.
+
+통합 담당은 별도 임시 프로젝트에서 `f99e700d`에 모의 인증과 63개 SQL의 메모리 RPC를 연결해 로그인·새 게임·이어하기 모사 성공을 보고했다. 이 연결은 기본 Unity 설정과 다르며 visual 전용이다. Play마다 초기화되므로 같은 Play에서의 이어하기로 TC-04 재실행을 판정할 수 없다. 통합의 모사 결과와 visual의 Play 관찰을 구분한다.
+
+| 대상 | 차이와 독립 근거 |
+| --- | --- |
+| SAV-07 | `be893a9`에는 후속 필수 단계 검사가 없다. `7d5e6586`의 BalanceRuleDto·BalanceRuleSet·MasterDataManager는 `e8087bd1`과 동일하다. 기존 SQL `7b11ff72`는 forge_stage 9 추가와 tier 3.0을 허용했지만 후보 검증부는 거절했다. 후속 결과는 아래와 같다. |
+| 도감 #257 | 두 후보에는 `46813f5b`의 전송 객체별 책갈피 확정 처리와 동일 ID 서버 응답 재사용이 없다. 별도 도감 저장과 시간 저장 모두 update_play_state를 쓰지만 새 호출은 새 ID를 만든다. 이전 ID 재전송과 새 ID 재방문은 구분해야 한다. |
+| BUF-35 | 두 후보에 시청 DTO만 있어서는 서버 저장과 복원을 확인할 수 없다. `e8087bd1`의 PlayStateDto·PlayTimeManager 전송, `d277f24f`의 BuffManager 조회와 전용 SQL이 함께 필요하다. 기존 63개 SQL은 완료 값을 저장하지 않았다. |
+
+**후속 무계정 대조.** 63개에 `8427c641`·`46813f5b`·`d277f24f`의 전용 SQL만 추가했다. 밸런스 0.1.1에서 한 조건씩 바꾸고 get_balance_rules의 JSON 문자열을 그대로 .NET 10 JsonSerializer로 읽었다. 후보 DTO와 규칙 집합을 사용하고 MasterDataManager의 검증부만 발췌했다. Unity Preserve 속성은 대역으로 처리했다. _save_require_rules와 .NET 판정이 **6/6 일치**했다. 기본 28그룹 546행과 별도 game_start/qa_extra 1행 추가는 허용했다. forge_stage 4 누락·9 추가, 콤보 3단계 tier 3.0·min_combo 10.0은 각각 INVALID_GAME_STATE와 클라이언트 거절을 확인했다. 롤백 뒤 원본 전체와 일치했고 auth.users는 0행이었다. 아래 13건은 앞선 SQL 조합에서 실행한 기록이다.
+
+## #267 이후 서버 3건 독립 검증 · 2026-12-23
+
+`df4fdca`의 63개에 save `7b11ff72`, stage2 `46813f5b`, forge `d277f24f`의 전용 SQL만 추가했다. stage2와 forge의 SQL은 각각 `040be7c`, `f5367b4`와 동일하다. [실행 명령](../../../Tools/CaseCheck/README.md) 기준 Node.js 24.21.0, PGlite 0.6.4 메모리 DB 한 개에서 **13건 통과**, ROLLBACK_OK를 확인했다.
+
+| 작업 | 기존 63개에서 관찰 | 66개 조합에서 확인 |
+| --- | --- | --- |
+| SAV-07 · 5건 | 0.1.1 콤보의 3단계 한 행만 삭제해도 불완전한 활성 B로 교체됐다. 기존 A에만 누락이 있으면 check·sync·resume도 성공했다. | 네 요청 모두 INVALID_GAME_STATE. 같은 ID 재전송까지 저장·회차·백업·진행·통계·도감·이벤트·재화 로그 8개 표 전체 행 불변. B만 불완전할 때 A 재개 성공. 완전한 B로 교체·재전송·재개 성공. |
+| 도감 #257 · 3건 | 장비 A → 유물 B → 같은 A 재전송 시 equipment로 돌아갔다. 새 ID로 장비 재방문은 성공했다. | 같은 A는 relic 유지, 새 ID는 equipment로 이동. EQ-001과 유물 읽음 유지. 세션 교체 후 구 세션은 SESSION_REPLACED로 결과를 받지 못했고 새 세션은 A의 원 응답을 받았다. |
+| BUF-35 · 3건 | false와 표지는 유지됐으나 true를 보내도 두 계정 모두 완료 값이 없었다. | 완료 없는 경우 미설정. true 병합 뒤 false·생략·재전송에도 표지와 두 완료 값이 유지되고 재개·새 회차에서 복원됐다. 다른 계정 회차 저장은 거절됐고 두 계정의 일반·특별 값은 각각 [false,true]와 [true,false]였다. |
+| 공용 처리 · 2건 | 신규 SQL 조합 전용 | 같은 ID에서 탭 변경 또는 책갈피 제거 시 REQUEST_CONFLICT. 시청만 보내면 확정 요청 수 불변. 시청 값에 문자열 또는 미등록 키를 넣으면 INVALID_REQUEST로 앞선 저장도 원복됐다. 정상 요청은 전체 5초·실제 3초, B02 1.5초, 도감 표지, T02 완료·T03 대기, 상점 NEW 해제, 백업 해시 일치와 저장 버전 유지를 확인했다. 재전송 후 중단 이벤트 1건, 재개 응답에 기존 12개 키와 두 시청 값이 남았다. |
+
+신규 파일 간 함수명 중복은 없었다. stage2가 공개 update_play_state, forge가 내부 _handle_update_play_state와 _run_state, save가 시작·불러오기 처리를 담당한다. 변경·개명한 함수 9개의 카탈로그에서 anon 실행 허용 0개, authenticated는 공개 update_play_state 1개였다.
+
+초기 save `07878c2`는 활성 버전 자체가 없을 때도 INVALID_GAME_STATE를 반환해 game-flow/verify.sql의 ACTIVE_VERSION_MISSING 검사에서 중단됐다. `7b11ff72`로 교체한 뒤 기존 data-save.cjs에 66개를 메모리로 제공하고 생성 결과를 파일 쓰기 전에 비교했다. RUN·PLAY·FINISH·CODEX·SAVE_RECOVERY·SAVE_RESET 롤백 표식 확인, **30건 통과·9건 미확인**. [63개 기준 표](data-save.md)와 다른 줄은 SQL 수(63→66)와 SAV-TC-11 마지막 탭(equipment→relic)뿐이다. 아래 #252 이후 관찰은 수정 전 기록이다.
+
+실제 Auth, 통신 지연·동시 커밋, 클라이언트의 5초 주기·종료 전 전송과 시청 완료 시점, Unity 화면은 미확인이다. 실서버에 적용하지 않았다.
+
 ## 3620f8e 이후 서버 P0 추가 대조 · 2026-12-23
 
 Node.js 24.21.0과 PGlite 0.6.4에서 로컬 SQL 63개를 읽었다. `node Tools/CaseCheck/remaining.cjs`로 #230의 12개 경로(도감 확장 포함)와 신규 3개, 권한 검사를 통과했다. `node Tools/CaseCheck/data-save.cjs`도 다시 실행했다. [저장 표](data-save.md)는 마이그레이션 수만 바뀌었고 통과 30건, 미확인 9건이다.

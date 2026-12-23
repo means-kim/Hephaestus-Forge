@@ -1,6 +1,51 @@
 # 전체 회차 P0 검증 기록
 
-2026-12-23 · 인계 `3620f8e` (#236) · [PR #240](https://github.com/means-kim/Hephaestus-Forge/pull/240) · 시험 `d6bb98c` · [FullRunTests](../../Assets/01_Script/Tests/EditMode/FullRunTests.cs) · [인수 기준](../features/game-feel/tasks.md)
+2026-12-23 · [FullRunTests](../../Assets/01_Script/Tests/EditMode/FullRunTests.cs) · [인수 기준](../features/game-feel/tasks.md) · [진행표](../parallel/progress.md)
+
+## 실제 Play Mode와 차단 지점
+
+**후보 회차 화면 인수 0/15 확인.** visual이 조작한 GameScene의 원본과 후보를 구분한다. 시작 화면에서 폼을 닫은 것은 회차 복귀로 세지 않는다. 캡처와 로컬 기록은 `codex-visual/Logs/visual-play/`에 있으며 아래 식별값은 파일 SHA-256의 앞 12자리다.
+
+| 실행본·해상도 | 실제 입력 또는 관찰 지점 | 관찰 결과 | 캡처·기록 |
+| --- | --- | --- | --- |
+| 원본 `7972111` 1920×1080 | 19:08:55 KST Play 시작, 계정 입력 없음 | 로그인 폼 표시, 자동 회차 진입 없음. visual 보고 오류·경고 각 0건 | `original.png` 1280×720 축소본 `905D1FF969F2` |
+| 같은 원본 | Create Account로 폼만 열기 | 분실 안내 앞 두 줄과 한글 제목이 겹친다. 입력·제출 없음 | `original-form.png` `BCD9E0B429D3` |
+| 같은 원본 | Back으로 닫기 | 로그인 폼으로 복귀. 회차·동의 화면에 진입하지 않았다 | `original-back.png` `D638D360DCB5` |
+| 같은 원본 | 포커스 이탈 표본 | `away=true`, 수집 꺼짐, 순번·대기 각 0, 미결 요청·전송 중 상태 없음. 단일 표본으로 제출 호출 횟수와 전후 증감은 판단할 수 없다 | `original.txt` |
+| 후보 `be893a9` 1920×1080 | 19:12:23 KST 로그인 → 가입 폼 → Back | 안내 겹침 재현. 처음과 복귀 후 로그인 화면 파일 해시 동일 | `candidate-1920-form.png` `BCD9E0B429D3` · `candidate-1920-back.png` `7782AB8AAFAA` |
+| 후보 `be893a9` 1440×1080 | 19:12:52 KST 같은 입력 | 같은 안내 겹침. Back 후 로그인 버튼 두 개 복원 | `candidate-1440-form.png` `5EBF8D13ABE1` · `candidate-1440-back.png` `0E204E804E8E` |
+| 후보 재진입 1920×1080 | 로그인 화면에서 포커스 유지 → 이탈 → 복귀 | focused 참 → 거짓 → 참, away 거짓 → 참 → 거짓. 세 표본 모두 수집 꺼짐, 순번·대기 0, 미결·전송 중 상태 없음 | `candidate-reentry.png` `A3EEF82C618B` · `reentry.txt` · `reentry-focus.txt` |
+
+visual은 EventSystem에서 버튼 중앙을 Raycast하고 OpenSignUpButton과 BackButton에 PointerDown → Up → Click을 보냈다. `candidate-1920.txt`와 `candidate-1440.txt` 각각 세 표본에서 로그인 → 가입 → 로그인 버튼 전환을 확인했다. 두 기록 모두 포커스 이탈 상태로 유지돼 복귀 판정에는 재진입 기록만 썼다. 제출 함수의 호출 횟수는 미확인이다. 후보 콘솔 오류·경고 각 0건이다.
+
+두 Play 버전에는 #269·#275가 없다. `be893a9`는 아래 #274 통합 트리와 다르다. 로그인 전 자동 회차 진입이 없고 격리 대역을 받지 못했다. 외부 로그인·가입·동의 제출 없이 중단했다. forge의 GF-04·06·07·08·13과 SE39, stage2의 상점·보관함·도감, flow의 최종·엔딩·결과·풀 회수는 실제 입력 미도달이다.
+
+### 실제 플레이 재개 순서
+
+아래 범위는 모두 후보 회차의 입력·결과·캡처 미수신 상태다. visual이 확보한 구간부터 실행 SHA, 해상도, 입력 방식, 최초 차이 프레임이나 영상 시각을 붙인다. 격리 응답을 쓴 Play는 응답 출처를 명시한다.
+
+| 차수 | 대상 | 첫 차단과 재개 조건 |
+| --- | --- | --- |
+| 1차 | QA01~03·06~09 | 타이틀 다음에 오프라인 회차가 필요하다. 첫 강화·연타·오류 → 콤보·성장 → 판매·구매·보관·교체 순으로 아래 판정표와 대조한다 |
+| 1차 | QA02·15 | 강화 확정 전 이탈과 회차 중 포커스 이탈을 각각 재현한다. 같은 검·재화·잠금 복귀와 타이틀 재진입을 구분한다 |
+| 2차 | QA04·05·10~12 | 보호·계승과 +99 분기, 엔딩·결과를 재현 가능한 저장에서 시작한다. 취소·방어·파괴와 성공·중단 후 같은 구간의 영상 및 소리를 대조한다 |
+| 2차 | QA07·13~15 | 중첩 효과, 변경 묶음, 줌 도중 종료와 풀 회수를 확인한다. 두 화면 비율과 세 플랫폼 60초 측정은 별개다 |
+
+### 결함과 담당 전달
+
+- **가입 안내 겹침** — 원본과 후보 두 해상도에서 폼을 열면 제목과 안내가 분리되어야 하나 겹친다. UI/Core·씬 담당 integration에 두 해상도 재현을 전달했다. 수정 후 visual이 같은 입력을 재확인한다. 등록을 제출하지 않고 Back으로 닫는다.
+- **QA07·13·15 공통 효과** — flow 제보와 `f024de16` GameScene을 대조했다. GameInstaller가 가리키는 GameFeelView(2086096486)의 `_hit`·`_particles`·`_flash`가 모두 fileID 0이다. 씬 담당에게 의도와 연결 확인을 요청했다. 일반 망치 정지나 ForgeSparkView만으로 공통 Animator·풀·섬광을 판정하지 않는다. 연결 후 flow·visual이 타격 중 이탈과 복귀를 확인한다.
+
+## #272 이후 통합 EditMode
+
+[#272](https://github.com/means-kim/Hephaestus-Forge/pull/272) 최종 `031b525bd24ad5fc31fb044ef212001a35f8c035`가 아래 두 후보의 조상임을 확인했다. XML 파일명의 후보를 Git 이력과 대조했고, 각각의 FullRunTests 13개 이름이 최종 코드와 일치했다. 실패·건너뜀·미결은 모두 0건이다. 같은 시험은 한 번만 센다.
+
+| 통합 로그 | 전체 통과 | 회차 통과 | 적용 범위 |
+| --- | ---: | ---: | --- |
+| `Logs/core-743c0ec2-20261223-190715.xml` | 1,254/1,254 | 13/13 | 통합 담당 확인. `integration/next` `d57f3e8b` 및 [#274](https://github.com/means-kim/Hephaestus-Forge/pull/274) `main` `7d5e6586`과 트리 `f4f077d05370` 동일 |
+| `Logs/core-71d357a7-20261223-190603.xml` | 1,257/1,257 | 13/13 | 주기 저장 변경 `e8087bd1` 포함 별도 후보. #274 전체 결과로 사용하지 않는다 |
+
+### 이전 기준선
 
 **[#267](https://github.com/means-kim/Hephaestus-Forge/pull/267) 기준 Unity EditMode 전체 1,242/1,242, 회차 10/10 통과.** 통합 담당의 회신과 `Logs/core-09c76aa-20261223-183918.xml`을 대조했다. 실패·미결·건너뜀은 0건이다. `09c76aa`와 `integration/next` `df4fdca`의 차이는 재화 작업표와 통합 확인 문서뿐이며 `main` `7b198c2`와 후자의 트리가 같다. 원본 시험명과 XML이 일치한 아래 기존 8건과 후속 2건만 포함한다.
 
@@ -12,7 +57,7 @@
 - `5674968`은 `integration/next`의 `6fea4b0`과 #240만 합친 후보다. `Logs/core-5674968-20261223-180925.xml`에서 회차 8/8 통과. 도감 시험은 포함하지 않았다.
 - stage2가 `4d6b68a`에서 시험에 열람 상태를 연결했다. `Logs/core-64cb762-20261223-181114.xml`에서 회차 8건과 도감 카드 클릭 시험을 포함해 1,175/1,175 통과했다. R20 알림이 한 번만 발생해 도감 시험 실패 건은 종결한다. 배치 간 동일 시험은 중복 집계하지 않는다.
 
-## #267 이후 추가한 회차 시험 · Unity 미확인
+## #267 이후 추가한 회차 시험 · #274 EditMode 통과
 
 | 시험 | 입력과 재현 순서 | .NET 대역 관찰 | 경계 |
 | --- | --- | --- | --- |
@@ -28,12 +73,12 @@
 
 | 우선순위·담당 | 확인한 근거 | 재개 조건과 남은 판정 |
 | --- | --- | --- |
-| integration | #267 기준 진단 변경 포함 10/10 통과 | `243c74d` 포함 후보의 EditMode XML에서 추가 3건을 포함한 13건과 실패·미결·건너뜀 대조 |
+| integration | #272 최종 SHA 포함 회차 13/13 통과 | 같은 시험 재실행 없이 격리된 회차 진입 환경과 실제 Play 근거 대기 |
 | P0 · visual·flow·forge·stage2 | [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242) 입력·잠금, [#243](https://github.com/means-kim/Hephaestus-Forge/pull/243) 거래 복귀, [#246](https://github.com/means-kim/Hephaestus-Forge/pull/246) 최종·종료 경계의 기능 시험과 대조 | 같은 후보의 두 해상도 녹화 수령 시 QA01~12·15 대조. 실제 홀드·잔여음·늦은 콜백과 중복 보상부터 확인한다 |
-| 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 및 visual `0d7e44a`에서 음원 139종 중 74종 직접 참조. 두 해상도 유물·배지 미리보기는 원본 `7972111` 기준 | QA14는 변경된 후보 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
+| 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 후 [#267 정적 대조](../parallel/audio-map.md)에서 음원 75/139종과 승인 그림 30/30종 참조. 두 해상도 유물·배지 미리보기는 원본 `7972111` 기준 | QA14는 변경된 후보 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
 | 저장·서버 · save·kpi | 모의 응답은 저장 결과를 주입한다. [기존 서버 사례](cases/data-save.md)의 SAV-TC-19는 확정 요청 재전송을 다룬다 | 동일 버전 서버 근거 수령 시 포기 응답 유실, 최종 판정·보상 중복 여부를 대조한다. 실서버 직접 검증은 수행하지 않았다 |
 
-첫 배치 `2c74d64`의 공용 요청 시험 실패 2건은 `5faa254`의 개별 값 비교 수정 후 1,093/1,093 통과했다. 이 두 배치의 회차 시험은 이전 3건이므로 현재 10건 집계에서 제외했다.
+첫 배치 `2c74d64`의 공용 요청 시험 실패 2건은 `5faa254`의 개별 값 비교 수정 후 1,093/1,093 통과했다. 이 두 배치의 회차 시험은 이전 3건이므로 현재 13건 집계에서 제외했다.
 
 ## 후속 회차 두 건 · bfc3326
 
@@ -64,9 +109,9 @@
 
 ## QA01~15 대응과 화면 요청
 
-`09c76aa` XML에서 아래 기능 시험 클래스 18개를 중복 없이 집계해 399/399 통과를 확인했다. FullRun 10건과 별도다. 아래 표는 #267 기준이며 화면 인수 15건은 미확인이다.
+`743c0ec2` XML에서 아래 기능 시험 클래스 18개를 중복 없이 집계해 401/401 통과했다. 회차 13건과 별도다. #267의 같은 클래스는 399건이었다. 아래 입력은 실제 화면에서 확인할 절차다.
 
-visual 회신에 따르면 `7b198c2` 추출본에는 실행 파일·녹화·재생 로그가 없다. `7972111`의 화면과 SE29·SE31 정적 연결은 후보 재생 근거에서 제외했다. 같은 트리의 오프라인 플레이어나 1920×1080·1440×1080 녹화를 받으면 QA10~12·15부터 확인한다. 후보 SHA·플랫폼·해상도·실제값과 영상 시각을 남기고 차이가 난 첫 프레임을 담당에게 전달한다.
+visual에 두 해상도의 기록과 구간별 재개 요청을 전달했다. 원본 캡처·정적 음원 연결·EditMode 결과를 후보의 화면 통과로 집계하지 않는다.
 
 | QA | 회차 시험이 다루는 범위와 기존 근거 | 추가 재현 입력과 기대값 | 담당 |
 | --- | --- | --- | --- |
@@ -83,7 +128,7 @@ visual 회신에 따르면 `7b198c2` 추출본에는 실행 파일·녹화·재�
 | QA11 | ClearAfterTradeResumeAndRetry·QuitBeforeStoryReturnsToTitleAfterClear. 도감 완료는 신호 대역. EndingVisualTests·CodexTests | 초심 7초 → 입력 해제 후 상세 확인 → 동시 완성 5초 한 번 → 본편 20초 → 자동 크레딧 → 결과. 각 구간 중단 후 위 복귀 기준과 비교, 보상 재지급 0 | flow·stage2·save |
 | QA12 | 종료 세 시험과 포기 응답 유실 후 타이틀 확인. RecoveryVisualTests | 회생 가능·불가·포기 비교. 불가만 3초 차단, 포기 직행, 재도전 승인 후 재점화 | flow |
 | QA13 | 미포함 | PC·모바일·웹 동일 60초 강화·판매 입력. 효과량과 프레임 시간·GC·풀 최고치 기록 | flow·visual |
-| QA14 | 미포함. [#204](https://github.com/means-kim/Hephaestus-Forge/pull/204) 임시 Canvas 104/104 재사용 | 변경된 실제 화면에서 마지막 컷·피벗·행 순서·가림과 셰이더 경계 확인. 미승인 마스크 별도 보류 | visual |
-| QA15 | 이탈 잠금·늦은 게임 오버 및 최종 성공 완료. ForgeTeardownTests·ContentTeardownTests | 확대 도중 타이틀 후 재진입. 카메라·색·음량·속도·풀·입력 복원, 이전 콜백 영향 없음 | flow·visual |
+| QA14 | Play에서 가입 안내 겹침 확인. 승인 효과의 회차 재생은 미확인. [#204](https://github.com/means-kim/Hephaestus-Forge/pull/204) 임시 Canvas 104/104 재사용 | 변경된 실제 화면에서 마지막 컷·피벗·행 순서·가림과 셰이더 경계 확인. 미승인 마스크 별도 보류 | visual |
+| QA15 | Play는 로그인 포커스 복귀까지만 관찰. 모의 회차는 이탈 잠금·늦은 게임 오버 및 최종 성공 완료. ForgeTeardownTests·ContentTeardownTests | 확대 도중 타이틀 후 재진입. 카메라·색·음량·속도·풀·입력 복원, 이전 콜백 영향 없음 | flow·visual |
 
 첫 시작은 빈 저장 조회부터 검증한다. T01 화면, 실제 홀드와 입력 장치, 도감 표시 시간, 서버 지급·동일 요청 재전송은 모의 시험의 판정 대상에서 제외했다. 재도전 응답 유실은 기존 RunManagerTests.RetryStartsOnceAndRecoversLostReplyWithCheckAndResume을 재사용한다.

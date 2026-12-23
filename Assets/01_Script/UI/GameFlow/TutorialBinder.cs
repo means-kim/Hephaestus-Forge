@@ -37,6 +37,8 @@ public class TutorialBinder : MonoBehaviour
         }
     }
 
+    public bool TryDismissHelp() => _view.TryDismissHelp();
+
     private void OnDestroy()
     {
         if (_actions == null)

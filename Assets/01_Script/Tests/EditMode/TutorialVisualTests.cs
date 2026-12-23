@@ -1,4 +1,9 @@
+using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.UI;
 
 public class TutorialVisualTests
 {
@@ -48,4 +53,141 @@ public class TutorialVisualTests
         }
         Assert.IsNull(TutorialCopy.Get("T15").Line);
     }
+
+    [Test]
+    public void StrikeAreaLeavesPauseButtonClickable()
+    {
+        var root = new GameObject("Strike", typeof(RectTransform));
+        try
+        {
+            var pause = new GameObject("Pause", typeof(RectTransform)).GetComponent<RectTransform>();
+            pause.SetParent(root.transform);
+            pause.position = new Vector3(500, 400);
+            pause.sizeDelta = new Vector2(72, 72);
+            var area = root.AddComponent<TutorialStrikeArea>();
+            Assert.IsTrue(area.IsRaycastLocationValid(pause.position, null));
+            RectTransform target = null;
+            area.Initialize(() => target);
+            Assert.IsTrue(area.IsRaycastLocationValid(pause.position, null));
+            target = pause;
+            Assert.IsFalse(area.IsRaycastLocationValid(pause.position, null));
+            Assert.IsTrue(area.IsRaycastLocationValid(new Vector2(600, 400), null));
+            pause.gameObject.SetActive(false);
+            Assert.IsTrue(area.IsRaycastLocationValid(pause.position, null));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void HelpDoesNotRepeatActiveGuideAndSurvivesReload()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            var status = new RequestStatusManager();
+            view.Initialize(status, _ => null, () => "");
+            int opened = 0;
+            int completed = 0;
+            view.HelpOpened += () => opened++;
+            view.Completed += _ => completed++;
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { "T04" });
+
+            // 떠 있는 안내와 같은 도움말은 겹쳐 열지 않는다. 한 번만 닫으면 끝난다.
+            view.ShowHelp("T04");
+            Assert.AreEqual(0, opened);
+            view.ShowHelp("T02");
+            view.ShowHelp("T04");
+            Assert.AreEqual(1, opened);
+            Assert.IsFalse(view.TryDismissHelp());
+            Next(view);
+            Assert.AreEqual(1, completed);
+            Assert.IsFalse(Panel(view).activeSelf);
+
+            view.ShowHelp("T02");
+            view.LoadHistory(new[] { "T01", "T04" }, false);
+            Assert.IsTrue(Panel(view).activeSelf);
+            Assert.IsTrue(view.TryDismissHelp());
+            Assert.IsFalse(Panel(view).activeSelf);
+            Assert.AreEqual(1, completed);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void GuideClosesWhileBookHoldsInputLock()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            var status = new RequestStatusManager();
+            view.Initialize(status, _ => null, () => "");
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { "T13", "T14" });
+            string completed = null;
+            bool skipped = false;
+            view.Completed += id => completed = id;
+            view.Skipped += () => skipped = true;
+            using (status.LockInput())
+            {
+                Next(view);
+                Assert.AreEqual("T13", completed);
+                view.SkipAll();
+            }
+            Assert.IsTrue(skipped);
+            Assert.IsFalse(Panel(view).activeSelf);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void ScenePausePanelStaysAboveGuideOnlyWhenChoiceIsNeeded()
+    {
+        var scene = EditorSceneManager.OpenPreviewScene("Assets/00_Scenes/GameScene.unity");
+        try
+        {
+            PauseRunView view = null;
+            TutorialView guide = null;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                view = view != null ? view : root.GetComponentInChildren<PauseRunView>(true);
+                guide = guide != null ? guide : root.GetComponentInChildren<TutorialView>(true);
+            }
+            var panel = (GameObject)Field(view, "_panel");
+            var canvas = panel.GetComponent<Canvas>();
+            int overlay = guide.GetComponentInParent<Canvas>(true).sortingOrder;
+            var raise = typeof(PauseRunView).GetMethod("RaisePanel", Private);
+
+            raise.Invoke(view, new object[] { PauseState.Paused });
+            Assert.Greater(canvas.sortingOrder, overlay);
+            raise.Invoke(view, new object[] { PauseState.Waiting });
+            Assert.Less(canvas.sortingOrder, overlay);
+            raise.Invoke(view, new object[] { PauseState.Failed });
+            Assert.Greater(canvas.sortingOrder, overlay);
+            Assert.IsNotNull(panel.GetComponent<GraphicRaycaster>());
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    private static object Field(object owner, string name) => owner.GetType().GetField(name, Private).GetValue(owner);
+
+    private static GameObject Panel(TutorialView view) => (GameObject)Field(view, "_panel");
+
+    private static void Next(TutorialView view) => typeof(TutorialView).GetMethod("Next", Private).Invoke(view, null);
 }

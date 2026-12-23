@@ -1,6 +1,7 @@
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -23,6 +24,12 @@ public class PauseRunView : MonoBehaviour
     [SerializeField] private Button _acceptLoss;
     [SerializeField] private Button _back;
     private PauseRunUseCase _actions;
+    private int? _panelOrder;
+
+    // 안내 화면(10)보다 위, 저장 안내(25)와 통신 상태(30)보다 아래다.
+    private const int PanelOrder = 22;
+
+    public RectTransform PauseButton => (RectTransform)_pause.transform;
 
     public void Initialize(PauseRunUseCase actions)
     {
@@ -93,6 +100,11 @@ public class PauseRunView : MonoBehaviour
         _actions.Pause();
         // 직접 누른 일시정지 버튼이 다른 입력 잠금에 막힌 경우에만 거절음을 낸다.
         _sounds.Play(this, _actions.State == PauseState.Paused ? _pauseSound : _denySound);
+        if (EventSystem.current != null)
+        {
+            // 선택이 남으면 ESC로 계속한 뒤 Enter가 다시 일시정지를 누른다.
+            EventSystem.current.SetSelectedGameObject(null);
+        }
     }
 
     private void AcceptLoss()
@@ -117,6 +129,7 @@ public class PauseRunView : MonoBehaviour
         }
         var state = _actions.State;
         _panel.SetActive(state != PauseState.Playing);
+        RaisePanel(state);
         bool paused = state == PauseState.Paused && _actions.Available;
         _resume.gameObject.SetActive(paused);
         _title.gameObject.SetActive(paused);
@@ -132,6 +145,18 @@ public class PauseRunView : MonoBehaviour
             PauseState.ConfirmLoss => "저장하지 않고 타이틀로 이동하면 마지막 저장 이후의 진행을 잃을 수 있습니다. 이동할까요?",
             _ => "일시정지"
         };
+    }
+
+    // 씬에서 일시정지 창은 안내 화면보다 아래 캔버스다. 그대로 두면 계속하기가 가려지고 클릭도 막힌다.
+    private void RaisePanel(PauseState state)
+    {
+        if (!_panel.TryGetComponent(out Canvas canvas))
+        {
+            return;
+        }
+        _panelOrder ??= canvas.sortingOrder;
+        // 결과를 기다리는 동안에는 재생 중인 엔딩이나 결과 연출을 가리지 않는다.
+        canvas.sortingOrder = state == PauseState.Waiting ? _panelOrder.Value : PanelOrder;
     }
 
     private void OnDestroy()
