@@ -112,6 +112,51 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void 장비_연출을_재초기화해도_요청마다_각_화면이_한번만_받는다()
+    {
+        var root = new UnityEngine.GameObject();
+        try
+        {
+            var play = new PlayEquipmentEffectUseCase(_manager);
+            var drop = root.AddComponent<NewEquipmentEffectView>();
+            var flash = root.AddComponent<EvolutionEffectView>();
+            var final = root.AddComponent<FinalEvolutionCinematicView>();
+            for (int i = 0; i < 2; i++)
+            {
+                drop.Initialize(play);
+                flash.Initialize(play);
+                final.Initialize(play);
+            }
+
+            var field = typeof(PlayEquipmentEffectUseCase).GetField(nameof(play.Requested),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var handlers = ((System.Delegate)field.GetValue(play)).GetInvocationList();
+            Assert.That(handlers.Select(handler => handler.Target), Is.EquivalentTo(new object[] { drop, flash, final }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void 초심_취소는_완료를_알리지_않고_재시작만_알린다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        int completed = 0;
+        play.FinalEvolutionCompleted += () => completed++;
+        bool cancel = true;
+        play.Requested += _ => cancel ? UniTask.FromCanceled() : UniTask.CompletedTask;
+
+        var first = play.ExecuteAsync(EquipmentEffect.FinalEvolution);
+        Assert.Catch<System.OperationCanceledException>(() => first.GetAwaiter().GetResult());
+        Assert.That(completed, Is.Zero);
+        cancel = false;
+        play.ExecuteAsync(EquipmentEffect.FinalEvolution).GetAwaiter().GetResult();
+        Assert.That(completed, Is.EqualTo(1));
+    }
+
+    [Test]
     public void Catalog_모든_에셋_키에_참조가_있다()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(

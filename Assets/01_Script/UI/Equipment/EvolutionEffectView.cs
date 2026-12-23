@@ -13,13 +13,34 @@ public class EvolutionEffectView : MonoBehaviour
 
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
 
+    private bool _playing;
+    private int _playCount;
+
     public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
     {
+        CancelPlayback();
+        Unsubscribe();
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _playEquipmentEffectUseCase.Requested += PlayAsync;
     }
 
-    private void OnDestroy()
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
+    {
+        if (!_playing)
+        {
+            return;
+        }
+
+        _playing = false;
+        _playCount++;
+        Pose(1);
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEquipmentEffectUseCase != null)
         {
@@ -34,13 +55,26 @@ public class EvolutionEffectView : MonoBehaviour
             return;
         }
 
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        CancelPlayback();
+        _playing = true;
+        int playId = ++_playCount;
         for (float elapsed = 0; elapsed < Seconds; elapsed += Time.unscaledDeltaTime)
         {
             Pose(elapsed / Seconds);
             await UniTask.Yield(destroyCancellationToken);
+            if (playId != _playCount)
+            {
+                return;
+            }
         }
 
         Pose(1);
+        _playing = false;
     }
 
     private void Pose(float progress)
