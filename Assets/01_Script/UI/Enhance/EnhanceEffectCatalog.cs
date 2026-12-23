@@ -28,6 +28,45 @@ public class EnhanceEffectCatalog : ScriptableObject
             : _protection;
     }
 
+#if UNITY_EDITOR
+    [ContextMenu("Assign Enhancement Sounds")]
+    private void AssignSounds()
+    {
+        UnityEditor.Undo.RecordObject(this, "Assign Enhancement Sounds");
+        LoadEnhancementSounds();
+        UnityEditor.EditorUtility.SetDirty(this);
+    }
+
+    public void LoadEnhancementSounds()
+    {
+        // 네 파일과 대상 행을 모두 확인한 뒤 한 번에 반영한다.
+        AudioClip hammer = LoadClip("SE01_Hammer_01");
+        AudioClip success = LoadClip("SE02_Success");
+        AudioClip great = LoadClip("SE04_Great");
+        AudioClip broken = LoadClip("SE07_Break");
+        EnhanceEffect successEffect = _results.Single(item => item.Type == EnhanceResultType.Success);
+        EnhanceEffect greatEffect = _results.Single(item => item.Type == EnhanceResultType.GreatSuccess);
+        EnhanceEffect destruction = _results.Single(item => item.Type == EnhanceResultType.Destruction);
+
+        _strikeSound = hammer;
+        successEffect.Sound = success;
+        greatEffect.Sound = great;
+        destruction.Sound = broken;
+    }
+
+    private static AudioClip LoadClip(string name)
+    {
+        string path = $"Assets/05_Audio/SFX/Enhancement/{name}.wav";
+        var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+        if (clip == null || clip.samples == 0)
+        {
+            throw new InvalidOperationException($"강화 효과음을 읽을 수 없습니다. {path}");
+        }
+
+        return clip;
+    }
+#endif
+
     [Serializable]
     public class EnhanceEffect
     {

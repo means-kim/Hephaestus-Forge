@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 
 public class EnhanceTests
 {
@@ -236,6 +238,92 @@ public class EnhanceTests
             "Assets/07_Data/Enhance/EnhanceEffectCatalog.asset");
         Assert.That(catalog.Get(plan).Sprite != null, Is.True);
         Assert.That(catalog.GetComboSound(0), Is.Null);
+    }
+
+    [TestCase("success", "SE02_Success")]
+    [TestCase("great_success", "SE04_Great")]
+    [TestCase("destroy", "SE07_Break")]
+    public void 강화_카탈로그의_타격과_결과가_WAV와_일치한다(string type, string file)
+    {
+        var result = Result(type, 10, 11);
+        result.IsDestroyed = type == "destroy";
+        var plan = Plan(result);
+        var catalog = CopyCatalog();
+        try
+        {
+            // 기존 참조가 있으면 연결 도구가 잘못된 매핑을 덮어 가리지 않도록 먼저 검사한다.
+            if (catalog.StrikeSound != null)
+            {
+                AssertClip(catalog.StrikeSound, "SE01_Hammer_01");
+            }
+
+            if (catalog.Get(plan).Sound != null)
+            {
+                AssertClip(catalog.Get(plan).Sound, file);
+            }
+
+            catalog.LoadEnhancementSounds();
+            AssertClip(catalog.StrikeSound, "SE01_Hammer_01");
+            AssertClip(catalog.Get(plan).Sound, file);
+            if (result.IsDestroyed)
+            {
+                var guarded = Result("destroy", 10, 10);
+                guarded.Protection = new EnhanceProtectionDto { Type = "full" };
+                Assert.That(catalog.Get(Plan(guarded)).Sound, Is.Not.EqualTo(catalog.Get(plan).Sound));
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
+    public void 취소와_다음_타격_뒤에는_이전_결과를_버리고_같은_클립을_한번만_재생한다()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            var playback = new EnhanceSoundPlayback();
+            var played = new List<AudioClip>();
+            var old = Plan(Result("great_success", 10, 12));
+            var next = new EnhancePresentationPlan(Result("success", 10, 11),
+                new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 11), 1);
+            var serialized = new SerializedObject(catalog);
+            var combos = serialized.FindProperty("_comboSounds");
+            combos.arraySize = 1;
+            combos.GetArrayElementAtIndex(0).objectReferenceValue = catalog.Get(next).Sound;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            Assert.IsTrue(playback.Strike(old));
+            Assert.IsFalse(playback.Strike(old));
+            playback.Cancel();
+            Assert.IsFalse(playback.Reveal(old, catalog, played.Add));
+            Assert.IsTrue(playback.Strike(old));
+            Assert.IsTrue(playback.Strike(next));
+            Assert.IsFalse(playback.Reveal(old, catalog, played.Add));
+            Assert.IsTrue(playback.Reveal(next, catalog, played.Add));
+            Assert.IsFalse(playback.Reveal(next, catalog, played.Add));
+            Assert.That(played, Is.EqualTo(new[] { catalog.Get(next).Sound }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    private static EnhanceEffectCatalog CopyCatalog()
+    {
+        var source = AssetDatabase.LoadAssetAtPath<EnhanceEffectCatalog>(
+            "Assets/07_Data/Enhance/EnhanceEffectCatalog.asset");
+        return UnityEngine.Object.Instantiate(source);
+    }
+
+    private static void AssertClip(AudioClip clip, string name)
+    {
+        Assert.That(AssetDatabase.GetAssetPath(clip), Is.EqualTo($"Assets/05_Audio/SFX/Enhancement/{name}.wav"));
+        Assert.That(clip.samples, Is.GreaterThan(0));
     }
 
     [TestCase("full", ProtectionKind.FullProtection)]

@@ -27,7 +27,7 @@ public class PlayEnhanceEffectUseCase
     }
 
     // 망치를 내려친다.
-    public event Action StrikeRequested;
+    public event Action<EnhancePresentationPlan> StrikeRequested;
 
     // 결과, 보호, 콤보를 보여 준다. 다음 입력을 막지 않는다.
     public event Action<EnhancePresentationPlan> ResultRequested;
@@ -48,7 +48,7 @@ public class PlayEnhanceEffectUseCase
             await PlaySpecialAsync(plan);
         }
 
-        StrikeRequested?.Invoke();
+        StrikeRequested?.Invoke(plan);
         await UniTask.Delay(TimeSpan.FromSeconds(_enhanceManager.Config.HammerStrikeTime), DelayType.Realtime);
     }
 

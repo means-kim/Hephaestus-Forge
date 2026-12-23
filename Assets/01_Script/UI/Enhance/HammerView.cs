@@ -9,15 +9,20 @@ public class HammerView : MonoBehaviour
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
+        Unsubscribe();
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
-        _playEnhanceEffectUseCase.StrikeRequested += _forgeStageView.Strike;
+        _playEnhanceEffectUseCase.StrikeRequested += Strike;
     }
 
-    private void OnDestroy()
+    private void Strike(EnhancePresentationPlan plan) => _forgeStageView.Strike();
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEnhanceEffectUseCase != null)
         {
-            _playEnhanceEffectUseCase.StrikeRequested -= _forgeStageView.Strike;
+            _playEnhanceEffectUseCase.StrikeRequested -= Strike;
         }
     }
 }

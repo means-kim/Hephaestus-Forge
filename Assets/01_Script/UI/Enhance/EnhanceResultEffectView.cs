@@ -26,9 +26,16 @@ public class EnhanceResultEffectView : MonoBehaviour
     private Vector2 _textOrigin;
     private Vector3 _shakeOrigin;
     private int _playCount;
+    private readonly EnhanceSoundPlayback _sounds = new();
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
+        if (_playEnhanceEffectUseCase != null)
+        {
+            Cancel();
+            Unsubscribe();
+        }
+
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.ResultRequested += Play;
         _playEnhanceEffectUseCase.StrikeRequested += Strike;
@@ -37,7 +44,25 @@ public class EnhanceResultEffectView : MonoBehaviour
         Hide();
     }
 
-    private void OnDestroy()
+    private void OnDisable()
+    {
+        if (_playEnhanceEffectUseCase != null)
+        {
+            Cancel();
+        }
+    }
+
+    private void Cancel()
+    {
+        _sounds.Cancel();
+        _playCount++;
+        _audioSource?.Stop();
+        Hide();
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEnhanceEffectUseCase != null)
         {
@@ -46,7 +71,17 @@ public class EnhanceResultEffectView : MonoBehaviour
         }
     }
 
-    private void Strike() => PlaySound(_catalog.StrikeSound);
+    private void Strike(EnhancePresentationPlan plan)
+    {
+        if (!isActiveAndEnabled || !_sounds.Strike(plan))
+        {
+            return;
+        }
+
+        // 강화 전용 소스에서 지난 결과음만 끊고, 이번 타격의 잔향은 결과음과 함께 둔다.
+        _audioSource?.Stop();
+        PlaySound(_catalog.StrikeSound);
+    }
 
     private void PlaySound(AudioClip clip)
     {
@@ -58,7 +93,10 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Play(EnhancePresentationPlan plan)
     {
-        PlayAsync(plan, _catalog.Get(plan)).Forget();
+        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, PlaySound))
+        {
+            PlayAsync(plan, _catalog.Get(plan)).Forget();
+        }
     }
 
     private async UniTaskVoid PlayAsync(EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect)
@@ -95,8 +133,6 @@ public class EnhanceResultEffectView : MonoBehaviour
             _shards[i].color = effect.Color;
         }
 
-        PlaySound(effect.Sound);
-        PlaySound(_catalog.GetComboSound(plan.ComboEffectTier));
         if (_comboText != null)
         {
             _comboText.text = plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(plan.Result.NewCombo) : "";
