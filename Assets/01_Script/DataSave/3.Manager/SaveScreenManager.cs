@@ -261,6 +261,8 @@ public class SaveScreenManager
             result = response switch
             {
                 { Success: true, Result: { Reset: true } } => SaveScreenState.Completed,
+                { Success: false, ErrorCode: RpcErrorCode.VersionConflict or RpcErrorCode.RequestConflict }
+                    => SaveScreenState.Conflict,
                 { Success: false } => SaveScreenState.Rejected,
                 _ => SaveScreenState.Unknown
             };
@@ -312,7 +314,8 @@ public class SaveScreenManager
         }
         bool current = _owner == _session();
         var state = State;
-        _loginRequired = current && state is SaveScreenState.Completed or SaveScreenState.Unknown;
+        // 충돌 응답의 버전만으로 초기화 대상을 바꾸지 않는다. 로그인 후 회차와 버전을 함께 다시 조회한다.
+        _loginRequired = current && state is SaveScreenState.Completed or SaveScreenState.Unknown or SaveScreenState.Conflict;
         var notice = _notice;
         _notice = null;
         Clear();

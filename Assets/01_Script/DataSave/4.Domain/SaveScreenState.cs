@@ -8,5 +8,6 @@ public enum SaveScreenState
     Sending,
     Rejected,
     Unknown,
-    Completed
+    Completed,
+    Conflict
 }
