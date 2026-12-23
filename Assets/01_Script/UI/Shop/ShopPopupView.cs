@@ -17,7 +17,7 @@ public class ShopPopupView : MonoBehaviour
     [SerializeField] private TMP_Text _cost;
     [SerializeField] private TMP_Text _error;
     [SerializeField] private Button _refresh;
-    [SerializeField] private AudioSource _music;
+    [SerializeField] private ForgeMusicView _music;
     [SerializeField] private InputActionReference _cancel;
     [SerializeField] private GameObject _warning;
     [SerializeField] private TMP_Text _warningMessage;
@@ -36,7 +36,7 @@ public class ShopPopupView : MonoBehaviour
     private ShopNotice _notice = new();
     private int _drawId;
     private bool _needsDraw;
-    private float? _volume;
+    private bool _popupOpen;
     private int _highest;
     private int _combo;
 
@@ -159,8 +159,11 @@ public class ShopPopupView : MonoBehaviour
 
     private void ShowPopup()
     {
-        _volume = _music.volume;
-        _music.volume *= 0.5f;
+        _popupOpen = true;
+        if (_music != null)
+        {
+            _music.SetShopOpen(true);
+        }
         _popup.SetActive(true);
         if (_effects != null)
         {
@@ -170,16 +173,15 @@ public class ShopPopupView : MonoBehaviour
 
     private void HidePopup()
     {
-        if (!_volume.HasValue)
+        if (!_popupOpen)
         {
             return;
         }
 
-        float original = _volume.Value;
-        _volume = null;
+        _popupOpen = false;
         if (_music != null)
         {
-            _music.volume = original;
+            _music.SetShopOpen(false);
         }
 
         if (_replace != null)
@@ -210,7 +212,7 @@ public class ShopPopupView : MonoBehaviour
             _effects.CancelPurchase();
         }
         _choice?.TrySetResult(false);
-        if (!_volume.HasValue)
+        if (!_popupOpen)
         {
             return;
         }
