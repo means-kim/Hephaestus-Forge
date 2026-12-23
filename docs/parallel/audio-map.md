@@ -1,6 +1,6 @@
 # 음원 연결표
 
-2026-12-23 기준 `main`(`9b2fcf5`)의 WAV 15개를 `integration/next`(`ba92f82`)와 대조했다. 모두 48 kHz다. 두 브랜치의 씬·프리팹·카탈로그에서 이 음원들의 GUID 참조는 아직 없다. 아래는 **연결할 위치**다. 길이는 WAV 헤더 기준이며 청취와 Unity 재생 확인은 보류 중이다.
+2026-12-23 기준 `main`(`3f4f03a`)의 WAV 23개를 `integration/next`(`ba92f82`)와 대조했다. 모두 48 kHz다. 두 브랜치의 씬·프리팹·카탈로그에서 이 음원들의 GUID 참조는 아직 없다. 아래는 **연결할 위치**다. 길이는 WAV 헤더 기준이며 청취와 Unity 재생 확인은 보류 중이다.
 
 ## 강화 효과음 13개
 
@@ -30,3 +30,18 @@
 | `SFX/UI/SE12_Click.wav` | 0.09초 | `GameFlow/Title.prefab`의 `TitleButtonFeedback._metal`이 참조할 소스의 clip으로 제안 | 왼쪽 버튼을 누를 때 한 번. 호버나 OnClick에 중복 등록하지 않는다 |
 
 타이틀과 초심에 같은 망치음을 쓰려면 `TitleView._strike`와 `FinalEvolutionCinematicView._strikeSound`의 AudioSource에도 선택한 SE01을 지정할 수 있다. 이 연결은 선택 사항이다.
+
+## 도감과 기본 조작음 8개
+
+경로는 `Assets/05_Audio/SFX/` 기준이다. 도감은 통합 코드에 재생 필드가 있다. 나머지 7개는 전용 연결 필드를 확인하지 못해 재생 시점을 제안으로 적었다.
+
+| 파일 | 길이 | 연결 위치 또는 제안 |
+| --- | --- | --- |
+| `Codex/SE15_Book.wav` | 0.24초 | `CodexPageEffectsView._turnSound`가 참조하는 AudioSource의 clip. 책장을 넘길 때 재생하고 등록·완성음과 구분한다 |
+| `UI/SE12_02_Wood.wav` | 0.09초 | 나무 버튼 누름. 금속 클릭음과 하나만 선택 |
+| `UI/SE12_03_Paper.wav` | 0.09초 | 종이 탭 누름. 책장 넘김이 재생되는 동작은 제외 |
+| `UI/SE12_04_Hover.wav` | 0.06초 | 타이틀·상점 버튼에 포인터가 진입할 때 한 번 |
+| `UI/SE13_Deny.wav` | 0.13초 | 조작이 거절될 때 한 번. 회생 안내용 경고와 구분 |
+| `UI/SE14_02_Gear.wav` | 0.18초 | 설정 창이 열릴 때 |
+| `UI/SE14_03_Pause.wav` | 0.22초 | 일시정지에 진입할 때 |
+| `UI/SE14_04_Confirm.wav` | 0.12초 | 확인 창에서 선택을 확정할 때. 기본 클릭음과 중복 재생하지 않는다 |
