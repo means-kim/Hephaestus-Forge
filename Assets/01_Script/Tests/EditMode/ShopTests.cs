@@ -192,6 +192,87 @@ public class ShopTests
         shop.SetOpen(false);
     }
 
+    [Test]
+    public void ReplacingR15CompletesBothHintsAndReplayKeepsReadRecords()
+    {
+        LoadCatalog();
+        var server = new DelayedShopRepository();
+        var relics = new RelicManager(_master, null, _status);
+        var synergy = new SynergyManager(_master, relics);
+        var currency = new CurrencyManager(_master);
+        var shop = new ShopManager(server, _master, _status, currency, relics, synergy, _buffs);
+        var equipment = new EquipmentManager(_master);
+        var run = new RunStateManager(currency, equipment, relics, synergy, _buffs, shop);
+        var requests = new GameRequestManager(null, null, null, new RunVersion());
+        var sell = new SellManager(null, _master, _status, currency, equipment, relics, _buffs, shop, run);
+        var enhance = new EnhanceManager(null, _master, requests, _status, currency, equipment, _buffs, sell, run, () => 0);
+        var initial = JsonSerializer.Deserialize<JsonElement>(@"{
+            ""relics"":[{""slot_index"":0,""relic_id"":""R07""},{""slot_index"":1,""relic_id"":""R11""},
+                {""slot_index"":2,""relic_id"":""R18""},{""slot_index"":3,""relic_id"":""R01"",""multiplier"":1.75},
+                {""slot_index"":4,""relic_id"":""R15"",""purchase_price"":4}],
+            ""currency"":{""ether"":4,""run_stats"":{},""lifetime_stats"":{}},
+            ""enhance"":{""target_level"":15,""combo"":3,""preview"":{""cost"":100,""is_free"":false}},
+            ""shop"":{""shop_version"":7,""slots"":[{""slot_index"":0,""relic_id"":""R06""},
+                {""slot_index"":1,""relic_id"":""R02""},{""slot_index"":2,""relic_id"":""R03""}]}}");
+        enhance.ApplyStateChanges(initial);
+        run.Restore(initial);
+        var view = new GetShopViewUseCase(shop, new GetSynergyCandidatesUseCase(synergy), new PreviewSynergyChangeUseCase(synergy));
+        var card = view.ExecuteAsync(15, 3).GetAwaiter().GetResult().Cards[0];
+        var replace = card.Choices[4];
+        Assert.IsTrue(card.HighlightSynergy);
+        CollectionAssert.AreEqual(new[] { "S01", "S03" }, replace.Synergy.Activated);
+        StringAssert.Contains("R01", replace.DescribeAmplification());
+        Assert.IsTrue(shop.SetOpen(true));
+        var buying = new PurchaseRelicUseCase(shop).ExecuteAsync(7, card.Slot, replace);
+        var reply = JsonSerializer.Deserialize<RpcResponseDto<ShopResponseDto>>(@"{
+            ""success"":true,""result"":{""relic_id"":""R06"",""replaced_relic_id"":""R15"",""relic_slot"":4,
+                ""synergy"":{""discovered"":[],""activated"":[{""synergy_id"":""S01"",""tier"":""first_completion""},
+                    {""synergy_id"":""S03"",""tier"":""completed_before""}],""deactivated"":[],""is_dual"":true}},
+            ""state_changes"":{
+                ""relics"":[{""slot_index"":0,""relic_id"":""R07""},{""slot_index"":1,""relic_id"":""R11""},
+                    {""slot_index"":2,""relic_id"":""R18""},{""slot_index"":3,""relic_id"":""R01"",""multiplier"":1},
+                    {""slot_index"":4,""relic_id"":""R06""}],
+                ""synergy"":{""active_ids"":[""S01"",""S03""],""pending"":[]},
+                ""synergy_records"":[{""category"":""synergy"",""content_id"":""S01"",""status"":""registered"",""is_new"":true},
+                    {""category"":""synergy"",""content_id"":""S03"",""status"":""registered"",""is_new"":false}],
+                ""shop"":{""shop_version"":7,""slots"":[{""slot_index"":0,""relic_id"":""R06"",""is_purchased"":true},
+                    {""slot_index"":1,""relic_id"":""R02""},{""slot_index"":2,""relic_id"":""R03""}]},
+                ""enhance"":{""preview"":{""cost"":100,""is_free"":false}}}}");
+        enhance.ApplyStateChanges(reply.StateChanges);
+        server.Reply.TrySetResult(reply);
+        Assert.IsTrue(buying.GetAwaiter().GetResult().Success);
+        Assert.IsTrue(shop.SetOpen(false));
+        run.Apply(reply.StateChanges);
+        synergy.ApplyPurchase(reply.Result.Synergy);
+        Assert.IsFalse(view.ExecuteAsync(15, 3).GetAwaiter().GetResult().Cards[0].HighlightSynergy);
+        Assert.AreEqual(15, enhance.TargetLevel);
+        CollectionAssert.AreEqual(new[] { "S01" }, synergy.GetStatus().Where(s => s.IsNew).Select(s => s.SynergyId));
+
+        // 도감을 읽고 이어하기를 마친 뒤 같은 최초 완성 이벤트가 다시 전달된다.
+        var resumed = JsonSerializer.SerializeToElement(new
+        {
+            relics = reply.StateChanges.GetProperty("relics"),
+            synergy = reply.StateChanges.GetProperty("synergy"),
+            synergy_records = new[] { "S01", "S03" }.Select(id => new
+            {
+                category = "synergy",
+                content_id = id,
+                status = "registered",
+                is_new = false
+            }),
+            enhance = initial.GetProperty("enhance")
+        });
+        enhance.ApplyStateChanges(resumed);
+        run.Restore(resumed);
+        run.Restore(resumed);
+        synergy.ApplyPurchase(reply.Result.Synergy);
+        var status = synergy.GetStatus();
+        CollectionAssert.AreEqual(replace.Synergy.Activated, status.Where(s => s.IsActive).Select(s => s.SynergyId));
+        Assert.AreEqual(1m, relics.GetSlots().Summary(3).Slots[3].Multiplier);
+        Assert.AreEqual(enhance.Cost, relics.EnhancePreview.GetProperty("preview").GetProperty("cost").GetInt64());
+        Assert.IsFalse(status.Any(s => s.IsNew));
+    }
+
     private ShopManager OpenShop(DelayedShopRepository server, RelicManager relics = null)
     {
         var shop = new ShopManager(server, _master, _status, new CurrencyManager(_master), relics, null, _buffs);

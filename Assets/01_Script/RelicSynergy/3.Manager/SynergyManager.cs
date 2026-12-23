@@ -47,6 +47,11 @@ public class SynergyManager
 
         foreach (var item in change.Activated)
         {
+            // 읽음까지 복원한 등록 기록은 이전 구매의 최초 완성 이벤트로 되돌리지 않는다.
+            if (_records.TryGetValue(item.SynergyId, out var record) && record.Status == "registered")
+            {
+                continue;
+            }
             if (item.Tier == "first_completion")
             {
                 _records[item.SynergyId] = new SynergyRecordDto
