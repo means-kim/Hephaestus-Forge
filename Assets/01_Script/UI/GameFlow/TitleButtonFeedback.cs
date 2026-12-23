@@ -5,6 +5,12 @@ public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
     IPointerDownHandler, IPointerUpHandler
 {
     [SerializeField] private AudioSource _metal;
+    [SerializeField] private AudioClip _hoverSound;
+    [SerializeField] private AudioClip _wood;
+    [SerializeField] private AudioClip _paper;
+
+    private enum Surface { Metal, Wood, Paper }
+    [SerializeField] private Surface _surface;
     private Vector3 _rest;
     private bool _hover;
     private bool _pressed;
@@ -16,6 +22,10 @@ public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
 
     public void OnPointerEnter(PointerEventData data)
     {
+        if (!_hover && _metal != null && _hoverSound != null)
+        {
+            _metal.PlayOneShot(_hoverSound);
+        }
         _hover = true;
     }
 
@@ -26,19 +36,37 @@ public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
 
     public void OnPointerDown(PointerEventData data)
     {
-        _pressed = data.button == PointerEventData.InputButton.Left;
-        if (_pressed)
+        if (_pressed || data.button != PointerEventData.InputButton.Left)
         {
-            if (_metal != null)
-            {
-                _metal.Play();
-            }
+            return;
+        }
+        _pressed = true;
+        if (_metal == null)
+        {
+            return;
+        }
+        var clip = _surface switch
+        {
+            Surface.Wood => _wood,
+            Surface.Paper => _paper,
+            _ => null
+        };
+        if (clip != null)
+        {
+            _metal.PlayOneShot(clip);
+        }
+        else
+        {
+            _metal.Play();
         }
     }
 
     public void OnPointerUp(PointerEventData data)
     {
-        _pressed = false;
+        if (data.button == PointerEventData.InputButton.Left)
+        {
+            _pressed = false;
+        }
     }
 
     private void Update()
