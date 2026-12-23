@@ -183,7 +183,7 @@ public class BuffEffectView : MonoBehaviour
         }
         AudioClip clip = item.Type switch
         {
-            "acquire" => style?.Acquire,
+            "acquire" => _plan.PlayIndividualAwardSound ? style?.Acquire : null,
             "consume" => style?.Consume,
             _ => style?.End
         };
