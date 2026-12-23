@@ -316,13 +316,23 @@ public class GameInstaller : MonoBehaviour
                 watchFinalChallengeUseCase.HasSeen, watchFinalChallengeUseCase.MarkSeen);
         }
 
+        // 강화, 상점과 엔딩이 같은 도감 연출을 쓴다. 도감 화면이 없으면 연출만 건너뛴다.
+        Func<CodexPresentation, UniTask> showCodex = _ => UniTask.CompletedTask;
+        if (_codexBinder != null)
+        {
+            showCodex = _codexBinder.ShowAsync;
+        }
+
+        var playCodexEventsUseCase = new PlayCodexEventsUseCase(codexManager, showCodex);
+
         if (hasResultScreens)
         {
             _runResultBinder.Initialize(
                 getRunResultUseCase, new ChooseRunResultUseCase(runResultChoiceManager), getRelicInfoUseCase,
                 getSynergyInfoUseCase, runVersion, requestStatusManager);
             _endingBinder.Initialize(
-                getRunResultUseCase, new AdvanceEndingUseCase(endingProgressManager), requestStatusManager);
+                getRunResultUseCase, new AdvanceEndingUseCase(endingProgressManager), requestStatusManager,
+                playCodexEventsUseCase.AfterDetailAsync);
             _runResultBinder.ReturnedToTitle += _titleBinder.Open;
         }
 
@@ -343,16 +353,14 @@ public class GameInstaller : MonoBehaviour
             _saveScreenView.Initialize(saveScreenUseCase);
         }
 
-        Func<CodexPresentation, UniTask> showCodex = _ => UniTask.CompletedTask;
         if (_codexBinder != null)
         {
-            showCodex = _codexBinder.ShowAsync;
             _codexBinder.Initialize(
                 new OpenCodexUseCase(codexManager), new EnterCodexCategoryUseCase(codexManager),
                 new GetCodexViewUseCase(codexManager), new NavigateCodexLinkUseCase(codexManager), tutorialUseCase,
                 _contentIcons.GetContent);
             new WatchCodexUseCase(
-                new PlayCodexEventsUseCase(codexManager, showCodex), requestStatusManager, playEnhanceEffectUseCase, runManager);
+                playCodexEventsUseCase, requestStatusManager, playEnhanceEffectUseCase, runManager);
             watchRunContextUseCase.Changed += (highestLevel, _) => _codexBinder.UpdateHighestLevel(highestLevel);
         }
 
@@ -360,7 +368,7 @@ public class GameInstaller : MonoBehaviour
         {
             _shopBinder.Initialize(
                 openShopUseCase, getShopViewUseCase, refreshShopUseCase, purchaseRelicUseCase, toggleShopLockUseCase,
-                leaveRunUseCase, checkLastChanceUseCase, new PlayCodexEventsUseCase(codexManager, showCodex),
+                leaveRunUseCase, checkLastChanceUseCase, playCodexEventsUseCase,
                 tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, openShopUseCase.MarkSeen,
                 _relicBarView.AcquireAsync, _synergyBinder.CompleteAsync);
             watchRunContextUseCase.Changed += _shopBinder.UpdateContext;

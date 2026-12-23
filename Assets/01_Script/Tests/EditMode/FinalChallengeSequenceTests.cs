@@ -2,6 +2,38 @@ using NUnit.Framework;
 
 public class FinalChallengeSequenceTests
 {
+    [TestCase("success", false, 1f)]
+    [TestCase("destroy", true, 2.5f)]
+    [TestCase("destroy", false, 3f)]
+    public void OnlyTheNeutralStrikePrecedesTheHandoff(string type, bool defended, float total)
+    {
+        var result = new EnhanceResultDto
+        {
+            IsFinal = true,
+            InitialResult = type,
+            IsCleared = type == "success",
+            IsDestroyed = type == "destroy" && !defended,
+            Protection = defended ? new EnhanceProtectionDto { Type = "full" } : null,
+            Evolution = new EnhanceEvolutionDto { FirstReachedIndices = System.Array.Empty<int>() },
+            Special = new EnhanceSpecialDto { Boundaries = System.Array.Empty<int>() }
+        };
+        var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 99, result.IsCleared ? 100 : 99);
+        var sequence = new FinalImpactSequence(new EnhancePresentationPlan(result, diff, 0));
+        for (int i = 0; i < 9; i++)
+        {
+            sequence.Advance(0.1f, true);
+        }
+        sequence.Suspend();
+        sequence.Advance(30, true);
+        Assert.IsTrue(sequence.Striking);
+        Assert.IsFalse(sequence.Defending);
+        sequence.Advance(0.1f, true);
+        Assert.IsFalse(sequence.Striking);
+        Assert.AreEqual(defended, sequence.Defending);
+        Assert.AreEqual(result.IsCleared, sequence.Finished);
+        Assert.AreEqual(total, sequence.Duration);
+    }
+
     [TestCase(0.35f, 0)]
     [TestCase(0.6f, 0)]
     [TestCase(0.7f, 0.5f)]

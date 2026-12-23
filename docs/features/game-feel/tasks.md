@@ -73,6 +73,7 @@
 <a id="gf-09"></a>
 
 - [ ] GF-09 [FLW-53·54](../game-flow/tasks.md)의 홀드·취소와 UI25·AN41을 연결하고 결과 공개 전 색과 소리를 통일한다. 첫 1초 뒤 파괴는 GF-08, 성공은 GF-16으로 넘긴다. 세 결과의 시간 비교는 QA10에서 한 번 녹화한다.
+  - `FinalChallengeSequenceTests`에서 첫 1초 경계와 복귀 프레임을 비교한다. `FinalImpactView`는 같은 시도 ID를 다시 받지 않는다. 파괴는 `WaitForStrikeAsync` 뒤 기존 버프 경로, 성공은 `WaitForResultAsync` 뒤 초심 공개로 이어진다. Unity 확인 필요.
   - **남은 확인** 최종 홀드 취소·세 결과 공통 타격과 전용 음향을 비교한다.
 
 ## P1. 성장과 거래
@@ -86,6 +87,7 @@
 
 - [ ] GF-11 [EQ-11·12](../equipment/tasks.md)의 장비 대기·등급별 오라·승급과 [FLW-51·58](../game-flow/tasks.md)의 대장간 배경을 동기화한다(AN34·35). 장비에는 현재 단계, 배경에는 회차 최고 단계를 적용한다. QA09를 사용한다.
   - 장비 측 전달(#164). UUID와 최초 도착 이력으로 0.3초 전환과 잔광을 구별하고 0.5초 입력 제한을 유지한다. EquipmentView.SetModal로 대기 효과를 감쇠한다. Unity 확인 필요. QA09에서 ForgeFeelTests.OnlyFirstArrivalHasGrowthTail의 승급 사례를 배경과 함께 확인한다.
+  - [#163](https://github.com/means-kim/Hephaestus-Forge/pull/163)의 `ForgeMotionTests`와 `RunManagerTests`를 참조한다. 최고 배경의 단계별 전환·하락 무시·복원과 최종 타격 뒤 BG08 공개를 검사한다. QA09에서 장비 오라와 배경 동기화는 Unity 확인 필요.
   - **남은 확인** 장비·배경의 다중 돌파와 최초 등록 강조를 실제 화면에서 확인한다.
 
 <a id="gf-12"></a>
@@ -105,7 +107,9 @@
 <a id="gf-14"></a>
 
 - [ ] GF-14 [SHP-16·17](../shop/tasks.md)의 잠금 유지·카드 전환·획득에서 [CDX-27~29·33](../codex/tasks.md)의 책 펼침과 통합 완성까지 연결한다. 구매 후 도감 재생 주체는 CDX-29 한 곳이다.
-  - **남은 확인** 잠금 유지·도감 전환·새 상품과 완성 연출을 재생한다.
+  - 갱신은 `ShopTests.RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards`와 `OnlyFreshLegendariesCount`를 참조한다. 잠긴 상품은 뒤집기와 신규 전설 집계에서 제외한다.
+  - [#196](https://github.com/means-kim/Hephaestus-Forge/pull/196)의 `EnhanceStorageTests.ShopScreenCompletionChain`에서 구매 반영 → 유물 → 시너지 → 통합 도감 → 상점 복귀와 중간 종료를 화면 대역으로 검사했다. `CodexTests.CompletionReturnsOnceAfterDetailOrDestruction`은 같은 완료 신호를 QA10·11에서 확인할 때 함께 참조한다.
+  - **Unity 확인 필요**. QA14는 `CodexTests.BookStopsOnLastFrameInBothDirections`의 책 펼침·덮기 경계를, QA15는 [#190](https://github.com/means-kim/Hephaestus-Forge/pull/190)의 `ContentTeardownTests`와 #196의 `QueuedShopCompletionDropsOnLogoutBeforeNextSnapshot`을 참조한다. 실제 재생에서 잠금 유지와 새 상품 전환, 완성 후 입력·음량·표시 복원을 확인한다.
   - 무료·유료 갱신, 신규 전설 3개와 전설 구매를 구분한다. 시너지·전체 도감 동시 완성 5초 한 번과 상점 복귀, 역순 닫기·재접속·반복 개폐 뒤 입자 회수를 확인한다. 시트 마지막 컷은 QA14에서 확인한다.
 
 ## P2. 종료와 최적화
@@ -119,12 +123,15 @@
 
 - [ ] GF-16 [EQ-12](../equipment/tasks.md)의 초심 공개 한 번에 [FLW-39·52·55·56·60](../game-flow/tasks.md)의 상세 확인·엔딩·게임 오버, AN42·43과 종료 음향을 연결한다. 상세 확인 뒤 필요한 도감 완성만 [CDX-29](../codex/tasks.md)에 위임한다. 독백 클릭 진행과 순서 변경은 보류한다. QA11·12·15를 사용한다.
   - 강화·장비 측 전달(#164). StrikePlayed에서 실제 일반 타격 원본과 피치를 보낸다. Unity 확인 필요. 회차 ID와 함께 EndingBirthView.RememberFirstStrike에 연결해 QA11에서 첫 타격 회상과 초심 공개 후 상세 확인을 검증한다. EnhanceStorageTests.FinalSendsPlayTimeAndLeavesRunOnlyAfterClear와 EndingVisualTests.RequiresReleaseAndOnlyOneCompletion을 참조한다.
+  - [#164](https://github.com/means-kim/Hephaestus-Forge/pull/164)의 최종 성공은 `RunManager.Left`로 한 번 전달한다. `EndingView`는 초심 7초 공개 뒤 상세를 한 번 연다. 새 입력 뒤 [#196](https://github.com/means-kim/Hephaestus-Forge/pull/196)의 `AfterDetailAsync(runId)` 완료를 기다린다. `EndingVisualTests`·`EndingPanelTests`·`FlowBinderTests`와 `CodexTests.CompletionReturnsOnceAfterDetailOrDestruction`을 참조한다.
+  - 게임 오버·포기·재도전은 [#180](https://github.com/means-kim/Hephaestus-Forge/pull/180)의 `FullRunTests`와 `RecoveryVisualTests`·`RunOpeningTests`를 참조한다. 공용 설치 코드 연결 후 실제 화면과 소리는 Unity 확인 필요.
   - 공용 연결(#201). StrikePlayed를 회차 ID와 함께 RememberFirstStrike에 넘긴다. 최종 성공의 도감 연출은 상세 확인까지 보류하며 `WatchCodexTests`에서 확인한다. `EndingView`가 `AfterDetailAsync`를 부르는 연결은 codex-flow에 요청했다. Unity 확인 필요.
   - **남은 확인** 초심·엔딩·게임 오버·재점화 전환과 자동 재개를 확인한다.
 
 <a id="gf-17"></a>
 
 - [ ] GF-17 QA13의 측정값으로 공통 입자 상한과 풀 크기를 검토한다. 조정했다면 같은 입력으로 변경 전후를 비교한다. 화면 종료 시 회수 결과는 QA15 기록을 참조한다.
+  - [#184](https://github.com/means-kim/Hephaestus-Forge/pull/184)의 독립 .NET 측정은 대장간 음악 슬롯 선택만 대상으로 했다. 실제 프레임과 입자 풀 최고치는 미측정이므로 상한과 풀 크기는 유지한다. Unity 확인 필요.
   - **남은 확인** 동일한 입력으로 세 플랫폼의 풀 회수·할당·상한을 측정한다.
 
 ## 인수 시험

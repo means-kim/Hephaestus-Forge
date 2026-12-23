@@ -1552,6 +1552,7 @@ GameObject:
   m_Component:
   - component: {fileID: 163143438}
   - component: {fileID: 163143439}
+  - component: {fileID: 163143440}
   m_Layer: 0
   m_Name: EquipmentView
   m_TagString: Untagged
@@ -4565,7 +4566,7 @@ MonoBehaviour:
   _finalChallengeBinder: {fileID: 1367268102}
   _finalImpactView: {fileID: 1367268100}
   _saveScreenView: {fileID: 0}
-  _gameFeelView: {fileID: 0}
+  _gameFeelView: {fileID: 2086096486}
   _equipmentDragView: {fileID: 714170273}
   _equipmentClickView: {fileID: 714170272}
   _anvilDropArea: {fileID: 1777334312}
@@ -16556,7 +16557,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1009754511}
-  - {fileID: 1316840198}
+  - {fileID: 2086096485}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -20956,7 +20957,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1892217679}
-  m_Father: {fileID: 931523329}
+  m_Father: {fileID: 2086096485}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
@@ -28922,6 +28923,73 @@ RectTransform:
   m_AnchoredPosition: {x: 500, y: -40}
   m_SizeDelta: {x: 250, y: 150}
   m_Pivot: {x: 0, y: 1}
+--- !u!1 &2086096484
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2086096485}
+  - component: {fileID: 2086096486}
+  m_Layer: 5
+  m_Name: GameFeelFrame
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2086096485
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2086096484}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1316840198}
+  m_Father: {fileID: 931523329}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &2086096486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2086096484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4b1dfeb9abcde8bbd4886be857925a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::GameFeelView
+  _frame: {fileID: 2086096485}
+  _flash: {fileID: 0}
+  _hit: {fileID: 0}
+  _particles: {fileID: 0}
+  _audio: {fileID: 0}
+--- !u!114 &163143440
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 163143437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4aa39b3ad715ab49b834a4aab8eff390, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::GameFeelFollowView
+  _frame: {fileID: 2086096485}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

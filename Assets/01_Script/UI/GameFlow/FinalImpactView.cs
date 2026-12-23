@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -27,6 +28,7 @@ public sealed class FinalImpactView : MonoBehaviour
     private BuffUseCase _buffs;
     private FinalImpactSequence _sequence;
     private EnhancePresentationPlan _last;
+    private readonly HashSet<Guid> _attempts = new();
     private UniTaskCompletionSource<bool> _strike;
     private UniTaskCompletionSource _finished;
     private IDisposable _input;
@@ -57,7 +59,7 @@ public sealed class FinalImpactView : MonoBehaviour
         _overlay.SetActive(false);
         _effects.StrikeRequested += Begin;
         _effects.BuffRequested += WaitForResultAsync;
-        _leave.Left += Cancel;
+        _leave.Left += Leave;
     }
 
     private void Begin(EnhancePresentationPlan plan)
@@ -71,6 +73,11 @@ public sealed class FinalImpactView : MonoBehaviour
             return;
         }
 
+        // 같은 확정 응답을 역직렬화하면 계획 인스턴스는 달라져도 최종 도전 ID는 같다.
+        if (plan.Result.AttemptId is Guid id && !_attempts.Add(id))
+        {
+            return;
+        }
         _last = plan;
         _sequence = new FinalImpactSequence(plan);
         _strike = new UniTaskCompletionSource<bool>();
@@ -252,6 +259,13 @@ public sealed class FinalImpactView : MonoBehaviour
 
     private void OnDisable() => Cancel();
 
+    private void Leave()
+    {
+        _attempts.Clear();
+        _last = null;
+        Cancel();
+    }
+
     private void Cancel() => Close(false);
 
     private void Close(bool completed)
@@ -308,8 +322,8 @@ public sealed class FinalImpactView : MonoBehaviour
         {
             _effects.StrikeRequested -= Begin;
             _effects.BuffRequested -= WaitForResultAsync;
-            _leave.Left -= Cancel;
+            _leave.Left -= Leave;
         }
-        Cancel();
+        Leave();
     }
 }

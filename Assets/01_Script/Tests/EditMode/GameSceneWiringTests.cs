@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 public class GameSceneWiringTests
 {
     // 프리팹이 아직 없는 화면. 배치하면 여기에서 지운다.
-    private static readonly HashSet<string> NotPlaced = new() { "_saveScreenView", "_gameFeelView" };
+    private static readonly HashSet<string> NotPlaced = new() { "_saveScreenView" };
 
     // 그림·소리·재질이 아직 없거나, 그 자리에서는 쓰지 않아 비워 둔 참조. 채우면 여기에서 지운다.
     private static readonly Dictionary<string, string[]> OptionalFields = new()
@@ -19,6 +19,7 @@ public class GameSceneWiringTests
         ["EnhanceInfoView"] = new[] { "_comboFrame", "_laurel" },
         ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade",
             "_hammerAudio", "_destruction", "_greatBackdrop", "_secondRing", "_pillar", "_shieldLight" },
+        ["GameFeelView"] = new[] { "_flash", "_hit", "_particles", "_audio" },
         ["ShopEffectView"] = new[] { "_flip", "_goldRing" },
         ["ShopProductView"] = new[] { "_grayscale" },
         ["StorageSlotBarView"] = new[] { "_effects" },
@@ -89,6 +90,18 @@ public class GameSceneWiringTests
             .Where(target => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(target.gameObject) > 0)
             .Select(target => target.name);
         Assert.That(broken, Is.Empty);
+    }
+
+    // 버프 파괴 연출이 흔드는 객체를 함께 쓰면 겹칠 때 원래 자리로 돌아오지 않는다.
+    [Test]
+    public void 공통_연출의_틀은_버프_흔들림과_겹치지_않고_장비가_따라간다()
+    {
+        var frame = (RectTransform)new SerializedObject(Find<GameFeelView>()).FindProperty("_frame").objectReferenceValue;
+        var shake = new SerializedObject(Find<BuffEffectView>()).FindProperty("_shakeWrapper").objectReferenceValue;
+        Assert.That(shake, Is.Not.EqualTo(frame));
+        Assert.That(Find<ForgeStageView>().transform.IsChildOf(frame), Is.True);
+        var follow = Find<EquipmentView>().GetComponent<GameFeelFollowView>();
+        Assert.That(new SerializedObject(follow).FindProperty("_frame").objectReferenceValue, Is.EqualTo(frame));
     }
 
     [Test]

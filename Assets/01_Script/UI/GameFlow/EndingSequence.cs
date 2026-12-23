@@ -9,13 +9,17 @@ public class EndingSequence
     public Phase Current { get; private set; }
     public float Age => (float)_elapsed;
     public bool Released { get; private set; }
-    public float CodexSeconds { get; }
+    private readonly bool _needsCodex;
     public float CreditSeconds { get; private set; } = 20;
 
-    public EndingSequence(Phase start, bool category, bool full)
+    public EndingSequence(Phase start, bool waitForCodex)
     {
         Current = start;
-        CodexSeconds = full ? 5 : category ? 3 : 0;
+        _needsCodex = waitForCodex;
+    }
+
+    public EndingSequence(Phase start, bool category, bool full) : this(start, category || full)
+    {
     }
 
     public void MeasureCredits(float height, float viewport)
@@ -50,9 +54,6 @@ public class EndingSequence
             case Phase.Birth when Age >= 7:
                 Enter(Phase.Detail);
                 break;
-            case Phase.Codex when Age >= CodexSeconds:
-                Enter(Phase.Story);
-                break;
             case Phase.Story when Age >= 20:
                 Enter(Phase.Credits);
                 break;
@@ -78,8 +79,19 @@ public class EndingSequence
         }
         if (pressed)
         {
-            Enter(CodexSeconds > 0 ? Phase.Codex : Phase.Story);
+            Enter(_needsCodex ? Phase.Codex : Phase.Story);
         }
+    }
+
+    // 도감 시간은 CDX-29만 정한다. 중복 완료가 본편의 시계를 되감지 않는다.
+    public bool CompleteCodex()
+    {
+        if (Current != Phase.Codex)
+        {
+            return false;
+        }
+        Enter(Phase.Story);
+        return true;
     }
 
     public static int StoryLine(float seconds) => seconds switch
