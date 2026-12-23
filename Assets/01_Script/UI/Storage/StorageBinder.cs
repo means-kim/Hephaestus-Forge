@@ -24,6 +24,11 @@ public class StorageBinder : MonoBehaviour
         _bar.Opened += Opened;
     }
 
+    public Func<bool> IsOtherPopupOpen
+    {
+        set => _bar.IsOtherPopupOpen = value;
+    }
+
     public bool TryDismiss() => BlocksGameplay && _bar.TryDismiss();
 
     internal void CancelPendingInput()
