@@ -637,6 +637,8 @@ public class AnalyticsQueueTests
         var refresh = new UniTaskCompletionSource();
         typeof(AuthManager).GetField("_refreshing", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(auth, refresh.Task);
+        typeof(AuthManager).GetField("_refreshOwner", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(auth, auth.Player);
         return refresh;
     }
 

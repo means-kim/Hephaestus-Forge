@@ -26,6 +26,8 @@ public class BuffEffectBinder : MonoBehaviour
     private bool _hasSeenNormal;
     private bool _hasSeenSpecial;
     private EnhancePresentationPlan _finalPlan;
+    private BuffUseCase _buffUseCase;
+    private Vector3? _hiddenScale;
 
     // 최종 타격 화면은 프리팹을 배치하기 전에는 없을 수 있다.
     public void Initialize(
@@ -34,6 +36,7 @@ public class BuffEffectBinder : MonoBehaviour
         GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase, FinalImpactView finalImpactView,
         LeaveRunUseCase leaveRunUseCase)
     {
+        _buffUseCase = buffUseCase;
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _getActiveEquipmentDisplayUseCase = getActiveEquipmentDisplayUseCase;
@@ -71,7 +74,9 @@ public class BuffEffectBinder : MonoBehaviour
             return;
         }
 
-        Vector3 scale = _equipment.localScale;
+        int session = _buffUseCase.PresentationSession;
+        _hiddenScale ??= _equipment.localScale;
+        _finalPlan = plan;
         _equipment.localScale = Vector3.zero;
         try
         {
@@ -80,12 +85,29 @@ public class BuffEffectBinder : MonoBehaviour
                 return;
             }
 
-            await PlayEventsAsync(result, _catalog.GetEquipment(_getActiveEquipmentDisplayUseCase.Execute().AssetKey)?.Sprite);
+            if (_finalPlan != plan || session != _buffUseCase.PresentationSession)
+            {
+                return;
+            }
+
+            var replacement = _getActiveEquipmentDisplayUseCase.Execute();
+            if (replacement == null)
+            {
+                return;
+            }
+
+            if (result.IsFinal)
+            {
+                HideBrokenAsync(plan).Forget();
+            }
+            await PlayEventsAsync(result, _catalog.GetEquipment(replacement.AssetKey)?.Sprite);
         }
         finally
         {
-            _brokenEquipment.enabled = false;
-            _equipment.localScale = scale;
+            if (_finalPlan == plan)
+            {
+                RestoreEquipment();
+            }
         }
     }
 
@@ -94,14 +116,7 @@ public class BuffEffectBinder : MonoBehaviour
     {
         _brokenEquipment.sprite = _catalog.GetEquipment(_playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys().BeforeKey)?.Sprite;
         _brokenEquipment.enabled = true;
-        _finalPlan = plan;
-        if (_finalImpactView != null && !await _finalImpactView.WaitForStrikeAsync(plan))
-        {
-            return false;
-        }
-
-        HideBrokenAsync().Forget();
-        return true;
+        return _finalImpactView == null || await _finalImpactView.WaitForStrikeAsync(plan);
     }
 
     // 축복을 건너뛰면 최종 타격 화면도 함께 끝낸다.
@@ -121,17 +136,31 @@ public class BuffEffectBinder : MonoBehaviour
             _hasSeenNormal, _hasSeenSpecial, replacement, inheritance);
     }
 
-    private async UniTaskVoid HideBrokenAsync()
+    private async UniTaskVoid HideBrokenAsync(EnhancePresentationPlan plan)
     {
         // 파괴 화면처럼 앱이 멈춘 시간과 복귀 첫 프레임의 긴 시간은 세지 않는다.
         float age = 0;
-        while (age < SplitSeconds)
+        while (_finalPlan == plan && age < SplitSeconds)
         {
             await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
             age += Application.isFocused ? Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) : 0;
         }
 
-        _brokenEquipment.enabled = false;
+        if (_finalPlan == plan)
+        {
+            _brokenEquipment.enabled = false;
+        }
+    }
+
+    private void RestoreEquipment()
+    {
+        _finalPlan = null;
+        if (_hiddenScale is Vector3 scale)
+        {
+            _hiddenScale = null;
+            _brokenEquipment.enabled = false;
+            _equipment.localScale = scale;
+        }
     }
 
     private void Remember(bool isSpecial)
@@ -143,6 +172,7 @@ public class BuffEffectBinder : MonoBehaviour
     // 꺼질 때 남은 연출과 입력 잠금을 정리한다. 다음 회차를 위해 바로 다시 켠다.
     private void StopEffects()
     {
+        RestoreEquipment();
         _buffEffectView.enabled = false;
         _buffEffectView.enabled = true;
     }
@@ -150,6 +180,7 @@ public class BuffEffectBinder : MonoBehaviour
     // 시청 기록은 계정마다 다르다.
     private void Forget()
     {
+        RestoreEquipment();
         _hasSeenNormal = false;
         _hasSeenSpecial = false;
     }

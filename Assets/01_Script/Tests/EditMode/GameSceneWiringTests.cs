@@ -148,6 +148,9 @@ public class GameSceneWiringTests
     public void 전체_화면은_팝업보다_앞에_그린다()
     {
         int overlay = Order("Overlay");
+        int swap = Order("Swap");
+        Assert.That(swap, Is.GreaterThan(Order("Detail")).And.GreaterThan(Order("Full")).And.LessThan(5));
+        Assert.That(Order("Book"), Is.GreaterThan(swap).And.GreaterThan(Order("Popup")).And.LessThan(5));
         Assert.That(new[] { Order("Popup"), Order("Detail"), Order("Full"), Order("Swap"), Order("Book") }, Is.All.LessThan(overlay));
         Assert.That(Order("RequestStatusView"), Is.GreaterThan(overlay));
     }

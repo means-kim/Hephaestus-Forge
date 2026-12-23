@@ -112,6 +112,8 @@ public class AnalyticsWiringTests
         Act();
         Assert.That(_events.WaitingCount, Is.EqualTo(OncePerAction.Length));
         Call(_consentBinder, "SignOut");
+        // 실제 로그아웃은 회차 종료를 통해 열린 안내와 도움말도 닫는다.
+        Call(Find<TutorialView>(), "ResetHistory");
         Assert.That(_events.WaitingCount, Is.EqualTo(0));
         Assert.That(_events.LastAction, Is.Null);
 
