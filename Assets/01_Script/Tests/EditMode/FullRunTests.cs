@@ -168,6 +168,59 @@ public sealed class FullRunTests
     });
 
     [UnityTest]
+    public IEnumerator InterruptedFinalBeforeCommitWaitsForFreshAttempt() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Start();
+        _save.Level = _save.Highest = 98;
+        string id = _save.Id;
+        Guid sword = _save.Sword;
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        await HitAsync();
+        Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(true));
+        _save.Final = FinalOutcome.Interrupted;
+        Guid lost = Guid.NewGuid();
+        var callbacks = new List<string>();
+        UniTask Record(string stage)
+        {
+            callbacks.Add(stage);
+            return UniTask.CompletedTask;
+        }
+        UniTask Strike(EnhancePresentationPlan plan) => Record("strike");
+        UniTask Reveal(EnhancePresentationPlan plan) => Record("reveal");
+        try
+        {
+            await _enhance.EnhanceFinalAsync(lost, null, Strike, Reveal);
+            Assert.Fail("확정 전 요청 중단을 예상했습니다.");
+        }
+        catch (RequestAbandonedException)
+        {
+            _runs.Leave();
+        }
+        Assert.IsEmpty(callbacks);
+        Assert.IsNull(_results.Current);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        Assert.AreEqual(sword, _equipment.Active.InstanceId);
+        Assert.AreEqual(99, _equipment.Active.CurrentLevel);
+        Assert.AreEqual(EnhanceBlock.Unavailable, _enhance.Judge(false));
+        Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(true));
+        CollectionAssert.AreEqual(new[] { lost }, _save.Attempts);
+        _save.Final = FinalOutcome.Clear;
+        Guid fresh = Guid.NewGuid();
+        var reply = await _enhance.EnhanceFinalAsync(fresh, null, Strike, Reveal);
+        CollectionAssert.AreEqual(new[] { lost, fresh }, _save.Attempts);
+        CollectionAssert.AreEqual(new[] { "strike", "reveal" }, callbacks);
+        Assert.AreEqual(id, reply.RunResult.RunId);
+        Assert.AreEqual(EnhanceState.Cleared, _enhance.State);
+        _end.Keep(id, reply.RunResult);
+        _runs.Leave();
+        Assert.AreEqual("birth", _results.Current.Report.EndingPhase);
+    });
+
+    [UnityTest]
     public IEnumerator DefenseThenDestructionResumesWithInheritedSword() => UniTask.ToCoroutine(async () =>
     {
         _save.Start();
@@ -526,11 +579,12 @@ public sealed class FullRunTests
         return master;
     }
 
-    private enum FinalOutcome { Clear, Defense, Destruction }
+    private enum FinalOutcome { Clear, Defense, Destruction, Interrupted }
 
     private sealed class Save
     {
         public readonly List<string> Phases = new();
+        public readonly List<Guid> Attempts = new();
         public int Starts;
         public Guid Sword;
         public int Level;
@@ -580,7 +634,7 @@ public sealed class FullRunTests
 
         private UserRelicDto[] Relics()
         {
-            if (Final == FinalOutcome.Clear)
+            if (Final is FinalOutcome.Clear or FinalOutcome.Interrupted)
             {
                 return Bought ? new[] { new UserRelicDto { RelicId = "R01", PurchasePrice = 1 } } : Array.Empty<UserRelicDto>();
             }
@@ -710,6 +764,14 @@ public sealed class FullRunTests
         {
             Assert.AreEqual(_save.Sword, equipmentId);
             Assert.AreEqual(_save.Level == 99, attempt.HasValue);
+            if (attempt.HasValue)
+            {
+                _save.Attempts.Add(attempt.Value);
+                if (_save.Final == FinalOutcome.Interrupted)
+                {
+                    throw new RequestAbandonedException(new TimeoutException());
+                }
+            }
             _save.Clock += 250;
             if (attempt.HasValue && _save.Final != FinalOutcome.Clear)
             {
