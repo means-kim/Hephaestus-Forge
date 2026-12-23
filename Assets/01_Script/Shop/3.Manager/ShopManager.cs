@@ -19,6 +19,7 @@ public class ShopManager
     private readonly CodexManager _codex;
     private IDisposable _pause;
     private long? _seenVersion;
+    private (int Count, int Consumed) _usage;
 
     public ShopManager(ShopRepository repository, MasterDataManager master, RequestStatusManager status,
         CurrencyManager currency, RelicManager relics, SynergyManager synergy, BuffManager buffs, CodexManager codex = null)
@@ -31,9 +32,15 @@ public class ShopManager
         _synergy = synergy;
         _buffs = buffs;
         _codex = codex;
+        if (_currency != null && _relics != null)
+        {
+            _currency.Changed += CheckRefund;
+        }
     }
 
     public event Action Changed;
+    internal event Action RefundChanged;
+
     public event Action<ShopState> StateChanged;
     public ShopState State { get; private set; }
     public ShopStateDto Snapshot { get; private set; }
@@ -43,6 +50,21 @@ public class ShopManager
     public ShopConfigDto Config => _master.Rules.Get<ShopConfigDto>("shop", "shop_config");
     public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
     public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
+
+    // 강화 응답은 유물 뒤에 재화를 적용한다. 상품을 다시 뽑지 않아도 교체 가능 여부는 바뀐다.
+    private void CheckRefund()
+    {
+        var previous = _usage;
+        _usage = _relics.GetUsage();
+        if (Snapshot == null || State != ShopState.Closed)
+        {
+            return;
+        }
+        if (_usage.Count < previous.Count || _usage.Consumed > previous.Consumed)
+        {
+            RefundChanged?.Invoke();
+        }
+    }
 
     public async UniTask<bool> ApproveAsync(long version, Func<UniTask<bool?>> check, Func<UniTask<bool>> confirm)
     {
@@ -189,6 +211,7 @@ public class ShopManager
         }
 
         Snapshot = snapshot;
+        _usage = _relics?.GetUsage() ?? default;
         Changed?.Invoke();
     }
 
