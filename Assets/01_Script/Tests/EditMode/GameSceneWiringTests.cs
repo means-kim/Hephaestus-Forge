@@ -126,6 +126,15 @@ public class GameSceneWiringTests
         Assert.That(input.FindProperty("_buffEffect").objectReferenceValue, Is.EqualTo(Find<BuffEffectView>()));
     }
 
+    [Test]
+    public void 판매_연출은_금화_소리를_낸다()
+    {
+        var sound = (AudioSource)new SerializedObject(Find<SellEffectView>()).FindProperty("_sound").objectReferenceValue;
+        Assert.That(sound.clip != null, Is.True);
+        Assert.That(sound.clip.name, Is.EqualTo("SE16_Gold"));
+        Assert.That(sound.playOnAwake, Is.False);
+    }
+
     [TestCase("EQ-001")]
     [TestCase("EQ-020")]
     [TestCase("R20")]
