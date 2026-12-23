@@ -90,9 +90,10 @@ public class StorageSlotBarView : MonoBehaviour
         _swapPopup.Initialize();
         _storeButton.onClick.AddListener(Store);
         _detailButton.onClick.AddListener(Toggle);
-        _input.Changed += ResetView;
-        ResetView();
-        Bind(true);
+        if (isActiveAndEnabled)
+        {
+            OnEnable();
+        }
     }
 
     public bool BeginDrag(DragPoint point, int index, Action restoreImage)
@@ -393,7 +394,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void Report<T>(RpcResponseDto<T> response)
     {
-        if (this != null && response?.Success == false)
+        if (this != null && isActiveAndEnabled && _notice != null && response?.Success == false)
         {
             _notice.text = response.Message;
         }
@@ -401,9 +402,17 @@ public class StorageSlotBarView : MonoBehaviour
 
     private UniTask PlayAsync(StorageResponseDto result)
     {
+        if (this == null || !isActiveAndEnabled)
+        {
+            return UniTask.CompletedTask;
+        }
         bool swap = result.Action == "swap";
         float duration = swap ? Config.SwapDuration : Config.StoreDuration;
         var slot = _slots[result.SlotIndex];
+        if (slot == null)
+        {
+            return UniTask.CompletedTask;
+        }
         if (_effects == null || result.Action == "move")
         {
             return slot.PlayAsync(duration);
@@ -434,7 +443,10 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void CancelConfirmation()
     {
-        _swapPopup.Cancel();
+        if (_swapPopup != null)
+        {
+            _swapPopup.Cancel();
+        }
         if (_confirmingSale && _salePopup != null)
         {
             // 공용 판매 확인창은 비활성화되면 취소로 응답한다.
@@ -453,7 +465,9 @@ public class StorageSlotBarView : MonoBehaviour
         ResetView();
     }
 
-    private void ResetView()
+    private void ResetView() => ResetContent(true);
+
+    private void ResetContent(bool redraw)
     {
         foreach (var slot in _slots)
         {
@@ -471,12 +485,24 @@ public class StorageSlotBarView : MonoBehaviour
         _selected = -1;
         _selecting = false;
         _bulk.Clear();
-        _detail.gameObject.SetActive(false);
-        _full.gameObject.SetActive(false);
         _pause?.Dispose();
         _pause = null;
-        _notice.text = "";
-        Render();
+        if (_detail != null)
+        {
+            _detail.gameObject.SetActive(false);
+        }
+        if (_full != null)
+        {
+            _full.gameObject.SetActive(false);
+        }
+        if (_notice != null)
+        {
+            _notice.text = "";
+        }
+        if (redraw && isActiveAndEnabled)
+        {
+            Render();
+        }
     }
 
     private void RefreshCapacity()
@@ -489,7 +515,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void Render()
     {
-        if (!Ready)
+        if (!isActiveAndEnabled || !Ready)
         {
             return;
         }
@@ -541,6 +567,10 @@ public class StorageSlotBarView : MonoBehaviour
     {
         foreach (InputActionReference key in _shortcuts)
         {
+            if (key == null || key.action == null)
+            {
+                continue;
+            }
             key.action.performed -= Shortcut;
             if (attach)
             {
@@ -548,8 +578,7 @@ public class StorageSlotBarView : MonoBehaviour
             }
         }
 
-        _toggle.action.performed -= ToggleKey;
-        if (!SharedCancel)
+        if (!SharedCancel && _cancel != null && _cancel.action != null)
         {
             _cancel.action.performed -= CancelKey;
             if (attach)
@@ -557,6 +586,11 @@ public class StorageSlotBarView : MonoBehaviour
                 _cancel.action.performed += CancelKey;
             }
         }
+        if (_toggle == null || _toggle.action == null)
+        {
+            return;
+        }
+        _toggle.action.performed -= ToggleKey;
         if (attach)
         {
             _toggle.action.performed += ToggleKey;
@@ -569,7 +603,7 @@ public class StorageSlotBarView : MonoBehaviour
         {
             Bind(false);
             _input.Changed -= ResetView;
-            ResetView();
+            ResetContent(false);
         }
     }
 
@@ -577,9 +611,10 @@ public class StorageSlotBarView : MonoBehaviour
     {
         if (_input != null)
         {
+            _input.Changed -= ResetView;
             _input.Changed += ResetView;
             Bind(true);
-            Render();
+            ResetView();
         }
     }
 

@@ -20,8 +20,14 @@ public class StorageSlotView : MonoBehaviour
     internal void SetArriving(bool arriving)
     {
         _arriving = arriving;
-        _icon.enabled = !arriving && _icon.sprite != null;
-        _label.enabled = !arriving;
+        if (_icon != null)
+        {
+            _icon.enabled = !arriving && _icon.sprite != null;
+        }
+        if (_label != null)
+        {
+            _label.enabled = !arriving;
+        }
     }
 
     public void Initialize(int index, Action<int> click)

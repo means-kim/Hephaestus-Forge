@@ -22,7 +22,7 @@ public class GameFlowRepository
     public virtual UniTask<RpcResponseDto<RunEntryDto>> ConfirmResultAsync(string runId)
     {
         return _gameRequestManager.EnterAsync<RunEntryDto>(
-            "update_ending_phase", null, null, new { run_id = runId, phase = "confirmed" });
+            "update_ending_phase", null, null, new EndingPhaseRequestDto(runId, "confirmed"));
     }
 
     // 회생 안내가 유효할 때만 서버가 포기로 마감한다.

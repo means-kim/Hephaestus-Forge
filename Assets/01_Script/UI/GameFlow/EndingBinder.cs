@@ -145,8 +145,19 @@ public sealed class EndingBinder : MonoBehaviour
         }
         _get.Changed -= CheckResult;
         _advance.Failed -= Failed;
-        _view.Entered -= Entered;
-        _view.Finished -= Finished;
-        _retrySave.onClick.RemoveListener(Retry);
+        _get = null;
+        _runId = null;
+        _finished = false;
+        if (_retrySave != null)
+        {
+            _retrySave.onClick.RemoveListener(Retry);
+            _retrySave.gameObject.SetActive(false);
+        }
+        if (_view != null)
+        {
+            _view.Entered -= Entered;
+            _view.Finished -= Finished;
+            _view.Stop();
+        }
     }
 }

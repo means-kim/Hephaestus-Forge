@@ -51,13 +51,30 @@ public sealed class ForgeMusicMix
         Array.Clear(_levels, 0, LayerCount);
     }
 
+    // 8칸 이내라 앞쪽과 직접 대조한다. 루프를 다시 예약할 때마다 집합을 만들지 않는다.
+    public static bool FirstClip<T>(IReadOnlyList<T> clips, int slot) where T : class
+    {
+        T clip = clips[slot];
+        if (clip == null)
+        {
+            return false;
+        }
+        for (int i = 0; i < slot; i++)
+        {
+            if (EqualityComparer<T>.Default.Equals(clips[i], clip))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // 비어 있는 슬롯을 당겨 채우면 뒤 악기가 너무 일찍 들린다.
     public static IEnumerable<int> UniqueSlots<T>(IReadOnlyList<T> clips) where T : class
     {
-        var seen = new HashSet<T>();
         for (int i = 0; i < Math.Min(clips.Count, LayerCount); i++)
         {
-            if (clips[i] != null && seen.Add(clips[i]))
+            if (FirstClip(clips, i))
             {
                 yield return i;
             }

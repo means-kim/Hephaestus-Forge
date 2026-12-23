@@ -202,8 +202,14 @@ public class ForgeStageView : MonoBehaviour
             float alpha = i + 1 == _previousStage ? 1 - fade : 0;
             SetDecoration(_stageDetails[i], i + 1 == _stage ? fade : alpha);
         }
-        _light.Show(0, _impact / ImpactDuration, light.Heat);
-        _sparks.Show(_impact / ImpactDuration);
+        if (_light != null)
+        {
+            _light.Show(0, _impact / ImpactDuration, light.Heat);
+        }
+        if (_sparks != null)
+        {
+            _sparks.Show(_impact / ImpactDuration);
+        }
     }
 
     private static void SetDecoration(CanvasGroup group, float alpha)
@@ -221,11 +227,20 @@ public class ForgeStageView : MonoBehaviour
         _growth = _duration;
         _impact = ImpactDuration;
         _swing = SwingDuration;
-        _previous.enabled = false;
-        if (_ready)
+        if (_previous != null)
+        {
+            _previous.enabled = false;
+        }
+        if (_ready && _hammer != null)
         {
             _hammer.localRotation = _rest;
-            ApplyFrame();
+        }
+        if (_ready && _background != null)
+        {
+            if (_previous != null)
+            {
+                ApplyFrame();
+            }
         }
     }
 

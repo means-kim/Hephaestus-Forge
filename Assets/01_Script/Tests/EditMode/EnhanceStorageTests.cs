@@ -730,8 +730,13 @@ public class EnhanceStorageTests
     [TestCase(true, "reject")]
     [TestCase(false, "reload")]
     [TestCase(true, "cancel")]
+    [TestCase(false, "logout")]
+    [TestCase(true, "account")]
+    [TestCase(true, "next")]
     public void MoveWaitsForServerAndKeepsCombo(bool occupied, string outcome)
     {
+        var context = ("session", "run");
+        _storage.RequestContext = () => context;
         var items = new EquipmentInstanceDto[5];
         var source = Item(Guid.NewGuid(), 99, 0);
         var target = occupied ? Item(Guid.NewGuid(), 15, 4) : null;
@@ -769,6 +774,13 @@ public class EnhanceStorageTests
             });
         }
         source.SlotIndex = 4;
+        context = outcome switch
+        {
+            "logout" => (null, null),
+            "account" => ("other", "run"),
+            "next" => ("session", "next"),
+            _ => context
+        };
         if (occupied)
         {
             target.SlotIndex = 0;
@@ -800,7 +812,7 @@ public class EnhanceStorageTests
                 animation.TrySetResult();
             }
             var reply = pending.GetAwaiter().GetResult();
-            Assert.AreEqual(outcome == "reload", reply == null);
+            Assert.AreEqual(outcome is "reload" or "logout" or "account" or "next", reply == null);
         }
         if (outcome != "accept")
         {

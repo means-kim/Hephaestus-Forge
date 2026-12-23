@@ -117,6 +117,92 @@ public class AnalyticsNetworkTests
         Assert.That(sent[1].GetProperty("request_id").GetString(), Is.EqualTo(sent[2].GetProperty("request_id").GetString()));
     }
 
+    [TestCase(400)]
+    [TestCase(429)]
+    [TestCase(503)]
+    public void 서버가_HTTP_오류로_답하면_시간_초과와_구분하고_코드와_지연을_남긴다(int code)
+    {
+        SendFailed(CreateHttpFailure(code));
+        AssertAnswered(Data(Flush()).Single(), code, "HTTP_ERROR");
+    }
+
+    [Test]
+    public void 해석할_수_없는_응답은_정상_코드로_온_실패다()
+    {
+        SendFailed(new RequestFailedException(RequestFailure.Unexpected, new JsonException("raw body")));
+        AssertAnswered(Data(Flush()).Single(), 200, "INVALID_RESPONSE");
+        Assert.That(_repository.Sent[0].Payload.GetRawText(), Does.Not.Contain("raw body"));
+    }
+
+    [Test]
+    public void 세션을_갱신하고_다시_보내면_만료된_시도와_갱신과_새_시도를_나눈다()
+    {
+        RpcRequestDto request = CreateRequest();
+        _status.Begin();
+        Action<string, Exception> expired = _network.StartAttempt(Rpc, request, false);
+        _nowMs += 30;
+        expired(null, CreateHttpFailure(401));
+        _network.RecordSessionRefreshed();
+        _nowMs += 70;
+        _network.StartAttempt(Rpc, request, false)(null, null);
+        _status.End();
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "session_refreshed", "network_request", "network_request" }));
+        JsonElement[] data = Data(sent.Skip(1));
+        AssertAnswered(data[0], 401, "HTTP_ERROR");
+        Assert.That(data.Select(item => item.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(data[0].TryGetProperty("input_block_ms", out _), Is.False);
+        Assert.That(data[1].GetProperty("is_success").GetBoolean(), Is.True);
+        Assert.That(data[1].GetProperty("input_block_ms").GetInt64(), Is.EqualTo(100));
+    }
+
+    [Test]
+    public void 시간_초과_뒤_다시_보낸_요청이_충돌하면_두_시도와_충돌_한_번을_같은_요청으로_남긴다()
+    {
+        RpcRequestDto request = CreateRequest();
+        _status.Begin();
+        _network.StartAttempt(Rpc, request, false);
+        _nowMs += 6000;
+        _network.StartAttempt(Rpc, request, false)(RpcErrorCode.VersionConflict, null);
+        _status.End();
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request", "save_version_conflict", "network_request" }));
+        Assert.That(sent.Select(item => item.GetProperty("request_id").GetString()), Is.All.EqualTo(request.RequestId));
+        AssertUnanswered(sent[0].GetProperty("data"), true, "NETWORK_TIMEOUT");
+        JsonElement conflict = sent[2].GetProperty("data");
+        Assert.That(conflict.GetProperty("is_timeout").GetBoolean(), Is.False);
+        Assert.That(conflict.GetProperty("error_type").GetString(), Is.EqualTo(RpcErrorCode.VersionConflict));
+    }
+
+    [Test]
+    public void 입력을_막지_않는_저장이_실패해도_연결이_끊긴_것으로_보지_않는다()
+    {
+        Action<string, Exception> end = _network.StartAttempt("update_play_state", CreateRequest(), true);
+        end(null, new RequestFailedException(RequestFailure.Transient, new Exception()));
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request" }));
+        AssertUnanswered(Data(sent).Single(), false, "NETWORK_ERROR");
+    }
+
+    [Test]
+    public void 연결이_끊긴_채_계정이_바뀌면_이전_요청과_복구를_새_계정에_남기지_않는다()
+    {
+        _status.Begin();
+        Action<string, Exception> late = _network.StartAttempt(Rpc, CreateRequest(), false);
+        _nowMs += 6000;
+        _status.AskRetryAsync().Forget();
+        _status.ChooseRetry(false);
+        _status.End();
+        _network.StartAttempt("update_play_state", CreateRequest(), true);
+        SignIn("accepted");
+        late(null, null);
+
+        Send(CreateRequest(), null, null);
+        Assert.That(Types(Flush()), Is.EqualTo(new[] { "network_request" }));
+    }
+
     [TestCase("sync", null, 1)]
     [TestCase("sync", "INVALID_GAME_STATE", 0)]
     [TestCase("resume", null, 0)]
@@ -222,6 +308,34 @@ public class AnalyticsNetworkTests
         _status.Begin();
         _network.StartAttempt(rpcName, request, false)(errorCode, exception);
         _status.End();
+    }
+
+    private void SendFailed(Exception exception)
+    {
+        _status.Begin();
+        Action<string, Exception> end = _network.StartAttempt(Rpc, CreateRequest(), false);
+        _nowMs += 40;
+        end(null, exception);
+        _status.End();
+    }
+
+    // 테스트 어셈블리는 Supabase DLL을 참조하지 않으므로 이름으로 만든다.
+    private static RequestFailedException CreateHttpFailure(int code)
+    {
+        Type type = Type.GetType("Supabase.Postgrest.Exceptions.PostgrestException, Supabase.Postgrest", true);
+        var exception = (Exception)Activator.CreateInstance(type, "failed");
+        type.GetProperty("StatusCode").SetValue(exception, code);
+        return new RequestFailedException(SupabaseRpc.ToFailure(code), exception);
+    }
+
+    private static void AssertAnswered(JsonElement data, int code, string errorType)
+    {
+        Assert.That(data.GetProperty("response_code").GetInt32(), Is.EqualTo(code));
+        Assert.That(data.GetProperty("error_type").GetString(), Is.EqualTo(errorType));
+        Assert.That(data.GetProperty("is_success").GetBoolean(), Is.False);
+        Assert.That(data.GetProperty("is_timeout").GetBoolean(), Is.False);
+        Assert.That(data.GetProperty("latency_ms").GetInt64(), Is.GreaterThan(0));
+        Assert.That(data.TryGetProperty("received_at", out _), Is.True);
     }
 
     private JsonElement[] Flush()
