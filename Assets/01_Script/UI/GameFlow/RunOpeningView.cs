@@ -26,7 +26,10 @@ public class RunOpeningView : MonoBehaviour
     private double _elapsed;
     private float Age => (float)_elapsed;
 
+    public event Action Started;
+    public event Action EquipmentRequested;
     public event Action Finished;
+    public event Action Cancelled;
 
     public void Play(RequestStatusManager requests, bool retry)
     {
@@ -55,12 +58,22 @@ public class RunOpeningView : MonoBehaviour
         }
         _rest = _sword.anchoredPosition;
         _elapsed = 0;
+        var input = _input;
         _blocker.SetActive(true);
+        if (_input != input)
+        {
+            return;
+        }
         if (retry && _sparks != null)
         {
             _sparks.Play();
         }
         Draw();
+        Started?.Invoke();
+        if (retry && _input == input)
+        {
+            EquipmentRequested?.Invoke();
+        }
     }
 
     private void OnApplicationPause(bool paused) => _paused = paused;
@@ -83,6 +96,13 @@ public class RunOpeningView : MonoBehaviour
         _elapsed += seconds;
         if (CrossedImpact(before) && !_retry)
         {
+            // 장비 요청 구독자가 회차를 닫거나 교체한 경우 이전 타격을 이어 그리지 않는다.
+            var input = _input;
+            EquipmentRequested?.Invoke();
+            if (_input != input)
+            {
+                return;
+            }
             if (_impact != null)
             {
                 _impact.Play();
@@ -137,7 +157,17 @@ public class RunOpeningView : MonoBehaviour
         }
     }
 
-    private void OnDisable() => Restore();
+    private void OnDisable() => Cancel();
+
+    public void Cancel()
+    {
+        if (_input == null)
+        {
+            return;
+        }
+        Restore();
+        Cancelled?.Invoke();
+    }
 
     private void Restore()
     {
