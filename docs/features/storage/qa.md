@@ -18,7 +18,7 @@ Q는 [PR #23](https://github.com/means-kim/Hephaestus-Forge/pull/23)의 STORAGE_
 | 2 | 최초 지급 단계보다 낮은 장비를 보관할 수 없는가? | 통과 E Eligibility · Q BAD_ELIGIBILITY |
 | 3 | 최초 지급 단계보다 높은 장비를 보관할 수 있는가? | 통과 E Eligibility · Q STORE |
 | 4 | 장비 보관 후 신규 장비가 정상적으로 지급되는가? | 통과 Q STORE · 활성 ID 교체 |
-| 5 | 보관 시 재화가 차감되지 않는가? | 미검 서버 · 보관 전후 재화 전량 대조 |
+| 5 | 보관 시 재화가 차감되지 않는가? | 작성 StoreDoesNotApplySaleOrConsumeCurrency · 서버 보관 전후 재화 전량 대조 필요 |
 | 6 | 최대 보관 수량이 5개로 제한되는가? | 통과 E ReadsStorageRuleFromMigration·InvalidSnapshotsAreRejected · Q FULL |
 | 7 | 동일한 장비를 여러 개 보관할 수 있는가? | 작성 SelectAllPreservesGapsAndSeparateCopiesOfTheSameEquipment · 서버 동종 ID별 보관 |
 | 8 | 장비 보관 후 콤보가 초기화되는가? | 통과 S 보관·교체 · 강화 Q STORE |
@@ -64,7 +64,7 @@ Q는 [PR #23](https://github.com/means-kim/Hephaestus-Forge/pull/23)의 STORAGE_
 | 33 | 고등급 장비 판매 확인이 정상적으로 작동하는가? | 통과 E SellTests 단계와 사라질 효과 · 작성 CancelSaleBeforeStoreKeepsAllFiveItemsAndActiveEquipment · 화면 특별 경고 |
 | 34 | 보관 장비 판매 후 활성 장비가 유지되는가? | 미검 서버 · 단독 판매 후 활성 ID 대조 |
 | 35 | 보관 장비 판매 후 강화 콤보가 유지되는가? | 미검 서버 · 단독 판매 전후 콤보 유지 |
-| 36 | 판매 후 보관이 중복 지급 없이 처리되는가? | 부분 Q SALE·ROLLBACK · S 판매 후 보관 · 서버 동일 요청 재시도 미검 |
+| 36 | 판매 후 보관이 중복 지급 없이 처리되는가? | 부분 Q SALE·ROLLBACK · S 판매 후 보관 · 작성 SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement · 서버 동일 요청 재시도 미검 |
 | 37 | 판매 취소 시 보관이 진행되지 않는가? | 작성 CancelSaleBeforeStoreKeepsAllFiveItemsAndActiveEquipment |
 
 ## 20.5. 드래그 앤 드롭
