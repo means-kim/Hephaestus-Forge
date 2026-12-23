@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 
 public class ResolveStorageInputUseCase
 {
@@ -28,6 +29,11 @@ public class ResolveStorageInputUseCase
     public IDisposable LockDragInput() => _storage.LockDragInput();
 
     public SalePreview Preview(int index) => _storage.Preview(index);
+
+    public UniTask<bool> ConfirmStoredSaleAsync(SalePreview sale, Func<SalePreview, UniTask<bool>> confirm)
+    {
+        return _storage.ConfirmStoredSaleAsync(sale, confirm);
+    }
 
     public StorageAction Store() => StoreButtonPolicy.Resolve(_storage.Slots);
 

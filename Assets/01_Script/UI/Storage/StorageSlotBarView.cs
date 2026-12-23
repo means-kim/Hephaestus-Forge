@@ -393,9 +393,10 @@ public class StorageSlotBarView : MonoBehaviour
         _busy = true;
         try
         {
+            UniTask<bool> Confirm(SalePreview sale) => _input.ConfirmStoredSaleAsync(sale, ConfirmSaleAsync);
             var response = _selected >= 0
-                ? await _sell.ExecuteAsync(_input.View.Slots[_selected].InstanceId, ConfirmSaleAsync)
-                : await _bulk.ExecuteAsync(ConfirmSaleAsync);
+                ? await _sell.ExecuteAsync(_input.View.Slots[_selected].InstanceId, Confirm)
+                : await _bulk.ExecuteAsync(Confirm);
             Report(response);
         }
         finally

@@ -1004,9 +1004,11 @@ public class EnhanceStorageTests
     [Test]
     public void BulkConfirmationRejectsReentryAndCanRetryAfterCancel()
     {
+        ResumeWithShop();
         var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
         Restore(15, items);
         var bulk = new BulkSellUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
+        var input = new ResolveStorageInputUseCase(_storage);
         foreach (var item in items)
         {
             Assert.IsTrue(bulk.Toggle(item.InstanceId));
@@ -1014,15 +1016,60 @@ public class EnhanceStorageTests
         for (int attempt = 0; attempt < 2; attempt++)
         {
             var choice = new UniTaskCompletionSource<bool>();
-            var pending = bulk.ExecuteAsync(_ => choice.Task);
+            var pending = bulk.ExecuteAsync(sale => input.ConfirmStoredSaleAsync(sale, _ => choice.Task));
+            Assert.IsFalse(_shop.SetOpen(true));
             Assert.IsNull(bulk.ExecuteAsync(_ => throw new InvalidOperationException()).GetAwaiter().GetResult());
             Assert.IsNull(_storage.SellAndStoreAsync(2, null, null).GetAwaiter().GetResult());
             choice.TrySetResult(false);
             Assert.IsNull(pending.GetAwaiter().GetResult());
             Assert.AreEqual(5, bulk.SelectedIds.Count);
+            Assert.IsTrue(_shop.SetOpen(true));
+            Assert.IsTrue(_shop.SetOpen(false));
             Assert.IsTrue(_storage.Available);
             Assert.IsFalse(_buffs.IsTimerPaused);
         }
+    }
+
+    [TestCase("restore")]
+    [TestCase("logout")]
+    [TestCase("same")]
+    public void StoredSaleAcceptsOnlyTheConfirmedSnapshot(string change)
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        string session = "initial";
+        _storage.RequestContext = () => (session, "run");
+        var input = new ResolveStorageInputUseCase(_storage);
+        var choice = new UniTaskCompletionSource<bool>();
+        var pending = input.ConfirmStoredSaleAsync(input.Preview(0), _ => choice.Task);
+        if (change == "restore")
+        {
+            Restore(15, items);
+        }
+        if (change == "logout")
+        {
+            session = null;
+        }
+        choice.TrySetResult(true);
+        Assert.AreEqual(change == "same", pending.GetAwaiter().GetResult());
+        Assert.IsTrue(input.Available);
+    }
+
+    [Test]
+    public void MissingConfirmationCannotSendShortcutSwapOrFullSale()
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        var input = new ResolveStorageInputUseCase(_storage);
+        for (int number = 1; number <= 5; number++)
+        {
+            Assert.AreEqual(StorageAction.ConfirmSwap, input.Shortcut(number));
+            Assert.IsNull(_storage.SwapAsync(number - 1, null, null).GetAwaiter().GetResult());
+            Assert.IsNull(_storage.SellAndStoreAsync(number - 1, null, null).GetAwaiter().GetResult());
+        }
+        Assert.AreEqual(0, _exchange.StoreCalls);
+        Assert.IsTrue(input.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
     [Test]
