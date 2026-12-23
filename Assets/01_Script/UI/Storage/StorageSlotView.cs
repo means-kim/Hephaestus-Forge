@@ -11,39 +11,71 @@ public class StorageSlotView : MonoBehaviour
     [SerializeField] private Image _frame;
     [SerializeField] private TMP_Text _label;
     [SerializeField] private GameObject _highlight;
+    [SerializeField] private GameObject _check;
+    private bool _arriving;
+    private int _version;
+    private Vector3 _scale;
+    private bool _playing;
+
+    internal void SetArriving(bool arriving)
+    {
+        _arriving = arriving;
+        _icon.enabled = !arriving && _icon.sprite != null;
+        _label.enabled = !arriving;
+    }
 
     public void Initialize(int index, Action<int> click)
     {
         _button.onClick.AddListener(() => click(index));
     }
 
-    public void Render(int index, EquipmentDisplay item, bool selected, Func<string, Sprite> sprite)
+    public void Render(int index, EquipmentDisplay item, bool selected, Func<string, Sprite> sprite, bool selection = false)
     {
         _icon.sprite = item == null ? null : sprite(item.AssetKey);
-        _icon.enabled = _icon.sprite != null;
+        _icon.enabled = !_arriving && _icon.sprite != null;
         _label.text = item == null ? $"{index + 1}  빈칸" : $"{index + 1}  +{item.Level} {item.Name}";
         _frame.color = item != null && ColorUtility.TryParseHtmlString(item.GradeColorHex, out Color color)
             ? color : Color.white;
         _highlight.SetActive(selected);
+        if (_check != null)
+        {
+            _check.SetActive(selection && selected);
+        }
     }
 
     public async UniTask PlayAsync(float duration)
     {
-        Vector3 scale = transform.localScale;
+        StopBounce();
+        _scale = transform.localScale;
+        _playing = true;
+        int version = _version;
         try
         {
-            for (float time = 0; time < duration; time += Time.unscaledDeltaTime)
+            for (float time = 0; time < duration && version == _version; time += Time.unscaledDeltaTime)
             {
-                transform.localScale = scale * (1f + 0.12f * Mathf.Sin(Mathf.PI * time / duration));
+                float t = Mathf.Clamp01((time - duration + 0.08f) / 0.08f);
+                transform.localScale = _scale * (1f + 0.12f * Mathf.Sin(Mathf.PI * t));
                 await UniTask.Yield(destroyCancellationToken);
             }
         }
         finally
         {
-            if (this != null)
+            if (this != null && version == _version)
             {
-                transform.localScale = scale;
+                StopBounce();
             }
         }
     }
+
+    internal void StopBounce()
+    {
+        _version++;
+        if (_playing)
+        {
+            transform.localScale = _scale;
+            _playing = false;
+        }
+    }
+
+    private void OnDisable() => StopBounce();
 }

@@ -3,35 +3,129 @@ using System.Text.Json;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class ShopEffectView : MonoBehaviour
 {
     [SerializeField] private Animator _animator;
+    [SerializeField] private ShopFlipView _flip;
+    [SerializeField] private Image _goldRing;
+    private Vector3 _ringScale;
+    private double _ringStart;
+    private bool _ringActive;
+    private int _refresh;
     private readonly ShopPurchasePlayback _purchases = new();
 
     public Func<ShopResponseDto, UniTask> Acquire { get; set; }
     public Func<SynergyChangeDto, UniTask> CompleteSynergy { get; set; }
     public Func<JsonElement, UniTask> CompleteCodex { get; set; }
 
+    private void Awake()
+    {
+        if (_goldRing != null)
+        {
+            _goldRing.enabled = false;
+        }
+    }
+
     public async UniTask RefreshAsync(ShopConfigDto config, ShopResponseDto result)
     {
-        _animator.SetTrigger(ShopRefreshSummary.Trigger(result));
-        await UniTask.Delay(TimeSpan.FromSeconds(ShopRefreshSummary.Duration(config, result)),
-            ignoreTimeScale: true, cancellationToken: destroyCancellationToken);
+        int version = ++_refresh;
+        if (_animator != null)
+        {
+            _animator.SetTrigger(ShopRefreshSummary.Trigger(result));
+        }
+        float duration = ShopRefreshSummary.Duration(config, result);
+        double start = Time.unscaledTimeAsDouble;
+        try
+        {
+            if (_flip != null)
+            {
+                _flip.Begin(result.RefreshOrder, result.FreeRefresh);
+            }
+            while (version == _refresh && isActiveAndEnabled)
+            {
+                float elapsed = (float)(Time.unscaledTimeAsDouble - start);
+                if (elapsed >= duration)
+                {
+                    break;
+                }
+                if (_flip != null)
+                {
+                    _flip.Draw(elapsed / duration);
+                }
+                await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
+            }
+        }
+        finally
+        {
+            if (this != null && version == _refresh && _flip != null)
+            {
+                _flip.Stop();
+            }
+        }
     }
 
-    public UniTask PurchaseAsync(ShopResponseDto result)
+    public UniTask PurchaseAsync(ShopResponseDto result, bool legendary)
     {
-        return _purchases.PlayAsync(result, StartAcquisition, CompleteSynergy, CompleteCodex, destroyCancellationToken);
+        StopRing();
+        return _purchases.PlayAsync(result, item => StartAcquisition(item, legendary), CompleteSynergy, CompleteCodex, destroyCancellationToken);
     }
 
-    private UniTask StartAcquisition(ShopResponseDto result)
+    private UniTask StartAcquisition(ShopResponseDto result, bool legendary)
     {
-        _animator.SetTrigger("Purchased");
+        if (_animator != null)
+        {
+            _animator.SetTrigger("Purchased");
+        }
+        // 배경과 슬롯 이동은 유물 획득 콜백 소유다. 같은 시간 안에서 원만 펼친다.
+        if (legendary && _goldRing != null && _goldRing.sprite != null)
+        {
+            _ringScale = _goldRing.transform.localScale;
+            _ringStart = Time.unscaledTimeAsDouble;
+            _ringActive = true;
+            _goldRing.raycastTarget = false;
+            _goldRing.enabled = true;
+            _goldRing.transform.localScale = Vector3.zero;
+        }
         return Acquire?.Invoke(result) ?? UniTask.CompletedTask;
     }
 
-    public void CancelPurchase() => _purchases.Cancel();
+    private void Update()
+    {
+        if (!_ringActive)
+        {
+            return;
+        }
+        float t = (float)((Time.unscaledTimeAsDouble - _ringStart) / 0.6);
+        if (t >= 1 || _goldRing == null)
+        {
+            StopRing();
+            return;
+        }
+        _goldRing.transform.localScale = _ringScale * Mathf.SmoothStep(0, 1, t);
+    }
+
+    private void StopRing()
+    {
+        if (_ringActive && _goldRing != null)
+        {
+            _goldRing.enabled = false;
+            _goldRing.transform.localScale = _ringScale;
+        }
+        _ringActive = false;
+    }
+
+    public void CancelPurchase()
+    {
+        ++_refresh;
+        if (_flip != null)
+        {
+            _flip.Stop();
+        }
+        StopRing();
+        _purchases.Cancel();
+    }
 
     private void OnDisable() => CancelPurchase();
 
