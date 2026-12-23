@@ -40,7 +40,7 @@ public class SaveScreenManager
     public float Progress => State == SaveScreenState.Holding
         ? (float)Math.Clamp((_clock() - _start) / HoldSeconds, 0, 1) : 0;
 
-    private static bool IsConsistent(RunEntryDto entry, long? version)
+    private bool IsConsistent(RunEntryDto entry, long? version)
     {
         var run = entry.Run;
         var report = entry.RunResult;
@@ -49,6 +49,12 @@ public class SaveScreenManager
             return report == null;
         }
         if (version is not > 0 || string.IsNullOrWhiteSpace(run.RunId))
+        {
+            return false;
+        }
+        // 타이틀 조회는 Saved를 비운다. 이어하기와 동기화에서는 회차 교체 시에도 저장 버전이 증가한다.
+        if (_version.SaveVersion is long known
+            && (version < known || (version == known && run.RunId != _version.RunId)))
         {
             return false;
         }
