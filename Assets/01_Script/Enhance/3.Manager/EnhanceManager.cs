@@ -165,7 +165,7 @@ public class EnhanceManager
         RpcResponseDto<EnhanceResultDto> response,
         Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal, IDisposable pause)
     {
-        EnhancePresentationPlan plan = CreatePlan(response.Result);
+        EnhancePresentationPlan plan = CreatePlan(response);
         if (!plan.IsBlocking)
         {
             pause.Dispose();
@@ -197,12 +197,13 @@ public class EnhanceManager
         await reveal(plan);
     }
 
-    private EnhancePresentationPlan CreatePlan(EnhanceResultDto result)
+    private EnhancePresentationPlan CreatePlan(RpcResponseDto<EnhanceResultDto> response)
     {
+        var result = response.Result;
         EnhanceComboTierDto[] tiers = ComboTier.Read(_masterDataManager.Rules);
         return new EnhancePresentationPlan(
             result, _equipmentManager.Compare(result.LevelBefore, result.LevelAfter),
-            ComboTier.Get(tiers, result.NewCombo), ComboTier.Get(tiers, result.PreviousCombo));
+            ComboTier.Get(tiers, result.NewCombo), ComboTier.Get(tiers, result.PreviousCombo), response.RequestId);
     }
 
     private void Apply(JsonElement stateChanges)
