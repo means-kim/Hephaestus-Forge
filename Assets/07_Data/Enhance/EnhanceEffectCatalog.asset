@@ -20,7 +20,7 @@ MonoBehaviour:
     Seconds: 0.55
     Shake: 0.1
     ParticleCount: 14
-    Sound: {fileID: 0}
+    Sound: {fileID: 8300000, guid: 4ca91e8a7bd82554190808ddd6621176, type: 3}
   - Type: 1
     Sprite: {fileID: 21300000, guid: 07e3c30fb562bee4d96d50e73a6de1cc, type: 3}
     Color: {r: 1, g: 0.94509804, b: 0.7607843, a: 1}
@@ -28,7 +28,7 @@ MonoBehaviour:
     Seconds: 0.32
     Shake: 0.04
     ParticleCount: 5
-    Sound: {fileID: 0}
+    Sound: {fileID: 8300000, guid: 53e86c5c2d8c0da45b13d113d80663cf, type: 3}
   - Type: 2
     Sprite: {fileID: 21300000, guid: 07e3c30fb562bee4d96d50e73a6de1cc, type: 3}
     Color: {r: 0.54901963, g: 0.5764706, b: 0.6392157, a: 1}
@@ -36,7 +36,7 @@ MonoBehaviour:
     Seconds: 0.28
     Shake: 0.02
     ParticleCount: 2
-    Sound: {fileID: 0}
+    Sound: {fileID: 8300000, guid: 11c789a3fe9b14742ad4628e89f5f253, type: 3}
   - Type: 3
     Sprite: {fileID: 21300000, guid: 24ac0bf64ad74e145af2804355ab8a09, type: 3}
     Color: {r: 0.9411765, g: 0.3529412, b: 0.41568628, a: 1}
@@ -60,7 +60,7 @@ MonoBehaviour:
     Seconds: 0.6
     Shake: 0.16
     ParticleCount: 18
-    Sound: {fileID: 0}
+    Sound: {fileID: 8300000, guid: 3d5961dc20967b4448cfd62a23d67d5c, type: 3}
   _protection:
     Type: 0
     Sprite: {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
@@ -70,3 +70,16 @@ MonoBehaviour:
     Shake: 0.06
     ParticleCount: 6
     Sound: {fileID: 0}
+  _strikeSound: {fileID: 8300000, guid: 1d723f1e3dabd254e974cf3f4492b050, type: 3}
+  _strikeVariants:
+  - {fileID: 8300000, guid: 6f8288d9c7c370c45a6ffddd141f58e3, type: 3}
+  - {fileID: 8300000, guid: 57517d09e94c768419b904659292b955, type: 3}
+  - {fileID: 8300000, guid: 6ab08844dae797d4a80bebd2382ffb78, type: 3}
+  - {fileID: 8300000, guid: e6f905f530ad5b64db8fe22bd7da2151, type: 3}
+  _hammer: 0
+  _swingSound: {fileID: 8300000, guid: e48f058dcd2f22743b7b0cf28eac6db4, type: 3}
+  _comboSounds:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
