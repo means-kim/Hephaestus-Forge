@@ -1,54 +1,54 @@
-# Unity 확인과 프리팹 제작: 코덱스 (codex-visual)
+# Unity 운영과 검증 인계
 
-> **상태: 보류 (2026-12-23 16:20 묶음 종료).** 원래 폴더는 `main`으로 복귀했고 열린 Editor는 `GameScene`에서 플레이 모드와 `auto_tick`을 껐다. 사용자가 다시 허락하기 전까지 원래 폴더와 열린 Editor에 읽기 명령도 보내지 않는다. [배정 문서](next-work.md)의 이번 허가는 종료됐다. 아래 "이번 확인" 1~5는 이전 묶음이다.
+2026-12-23 17:35 KST부터 사용자가 중지하라고 할 때까지 Editor 사용이 허용됐다. [현재 배정](next-work.md)과 [프로젝트 규칙](../../CLAUDE.md)을 따른다. 과거의 16:20 종료 기록은 현재 권한을 제한하지 않는다.
 
-## 16:20 확인 결과
+## 동시에 여는 프로젝트
+
+| 담당 | 대상 | 작업 |
+| --- | --- | --- |
+| codex-visual | 원래 폴더에 이미 열린 대화형 Editor 한 개 | Play Mode, 해상도, 입력·음향 확인. 코드 버전을 확인하고 결과를 화면별로 기록 |
+| codex-integration | codex-integration 워크트리의 별도 Editor 한 개 | Unity 6000.3.22f1 배치 컴파일, EditMode, 씬 참조 확인과 조건 충족 후 빌드. 한 번에 한 작업 |
+
+- 실제 프로젝트 경로와 PID를 확인한다. 같은 프로젝트를 두 번째로 열지 않고 Library·Temp·Logs·빌드 출력을 공유하지 않는다. 임포트 작업자와 메인 Editor를 구분한다. CLI나 MCP는 대상 프로젝트 경로 또는 인스턴스를 명시한다.
+- 최초 병행 시험에서 가용 메모리가 9.7GB에서 약 3.5GB로 내려갔다. 배치는 시작 전 6GB 이상일 때 하나만 실행한다. 실행 중 4GB 미만이면 새 임포트·빌드를 겹치지 않는다. 첫 임포트와 WebGL 빌드 동안에는 큰 화면 갱신을 미룬다. 다른 프로세스를 강제 종료하지 않는다.
+- Editor 사용 중지 요청 시 새 실행과 조작을 중지한다. 사용자 세션의 창을 닫거나 변경을 버리지 않는다. 작업 전후의 프로젝트 경로·커밋·변경 상태를 기록한다.
+
+## 화면 검증 절차
+
+1. 원본의 브랜치·변경·미푸시 커밋, 열린 씬·프리팹의 저장 여부와 플레이 상태를 확인한다. 다른 작업이 있으면 해당 원본은 그대로 보존한다. stash·reset·강제 체크아웃을 하지 않는다.
+2. 원본 main과 통합 후보는 버전이 다를 수 있다. 현재 커밋에서 확인한 범위만 인정한다. 후보 확인이 필요하면 배치 종료 후 통합 담당과 조율해 해당 버전을 준비한 별도 프로젝트를 사용한다. 원본을 임의로 후보 브랜치로 전환하지 않는다.
+3. 타이틀 → 첫 타격 → 연타 → 거래 → 최종 도전 → 엔딩·결과 경로와 회생·포기를 나눠 본다. 대장간 음악 8단계와 상점 열기·닫기, 보상·보호의 중복음, 비활성화 뒤 복구를 확인한다. [게임필 QA](../features/game-feel/tasks.md)에 증거를 공유한다.
+4. 1920×1080과 1440×1080에서 입력·잘림·정렬을 대조한다. 화면 변경은 visual의 전용 작업 사본에서만 저장한다. GameScene·GameInstaller는 integration이 저장한다. 새 원본 그림이나 음원은 수정하지 않는다.
+5. 재생을 마치면 시작 전 상태로 돌리고 콘솔과 Git 변경을 대조한다. 자동 변경과 사용자 변경을 구분한다. 보고에는 시험한 커밋과 미확인 범위를 남긴다.
+
+## 배치 검증 기준
+
+통합 워크트리에서 실행한다. 실행 전 프로젝트 잠금, 메모리, 코드 버전, 작업 트리 변경을 확인한다. 아래 예시는 해당 프로젝트의 EditMode 전용이다.
+
+```powershell
+$project = (Get-Location).Path
+if ((Split-Path -Leaf $project) -ne 'codex-integration') { throw '통합 워크트리에서 실행' }
+$logs = Join-Path $project 'Logs'
+[void][IO.Directory]::CreateDirectory($logs)
+$tag = "$(git rev-parse --short HEAD)-$(Get-Date -Format yyyyMMdd-HHmmss)"
+$editor = 'C:\Program Files\Unity\Hub\Editor\6000.3.22f1\Editor\Unity.exe'
+$arguments = '-batchmode -nographics -projectPath "{0}" -runTests -testPlatform EditMode -testResults "{1}\{2}.xml" -logFile "{1}\{2}.log"' -f $project,$logs,$tag
+$run = Start-Process -FilePath $editor -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+if ($run.ExitCode -ne 0) { throw "Unity 종료 코드 $($run.ExitCode)" }
+[xml]$report = Get-Content -LiteralPath (Join-Path $logs "$tag.xml") -Raw -Encoding UTF8
+$result = $report.'test-run'
+if ($result.result -ne 'Passed' -or [int]$result.total -eq 0) { throw '시험 XML 확인 필요' }
+$result | Select-Object total,passed,failed,skipped,inconclusive
+```
+
+실제 플레이와 서버·WebGL 확인은 별도로 기록한다. 대화형 확인은 Unity CLI를 프로젝트 경로와 함께 사용한다. 재생 결과를 다른 커밋에 그대로 적용하지 않는다.
+
+## 검증 이력
+
+- 2026-12-23 17:38 KST · `77a678b` · codex-integration · 원본 Editor와 병행한 EditMode 1,087건 통과. 실패·건너뜀·미결 0건. 배치 정상 종료. 로컬 보고서 `Logs/handoff-77a678b-173617.xml`. 최초 임포트에 따른 파일 변경은 제외했다.
+
+### 이전 확인 기록
 
 - #211에서 `22dd8e1`을 통합했다. 전체 EditMode 1,000개 통과. `GameScene`에서 시험 데이터로 상점·보관함·도감·결과·일시정지·최종 도전과 강화 성공 연출, 도중 닫기와 다시 열기를 확인했다. 당시 공통 카메라 연결이 없어 이후 통합분의 확대·흔들림은 미확인이다.
 - #204에서 승인 그림 30종을 카탈로그에 연결했다. 두 해상도에서 임시 Canvas 표시와 시트 104칸, 반복·종료를 확인했다. UI25와 R17 슬롯 5곳을 연결했고 나머지 화면 필드와 씬 연결은 담당 세션에 요청했다. [게임필 작업표](../features/game-feel/tasks.md)에 남은 범위를 기록했다.
 - #215에서 강화·콤보 음원 5개를 연결하고 임시 씬에서 결과별 선택과 출력 신호를 확인했다. 전체 EditMode 1,004개 통과. SE16은 씬 연결이 필요하다. [음원 연결표](audio-map.md)에 미연결 54개를 기록했다. 실제 서버와 플레이어 빌드는 이번 범위에서 제외했다.
-
-코덱스가 올린 "Unity 확인 필요" PR을 원래 폴더(`C:/Users/k_ms9/Hephaestus Forge`)에 이미 열려 있는 Editor에서 한 건씩 확인한다. 필요한 프리팹도 이때 만든다.
-
-## 지킬 것
-
-- Editor를 새로 띄우지 않는다. `unity test`는 새 Editor를 띄우므로 쓰지 않는다. 배치 모드도 쓰지 않는다.
-- 시작하기 전에 사용자의 허락을 받는다. 원래 폴더에 커밋하지 않은 변경이나 푸시하지 않은 커밋이 있으면 시작하지 않고 알린다. stash나 되돌리기로 치우지 않는다.
-- `GameScene`을 저장하지 않는다. 화면은 저장하지 않는 임시 씬에서 확인한다. Unity가 자동으로 바꾼 `ProjectSettings/`와 `Assets/Settings/`는 커밋하지 않는다.
-- 끝나면 원래 폴더를 최신 `main`으로 되돌리고 `GameScene`을 연 뒤, 사용자에게 에셋 작업을 해도 된다고 알린다.
-
-## Editor 조작
-
-```sh
-unity command --project-path "C:/Users/k_ms9/Hephaestus Forge" <명령> --json --no-banner
-```
-
-자주 쓰는 명령은 `editor status`, `asset refresh`, `script recompile_status`, `script eval --file <파일>`, `test run --mode editor`, `console get --level error`, `editor.playmode start`, `editor.playmode stop`이다.
-
-- 뒤에 있는 Editor는 갱신이 느려 명령이 멈춘 것처럼 보인다. 확인하는 동안 `editor set_auto_tick --enabled true`를 쓰고 끝나면 `false`로 되돌린다.
-- 씬이 열린 채 브랜치를 바꾸면 "씬이 바깥에서 바뀌었다"는 창이 떠서 모든 명령이 멈춘다. 저장하지 않은 변경이 없는지 확인하고 빈 씬을 연 다음 브랜치를 바꾼다.
-
-## 이번 확인: 통합 브랜치를 한 번에
-
-열린 PR 대부분이 `integration/next`에 합쳐져 있고 배치 모드에서 795개 테스트를 통과했다. PR마다 브랜치를 바꾸지 않고 통합 브랜치에서 화면을 묶음으로 확인한다. 아래 "한 건을 확인하는 순서"는 그 뒤에 새로 오는 PR에 쓴다.
-
-1. **준비**: 원래 폴더가 깨끗한 `main`인지 확인한다. 열린 씬에 저장하지 않은 변경이 없는지 보고 빈 씬을 연 다음 `origin/integration/next`를 분리된 HEAD로 받는다. 컴파일과 전체 EditMode 테스트를 확인한다.
-2. **이미 프리팹이 있는 화면**: 타이틀, 대장간과 강화, 장비, 판매, 유물, 시너지, 버프, 재화, 회생, 게임 오버, 튜토리얼, 엔딩을 확인한다. `GameScene`을 플레이해 콘솔 오류와 비어 있는 참조도 본다. 씬은 저장하지 않는다.
-3. **`main`에 병합**: 2번을 통과하면 `integration/next`를 `main`에 합치는 PR을 하나 만들어 병합 커밋으로 합친다. 문제가 있는 화면은 담당 세션이 고친 뒤 다시 본다. 합친 뒤 열려 있던 PR이 `MERGED`로 바뀌었는지 확인하고, 그 뒤에 올라온 커밋이 남은 PR은 따로 합친다.
-4. **새 프리팹**: #147의 스크립트와 [제작 준비서](prefab-plan.md)로 상점, 보관함, 도감, 결과, 일시정지, 최종 도전의 프리팹을 만들고 확인한다. 화면마다 PR을 나눈다. 씬에 연결할 참조를 적어 `claude-stage2`에 요청한다.
-5. **소리 연결**: [연결표](audio-map.md)대로 이미 올라온 음원을 카탈로그에 연결하고 재생을 확인한다. 게임필의 새 그림은 사용자가 승인하기 전에는 연결하지 않는다.
-
-- 1~3번이 끝날 때까지 `claude-stage2`는 확인에서 나온 수정만 `integration/next`에 합친다. 새 기능 PR은 3번 뒤에 합친다.
-- 단계가 끝날 때마다 결과를 PR에 적는다. 사용자가 급히 Editor를 써야 할 수 있으니 한 단계가 끝날 때마다 원래 폴더를 돌려놓을 수 있는 상태로 둔다.
-
-## 한 건을 확인하는 순서
-
-1. 빈 씬을 열고 PR 브랜치를 분리된 HEAD로 받아 최신 `main`과 합친다.
-2. `asset refresh`를 하고 `recompile_status`의 `id`가 바뀐 뒤 `completed`인지 본다. `id`가 그대로면 이전 DLL로 테스트한 결과일 수 있다. 컴파일에 실패하면 테스트 결과를 쓰지 않는다.
-3. 전체 EditMode 테스트와 lint를 실행한다.
-4. 화면이 있으면 프리팹을 만들고 필요한 참조를 연결한다. 씬에서 받을 참조는 비워 두고 PR에 적는다.
-5. 플레이 모드에서 1920×1080과 1440×1080으로 재생한다. 글자 잘림과 겹침, 입력 잠금과 해제, 비활성화 뒤 복원을 본다. 캡처는 저장소 밖에 둔다.
-6. `tasks.md`에 확인한 범위와 남은 범위를 적는다. PR에 결과, 씬에 연결할 것, 확인하지 못한 것을 댓글로 남긴다.
-7. 통과하면 병합 커밋까지 PR 브랜치에 올려 합치고 브랜치를 정리한다. 작은 오류는 고치고 PR에 적는다. 다른 기능의 동작을 바꿔야 하면 합치지 않고 담당 세션에 요청한다.
-
-DB 적용이 필요한 PR은 `claude-stage2`가 적용했다고 남긴 댓글을 확인한 뒤에 합친다.
