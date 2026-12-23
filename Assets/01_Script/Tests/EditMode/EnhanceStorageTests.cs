@@ -158,6 +158,43 @@ public class EnhanceStorageTests
         Assert.IsFalse(_storage.Slots.CanStore);
     }
 
+    [TestCase(false, EquipmentEffect.NewEquipmentAfterSale)]
+    [TestCase(true, EquipmentEffect.NewEquipment)]
+    public void TransferDropsActiveItemOnceAndWaitsForLanding(bool swap, EquipmentEffect expected)
+    {
+        var next = Guid.NewGuid();
+        var items = new EquipmentInstanceDto[5];
+        items[0] = swap ? Item(next, 15, 0) : null;
+        Restore(15, items);
+        items[0] = Item(_active, 15, 0);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(next, 15, items));
+        var effects = new PlayEquipmentEffectUseCase(_equipment);
+        var landing = new UniTaskCompletionSource();
+        var drops = new List<EquipmentEffect>();
+        effects.Requested += effect =>
+        {
+            Assert.AreEqual(next, effects.ActiveId, "새 활성 장비를 반영한 뒤 떨어뜨린다.");
+            drops.Add(effect);
+            return landing.Task;
+        };
+        int plays = 0;
+        UniTask Play(StorageResponseDto result)
+        {
+            plays++;
+            return UniTask.CompletedTask;
+        }
+        var pending = swap
+            ? new SwapEquipmentUseCase(_storage, effects).ExecuteAsync(0, _ => UniTask.FromResult(true), Play)
+            : new StoreEquipmentUseCase(_storage, effects).ExecuteAsync(0, Play);
+        CollectionAssert.AreEqual(new[] { expected }, drops);
+        Assert.AreEqual(1, plays);
+        AssertBlocked();
+        landing.TrySetResult();
+        Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+        Assert.IsTrue(_storage.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     [Test]
     public void EqualLevelSwapAfterCancelExchangesFirstSlotIdsOnce()
     {
