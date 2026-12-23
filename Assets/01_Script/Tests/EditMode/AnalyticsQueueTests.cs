@@ -422,6 +422,49 @@ public class AnalyticsQueueTests
     }
 
     [Test]
+    public void 누락과_중복과_다른_ID가_섞여도_명시된_일시_실패만_원래_순서로_보낸다()
+    {
+        _repository.Respond = request =>
+        {
+            _repository.Respond = Save;
+            var response = Reply(request, index => index == 3 || index == 8 ? "retry" : "saved");
+            var receipts = response.Result.Events;
+            receipts.Add(receipts[3]);
+            receipts[4].EventId = null;
+            receipts.RemoveAt(6);
+            receipts.Add(new AnalyticsEventReceiptDto { EventId = "other", Status = "retry" });
+            receipts.Add(new AnalyticsEventReceiptDto { Status = "retry" });
+            receipts.Reverse();
+            return response;
+        };
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 2 }));
+        string[] ids = Ids(_repository.Sent[0]);
+        Assert.That(Ids(_repository.Sent[1]), Is.EqualTo(new[] { ids[3], ids[8] }));
+        Assert.That(_events.WaitingCount, Is.Zero);
+    }
+
+    [TestCase("saved")]
+    [TestCase("duplicate")]
+    [TestCase("rejected")]
+    public void 같은_ID의_확정_결과는_순서와_무관하게_재시도보다_우선한다(string status)
+    {
+        _repository.Respond = request =>
+        {
+            _repository.Respond = Save;
+            var response = Reply(request, index => index < 3 ? "retry" : "saved");
+            var receipts = response.Result.Events;
+            receipts.Add(new AnalyticsEventReceiptDto { EventId = receipts[0].EventId, Status = status });
+            receipts.Insert(0, new AnalyticsEventReceiptDto { EventId = receipts[1].EventId, Status = status });
+            return response;
+        };
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        Assert.That(Ids(_repository.Sent[1]).Single(), Is.EqualTo(Ids(_repository.Sent[0])[2]));
+        Assert.That(_events.WaitingCount, Is.Zero);
+    }
+
+    [Test]
     public void 빈_항목이_섞인_응답에서도_일시_실패한_이벤트만_다시_보낸다()
     {
         _repository.Respond = request =>
