@@ -17,6 +17,12 @@ public class SetEnhanceTargetUseCase
 
     public bool CanSave => _enhanceManager.CanSetTarget;
 
+    // 창이 열린 동안 누른 Space와 클릭은 뒤의 검을 강화하지 않는다.
+    public void SetOpen(bool isOpen)
+    {
+        _enhanceManager.IsTargetOpen = isOpen;
+    }
+
     public bool CanStep(int level, int amount)
     {
         return TargetLevelRule.CanStep(_enhanceManager.Config, level, amount);

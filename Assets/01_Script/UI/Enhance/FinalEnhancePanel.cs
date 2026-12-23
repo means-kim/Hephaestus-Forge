@@ -23,6 +23,8 @@ public class FinalEnhancePanel : MonoBehaviour
         _finalEnhanceUseCase = finalEnhanceUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
+        _getEnhanceDisplayUseCase.Restored += _holdButton.CancelHold;
+        _holdButton.CanHold = () => _finalEnhanceUseCase.CanExecute;
         _holdButton.Completed += Challenge;
         Show();
     }
@@ -39,6 +41,7 @@ public class FinalEnhancePanel : MonoBehaviour
         }
         if (_getEnhanceDisplayUseCase != null)
         {
+            _getEnhanceDisplayUseCase.Restored -= _holdButton.CancelHold;
             _getEnhanceDisplayUseCase.Changed -= Show;
         }
     }
