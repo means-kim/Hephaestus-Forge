@@ -171,3 +171,13 @@ Q는 [PR #14](https://github.com/means-kim/Hephaestus-Forge/pull/14)의 SHOP_OK 
 | 긴급 구제 중 상점 종료 → 게임 종료 확인 | 61 |
 | 구제 가능성을 잃는 구매 → 경고 후 허용 | 62 |
 | 구매 연출 중 강제 종료 → 확정 데이터 복구 | 79 |
+
+## §23.4 잠금 후속 검사
+
+아래는 모의 응답에 대한 EditMode 검사로, Unity 확인 전이다. 실제 차감과 서버 저장은 별도 확인이 필요하다.
+
+| 사례 | 작성한 검사 | 확인할 동작 |
+| --- | --- | --- |
+| 31·32·35 | LockTransferRejectsStaleClicksAtSameShopVersion | 응답 전 기존 잠금 유지, 두 번째 상품으로 잠금 이동, 잔액 유지, 닫고 열어도 한 칸만 잠금. 같은 상품 버전의 이전 카드에서 요청을 다시 보내지 않는다. |
+| 32·35 | RejectedUnlockLeavesTheOriginalLockAndReleasesInput | 해제 거절 시 원래 잠금 유지와 입력 복구 |
+| 34 | PurchaseUpdatesAllManagersBeforeAnimation | 응답 전에는 잠긴 채로 두고, 구매 성공 연출 전에 구매 완료와 잠금 해제를 함께 반영 |

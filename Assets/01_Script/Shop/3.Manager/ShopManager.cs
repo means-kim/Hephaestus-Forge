@@ -147,7 +147,7 @@ public class ShopManager
 
     public UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot, Func<ShopResponseDto, UniTask> play)
     {
-        if (!IsOffered(slot))
+        if (!IsOffered(slot, checkLock: true))
         {
             return UniTask.FromResult<RpcResponseDto<ShopResponseDto>>(null);
         }
@@ -155,7 +155,7 @@ public class ShopManager
         return RunAsync(version, () => _repository.ToggleAsync(version, slot), play);
     }
 
-    private bool IsOffered(ShopSlotDto slot)
+    private bool IsOffered(ShopSlotDto slot, bool checkLock = false)
     {
         if (Snapshot == null || slot == null)
         {
@@ -163,7 +163,18 @@ public class ShopManager
         }
 
         var current = Snapshot.Slots.FirstOrDefault(s => s.SlotIndex == slot.SlotIndex);
-        return current?.RelicId == slot.RelicId && current?.IsPurchased == false;
+        if (current == null || current.IsPurchased)
+        {
+            return false;
+        }
+
+        // 잠금만 바뀌면 상품 버전은 그대로다. 이전 카드의 입력으로 잠금을 다시 뒤집지 않는다.
+        if (checkLock && current.IsLocked != slot.IsLocked)
+        {
+            return false;
+        }
+
+        return current.RelicId == slot.RelicId;
     }
 
     public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement replace,
