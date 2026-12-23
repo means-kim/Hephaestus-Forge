@@ -303,14 +303,27 @@ public class RelicEffectView : MonoBehaviour
         _shield.transform.localScale = _shieldScale;
         _message.alpha = 0f;
         _message.rectTransform.anchoredPosition = _messageOrigin;
-        _sparks?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        _shards?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        _audio?.Stop();
+        Clear(_sparks);
+        Clear(_shards);
+        if (_audio != null)
+        {
+            _audio.Stop();
+        }
+
         if (_special != null)
         {
             _special.gameObject.SetActive(false);
             Destroy(_special.gameObject);
             _special = null;
+        }
+    }
+
+    // 연결하지 않은 참조는 ?.로 걸러지지 않으므로 Unity 비교를 쓴다.
+    private static void Clear(ParticleSystem particles)
+    {
+        if (particles != null)
+        {
+            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
     }
 }
