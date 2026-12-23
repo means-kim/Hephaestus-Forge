@@ -384,15 +384,28 @@ public class AnalyticsInputTests
             view.enabled = false;
             Call(binder, "Update");
             results.Restore(CreateResult("credits"));
+            view.enabled = true;
+            view.Play(_status, EndingSequence.Phase.Credits, 1, 0, "1분", "100", "장비", true, "", "");
             Call(binder, "Update");
+            _nowMs = 25000;
+            view.Stop();
+            Call(binder, "Update");
+            _nowMs = 28000;
+            view.Play(_status, EndingSequence.Phase.Credits, 1, 0, "1분", "100", "장비", true, "", "");
+            Call(binder, "Update");
+            Call(binder, "Update");
+            _nowMs = 48000;
+            view.Stop();
             results.Restore(CreateResult("result"));
             Call(binder, "Update");
-            _nowMs = 23000;
+            _nowMs = 51000;
             results.Acknowledge("one");
             Call(binder, "Update");
             Assert.That(Flush(), Is.EqualTo(new[]
             {
                 "screen_open:ending_story {}", @"screen_close:ending_story {""duration_ms"":20000}",
+                "screen_open:ending_credits {}", @"screen_close:ending_credits {""duration_ms"":5000}",
+                "screen_open:ending_credits {}", @"screen_close:ending_credits {""duration_ms"":20000}",
                 "screen_open:run_result {}", @"screen_close:run_result {""duration_ms"":3000}"
             }));
         }
