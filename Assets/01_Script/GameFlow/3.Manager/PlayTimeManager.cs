@@ -112,21 +112,37 @@ public class PlayTimeManager
             }
 
             string sent = periodic ? JsonSerializer.Serialize(state) : null;
-            bool saved = await _repository.SaveAsync(state);
-            if (generation != _generation)
+            while (await _repository.SaveAsync(state))
             {
-                return false;
+                if (generation != _generation)
+                {
+                    return false;
+                }
+                if (state.Tutorial != null)
+                {
+                    _tutorial.Saved(revision);
+                }
+                if (state.Shop != null)
+                {
+                    _shop.ConfirmSeen(state.Shop);
+                }
+                if (!suspend && !leavingTab)
+                {
+                    _confirmedPeriodic = sent;
+                    return true;
+                }
+
+                // 이탈 중에는 다음 주기가 없을 수 있다. 응답 대기 중 생긴 변경만 이어 보내고
+                // 이미 보낸 시간 표본과 타이틀 이동 기록은 반복하지 않는다.
+                var shop = _shop?.UnsavedSeen;
+                var tutorial = _tutorial?.Changes(out revision);
+                if (shop == null && tutorial == null)
+                {
+                    return true;
+                }
+                state = new PlayStateDto { Shop = shop, Tutorial = tutorial };
             }
-            if (saved && state.Tutorial != null)
-            {
-                _tutorial.Saved(revision);
-            }
-            if (saved && state.Shop != null)
-            {
-                _shop.ConfirmSeen(state.Shop);
-            }
-            _confirmedPeriodic = saved ? sent : null;
-            return saved;
+            return false;
         }
         finally
         {
