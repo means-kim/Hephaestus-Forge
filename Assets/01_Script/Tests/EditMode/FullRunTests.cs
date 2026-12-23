@@ -71,6 +71,44 @@ public sealed class FullRunTests
     }
 
     [UnityTest]
+    public IEnumerator StaleReplacementReturnsToUpdatedRun() => UniTask.ToCoroutine(async () =>
+    {
+        await _runs.StartAsync();
+        await WaitForReadyAsync();
+        await HitAsync();
+        string id = _runs.Run.RunId;
+        Guid sword = _equipment.Active.InstanceId;
+        _runs.Leave();
+        await RestartAsync(id, true);
+        long? checkedVersion = _runs.Saved.SaveVersion;
+
+        // 타이틀 조회 뒤 같은 검의 다음 강화가 서버에서 확정됐다.
+        _save.Level = _save.Highest = 2;
+        _save.Version++;
+        try
+        {
+            await _runs.StartAsync();
+            Assert.Fail("낡은 저장 버전으로 기존 회차를 교체했습니다.");
+        }
+        catch (RunRejectedException)
+        {
+            Assert.IsFalse(_runs.IsPlaying);
+            Assert.IsNull(_results.Current);
+        }
+
+        Assert.IsTrue((await _runs.CheckAsync()).HasRunInProgress);
+        Assert.AreEqual(checkedVersion + 1, _runs.Saved.SaveVersion);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        Assert.AreEqual(1, _save.Starts);
+        Assert.AreEqual(id, _runs.Run.RunId);
+        Assert.AreEqual(sword, _equipment.Active.InstanceId);
+        Assert.AreEqual(2, _equipment.Active.CurrentLevel);
+        await HitAsync();
+        Assert.AreEqual(3, _equipment.Active.CurrentLevel);
+    });
+
+    [UnityTest]
     public IEnumerator ClearAfterTradeResumeAndRetry() => UniTask.ToCoroutine(async () =>
     {
         Assert.IsNull((await _runs.CheckAsync()).Run);
@@ -750,6 +788,7 @@ public sealed class FullRunTests
         public EquipmentInstanceDto[] Storage;
         public int Ether;
         public bool Bought;
+        public long Version = 1;
         public double Clock;
         public string Recovery;
         public bool LoseAbandonReply;
@@ -862,7 +901,7 @@ public sealed class FullRunTests
             return UniTask.FromResult(new RpcResponseDto<T>
             {
                 Success = true,
-                SaveVersion = 1,
+                SaveVersion = Version,
                 Result = result,
                 StateChanges = JsonSerializer.SerializeToElement(state),
                 RunResult = Confirmed ? null : Result
@@ -885,6 +924,15 @@ public sealed class FullRunTests
 
         public override UniTask<RpcResponseDto<RunEntryDto>> StartAsync(string executionId, RunVersion replaced)
         {
+            if (replaced != null && replaced.SaveVersion != _save.Version)
+            {
+                Assert.AreEqual(_save.Id, replaced.RunId);
+                return UniTask.FromResult(new RpcResponseDto<RunEntryDto>
+                {
+                    Success = false,
+                    ErrorCode = RpcErrorCode.VersionConflict
+                });
+            }
             _save.Start();
             return Entry();
         }
