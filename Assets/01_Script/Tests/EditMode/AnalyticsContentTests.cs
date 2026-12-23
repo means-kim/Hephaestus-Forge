@@ -153,6 +153,47 @@ public class AnalyticsContentTests
         Assert.That(Flush(), Is.EqualTo(new[] { "codex_open {}", @"codex_close {""duration_ms"":2500}" }));
     }
 
+    [Test]
+    public void 유물_관리를_닫고_같은_프레임에_다시_열면_체류를_나눠_센다()
+    {
+        var root = new GameObject();
+        root.SetActive(false);
+        try
+        {
+            var bar = root.AddComponent<RelicBarView>();
+            var binder = root.AddComponent<AnalyticsScreenBinder>();
+            var popup = new GameObject();
+            popup.transform.SetParent(root.transform);
+            popup.SetActive(false);
+            typeof(RelicBarView).GetField("_popup", Fields).SetValue(bar, popup);
+            binder.Initialize(_screen, bar, root.AddComponent<SellConfirmPopup>(),
+                root.AddComponent<ProbabilityDetailPopup>(), root.AddComponent<TargetLevelPanel>());
+            var changed = (Action<bool>)typeof(RelicBarView).GetField("PopupChanged", Fields).GetValue(bar);
+            popup.SetActive(true);
+            changed?.Invoke(true);
+            Update(binder);
+            _nowMs = 800;
+            popup.SetActive(false);
+            changed?.Invoke(false);
+            popup.SetActive(true);
+            changed?.Invoke(true);
+            Update(binder);
+            _nowMs = 1100;
+            popup.SetActive(false);
+            changed?.Invoke(false);
+            Update(binder);
+            Assert.That(Flush(), Is.EqualTo(new[]
+            {
+                "screen_open {}", @"screen_close {""duration_ms"":800}",
+                "screen_open {}", @"screen_close {""duration_ms"":300}"
+            }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     // 드래그와 바로 보관도 조작을 막지만 보관함을 연 것은 아니다.
     [Test]
     public void 보관함은_관리_화면을_연_동안만_센다()
