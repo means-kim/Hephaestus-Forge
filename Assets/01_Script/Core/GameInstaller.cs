@@ -462,7 +462,7 @@ public class GameInstaller : MonoBehaviour
             });
             _tutorialBinder.Initialize(
                 tutorialUseCase, leaveRunUseCase, requestStatusManager, tutorialTargets.Find,
-                () => getEnhanceDisplayUseCase.Execute().Breakdown is { } breakdown
+                () => getEnhanceDisplayUseCase.Execute() is { FinalEquipmentId: not null, Breakdown: { } breakdown }
                     ? EnhanceText.GetProbabilities(breakdown.Final, true)
                     : "",
                 tutorialInputBinder.Strike);
