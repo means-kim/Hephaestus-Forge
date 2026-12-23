@@ -14,6 +14,7 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private Image _glow;
     [SerializeField] private Image _shade;
     [SerializeField] private Image _energy;
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private Image _shield;
     [SerializeField] private Image _crack;
     [SerializeField] private TMP_Text _message;
@@ -39,6 +40,7 @@ public class RelicEffectView : MonoBehaviour
     private string _playing;
     private int _version;
     private RelicPathGraphic _path;
+    private Image _lightning;
     private bool _depleting;
 
     public void RefreshOwner(UserRelicDto item, RectTransform counter = null)
@@ -200,6 +202,10 @@ public class RelicEffectView : MonoBehaviour
                 Accent(catalog, key, cue.Absorbs ? _protect : _trigger);
             }
             string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
+            float seconds = cue.IsProtection ? _protectSeconds : 0.35f;
+            bool fork = cue.RelicId == "R17" && !cue.IsChargingOnly;
+            var lightning = fork && _gameFeelArt != null ? _gameFeelArt.Find("SS13") : null;
+            bool useSheet = lightning?.FrameAt(0) != null;
             void DrawMotion(float t, float pulse)
             {
                 bool incoming = cue.IsChargingOnly;
@@ -210,7 +216,11 @@ public class RelicEffectView : MonoBehaviour
                     source = _lava != null ? _lava.position : _slot.position;
                     target = _equipment.position;
                 }
-                if (cue.RelicId == "R17" || cue.BreaksChain)
+                if (useSheet)
+                {
+                    DrawLightning(lightning.FrameAt(t * seconds), source, target);
+                }
+                else if (fork || cue.BreaksChain)
                 {
                     if (_path == null)
                     {
@@ -238,7 +248,8 @@ public class RelicEffectView : MonoBehaviour
                 }
             }
 
-            if (!cue.IsChargingOnly && HasMotion())
+            bool playMotion = !useSheet && !cue.IsChargingOnly;
+            if (playMotion && HasMotion())
             {
                 int state = Animator.StringToHash(cue.RelicId);
                 if (_accentMotion.HasState(0, state))
@@ -286,7 +297,7 @@ public class RelicEffectView : MonoBehaviour
 
             try
             {
-                await AnimateAsync(version, cue.IsProtection ? _protectSeconds : 0.35f, DrawAction);
+                await AnimateAsync(version, seconds, DrawAction);
             }
             finally
             {
@@ -538,8 +549,37 @@ public class RelicEffectView : MonoBehaviour
         }
     }
 
+    // SS13의 아래 중앙을 목적지에 고정하고 윗부분을 발동 슬롯 쪽으로 향하게 한다.
+    private void DrawLightning(Sprite frame, Vector3 source, Vector3 target)
+    {
+        if (frame == null)
+        {
+            Hide(_lightning);
+            return;
+        }
+        var parent = _energy.transform.parent;
+        if (_lightning == null)
+        {
+            var node = new GameObject("R17 Lightning", typeof(RectTransform));
+            node.layer = _energy.gameObject.layer;
+            node.transform.SetParent(parent, false);
+            node.transform.SetSiblingIndex(_energy.transform.GetSiblingIndex());
+            _lightning = node.AddComponent<Image>();
+            _lightning.raycastTarget = false;
+            _lightning.rectTransform.pivot = new Vector2(0.5f, 0);
+        }
+        var rect = _lightning.rectTransform;
+        Vector2 axis = parent.InverseTransformPoint(source) - parent.InverseTransformPoint(target);
+        rect.position = target;
+        rect.localRotation = Quaternion.Euler(0, 0, Vector2.SignedAngle(Vector2.up, axis));
+        rect.sizeDelta = frame.rect.size * (axis.magnitude / frame.rect.height);
+        _lightning.sprite = frame;
+        _lightning.enabled = true;
+    }
+
     private void HideGraphics()
     {
+        Hide(_lightning);
         ClearTrail(_echoes);
         ClearTrail(_smoke);
         Hide(_copy);
