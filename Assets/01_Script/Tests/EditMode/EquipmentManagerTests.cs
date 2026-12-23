@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 
@@ -82,6 +83,35 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void FinalEvolution_모든_연출이_끝난_뒤에만_결과를_알린다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        var pending = new UniTaskCompletionSource();
+        var requests = new List<EquipmentEffect>();
+        int completed = 0;
+        play.FinalEvolutionCompleted += () => completed++;
+        play.Requested += effect =>
+        {
+            requests.Add(effect);
+            return effect == EquipmentEffect.FinalEvolution ? pending.Task : UniTask.CompletedTask;
+        };
+        play.Requested += _ => UniTask.CompletedTask;
+
+        play.ExecuteAsync(EquipmentEffect.None).GetAwaiter().GetResult();
+        play.ExecuteAsync(EquipmentEffect.NewEquipment).GetAwaiter().GetResult();
+        play.ExecuteAsync(EquipmentEffect.Evolution).GetAwaiter().GetResult();
+        UniTask final = play.ExecuteAsync(EquipmentEffect.FinalEvolution);
+        Assert.That(requests, Is.EqualTo(new[]
+        {
+            EquipmentEffect.NewEquipment, EquipmentEffect.Evolution, EquipmentEffect.FinalEvolution
+        }));
+        Assert.That(completed, Is.Zero);
+        pending.TrySetResult();
+        final.GetAwaiter().GetResult();
+        Assert.That(completed, Is.EqualTo(1));
+    }
+
+    [Test]
     public void Catalog_모든_에셋_키에_참조가_있다()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(
@@ -90,6 +120,7 @@ public class EquipmentManagerTests
         for (int level = 0; level <= 100; level += 5)
         {
             EquipmentVisualCatalog.EquipmentVisual visual = catalog.GetEquipment(resolver.GetDefinition(level).AssetKey);
+            Assert.That(catalog.GetSprite(visual.AssetKey), Is.SameAs(visual.Sprite));
             Assert.That(visual.Sprite != null, $"+{level} 스프라이트");
             // 초심은 오라 대신 공간 왜곡을 쓴다.
             if (resolver.GetGrade(level) is >= EquipmentGrade.Rare and < EquipmentGrade.Transcendent)

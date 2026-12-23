@@ -20,6 +20,11 @@ public class EquipmentVisualCatalog : ScriptableObject
         return Find(_equipments, visual => visual.AssetKey == assetKey, assetKey);
     }
 
+    public Sprite GetSprite(string assetKey)
+    {
+        return GetEquipment(assetKey)?.Sprite;
+    }
+
     public Sprite GetFrame(string frameAssetKey)
     {
         return Find(_frames, visual => visual.AssetKey == frameAssetKey, frameAssetKey)?.Sprite;

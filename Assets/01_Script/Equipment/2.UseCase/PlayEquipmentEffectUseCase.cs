@@ -17,13 +17,25 @@ public class PlayEquipmentEffectUseCase
     // 각 화면은 자기가 맡은 연출이 아니면 바로 끝낸다.
     public event Func<EquipmentEffect, UniTask> Requested;
 
+    public event Action FinalEvolutionCompleted;
+
     // EquipmentManager에 최신 상태를 적용한 뒤 부른다.
     public async UniTask ExecuteAsync(EquipmentEffect effect)
     {
+        if (effect == EquipmentEffect.None)
+        {
+            return;
+        }
+
         if (Requested != null)
         {
             await UniTask.WhenAll(Requested.GetInvocationList()
                 .Cast<Func<EquipmentEffect, UniTask>>().Select(play => play(effect)));
+        }
+
+        if (effect == EquipmentEffect.FinalEvolution)
+        {
+            FinalEvolutionCompleted?.Invoke();
         }
     }
 

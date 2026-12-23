@@ -46,8 +46,8 @@ public class FinalEvolutionCinematicView : MonoBehaviour
         }
 
         (string beforeKey, string afterKey) = _playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys();
-        _beforeSprite = _catalog.GetEquipment(beforeKey)?.Sprite;
-        _afterSprite = _catalog.GetEquipment(afterKey)?.Sprite;
+        _beforeSprite = _catalog.GetSprite(beforeKey);
+        _afterSprite = _catalog.GetSprite(afterKey);
         _originalVolume = AudioListener.volume;
         gameObject.SetActive(true);
         try
