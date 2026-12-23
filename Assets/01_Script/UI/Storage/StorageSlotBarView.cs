@@ -570,8 +570,8 @@ public class StorageSlotBarView : MonoBehaviour
         }
         for (int i = 0; i < _slots.Length; i++)
         {
-            bool highlight = _selected == i || (_dragSnapshot != null && (_dragSource == DragPoint.ActiveEquipment || _dragIndex == i));
-            highlight |= _selecting && view.Items[i] == null;
+            bool highlight = _selected == i || (_selecting && view.Items[i] == null);
+            highlight |= _dragSnapshot != null && DragDropResolver.CanDrop(_dragSnapshot, _dragSource, _dragIndex, i);
             _slots[i].Render(i, view.Items[i], highlight, _sprite, compact: true);
         }
 
