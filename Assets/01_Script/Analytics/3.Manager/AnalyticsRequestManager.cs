@@ -36,10 +36,16 @@ public class AnalyticsRequestManager
                 return null;
             }
 
-            await _delay(RequestPolicy.RetryDelays[retries]);
+            await DelayAsync(retries);
             retries++;
         }
 
         return null;
+    }
+
+    // 지금까지 다시 보낸 횟수에 맞춰 기다린다.
+    public UniTask DelayAsync(int retries)
+    {
+        return _delay(RequestPolicy.RetryDelays[retries]);
     }
 }

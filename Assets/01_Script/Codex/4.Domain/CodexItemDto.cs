@@ -39,4 +39,12 @@ public class CodexItemDto
     [Preserve]
     [JsonPropertyName("hint")]
     public string Hint { get; set; }
+
+    [Preserve]
+    [JsonPropertyName("description")]
+    public string Description { get; set; }
+
+    [Preserve]
+    [JsonPropertyName("quote")]
+    public string Quote { get; set; }
 }

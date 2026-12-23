@@ -1,0 +1,81 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d757d36e447f44ff9f9ec03dac835276, type: 3}
+  m_Name: CommonUiCatalog
+  m_EditorClassIdentifier: HephaestusForge::CommonUiCatalog
+  _entries:
+  - Key: 10
+    Sprite: {fileID: 21300000, guid: f5affdd996f39ca41b1cece1c2f14590, type: 3}
+  - Key: 20
+    Sprite: {fileID: 21300000, guid: 5221441063cc99d4896e45c9c0eb8ab1, type: 3}
+  - Key: 30
+    Sprite: {fileID: 21300000, guid: ea1b020584bb43d49a771b9f44164a73, type: 3}
+  - Key: 40
+    Sprite: {fileID: 21300000, guid: a95859aee156b554188adb134b3813ea, type: 3}
+  - Key: 50
+    Sprite: {fileID: 21300000, guid: bb8538630e3cc3446af2f8a5d93b1eb2, type: 3}
+  - Key: 60
+    Sprite: {fileID: 21300000, guid: dbd3997172009784aa26408b18198792, type: 3}
+  - Key: 70
+    Sprite: {fileID: 21300000, guid: b1db6846634a0124abe8dc29e7cacd83, type: 3}
+  - Key: 80
+    Sprite: {fileID: 21300000, guid: 5a4d37b6b5a58c34096fbed2f3028ba6, type: 3}
+  - Key: 90
+    Sprite: {fileID: 21300000, guid: 366978a5e923c2e4f8cd262c56988de2, type: 3}
+  - Key: 100
+    Sprite: {fileID: 21300000, guid: fc9e8acef07cd6443b99148f68879c78, type: 3}
+  - Key: 110
+    Sprite: {fileID: 21300000, guid: 944eb7016bebb8d429eb5cf574933d27, type: 3}
+  - Key: 120
+    Sprite: {fileID: 21300000, guid: 4b05097e5a4e6534c8a79d41b5599e9e, type: 3}
+  - Key: 130
+    Sprite: {fileID: 21300000, guid: a716584d118f14c4e9397a139219cda9, type: 3}
+  - Key: 141
+    Sprite: {fileID: 21300000, guid: 81d9a099b7e63434b93f233b3fa29e07, type: 3}
+  - Key: 142
+    Sprite: {fileID: 21300000, guid: 198b7491b28829247869069c4387d7aa, type: 3}
+  - Key: 143
+    Sprite: {fileID: 21300000, guid: 829f77bc60d5375418a72eaf1a209875, type: 3}
+  - Key: 151
+    Sprite: {fileID: 21300000, guid: 97f0738ecc75d804cbd4edc3c1b191fd, type: 3}
+  - Key: 152
+    Sprite: {fileID: 21300000, guid: b07224ce62a37384b92bf2a8525adba4, type: 3}
+  - Key: 153
+    Sprite: {fileID: 21300000, guid: 1b990d7ec71745b45acbd441ab723bb3, type: 3}
+  - Key: 154
+    Sprite: {fileID: 21300000, guid: 6378863cd05cabd4e98472fcdcfcd793, type: 3}
+  - Key: 155
+    Sprite: {fileID: 21300000, guid: f966fb1bd8369d14da4d5434825eeb91, type: 3}
+  - Key: 160
+    Sprite: {fileID: 21300000, guid: bf23d5342a04ce944b085ac7726d9961, type: 3}
+  - Key: 170
+    Sprite: {fileID: 21300000, guid: af1077ad0bec38243b4db4a83b989b86, type: 3}
+  - Key: 180
+    Sprite: {fileID: 21300000, guid: 887e53fae0076e641952233d8313cc6d, type: 3}
+  - Key: 190
+    Sprite: {fileID: 21300000, guid: 9fb8b476a17f52b49821e6ccbd284a00, type: 3}
+  - Key: 200
+    Sprite: {fileID: 21300000, guid: bcea9980486a6e94088f86fce77e3923, type: 3}
+  - Key: 210
+    Sprite: {fileID: 21300000, guid: dad0b626c2c8bb548b2fc69aabcfd445, type: 3}
+  - Key: 220
+    Sprite: {fileID: 21300000, guid: b14578900187df642b64a11922ad5589, type: 3}
+  - Key: 230
+    Sprite: {fileID: 21300000, guid: 651aec8d375473f41812b01bc1277596, type: 3}
+  - Key: 1010
+    Sprite: {fileID: 21300000, guid: 4e7a91380c68c00439d4af734e89264f, type: 3}
+  - Key: 1020
+    Sprite: {fileID: 21300000, guid: 9a8041326f0ee9947ac0d8ac937d459f, type: 3}
+  - Key: 241
+    Sprite: {fileID: 930418966, guid: 78a14ee5ddda3bf448ea1c0e54c684fb, type: 3}
+  - Key: 242
+    Sprite: {fileID: 1996115972, guid: 78a14ee5ddda3bf448ea1c0e54c684fb, type: 3}

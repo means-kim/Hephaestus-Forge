@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37dedfa821074961b22fb2a55c05a038, type: 3}
+  m_Name: SynergyVisualCatalog
+  m_EditorClassIdentifier: HephaestusForge::SynergyVisualCatalog
+  _entries:
+  - Key: S01
+    Sprite: {fileID: 21300000, guid: 22cefdfac7b72bd4f8567209eacfa0c5, type: 3}
+  - Key: S02
+    Sprite: {fileID: 21300000, guid: 04a43fa493894944188767145f3f611b, type: 3}
+  - Key: S03
+    Sprite: {fileID: 21300000, guid: ba5fc27472e96e34f822da76565fd763, type: 3}
+  - Key: S04
+    Sprite: {fileID: 21300000, guid: ed2025c8a2fda7949bc67460ae843339, type: 3}
+  - Key: S05
+    Sprite: {fileID: 21300000, guid: e85d80aab7efd104dacbdade1587ca07, type: 3}
+  - Key: S06
+    Sprite: {fileID: 21300000, guid: a8b4183772149944a9ba4d11a2658b57, type: 3}
+  - Key: UI01
+    Sprite: {fileID: 21300000, guid: f5affdd996f39ca41b1cece1c2f14590, type: 3}
+  - Key: UI04
+    Sprite: {fileID: 21300000, guid: a95859aee156b554188adb134b3813ea, type: 3}
+  - Key: UI18
+    Sprite: {fileID: 21300000, guid: 887e53fae0076e641952233d8313cc6d, type: 3}

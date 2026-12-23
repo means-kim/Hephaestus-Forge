@@ -1,12 +1,23 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 // 보유 에테르를 연출 없이 바로 표시한다.
 public class EtherView : MonoBehaviour
 {
     [SerializeField] private TMP_Text _etherText;
+    [SerializeField] private Image _icon;
+    [SerializeField] private CommonUiCatalog _catalog;
 
     private GetCurrencyDisplayUseCase _getCurrencyDisplayUseCase;
+
+    private void Awake()
+    {
+        if (_catalog != null)
+        {
+            _catalog.Apply(_icon, CommonUiArt.Ether);
+        }
+    }
 
     public void Initialize(GetCurrencyDisplayUseCase getCurrencyDisplayUseCase)
     {
