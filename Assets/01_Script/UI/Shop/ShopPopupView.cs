@@ -72,7 +72,7 @@ public class ShopPopupView : MonoBehaviour
             _cancel.action.performed += Cancel;
         }
         _refresh.onClick.AddListener(() => RefreshAsync().Forget());
-        _effects.BindCards(_cards);
+        _effects.BindCards(_cards, _popup.transform, _probability.font);
         for (int i = 0; i < _cards.Length; ++i)
         {
             int slot = i;
