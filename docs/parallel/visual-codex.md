@@ -15,6 +15,15 @@
 | 3 | `feat/visual-relic` | 유물 슬롯 바, 상세 팝업, 툴팁, 드래그([REL-16](../features/relic/tasks.md)) | 아이콘이 없으면 임시 표시 |
 | 4 | `feat/visual-title` | 타이틀 화면 배치와 망치·마우스 반응([FLW-49](../features/game-flow/tasks.md)의 화면 부분) | 로고가 없으면 갈무리11 글자로 대신 |
 
+위 1~4는 끝났다. 이어서 할 작업은 다음과 같다.
+
+| 순서 | 브랜치 | 작업 | 에셋 |
+| --- | --- | --- | --- |
+| 5 | `feat/visual-relic-effects` | 유물 아이콘과 연출의 남은 부분([REL-16](../features/relic/tasks.md)) | `Assets/03_Sprite/Relic/` |
+| 6 | `feat/visual-buff` | 버프 슬롯 8칸, 잔여량, 툴팁, 게이지([BUF-22, BUF-31](../features/buff/tasks.md)) | `Assets/03_Sprite/Buff/`, `Assets/03_Sprite/UI/Common/` |
+| 7 | `feat/visual-synergy` | 시너지 상태와 발동 표시([SYN-15](../features/relic-synergy/tasks.md)) | `Assets/03_Sprite/Synergy/`, `Assets/03_Sprite/UI/Common/` |
+| 8 | `feat/visual-common` | 재화 아이콘과 공통 패널·버튼 적용. `UI/Core/`는 고치지 않고 요청으로 남긴다 | `Assets/03_Sprite/Currency/`, `Assets/03_Sprite/UI/Common/` |
+
 - 배경 파일 BG01~BG08은 대장간 1~8단계(+0·5·15·30·50·75·99·100)에 차례로 대응한다.
 - 단계 판정과 확률 같은 게임 규칙을 화면에서 계산하지 않는다. View는 정해진 값을 받아 보여 주기만 한다. 회차 상태나 강화 결과처럼 아직 없는 기능과의 연결은 남은 범위로 적는다.
 - 할 수 없는 부분이 있는 항목은 체크하지 않고, 끝낸 범위와 남은 범위를 그 아래에 적는다.
@@ -22,10 +31,10 @@
 
 ## 수정할 수 있는 곳
 
-- `Assets/02_Prefab/`, `Assets/04_Animation/`, `Assets/07_Data/`의 `Equipment/`, `GameFlow/`, `Relic/` 폴더
-- `Assets/01_Script/UI/Equipment/`, `Assets/01_Script/UI/GameFlow/`, `Assets/01_Script/UI/Relic/`
+- `Assets/02_Prefab/`, `Assets/04_Animation/`, `Assets/07_Data/`의 `Equipment/`, `GameFlow/`, `Relic/`, `Buff/`, `RelicSynergy/`, `Currency/` 폴더
+- `Assets/01_Script/UI/Equipment/`, `Assets/01_Script/UI/GameFlow/`, `Assets/01_Script/UI/Relic/`, `Assets/01_Script/UI/Buff/`, `Assets/01_Script/UI/RelicSynergy/`, `Assets/01_Script/UI/Currency/`
 - `Assets/06_Font/`의 새 TMP 폰트 에셋과 `Assets/TextMesh Pro/Resources/TMP Settings.asset`의 대체 폰트 목록
-- `docs/features/`의 `equipment/`, `game-flow/`, `relic/` 문서 중 위 작업 항목
+- `docs/features/`의 `equipment/`, `game-flow/`, `relic/`, `buff/`, `relic-synergy/`, `currency/` 문서 중 위 작업 항목
 - `Assets/01_Script/Tests/EditMode/`의 새 테스트 파일
 
 `GameScene.unity`, `GameInstaller`, `.asmdef`, `Assets/Settings/`, `ProjectSettings/`, `Packages/`, `supabase/`, UI가 아닌 기능 코드는 수정하지 않는다. 필요한 변경은 PR 설명의 "클로드에게 요청"에 적는다. Unity가 자동으로 바꾼 파일도 커밋하지 않는다.
@@ -42,7 +51,9 @@
 
 ## 확인
 
-- 저장하지 않는 임시 씬에 프리팹을 올려 확인한다. 대장간은 8단계, 화면은 1920×1080과 다른 비율 하나 이상에서 캡처해 눈으로 본다.
-- Unity를 조작하기 전에 연결된 프로젝트 경로가 이 워크트리인지 확인한다. 원래 폴더 `C:/Users/k_ms9/Hephaestus Forge`의 Editor는 사용자가 에셋을 만드는 데 쓰므로 조작하지 않는다.
-- PC 메모리가 넉넉하지 않다. 이 워크트리의 Unity는 한 번에 하나만 띄우고, 확인이 끝나면 닫는다. 사용자와 다른 에이전트가 띄운 Unity는 세지 않는다. 띄우기 전에 남은 메모리가 4GB보다 적으면 기다린다.
-- lint, Unity 컴파일, EditMode 테스트를 통과하고 새 에셋의 `.meta`가 빠지지 않았으면 `main`에 합친다. 실행하지 못한 검사는 PR에 그대로 적는다. WebGL 빌드는 하지 않는다.
+- Unity Editor를 새로 띄우지 않는다. 배치 모드도 쓰지 않는다. 원래 폴더에 열려 있는 Editor는 사용자의 허락 없이 조작하지 않는다.
+- 코드, EditMode 테스트 작성, lint까지 끝내고 초안 PR을 올린다. PR의 "Unity 확인 필요"에 다음을 적는다.
+  - 만들거나 연결할 프리팹과 참조, 필요한 에셋
+  - 실행할 테스트, 캡처할 화면과 해상도(1920×1080과 다른 비율 하나)
+- 프리팹 파일은 Unity 없이 손으로 만들지 않는다. Editor를 쓸 차례에 만든다.
+- PR 하나를 올리면 기다리지 않고 다음 순서로 넘어간다. 컴파일, 테스트, 화면을 확인하기 전에는 `main`에 합치지 않는다. WebGL 빌드는 하지 않는다.
