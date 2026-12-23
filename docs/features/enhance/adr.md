@@ -565,12 +565,12 @@ SQL은 `20261222202000_buff_enhance_link.sql`, `20261222202100_enhance_transacti
 
 | RPC | payload |
 | --- | --- |
-| `enhance_equipment` | `equipment_id`, `buff_timer` |
+| `enhance_equipment` | `equipment_id`, `buff_timer`, `play_time` |
 | `enhance_final` | `equipment_id`, `attempt_id`, `buff_timer`, `play_time` |
 | `update_target_level` | `target_level`, `is_enabled`. 끌 때만 `target_level`에 null을 쓸 수 있다. |
 
 - `buff_timer`는 `{"instance_id", "elapsed_ms"}`이고 B02가 없으면 null이다.
-- `play_time`은 홀드를 끝낸 순간의 플레이 시간 누계다. 성공하면 같은 거래에서 클리어를 마감하고 `result.run_result`를 더한다. [게임 진행 ADR](../game-flow/adr.md)의 "종료와 결과 확인"을 따른다.
+- `play_time`은 입력을 접수한 순간의 플레이 시간 누계다. 이 강화로 게임 오버가 되면 그 시간으로 마감한다. 최종 강화가 성공하면 같은 거래에서 클리어를 마감하고 `result.run_result`를 더한다. [게임 진행 ADR](../game-flow/adr.md)의 "종료와 결과 확인"을 따른다.
 - `result_type`은 `initial_result`와 `final_result`로 나눴다. `final_result`는 방어하면 `protected`, R19가 하락으로 바꾸면 `replaced_drop`이다.
 - 실제 파괴의 `level_after`는 파괴 직전 단계다. 새 장비는 `new_equipment_id`와 `state_changes`로 확인한다.
 - `relic_events`와 `synergy_events`는 `relic_changes{changed, removed, events}`와 `synergy_changes{consumed, granted}`로 보낸다.

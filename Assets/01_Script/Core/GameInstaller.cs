@@ -77,6 +77,8 @@ public class GameInstaller : MonoBehaviour
         var playTimeManager = new PlayTimeManager(
             new PlayStateRepository(gameRequestManager), runManager, buffManager, requestStatusManager,
             new PausableClock(getNowMs));
+        var gameFlowManager = new GameFlowManager(
+            new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -118,13 +120,18 @@ public class GameInstaller : MonoBehaviour
         var playEnhanceEffectUseCase = new PlayEnhanceEffectUseCase(
             enhanceManager, currencyManager, sellManager, showCurrencyChangesUseCase, playEquipmentEffectUseCase,
             playSaleEffectUseCase);
-        var enhanceUseCase = new EnhanceUseCase(enhanceManager, playEnhanceEffectUseCase, showCurrencyChangesUseCase);
+        var enhanceUseCase = new EnhanceUseCase(
+            enhanceManager, playTimeManager, playEnhanceEffectUseCase, showCurrencyChangesUseCase);
         var finalEnhanceUseCase = new FinalEnhanceUseCase(
             enhanceManager, playTimeManager, runManager, playEnhanceEffectUseCase);
         var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
         var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
         var leaveRunUseCase = new LeaveRunUseCase(runManager);
+        // 회생 안내 화면(RecoveryView)을 만들면 아래 두 객체를, 상점 화면을 연결할 때 세 번째 객체를 넘긴다.
+        var getRecoveryUseCase = new GetRecoveryUseCase(gameFlowManager);
+        var abandonRunUseCase = new AbandonRunUseCase(gameFlowManager, playTimeManager);
+        var checkLastChanceUseCase = new CheckLastChanceUseCase(gameFlowManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
