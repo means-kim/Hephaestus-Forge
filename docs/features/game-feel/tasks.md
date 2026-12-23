@@ -79,7 +79,7 @@
 
 - [ ] GF-09 [FLW-53·54](../game-flow/tasks.md)의 홀드·취소와 UI25·AN41을 연결하고 결과 공개 전 색과 소리를 통일한다. 첫 1초 뒤 파괴는 GF-08, 성공은 GF-16으로 넘긴다. 세 결과의 시간 비교는 QA10에서 한 번 녹화한다.
   - `FinalChallengeSequenceTests`에서 첫 1초 경계와 복귀 프레임을 비교한다. `FinalImpactView`는 같은 시도 ID를 다시 받지 않는다. 파괴는 `WaitForStrikeAsync` 뒤 기존 버프 경로, 성공은 `WaitForResultAsync` 뒤 초심 공개로 이어진다. Unity 확인 필요.
-  - **남은 확인** 최종 홀드 취소·세 결과 공통 타격과 전용 음향을 비교한다.
+  - [GF-02·03·09·11·16·17 격리 시험과 재현 절차](../game-flow/final-check.md)를 기록했다. 실제 홀드 취소·세 결과 공통 타격과 전용 음향 비교는 미확인이다.
 
 ## P1. 성장과 거래
 
