@@ -25,6 +25,7 @@ public class TitleView : MonoBehaviour
     [SerializeField] private AudioSource _music;
     [SerializeField] private AudioSource _strike;
 
+    private Vector3 _emblemScale;
     private Vector2 _origin;
     private Quaternion _rest;
     private float _time;
@@ -37,6 +38,11 @@ public class TitleView : MonoBehaviour
     private void Awake()
     {
         _rest = _hammer.localRotation;
+        if (_emblem != null)
+        {
+            _emblemScale = _emblem.transform.localScale;
+        }
+        ApplyLogo(false);
         if (_backdrop != null)
         {
             _origin = _backdrop.anchoredPosition;
@@ -58,11 +64,21 @@ public class TitleView : MonoBehaviour
         _resume.gameObject.SetActive(hasSave);
         _newGame.gameObject.SetActive(hasSave);
         ((RectTransform)_exit.transform).anchoredPosition = new Vector2(hasSave ? 354f : 177f, 0f);
-        _logo.color = codexComplete ? new Color32(255, 207, 72, 255) : new Color32(255, 241, 221, 255);
+        ApplyLogo(codexComplete);
+    }
+
+    private void ApplyLogo(bool codexComplete)
+    {
+        Color32 tint = codexComplete ? new Color32(255, 207, 72, 255) : new Color32(255, 241, 221, 255);
         if (_emblem != null)
         {
-            _emblem.color = _logo.color;
-            _logo.enabled = false;
+            _emblem.color = tint;
+            _emblem.enabled = _emblem.sprite != null;
+        }
+        if (_logo != null)
+        {
+            _logo.color = tint;
+            _logo.enabled = _emblem == null || !_emblem.enabled;
         }
         _book?.SetActive(codexComplete);
         _seal?.SetActive(codexComplete);
@@ -96,7 +112,7 @@ public class TitleView : MonoBehaviour
         }
         if (_emblem != null)
         {
-            _emblem.transform.localScale = Vector3.one * (1 - 0.12f * Mathf.Sin(impact * Mathf.PI));
+            _emblem.transform.localScale = _emblemScale * (1 - 0.12f * Mathf.Sin(impact * Mathf.PI));
         }
         if (_shine != null)
         {
@@ -112,6 +128,10 @@ public class TitleView : MonoBehaviour
     private void OnDisable()
     {
         _music?.Stop();
+        if (_emblem != null)
+        {
+            _emblem.transform.localScale = _emblemScale;
+        }
         if (_backdrop != null)
         {
             _backdrop.anchoredPosition = _origin;

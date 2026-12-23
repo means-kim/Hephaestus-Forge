@@ -12,7 +12,12 @@ public class RunOpeningView : MonoBehaviour
     [SerializeField] private ParticleSystem _sparks;
     [SerializeField] private AudioSource _impact;
 
+    [SerializeField] private RectTransform _frame;
+
     private IDisposable _input;
+    private float[] _panelAlpha;
+    private float _forgeAlpha;
+    private Vector2 _frameRest;
     private Vector2 _rest;
     private bool _retry;
     private float _age;
@@ -24,6 +29,12 @@ public class RunOpeningView : MonoBehaviour
         if (!isActiveAndEnabled || _input != null)
         {
             return;
+        }
+        _panelAlpha = Array.ConvertAll(_panels, panel => panel.alpha);
+        _forgeAlpha = _forge.alpha;
+        if (_frame != null)
+        {
+            _frameRest = _frame.anchoredPosition;
         }
         _input = requests.LockInput();
         _retry = retry;
@@ -43,8 +54,8 @@ public class RunOpeningView : MonoBehaviour
         _age += Time.unscaledDeltaTime;
         if (CrossedImpact(before) && !_retry)
         {
-            _impact.Play();
-            _sparks.Play();
+            _impact?.Play();
+            _sparks?.Play();
         }
         Draw();
         if (_age >= Duration(_retry))
@@ -63,17 +74,26 @@ public class RunOpeningView : MonoBehaviour
 
     private void Draw()
     {
-        _forge.alpha = Heat(_retry, _age);
-        _dark.alpha = 1 - _forge.alpha;
+        float heat = Heat(_retry, _age);
+        _forge.alpha = _forgeAlpha * heat;
+        _dark.alpha = 1 - heat;
         float fall = _retry ? 1 : Mathf.InverseLerp(1.5f, 2, _age);
         float shake = Mathf.InverseLerp(2, 2.5f, _age);
-        float offset = 900 * (1 - fall * fall) + Mathf.Sin(shake * 36) * (1 - shake) * 14;
-        _sword.anchoredPosition = _rest + Vector2.up * offset;
+        Vector2 recoil = Vector2.up * (Mathf.Sin(shake * 36) * (1 - shake) * 14);
+        _sword.anchoredPosition = _rest + Vector2.up * (900 * (1 - fall * fall));
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _frameRest + recoil;
+        }
+        else
+        {
+            _sword.anchoredPosition += recoil;
+        }
         _line.SetActive(!_retry && _age is >= 2.5f and < 4);
         for (int i = 0; i < _panels.Length; i++)
         {
             float start = Duration(_retry) - 1 + 0.6f * i / _panels.Length;
-            _panels[i].alpha = Mathf.InverseLerp(start, start + 0.4f, _age);
+            _panels[i].alpha = _panelAlpha[i] * Mathf.InverseLerp(start, start + 0.4f, _age);
         }
     }
 
@@ -88,12 +108,16 @@ public class RunOpeningView : MonoBehaviour
         _input.Dispose();
         _input = null;
         _sword.anchoredPosition = _rest;
-        _forge.alpha = 1;
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _frameRest;
+        }
+        _forge.alpha = _forgeAlpha;
         _dark.alpha = 0;
         _line.SetActive(false);
-        foreach (var panel in _panels)
+        for (int i = 0; i < _panels.Length; i++)
         {
-            panel.alpha = 1;
+            _panels[i].alpha = _panelAlpha[i];
         }
         _blocker.SetActive(false);
     }
