@@ -8,6 +8,8 @@ public class ShopManager
 {
     // 전체 상태를 다시 받기 전에도 로그아웃과 회차 전환을 감지한다.
     public Func<(string SessionId, string RunId)> RequestContext { private get; set; }
+    public Func<long?> CurrentSaveVersion { private get; set; }
+    private bool _approvalCancelled;
 
     private readonly ShopRepository _repository;
     private readonly MasterDataManager _master;
@@ -44,6 +46,8 @@ public class ShopManager
     public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
     public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
 
+    public void CancelApproval() => _approvalCancelled = true;
+
     public async UniTask<bool> ApproveAsync(long version, Func<UniTask<bool?>> check, Func<UniTask<bool>> confirm)
     {
         if (!CanInteract || Snapshot.ShopVersion != version)
@@ -53,21 +57,38 @@ public class ShopManager
 
         var original = Snapshot;
         var context = RequestContext?.Invoke();
+        _approvalCancelled = false;
+        long? checkedVersion;
+        bool IsCurrent()
+        {
+            if (_approvalCancelled || _pause == null)
+            {
+                return false;
+            }
+            if (Snapshot != original || original.ShopVersion != version)
+            {
+                return false;
+            }
+            return context == RequestContext?.Invoke();
+        }
+
         try
         {
             // 회생 검사는 공용 잠금 중에 생략되므로 중복 클릭은 상점 상태로 먼저 막는다.
             SetState(ShopState.Requesting);
             bool? warning = await check();
-            if (context != RequestContext?.Invoke())
+            if (!warning.HasValue || _status.IsInputLocked)
             {
                 return false;
             }
-            if (_pause == null || Snapshot != original)
+            if (!IsCurrent())
             {
                 return false;
             }
 
-            if (!warning.HasValue || _status.IsInputLocked)
+            // 회생 검사 응답도 저장 버전을 갱신하므로 검사 직후를 기준으로 삼는다.
+            checkedVersion = CurrentSaveVersion?.Invoke();
+            if (CurrentSaveVersion != null && !checkedVersion.HasValue)
             {
                 return false;
             }
@@ -80,14 +101,14 @@ public class ShopManager
                     return false;
                 }
             }
-
-            bool current = _pause != null && Snapshot == original;
-            return current && !_status.IsInputLocked && context == RequestContext?.Invoke();
         }
         finally
         {
             SetState(_pause == null ? ShopState.Closed : ShopState.Idle);
         }
+
+        bool ready = CanInteract && IsCurrent();
+        return ready && checkedVersion == CurrentSaveVersion?.Invoke();
     }
 
     // 화면 파괴는 일반 닫기와 달리 요청 중에도 상점 소유 토큰을 회수해야 한다.
