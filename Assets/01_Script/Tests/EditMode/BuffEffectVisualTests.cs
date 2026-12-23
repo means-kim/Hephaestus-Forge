@@ -205,6 +205,21 @@ public class BuffEffectVisualTests
     }
 
     [Test]
+    public void 동시_축복은_슬롯_순서로_늘어놓고_없는_칸은_뒤에_둔다()
+    {
+        BuffStateDto Slot(string id) => new() { SourceId = id, InstanceId = Guid.NewGuid() };
+        var slots = new[] { Slot("B05"), Slot("B02"), Slot("B03"), Slot("B07") };
+        BuffEventDto Award(BuffStateDto slot) => new() { BuffId = slot.SourceId, InstanceId = slot.InstanceId };
+        var missing = new BuffEventDto { BuffId = "B08", InstanceId = Guid.NewGuid() };
+        var awards = new System.Collections.Generic.List<BuffEventDto>
+        {
+            missing, Award(slots[3]), Award(slots[0]), Award(slots[2]), Award(slots[1])
+        };
+        BuffEffectPlan.OrderBySlot(awards, slots);
+        CollectionAssert.AreEqual(new[] { "B05", "B02", "B03", "B07", "B08" }, awards.ConvertAll(item => item.BuffId));
+    }
+
+    [Test]
     public void TargetsExactInstanceAcrossReordering()
     {
         var id = Guid.NewGuid();

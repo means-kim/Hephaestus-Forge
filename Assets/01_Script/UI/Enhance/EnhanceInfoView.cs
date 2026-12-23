@@ -26,9 +26,6 @@ public class EnhanceInfoView : MonoBehaviour
     // 교체, 판매나 실패로 콤보가 사라졌다.
     public event System.Action ComboClosed;
 
-    // 회차에 다시 들어왔다.
-    public event System.Action Restored;
-
     public void SetComboArt(GameFeelArtCatalog art)
     {
         _art = art;
@@ -74,7 +71,6 @@ public class EnhanceInfoView : MonoBehaviour
         Unsubscribe();
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
-        _getEnhanceDisplayUseCase.Restored += NotifyRestored;
         Show();
     }
 
@@ -85,11 +81,8 @@ public class EnhanceInfoView : MonoBehaviour
         if (_getEnhanceDisplayUseCase != null)
         {
             _getEnhanceDisplayUseCase.Changed -= Show;
-            _getEnhanceDisplayUseCase.Restored -= NotifyRestored;
         }
     }
-
-    private void NotifyRestored() => Restored?.Invoke();
 
     private void Show()
     {

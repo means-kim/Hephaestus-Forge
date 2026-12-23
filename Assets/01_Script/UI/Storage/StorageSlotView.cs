@@ -120,5 +120,13 @@ public class StorageSlotView : MonoBehaviour
         }
     }
 
+    internal void ClearHighlight()
+    {
+        if (_highlight != null)
+        {
+            _highlight.SetActive(false);
+        }
+    }
+
     private void OnDisable() => StopBounce();
 }

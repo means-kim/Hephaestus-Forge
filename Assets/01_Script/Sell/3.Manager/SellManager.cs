@@ -156,6 +156,7 @@ public class SellManager
             {
                 using IDisposable animationLock = _requestStatusManager.LockInput();
                 _runStateManager.Apply(response.StateChanges);
+                _buffManager.NotifyReleased(response.Result.BuffEvents);
                 SetState(SaleState.Animating);
                 await play(new SaleSummary(response.Result, _currencyManager.Balance, selected));
             }

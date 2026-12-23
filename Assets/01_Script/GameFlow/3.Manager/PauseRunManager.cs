@@ -27,7 +27,7 @@ public class PauseRunManager
     public event Action CancelPendingInput;
     public PauseState State { get; private set; }
     public bool Available => !_away && _run.IsPlaying;
-    public bool Requesting => _requests.Status != RequestStatus.Idle;
+    public bool Requesting => _requests.Status != RequestStatus.Idle || _run.IsSynchronizing;
 
     public void Pause(bool fromEscape = false)
     {
@@ -99,6 +99,13 @@ public class PauseRunManager
     // 전송한 판정과 후속 연출이 입력을 돌려준 뒤에만 일시정지 잠금을 잡는다.
     public void Refresh()
     {
+        // 이미 일시정지한 뒤 요청이 시작되면 복귀 시 다시 결과 대기로 돌아간다.
+        if (State == PauseState.Paused && Requesting)
+        {
+            _input?.Dispose();
+            _input = null;
+            Set(PauseState.Waiting);
+        }
         if (State != PauseState.Waiting || _requests.IsInputLocked)
         {
             return;
@@ -109,7 +116,7 @@ public class PauseRunManager
 
     public void Continue()
     {
-        if (Available && State == PauseState.Paused)
+        if (Available && !Requesting && State == PauseState.Paused)
         {
             Reset();
         }
@@ -118,13 +125,22 @@ public class PauseRunManager
     public async UniTask SaveAndLeaveAsync()
     {
         bool canSave = State == PauseState.Paused || State == PauseState.Failed;
-        if (!Available || !canSave)
+        if (!Available || Requesting || !canSave)
         {
             return;
         }
         int generation = _generation;
         Set(PauseState.Saving);
-        bool saved = await _time.SaveAsync(suspend: true);
+        // Leave에서 회차 ID를 비우기 전에 읽음과 책갈피까지 확정한다.
+        bool saved = await _run.SaveCodexAsync();
+        if (_generation != generation || !_run.IsPlaying)
+        {
+            return;
+        }
+        if (saved)
+        {
+            saved = await _time.SaveAsync(suspend: true);
+        }
         if (_generation != generation || !_run.IsPlaying)
         {
             return;

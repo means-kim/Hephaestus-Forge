@@ -101,6 +101,40 @@ public class AudioPreferenceTests
         }
     }
 
+    [TestCase(AudioChannel.Effects)]
+    [TestCase(AudioChannel.Ambience)]
+    public void NewSourceFollowsSwitchBeforeFirstPlay(AudioChannel off)
+    {
+        var useCase = new AudioPreferenceUseCase(new AudioPreferenceManager(new MemoryPreferences()));
+        var view = Create("Channels").AddComponent<AudioChannelView>();
+        view.Initialize(useCase);
+        useCase.Set(off, false);
+        var effect = CreateClip("SE12_Click");
+        var fire = CreateClip("AM01_FireLoop");
+        var ember = CreateClip("AM02_Ember");
+
+        // LateUpdate를 부르지 않고도 첫 재생부터 맞아야 한다.
+        var playerType = typeof(AudioChannelView).Assembly.GetType("ContentSoundPlayer", true);
+        var player = System.Activator.CreateInstance(playerType);
+        playerType.GetMethod("Play").Invoke(player, new object[] { view, effect });
+        Assert.AreEqual(off == AudioChannel.Effects, view.GetComponent<AudioSource>().mute);
+        var host = Create("Ambience");
+        var ambience = new ForgeAmbience();
+        ambience.Show(host, 1, false, 1, fire, null, null);
+        ambience.Play(host, ember, 1);
+        Assert.AreEqual(2, host.GetComponents<AudioSource>().Length);
+        foreach (var source in host.GetComponents<AudioSource>())
+        {
+            Assert.AreEqual(off == AudioChannel.Ambience, source.mute);
+        }
+
+        // 멈춘 소스를 다시 쓸 때도 이전 음소거가 남지 않는다.
+        ambience.Stop();
+        useCase.Set(off, true);
+        ambience.Show(host, 1, false, 1, fire, null, null);
+        Assert.IsFalse(host.GetComponent<AudioSource>().mute);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void PauseKeepsVolumeAndShopDuck(bool shopFirst)
@@ -111,8 +145,7 @@ public class AudioPreferenceTests
         ((AudioSource[])Field("_playing"))[0] = track;
         ((float[])Field("_volumes"))[0] = 0.8f;
         ((ForgeMusicMix)Field("_mix")).Show(1, false);
-        var fire = AudioClip.Create("AM01_FireLoop", 8, 1, 8000, false);
-        _created.Add(fire);
+        var fire = CreateClip("AM01_FireLoop");
         ((ForgeAmbience)Field("_ambience")).Show(view.gameObject, 1, false, 1, fire, null, null);
         var loop = view.GetComponents<AudioSource>()[1];
 
@@ -149,10 +182,16 @@ public class AudioPreferenceTests
         return item;
     }
 
+    private AudioClip CreateClip(string name)
+    {
+        var clip = AudioClip.Create(name, 8, 1, 8000, false);
+        _created.Add(clip);
+        return clip;
+    }
+
     private AudioSource CreateSource(string clipName)
     {
-        var clip = AudioClip.Create(clipName, 8, 1, 8000, false);
-        _created.Add(clip);
+        var clip = CreateClip(clipName);
         var source = Create(clipName).AddComponent<AudioSource>();
         source.clip = clip;
         source.volume = 0.7f;

@@ -17,6 +17,7 @@ internal sealed class ContentSoundPlayer
             _source.playOnAwake = false;
             _source.loop = false;
             _source.spatialBlend = 0;
+            AudioChannelView.Match(_source);
         }
         _source.PlayOneShot(clip);
     }

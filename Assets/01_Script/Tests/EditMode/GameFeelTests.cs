@@ -100,6 +100,8 @@ public class GameFeelTests
             Call("OnApplicationFocus", false);
             Call("OnApplicationPause", true);
             Call("Play", new GameFeelPlan(new GameFeelInput("run", "late", GameFeelResult.GreatSuccess)));
+            Call("Play", new GameFeelPlan(new GameFeelInput("run", "retry", GameFeelResult.Destroyed, GameFeelEvent.Final)));
+            Assert.AreSame(clock, typeof(GameFeelView).GetField("_finalClock", Flags).GetValue(view));
             Call(focusFirst ? "OnApplicationFocus" : "OnApplicationPause", focusFirst);
             Frame();
             Frame();
@@ -241,11 +243,12 @@ public class GameFeelTests
         CollectionAssert.AreEqual(new[] { GameFeelEvent.Blessing, GameFeelEvent.FullCodex }, destroyed.FollowUps);
     }
 
-    [TestCase(true, true, 10, true)]
-    [TestCase(false, true, 10, true)]
-    [TestCase(true, false, 10, false)]
-    [TestCase(true, true, 9, false)]
-    public void FinalHitTailSurvivesOnlyCompletedClear(bool record, bool leave, int frames, bool expected)
+    [TestCase(true, true, 10, false, true)]
+    [TestCase(false, true, 10, false, true)]
+    [TestCase(true, false, 10, false, false)]
+    [TestCase(true, true, 9, false, false)]
+    [TestCase(true, true, 10, true, false)]
+    public void FinalHitTailSurvivesOnlyCompletedClear(bool record, bool leave, int frames, bool interrupted, bool expected)
     {
         var root = new UnityEngine.GameObject("FinalHitTail");
         try
@@ -272,6 +275,11 @@ public class GameFeelTests
             for (int i = 0; i < frames; i++)
             {
                 advance.Invoke(view, new object[] { 0.1f, true });
+            }
+            if (interrupted)
+            {
+                typeof(GameFeelView).GetMethod("OnApplicationFocus", Flags).Invoke(view, new object[] { false });
+                typeof(GameFeelView).GetMethod("OnApplicationPause", Flags).Invoke(view, new object[] { true });
             }
             if (leave)
             {

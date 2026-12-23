@@ -11,6 +11,9 @@ public class SellActiveEquipmentUseCase
     // Tab 직후에는 공용 입력 바인더가 아직 판매 버튼을 끄기 전일 수 있다.
     public Func<bool> IsStorageBlocked { private get; set; }
 
+    public Guid? InputTarget => _sellManager.CanSell && IsStorageBlocked?.Invoke() != true
+        ? _equipmentManager.Active?.InstanceId : null;
+
     public SellActiveEquipmentUseCase(
         SellManager sellManager, EquipmentManager equipmentManager, PlaySaleEffectUseCase playSaleEffectUseCase)
     {
