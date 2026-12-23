@@ -4,10 +4,12 @@ declare
   u uuid; ex jsonb := jsonb_build_object('execution_id', gen_random_uuid()); run_key uuid; eq uuid; tries int := 0; kind text;
   v jsonb; rep jsonb; st jsonb; s0 public.player_statistics; s1 public.player_statistics; r public.game_runs; g public.game_saves;
 begin
-  select p.player_id into u from public.profiles p join public.player_progress x using (player_id) join public.player_statistics s using (player_id)
-    where not exists (select from public.game_runs a where a.player_id = p.player_id) limit 1;
-  if u is null then raise exception 'NEED_UNUSED_TEST_PROFILE'; end if;
-  v := public._handle_start_game(u, null, ex); run_key := v #>> '{result,run,run_id}';
+  -- 실제 유저는 고르지 않는다. 테스트 계정이거나 플레이 기록이 없는 계정만 쓴다.
+  select p.player_id, cur.run_id into u, run_key from public.profiles p join public.player_progress x using (player_id) join public.player_statistics s using (player_id)
+    left join public.game_runs cur on cur.player_id = p.player_id and cur.status = 'in_progress'
+    where p.login_id ilike 'coretest%' or not exists (select from public.game_runs a where a.player_id = p.player_id) limit 1;
+  if u is null then raise exception 'NEED_TEST_PROFILE'; end if;
+  v := public._handle_start_game(u, run_key, ex); run_key := v #>> '{result,run,run_id}';
   if v #> '{result,run_result}' <> 'null' then raise exception 'FAIL START %', v -> 'result'; end if;
   select * into s0 from public.player_statistics where player_id = u;
   update public.game_runs a set started_at = now() - interval '600 seconds' where a.run_id = run_key;
@@ -32,8 +34,8 @@ begin
   select * into s1 from public.player_statistics where player_id = u;
   if (r.status, r.end_reason, r.clear_ms, r.elapsed_ms) is distinct from ('cleared', 'cleared', 300000::bigint, 300000::bigint) or r.ended_at is null then raise exception 'FAIL CLEAR_RUN %', to_jsonb(r); end if;
   if s1.total_clears <> s0.total_clears + 1 or s1.fastest_clear_ms <> 300000 or s1.total_game_overs <> s0.total_game_overs or s1.total_play_ms <> s0.total_play_ms + 300000 then raise exception 'FAIL CLEAR_STATS %', to_jsonb(s1); end if;
-  if g.ending_phase <> 'ending' or g.destruction_buffs <> '[]' or g.pending_effects <> '[]' then raise exception 'FAIL CLEAR_SAVE %', to_jsonb(g); end if;
-  if rep @> jsonb_build_object('run_id', run_key, 'status', 'cleared', 'ending_phase', 'ending', 'clear_ms', 300000) is not true
+  if g.ending_phase <> 'birth' or g.destruction_buffs <> '[]' or g.pending_effects <> '[]' then raise exception 'FAIL CLEAR_SAVE %', to_jsonb(g); end if;
+  if rep @> jsonb_build_object('run_id', run_key, 'status', 'cleared', 'ending_phase', 'birth', 'clear_ms', 300000) is not true
     or rep -> 'final_state' @> '{"level":100,"equipment_id":"EQ-021","new_records":["highest_level","fastest_clear_ms"]}' is not true
     or (rep #>> '{statistics,final_attempt_count}')::int <> tries or (rep #>> '{statistics,final_destruction_count}')::int <> tries - 1 then raise exception 'FAIL REPORT %', rep; end if;
   -- 초심을 등록한 성장까지 들어간다.
@@ -51,6 +53,15 @@ begin
       raise exception 'FAIL ENDED_%', kind;
     exception when raise_exception then if sqlerrm <> 'INVALID_GAME_STATE' then raise; end if; end;
   end loop;
+
+  -- 탄생과 상세 화면에서 꺼지면 타이틀에서 새로 시작한다. 결과를 돌려주지 않지만 클리어 기록은 남는다.
+  v := public._handle_load_game(u, null, ex || '{"mode":"check"}');
+  if v #> '{result,run_result}' <> 'null' or v #>> '{result,run,status}' <> 'cleared' then raise exception 'FAIL BIRTH %', v; end if;
+  begin
+    perform public._handle_update_ending_phase(u, null, jsonb_build_object('run_id', run_key, 'phase', 'credits')); raise exception 'FAIL BIRTH_SKIPPED';
+  exception when raise_exception then if sqlerrm <> 'INVALID_GAME_STATE' then raise; end if; end;
+  v := public._handle_update_ending_phase(u, null, jsonb_build_object('run_id', run_key, 'phase', 'ending'));
+  if v #>> '{result,run_result,ending_phase}' <> 'ending' then raise exception 'FAIL ENDING %', v; end if;
 
   -- 엔딩 단계: 건너뛰지 못하고, 지난 단계를 다시 보내도 되돌아가지 않는다. 확인하기 전에는 언제든 결과를 받는다.
   begin
