@@ -60,7 +60,7 @@
 - 공통 `_run_request`가 참여자에 한해 행동 직전의 판정 입력과 도감 상태를 임시로 읽는다. 응답 전문이나 임시 값은 분석 테이블에 복사하지 않는다. 필수 저장과 응답 저장이 성공하면 참여를 다시 확인하고 선택 행이 잠긴 경우 수집을 생략한다. 분석만 별도 예외 범위에서 처리한다. 재전송은 이 경로 전에 반환한다.
 - 서버 순번은 전용 시퀀스로 발급한다. 발생 시각은 거래 시각, 전체·실제 시간은 직전 확정 누계다. 게임과 밸런스 버전 및 테스트 조건은 회차에서 조회한다. 보관 정책은 기존 7종 그대로다.
 - 새 회차에는 시작 재화·적용 도감 성장과 함께 run_start를 기록한다. 결과 단계에서 바로 새로 시작할 때만 run_restarted에 직전 회차 ID를 담는다. 교체는 기존 회차의 run_end에 replaced로 남긴다. 포기·게임 오버·클리어는 사유 사건과 별도로 run_end 한 건만 종료로 센다. load_game의 resume만 run_resume을 만든다.
-- **정상 중단**은 타이틀 이동 저장이 성공하고 payload의 suspend가 JSON 불리언 true일 때만 run_suspend로 기록한다. feat/pause 담당자가 update_play_state 성공 직후 같은 거래에서 `perform public._log_suspend(v_player_id,p_run_id,p_request_id,p_payload);`를 호출한다. 누락·false는 주기 저장이다. 실제 연결은 별도 확인한다.
+- **정상 중단**은 타이틀 이동 저장이 성공하고 payload의 suspend가 JSON 불리언 true일 때만 run_suspend로 기록한다. `update_play_state`는 내부 저장 함수가 성공한 뒤 같은 거래에서 `_log_suspend`에 요청 ID와 payload를 넘긴다. 누락·false는 주기 저장이다. 클라이언트의 타이틀 이동과 실제 서버 연결은 별도 확인한다.
 - **비정상 중단**은 다음 check 또는 resume에서 실행 ID가 달라졌으며 마지막 참여 기록이 시작·재개였을 때 한 번 추정한다. 정상 중단 후에는 추정하지 않는다. run_interrupted의 occurred_at과 last_activity_at은 마지막으로 확정된 게임 요청 시각이다. 단순 조회·가상 검사와 processed_requests에 없는 주기 저장은 제외한다. estimated=true와 detected_at을 남긴다. 최초 파괴 후 30초 내 추정만 있는 사람은 감지 시점부터 estimated30으로 분리해 확정 비율에서 제외한다.
 
 ### Unity 전송
