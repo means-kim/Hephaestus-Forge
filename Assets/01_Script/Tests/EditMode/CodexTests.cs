@@ -74,7 +74,7 @@ public class CodexTests
     [Test]
     public void LoreIsVisibleOnlyAfterRegistrationForAllItems()
     {
-        string path = Path.Combine(Application.dataPath, "../supabase/migrations/20261223020000_codex_lore.sql");
+        string path = Path.Combine(Application.dataPath, "../supabase/migrations/20261223120000_codex_lore.sql");
         string json = File.ReadAllText(path).Split(new[] { "$lore$" }, StringSplitOptions.None)[1];
         var rows = JsonSerializer.Deserialize<JsonElement[]>(json).ToDictionary(row => row.GetProperty("id").GetString());
         CollectionAssert.AreEquivalent(_items.Select(item => item.ContentId), rows.Keys);

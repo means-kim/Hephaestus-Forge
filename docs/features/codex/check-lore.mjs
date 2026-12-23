@@ -10,7 +10,7 @@ const rules = (name, key) => migration(name).split('\n')
     .map(line => JSON.parse(line.match(/'(\{.*\})'/)[1]));
 const catalog = rules('20261222201000_codex_rules', 'codex_items');
 const relics = rules('20261222153000_relic_rules', 'relics');
-const sql = migration('20261223020000_codex_lore');
+const sql = migration('20261223120000_codex_lore');
 const items = JSON.parse(sql.split('$lore$')[1]);
 const checks = [...read('verify-lore.sql').matchAll(/\('([^']+)', '([a-f0-9]{64})'\)/g)];
 const source = read('content.md');
