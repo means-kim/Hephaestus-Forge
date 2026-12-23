@@ -13,6 +13,7 @@ public class RecordFinalChargeUseCase
         _eventManager = eventManager;
         _enhanceManager = enhanceManager;
         _getNowMs = getNowMs;
+        _eventManager.Discarded += Complete;
     }
 
     public void Start()

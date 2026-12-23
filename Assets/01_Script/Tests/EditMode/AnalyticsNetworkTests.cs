@@ -16,6 +16,7 @@ public class AnalyticsNetworkTests
     private AnalyticsConsentManager _consent;
     private AnalyticsEventManager _events;
     private AnalyticsNetworkManager _network;
+    private AnalyticsRunContext _run;
 
     [SetUp]
     public void SetUp()
@@ -34,9 +35,31 @@ public class AnalyticsNetworkTests
             };
             return player;
         });
-        _events = new AnalyticsEventManager(_repository, requests, _consent, () => null, GetUtcNow);
+        _run = null;
+        _events = new AnalyticsEventManager(_repository, requests, _consent, () => _run, GetUtcNow);
         _network = new AnalyticsNetworkManager(_events, _consent, _status, () => _nowMs, GetUtcNow);
         SignIn("accepted");
+    }
+
+    [Test]
+    public void 참여_전_입력_차단은_빼고_이초_지연과_주어진_플레이_시간을_구분한다()
+    {
+        SignIn("declined");
+        _status.Begin();
+        _nowMs += 500;
+        SignIn("accepted");
+        _run = new AnalyticsRunContext("run", new PlayTimeDto { ElapsedMs = 1000, ActiveMs = 0 });
+        Action<string, Exception> end = _network.StartAttempt(Rpc, CreateRequest(), false);
+        _nowMs += 2000;
+        end(null, null);
+        _status.End();
+
+        JsonElement sent = Flush().Single();
+        JsonElement data = sent.GetProperty("data");
+        Assert.That(data.TryGetProperty("input_block_ms", out _), Is.False);
+        Assert.That(data.GetProperty("latency_ms").GetInt64(), Is.EqualTo(2000));
+        Assert.That(sent.GetProperty("elapsed_ms").GetInt64(), Is.EqualTo(1000));
+        Assert.That(sent.GetProperty("active_ms").GetInt64(), Is.Zero);
     }
 
     [Test]
@@ -201,6 +224,19 @@ public class AnalyticsNetworkTests
 
         Send(CreateRequest(), null, null);
         Assert.That(Types(Flush()), Is.EqualTo(new[] { "network_request" }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 이전_세션에서_만든_요청이_늦게_시작해도_현재_계정에_남기지_않는다(bool background)
+    {
+        var previous = new RpcRequestDto("old", "old-run", "old-session", 1, null);
+        Action<string, Exception> end = _network.StartAttempt(Rpc, previous, background);
+        end?.Invoke(RpcErrorCode.VersionConflict, null);
+        Send(CreateRequest(), null, null);
+        JsonElement sent = Flush().Single();
+        Assert.That(sent.GetProperty("event_type").GetString(), Is.EqualTo("network_request"));
+        Assert.That(sent.GetProperty("request_id").GetString(), Is.Not.EqualTo("old"));
     }
 
     [TestCase("sync", null, 1)]
@@ -373,7 +409,7 @@ public class AnalyticsNetworkTests
 
         public List<RpcRequestDto> Sent { get; } = new();
 
-        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, Func<bool> canSend)
         {
             return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
             {
@@ -386,7 +422,7 @@ public class AnalyticsNetworkTests
             });
         }
 
-        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>

@@ -72,6 +72,21 @@ public class AnalyticsInputTests
     }
 
     [Test]
+    public void 거절_중에_시작한_입력과_탭_이탈_시간을_참여_뒤에_남기지_않는다()
+    {
+        SignIn("declined");
+        _enhanceInput.Execute(false);
+        _finalCharge.Start();
+        _flush.SetAway(true, 0);
+        SignIn("accepted");
+        _nowMs = 2000;
+        _flush.SetAway(false, _nowMs);
+        _finalCharge.Cancel();
+        _enhanceInput.Execute(true);
+        Assert.That(Flush(), Is.EqualTo(new[] { "keyboard_enhance {}" }));
+    }
+
+    [Test]
     public void 강화_입력의_수단과_직전_입력과의_간격을_남긴다()
     {
         _enhanceInput.Execute(false);
@@ -493,7 +508,7 @@ public class AnalyticsInputTests
 
         public List<RpcRequestDto> Sent { get; } = new();
 
-        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>

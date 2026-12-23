@@ -41,7 +41,7 @@ public class AnalyticsConsentView : MonoBehaviour
         gameObject.SetActive(true);
         _detailView.Hide();
         _closeButton.gameObject.SetActive(canClose);
-        SetChoosing(true, true, string.Empty);
+        SetChoosing(true, true, _consentUseCase.DeclineSaveFailed ? AnalyticsText.DeclineFailed : string.Empty);
         if (EventSystem.current != null)
         {
             // 직전에 누른 버튼이 키보드 입력을 받지 않게 한다.
@@ -61,10 +61,11 @@ public class AnalyticsConsentView : MonoBehaviour
         int choiceId = ++_choiceId;
         bool isSaved = false;
         // 참여를 저장하는 동안에도 거절할 수 있다.
-        SetChoosing(false, isAccepted, AnalyticsText.Saving);
         try
         {
-            isSaved = await _consentUseCase.ChooseAsync(isAccepted);
+            UniTask<bool> choice = _consentUseCase.ChooseAsync(isAccepted);
+            SetChoosing(false, isAccepted, AnalyticsText.Saving);
+            isSaved = await choice;
         }
         catch (Exception exception)
         {
