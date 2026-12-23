@@ -13,6 +13,7 @@ public class CodexManager
     private readonly CodexProgress _progress = new CodexProgress();
     private readonly CodexEventHistory _history = new CodexEventHistory();
     private UniTaskCompletionSource _completion;
+    private int _resumeVersion;
     private readonly Func<IDisposable> _pausePlay;
     private IDisposable _buffPause;
     private IDisposable _playPause;
@@ -47,8 +48,10 @@ public class CodexManager
     // 이어하기에서만 사용한다. 행동 응답은 Restore 이후 해당 행동 연출 순서에 맞춰 PlayAsync를 부른다.
     public void Resume(CodexStateDto snapshot)
     {
-        Restore(snapshot);
+        ApplySnapshot(snapshot);
         _history.Resume(snapshot);
+        _resumeVersion++;
+        Changed?.Invoke();
     }
 
     public CodexGrowthRow[] GrowthRows(int highest)
@@ -61,9 +64,15 @@ public class CodexManager
 
     public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
     {
+        int version = _resumeVersion;
         while (_completion != null)
         {
             await _completion.Task;
+            // 이어하기 전에 대기하던 연출은 새 회차의 이력과 잠금을 건드리지 않는다.
+            if (version != _resumeVersion)
+            {
+                return;
+            }
         }
 
         var presentation = _history.Take(events, Config, Growth);
@@ -104,6 +113,12 @@ public class CodexManager
 
     public void Restore(CodexStateDto snapshot)
     {
+        ApplySnapshot(snapshot);
+        Changed?.Invoke();
+    }
+
+    private void ApplySnapshot(CodexStateDto snapshot)
+    {
         if (snapshot?.Entries == null || (snapshot.Growth?.Target ?? 0) <= 0)
         {
             throw new JsonException("도감 상태가 올바르지 않습니다.");
@@ -111,7 +126,6 @@ public class CodexManager
 
         _progress.Overlay(snapshot);
         _state = snapshot;
-        Changed?.Invoke();
     }
 
     public bool Open()
