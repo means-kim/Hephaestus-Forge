@@ -8,6 +8,7 @@ public class BuffEffectBinder : MonoBehaviour
 {
     // 특별 연출에서 원래 장비가 갈라져 부서지기 시작하는 시각. BuffDestructionView와 같다.
     private const float SplitSeconds = 0.45f;
+    private const float MaxFrameSeconds = 0.1f;
 
     [SerializeField] private BuffEffectView _buffEffectView;
     [SerializeField] private AccountView _accountView;
@@ -18,22 +19,31 @@ public class BuffEffectBinder : MonoBehaviour
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
     private GetActiveEquipmentDisplayUseCase _getActiveEquipmentDisplayUseCase;
+    private FinalImpactView _finalImpactView;
+    private LeaveRunUseCase _leaveRunUseCase;
 
     // 끝까지 본 연출만 건너뛸 수 있다. 서버에 저장하기 전까지는 이 실행 동안만 기억한다.
     private bool _hasSeenNormal;
     private bool _hasSeenSpecial;
+    private EnhancePresentationPlan _finalPlan;
 
+    // 최종 타격 화면은 프리팹을 배치하기 전에는 없을 수 있다.
     public void Initialize(
         BuffUseCase buffUseCase, RequestStatusManager requestStatusManager,
         PlayEnhanceEffectUseCase playEnhanceEffectUseCase, PlayEquipmentEffectUseCase playEquipmentEffectUseCase,
-        GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase)
+        GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase, FinalImpactView finalImpactView,
+        LeaveRunUseCase leaveRunUseCase)
     {
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _getActiveEquipmentDisplayUseCase = getActiveEquipmentDisplayUseCase;
+        _finalImpactView = finalImpactView;
+        _leaveRunUseCase = leaveRunUseCase;
         _playEnhanceEffectUseCase.BuffRequested += PlayAsync;
         _buffEffectView.Watched += Remember;
+        _buffEffectView.SpecialSkipped += EndFinalImpact;
         _accountView.SignedOut += Forget;
+        _leaveRunUseCase.Left += StopEffects;
         _buffEffectView.Initialize(buffUseCase, requestStatusManager);
         _brokenEquipment.enabled = false;
     }
@@ -47,7 +57,9 @@ public class BuffEffectBinder : MonoBehaviour
 
         _playEnhanceEffectUseCase.BuffRequested -= PlayAsync;
         _buffEffectView.Watched -= Remember;
+        _buffEffectView.SpecialSkipped -= EndFinalImpact;
         _accountView.SignedOut -= Forget;
+        _leaveRunUseCase.Left -= StopEffects;
     }
 
     private async UniTask PlayAsync(EnhancePresentationPlan plan)
@@ -63,9 +75,9 @@ public class BuffEffectBinder : MonoBehaviour
         _equipment.localScale = Vector3.zero;
         try
         {
-            if (result.IsFinal)
+            if (result.IsFinal && !await WaitForFinalStrikeAsync(plan))
             {
-                ShowBrokenAsync().Forget();
+                return;
             }
 
             await PlayEventsAsync(result, _catalog.GetEquipment(_getActiveEquipmentDisplayUseCase.Execute().AssetKey)?.Sprite);
@@ -77,6 +89,30 @@ public class BuffEffectBinder : MonoBehaviour
         }
     }
 
+    // 모루 위의 장비는 이미 새 장비이므로 최종 타격이 끝날 때까지 부서지기 전의 99강을 대신 그린다.
+    private async UniTask<bool> WaitForFinalStrikeAsync(EnhancePresentationPlan plan)
+    {
+        _brokenEquipment.sprite = _catalog.GetEquipment(_playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys().BeforeKey)?.Sprite;
+        _brokenEquipment.enabled = true;
+        _finalPlan = plan;
+        if (_finalImpactView != null && !await _finalImpactView.WaitForStrikeAsync(plan))
+        {
+            return false;
+        }
+
+        HideBrokenAsync().Forget();
+        return true;
+    }
+
+    // 축복을 건너뛰면 최종 타격 화면도 함께 끝낸다.
+    private void EndFinalImpact()
+    {
+        if (_finalImpactView != null)
+        {
+            _finalImpactView.OnBlessingSkipped(_finalPlan);
+        }
+    }
+
     private UniTask PlayEventsAsync(EnhanceResultDto result, Sprite replacement)
     {
         string inheritance = result.InheritedLevel is int level ? $"파멸과 재탄생 · +{level} 계승" : null;
@@ -85,13 +121,16 @@ public class BuffEffectBinder : MonoBehaviour
             _hasSeenNormal, _hasSeenSpecial, replacement, inheritance);
     }
 
-    // 모루 위의 장비는 이미 새 장비이므로 부서지기 전의 99강을 대신 그린다.
-    private async UniTaskVoid ShowBrokenAsync()
+    private async UniTaskVoid HideBrokenAsync()
     {
-        _brokenEquipment.sprite = _catalog.GetEquipment(_playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys().BeforeKey)?.Sprite;
-        _brokenEquipment.enabled = true;
-        await UniTask.Delay(
-            TimeSpan.FromSeconds(SplitSeconds), DelayType.Realtime, cancellationToken: destroyCancellationToken);
+        // 파괴 화면처럼 앱이 멈춘 시간과 복귀 첫 프레임의 긴 시간은 세지 않는다.
+        float age = 0;
+        while (age < SplitSeconds)
+        {
+            await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
+            age += Application.isFocused ? Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) : 0;
+        }
+
         _brokenEquipment.enabled = false;
     }
 
@@ -99,6 +138,13 @@ public class BuffEffectBinder : MonoBehaviour
     {
         _hasSeenNormal |= !isSpecial;
         _hasSeenSpecial |= isSpecial;
+    }
+
+    // 꺼질 때 남은 연출과 입력 잠금을 정리한다. 다음 회차를 위해 바로 다시 켠다.
+    private void StopEffects()
+    {
+        _buffEffectView.enabled = false;
+        _buffEffectView.enabled = true;
     }
 
     // 시청 기록은 계정마다 다르다.
