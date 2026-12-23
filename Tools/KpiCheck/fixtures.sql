@@ -42,6 +42,16 @@ language sql as $$
     from game_events where run_id=md5('run' || n)::uuid and event_type='run_start';
 $$;
 
+create procedure send_attempt(n int, req uuid, kind text, idx int, sent int, received int)
+language sql as $$
+    insert into network_logs(event_id,run_id,analytics_player_id,event_source,event_sequence,
+        occurred_at,request_id,request_type,attempt_index,sent_at,received_at,latency_ms,is_success,is_timeout)
+    select gen_random_uuid(),run_id,analytics_player_id,'client',idx,occurred_at,req,kind,idx,
+        occurred_at+sent*interval '1 ms',occurred_at+received*interval '1 ms',received-sent,
+        received is not null,received is null
+    from game_events where run_id=md5('run' || n)::uuid and event_type='run_start';
+$$;
+
 create procedure broken(n int, sec int, lv int, retry int, rec80 int, rec100 int)
 language sql as $$
     insert into destruction_logs(event_id,run_id,analytics_player_id,event_source,event_sequence,
