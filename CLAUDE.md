@@ -40,6 +40,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `claude-analytics`: 분석 참여 동의와 이벤트 전송. 범위는 `docs/parallel/analytics-claude.md`에 있다.
 - 분석 집계 SQL은 `codex-kpi`의 코덱스가 맡는다. 범위는 `docs/parallel/kpi-codex.md`에 있다.
 - 코덱스 세션은 Unity Editor를 새로 띄우지 않는다(배치 모드 포함). 코드와 lint까지 끝내고 초안 PR에 "Unity 확인 필요"와 확인할 내용을 적는다. 원래 폴더에 열려 있는 Editor에서 사용자의 허락을 받아 한 건씩 확인하고, 통과한 PR만 합친다. Unity 파일을 바꾸지 않은 PR은 이 확인 없이 합친다.
+- 클로드 세션은 자기 워크트리에서 Unity 배치 모드를 쓸 수 있다. 창이 뜨는 Editor는 새로 열지 않는다. 배치 모드는 **모든 클로드 세션을 합쳐 한 번에 하나만** 돌린다.
+  - 띄우기 직전에 실행 중인 `Unity.exe`의 명령줄을 보고, `-projectPath`가 `orca/workspaces` 아래인 것이 있으면 끝날 때까지 기다린다. 다른 세션의 Unity를 강제로 끄지 않는다.
+  - 남은 메모리가 4GB보다 적을 때도 기다린다. 확인이 끝나면 바로 닫는다.
 - 다음 공용 파일은 클로드만 수정한다. 코덱스는 필요한 변경을 PR 설명에 적는다.
   - `CLAUDE.md`, `AGENTS.md`, `GameScene.unity`, `GameInstaller`, `Assets/01_Script/Core/`, `Assets/01_Script/UI/Core/`
   - `Assets/Settings/`(입력 설정 포함), `Packages/`, `ProjectSettings/`, NuGet 설정, `.asmdef`

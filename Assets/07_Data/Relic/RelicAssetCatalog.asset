@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a3ddfdf62604c12a053d75597f96f80, type: 3}
+  m_Name: RelicAssetCatalog
+  m_EditorClassIdentifier: HephaestusForge::RelicAssetCatalog
+  _entries:
+  - _assetKey: R01
+    _icon: {fileID: 21300000, guid: 7c24f68892afd33419b04dc28117baf5, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R02
+    _icon: {fileID: 21300000, guid: 9800522673efb584782048e1c65c0669, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R03
+    _icon: {fileID: 21300000, guid: 521cd115e33d0d24999df20849a7d653, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R04
+    _icon: {fileID: 21300000, guid: 318227bbbad5b094491e9e015efec951, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R05
+    _icon: {fileID: 21300000, guid: d7cd6d45879029943a4ac607168ae2f6, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R06
+    _icon: {fileID: 21300000, guid: 5d764c5ea5825774dae5c12896f28f4d, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R07
+    _icon: {fileID: 21300000, guid: 551b5bf2e369c6748a80ea5772cf1972, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R08
+    _icon: {fileID: 21300000, guid: 2cfcba3dc921638448145ce1575e74ef, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R09
+    _icon: {fileID: 21300000, guid: 9498a907408dc0440985d374f3c55d79, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R10
+    _icon: {fileID: 21300000, guid: ff4d24848c9f6234c933414f49bf6cf6, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R11
+    _icon: {fileID: 21300000, guid: 21caca896c4ff064a803340f37375710, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R12
+    _icon: {fileID: 21300000, guid: 737cfa67e564ecc459dea83f5c158123, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R13
+    _icon: {fileID: 21300000, guid: 591b24a80502ae54bb82ded6ea6c7bd7, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R14
+    _icon: {fileID: 21300000, guid: 08125a7b1d31a694eaa8df6326b6d594, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R15
+    _icon: {fileID: 21300000, guid: 826fefa416b7b8949945ef4ee1998d51, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R16
+    _icon: {fileID: 21300000, guid: 9c572840331d13b4d92694e16f5faffd, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R17
+    _icon: {fileID: 21300000, guid: d7a7c839fa0bfb748bb0866950b783a2, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R18
+    _icon: {fileID: 21300000, guid: 6d35b44f74917bf4f88ae8d24ae131f4, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R19
+    _icon: {fileID: 21300000, guid: c1019ae12872eff41912036ee06e7e8c, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
+  - _assetKey: R20
+    _icon: {fileID: 21300000, guid: 62b549b28613f8846a19ccd9e2dd3298, type: 3}
+    _sound: {fileID: 0}
+    _particles: {fileID: 0}
