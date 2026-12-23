@@ -38,9 +38,13 @@ public class EndingPanelTests
             void Click() => typeof(EndingView).GetMethod("Click", Flags).Invoke(view, null);
             sequence.Tick(6.95f);
             Frame();
-            sequence.ReadInput(false, false);
-            sequence.ReadInput(false, true);
-            typeof(EndingView).GetMethod("ShowPhase", Flags).Invoke(view, null);
+            var next = (UnityEngine.UI.Button)typeof(EndingView).GetField("_continue", Flags).GetValue(view);
+            Assert.AreEqual(Phase.Detail, sequence.Current);
+            Assert.IsFalse(next.interactable);
+            Frame();
+            Assert.IsTrue(next.interactable);
+            next.onClick.Invoke();
+            Frame();
             Assert.AreEqual(1, calls);
             Assert.IsTrue(musicActive);
             Assert.IsTrue(music.gameObject.activeInHierarchy);
@@ -58,6 +62,47 @@ public class EndingPanelTests
             CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Story, Phase.Credits }, phases);
             Assert.AreEqual(1, finished);
             Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    [Test]
+    public void DetailDropsPreviousClickAndWaitsForFreshClickAfterFocus()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var requests = new RequestStatusManager();
+            view.Play(requests, Phase.Birth, 1, 0, "1분", "50", "", false, "", "");
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
+            var next = (UnityEngine.UI.Button)typeof(EndingView).GetField("_continue", Flags).GetValue(view);
+            void Frame() => typeof(EndingView).GetMethod("Advance", Flags).Invoke(view, new object[] { 0.016f, true });
+            void Focus(bool active) => typeof(EndingView).GetMethod("OnApplicationFocus", Flags).Invoke(view, new object[] { active });
+
+            sequence.Tick(6.99f);
+            Frame();
+            Frame();
+            Assert.IsTrue(next.interactable);
+            next.onClick.Invoke();
+            Focus(false);
+            Assert.IsFalse(next.interactable);
+            Focus(true);
+            next.onClick.Invoke();
+            Frame();
+            Assert.IsFalse(sequence.Released);
+            Frame();
+            Assert.AreEqual(Phase.Detail, sequence.Current);
+            Assert.IsTrue(next.interactable);
+            next.onClick.Invoke();
+            Frame();
+            Assert.AreEqual(Phase.Story, sequence.Current);
+            Assert.IsTrue(requests.IsInputLocked);
         }
         finally
         {
