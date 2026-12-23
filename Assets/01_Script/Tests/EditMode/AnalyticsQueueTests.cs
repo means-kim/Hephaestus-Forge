@@ -226,6 +226,49 @@ public class AnalyticsQueueTests
         Assert.That(_events.WaitingCount, Is.EqualTo(0));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 한_건만_재전송하는_중에_철회하면_늦은_재시도_지시와_이전_잔여_전송을_버린다(bool rejoin)
+    {
+        var late = new UniTaskCompletionSource();
+        _repository.Respond = request =>
+        {
+            _repository.Gate = late;
+            _repository.Respond = retry => Reply(retry, _ => "retry");
+            return Reply(request, index => index == 7 ? "retry" : "saved");
+        };
+        Record(35);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        Assert.That(Ids(_repository.Sent[1]).Single(), Is.EqualTo(Ids(_repository.Sent[0])[7]));
+        Assert.That(_events.WaitingCount, Is.EqualTo(6));
+        Flush();
+        Choose(false);
+        Record(30);
+        Assert.That(_events.WaitingCount, Is.Zero);
+        if (rejoin)
+        {
+            Choose(true);
+            Record(1);
+        }
+
+        late.TrySetResult();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        Assert.That(_events.WaitingCount, Is.EqualTo(rejoin ? 1 : 0));
+        _repository.Respond = Save;
+        Flush();
+        Assert.That(_events.WaitingCount, Is.Zero);
+        if (rejoin)
+        {
+            var current = _repository.Sent[2];
+            Assert.That(Events(current).Single().GetProperty("event_sequence").GetInt64(), Is.EqualTo(36));
+            Assert.That(current.Payload.GetProperty("participation_sequence").GetInt32(), Is.EqualTo(2));
+        }
+        else
+        {
+            Assert.That(_repository.Sent.Count, Is.EqualTo(2));
+        }
+    }
+
     // 서버는 이벤트 ID로 중복을 막는다. 저장한 뒤 응답만 잃은 경우를 섞어도 빠지거나 겹치지 않아야 한다.
     [Test]
     public void 유실과_일시_실패가_섞여도_모든_이벤트가_한_번씩_저장된다()
