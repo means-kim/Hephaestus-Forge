@@ -23,6 +23,9 @@ public class EvolutionEffectView : MonoBehaviour
     private float _duration;
     private Vector3 _rest;
     private int _playCount;
+    // 장비 오라(-1)보다 뒤에 깐다.
+    private readonly EquipmentSpriteLayer _circle = new("GradeCircle", -2);
+    private Sprite _circleSprite;
 
     public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
     {
@@ -65,6 +68,7 @@ public class EvolutionEffectView : MonoBehaviour
         _clock = default;
         _rest = _equipment.localScale;
         _rankUp = _gameFeelArt?.Find("SS10");
+        _circleSprite = _gameFeelArt?.Find(_playEquipmentEffectUseCase.GrowthCircleId)?.FrameAt(0);
         _originalFlash = _flash != null ? _flash.sprite : null;
         Pose(0);
     }
@@ -102,6 +106,7 @@ public class EvolutionEffectView : MonoBehaviour
         if (_owner.HasValue)
         {
             _owner = null;
+            _circle.Hide();
             if (_equipment != null)
             {
                 _equipment.localScale = _rest;
@@ -159,5 +164,21 @@ public class EvolutionEffectView : MonoBehaviour
             _flash.sprite = _rankUp?.FrameAt(_clock.Elapsed) ?? _originalFlash;
             _flash.color = new Color(1, 1, 1, 1 - _clock.Elapsed / _duration);
         }
+        DrawCircle(_clock.Elapsed / _duration);
     }
+
+    private void DrawCircle(float ratio)
+    {
+        var circle = _circle.Show(transform, _circleSprite, new Color(1, 1, 1, CircleAlpha(ratio)));
+        if (circle == null)
+        {
+            return;
+        }
+        circle.transform.position = _equipment.position;
+        circle.transform.localRotation = Quaternion.Euler(0, 0, 20 * _clock.Elapsed);
+        circle.transform.localScale = Vector3.one * Mathf.Lerp(0.8f, 1, ratio * 5);
+    }
+
+    public static float CircleAlpha(float ratio) =>
+        Mathf.InverseLerp(0, 0.2f, ratio) * (1 - Mathf.InverseLerp(0.6f, 1, ratio));
 }

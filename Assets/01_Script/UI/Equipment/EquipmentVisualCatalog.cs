@@ -12,7 +12,18 @@ public class EquipmentVisualCatalog : ScriptableObject
     // 초심에만 붙는 공간 왜곡
     [SerializeField] private GameObject _distortionPrefab;
 
+    // SH05 셰이더와 MK05를 묶은 머티리얼. 빌드에 셰이더가 빠지지 않게 직접 참조한다.
+    [SerializeField] private Material _flowMaterial;
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+
     public GameObject DistortionPrefab => _distortionPrefab;
+
+    public Material FlowMaterial => _flowMaterial;
+
+    public Sprite FindEffect(string id)
+    {
+        return _gameFeelArt == null ? null : _gameFeelArt.Find(id)?.FrameAt(0);
+    }
 
     // 키가 없으면 null을 돌려준다.
     public EquipmentVisual GetEquipment(string assetKey)
@@ -58,6 +69,8 @@ public class EquipmentVisualCatalog : ScriptableObject
         [SerializeField] private Sprite _sprite;
         [SerializeField] private SpriteRenderer _auraPrefab;
         [SerializeField] private ParticleSystem _particlePrefab;
+        // MK05를 이 장비의 검신에 맞추는 이동량. 단위는 원본 픽셀이고 위쪽이 양수다.
+        [SerializeField] private Vector2 _flowOffset;
 
         public string AssetKey => _assetKey;
 
@@ -67,6 +80,8 @@ public class EquipmentVisualCatalog : ScriptableObject
         public SpriteRenderer AuraPrefab => _auraPrefab;
 
         public ParticleSystem ParticlePrefab => _particlePrefab;
+
+        public Vector2 FlowOffset => _flowOffset;
     }
 
     [Serializable]
