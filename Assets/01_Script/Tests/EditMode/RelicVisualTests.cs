@@ -1,0 +1,110 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+public class RelicVisualTests
+{
+    [Test]
+    public void CatalogMatchesAllTwentyImportedSprites()
+    {
+        var catalog = AssetDatabase.LoadAssetAtPath<RelicAssetCatalog>("Assets/07_Data/Relic/RelicAssetCatalog.asset");
+        Assert.That(catalog, Is.Not.Null);
+        Assert.That(new SerializedObject(catalog).FindProperty("_entries").arraySize, Is.EqualTo(20));
+        for (int n = 1; n <= 20; n++)
+        {
+            string id = $"R{n:00}";
+            Sprite icon = catalog.GetIcon(id);
+            Assert.That(icon, Is.Not.Null, id);
+            Assert.That(AssetDatabase.GetAssetPath(icon), Does.StartWith($"Assets/03_Sprite/Relic/{id}_"));
+            Assert.That(icon.texture.filterMode, Is.EqualTo(FilterMode.Point));
+        }
+
+        Assert.That(catalog.GetIcon(null), Is.Null);
+        Assert.That(catalog.GetIcon("R21"), Is.Null);
+    }
+
+    [Test]
+    public void FallbackDistinguishesEmptyAndMissingIcon()
+    {
+        var item = Slot("R11", 3);
+        Assert.That(RelicText.IconFallback(null, false), Is.EqualTo("—"));
+        Assert.That(RelicText.IconFallback(item, false), Is.EqualTo("R11"));
+        Assert.That(RelicText.IconFallback(item, true), Is.Empty);
+    }
+
+    [Test]
+    public void PreviewUsesItsOwnEdgesWithoutChangingCurrentConnections()
+    {
+        var current = new RelicStatSummary(new[] { Slot("R03", 2, 1.75m), Slot("R15", 1), Slot("R02", 0, 1.75m) });
+        var preview = new RelicStatSummary(new[] { Slot("R15", 3), Slot("R03", 2, 1.75m), Slot("R02", 0) });
+
+        Assert.That(RelicConnections.HasLine(preview, 0), Is.False);
+        Assert.That(RelicConnections.HasLine(preview, 1), Is.False);
+        Assert.That(RelicConnections.HasLine(preview, 2), Is.True);
+        Assert.That(RelicConnections.HasLine(current, 0), Is.True);
+        Assert.That(RelicConnections.HasLine(current, 1), Is.True);
+        Assert.That(RelicConnections.HasLine(current, 2), Is.False);
+        Assert.That(RelicConnections.HasLine(null, 2), Is.False);
+    }
+
+    [Test]
+    public void ConnectionsRequireAdjacentAmplifiedTargetAndResonance()
+    {
+        var state = new RelicStatSummary(new[] { Slot("R15", 0), Slot("R01", 1), Slot("R03", 2, 2m), Slot("R15", 4) });
+        for (int i = -1; i <= 4; i++)
+        {
+            Assert.That(RelicConnections.HasLine(state, i), Is.False);
+        }
+    }
+
+    [Test]
+    public void LastProtectionKeepsOriginalIconForDepletionAndOtherSlotsReactSeparately()
+    {
+        var changes = new RelicActionDto
+        {
+            Events = new[] { Event(2, "R11", "consume"), Event(0, "R12", "charge"), Event(2, "R11", "protect") },
+            Removed = new[] { new RelicEventDto { SlotIndex = 2, RelicId = "R11", Reason = "depleted" } }
+        };
+        var protection = new EnhanceProtectionDto { RelicId = "R11", Type = "full" };
+        var cue = RelicEffectCue.ForSlot(changes, protection, 2);
+        Assert.That(cue.RelicId, Is.EqualTo("R11"));
+        Assert.That(cue.IsProtection && cue.Depleted, Is.True);
+        Assert.That(cue.Consumed, Is.True);
+        Assert.That(RelicEffectCue.ForSlot(changes, protection, 0).Message, Is.EqualTo("충전"));
+        Assert.That(RelicEffectCue.ForSlot(changes, protection, 1), Is.Null);
+    }
+
+    [TestCase("R18", "full", true)]
+    [TestCase("R16", "drop_nullify", false)]
+    [TestCase("R19", "replace_drop", false)]
+    public void ProtectionDoesNotImplyConsumption(string id, string type, bool shield)
+    {
+        var changes = new RelicActionDto { Events = new[] { Event(1, id, "protect") } };
+        var protection = new EnhanceProtectionDto { RelicId = id, Type = type };
+        var cue = RelicEffectCue.ForSlot(changes, protection, 1);
+        Assert.That(cue.IsProtection, Is.EqualTo(shield));
+        Assert.That(cue.Consumed, Is.False);
+        Assert.That(cue.Depleted, Is.False);
+    }
+
+    [Test]
+    public void PassiveStateAndReplacementDoNotTriggerDepletion()
+    {
+        var changes = new RelicActionDto
+        {
+            Changed = new[] { Slot("R03", 0) },
+            Removed = new[] { new RelicEventDto { SlotIndex = 0, RelicId = "R01", Reason = "replaced" } }
+        };
+        Assert.That(RelicEffectCue.ForSlot(changes, null, 0), Is.Null);
+    }
+
+    private static UserRelicDto Slot(string id, int index, decimal multiplier = 1m)
+    {
+        return new UserRelicDto { RelicId = id, SlotIndex = index, Multiplier = multiplier };
+    }
+
+    private static RelicEventDto Event(int index, string id, string type)
+    {
+        return new RelicEventDto { SlotIndex = index, RelicId = id, Type = type };
+    }
+}
