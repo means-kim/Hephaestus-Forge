@@ -12,6 +12,8 @@ public class SaveExitChangesTests
     private Saves _saves;
     private PauseRunManager _pause;
     private CodexManager _book;
+    private BuffManager _buffs;
+    private PlayTimeManager _time;
     private UniTaskCompletionSource<bool> _bookReply;
     private List<CodexProgressDto> _bookSaves;
 
@@ -20,7 +22,7 @@ public class SaveExitChangesTests
     {
         var data = EquipmentTestData.CreateMasterData();
         var status = new RequestStatusManager();
-        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        _buffs = new BuffManager(status, new BuffTimer(() => 0));
         var currency = new CurrencyManager(data);
         var equipment = new EquipmentManager(data);
         _bookSaves = new List<CodexProgressDto>();
@@ -40,20 +42,80 @@ public class SaveExitChangesTests
         };
         typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
             .SetValue(bookData, new BalanceRuleSet("test", new[] { item }));
-        _book = new CodexManager(bookData, bookRepository, buffs, status, null);
-        var state = new RunStateManager(currency, equipment, null, null, buffs, null, _book);
+        _book = new CodexManager(bookData, bookRepository, _buffs, status, null);
+        var state = new RunStateManager(currency, equipment, null, null, _buffs, null, _book);
         var version = new RunVersion();
         _requests = new GameRequestManager(null, null, null, version);
-        var enhance = new EnhanceManager(null, data, _requests, status, currency, equipment, buffs, null, state, () => 0);
+        var enhance = new EnhanceManager(null, data, _requests, status, currency, equipment, _buffs, null, state, () => 0);
         _repository = new Runs(data.Rules.VersionId);
-        _runs = new RunManager(_repository, version, data, _requests, status, buffs, enhance, state);
-        _tutorial = new TutorialManager(buffs);
+        _runs = new RunManager(_repository, version, data, _requests, status, _buffs, enhance, state);
+        _tutorial = new TutorialManager(_buffs);
         _runs.Left += _tutorial.Leave;
         _saves = new Saves();
-        var time = new PlayTimeManager(_saves, _runs, buffs, status, new PausableClock(() => 0), _tutorial);
-        _pause = new PauseRunManager(_runs, status, time, () => false);
+        _time = new PlayTimeManager(_saves, _runs, _buffs, status, new PausableClock(() => 0), _tutorial);
+        _pause = new PauseRunManager(_runs, status, _time, () => false);
         _runs.ResumeAsync().GetAwaiter().GetResult();
         _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void QueuedExitCannotSendNextLoginHistory(bool supportedFirst)
+    {
+        var history = _buffs.Presentation;
+        var supported = JsonSerializer.Deserialize<JsonElement>(@"{""presentation_state"":{}}");
+        var legacy = JsonSerializer.Deserialize<JsonElement>("{}");
+        history.BeginAccount();
+        _buffs.ApplyStateChanges(supportedFirst ? supported : legacy);
+        history.Complete(history.Session, false);
+        var first = _time.SaveAsync();
+        var queued = _time.SaveOnTabExitAsync();
+        Assert.AreEqual(supportedFirst, _saves.Sent[0].Presentation != null);
+        history.EndAccount();
+        history.BeginAccount();
+        _buffs.ApplyStateChanges(supportedFirst ? legacy : supported);
+        history.Complete(history.Session, true);
+        _saves.First.TrySetResult(true);
+        Assert.IsFalse(first.GetAwaiter().GetResult());
+        Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.IsFalse(queued.GetAwaiter().GetResult());
+        Assert.IsFalse(history.Normal);
+        Assert.IsTrue(history.Changes().Special);
+        Assert.AreEqual(!supportedFirst, history.IsServerReady);
+    }
+
+    [Test]
+    public void LoginWithoutBookCannotInheritPreviousBookmarkOrPendingReads()
+    {
+        string session = "first";
+        _book.RequestContext = () => (session, "run");
+        CodexStateDto Snapshot() => new()
+        {
+            Growth = new CodexGrowthDto { Target = 55 },
+            LastCategory = "equipment",
+            Entries = new[] { new CodexEntryDto { Category = "relic", ContentId = "R20", IsNew = true } }
+        };
+        _book.Resume(Snapshot());
+        Assert.IsTrue(_book.Open());
+        _book.MarkCover();
+        _book.Display("relic");
+        _book.Close();
+        var old = _book.FlushAsync();
+        session = null;
+        _book.Restore(Snapshot());
+        Assert.IsFalse(_book.CoverSeen);
+        Assert.IsNull(_book.Growth);
+        session = "second";
+        Assert.IsFalse(_book.Open());
+        Assert.AreEqual("equipment", _book.LastCategory);
+        Assert.IsTrue(_book.SaveBeforeLeavingAsync().GetAwaiter().GetResult());
+        _book.Restore(Snapshot());
+        _bookReply.TrySetResult(true);
+        old.GetAwaiter().GetResult();
+        Assert.AreEqual(1, _book.Unread);
+        Assert.AreEqual("equipment", _book.LastCategory);
+        Assert.IsFalse(_book.CoverSeen);
+        Assert.AreEqual(1, _bookSaves.Count);
     }
 
     [Test]
