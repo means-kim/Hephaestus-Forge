@@ -436,6 +436,9 @@ public class GameInstaller : MonoBehaviour
 
         if (_storageBinder != null)
         {
+            bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
+                _targetLevelPanel.gameObject.activeInHierarchy;
+            _storageBinder.IsOtherPopupOpen = () => _relicBarView.IsOpen || HasEnhancePopup();
             _storageBinder.Initialize(
                 new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager, playEquipmentEffectUseCase),
                 new SwapEquipmentUseCase(storageManager, playEquipmentEffectUseCase), new MoveStorageSlotUseCase(storageManager),

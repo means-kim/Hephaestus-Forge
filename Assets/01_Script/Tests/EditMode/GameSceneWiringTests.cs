@@ -36,7 +36,7 @@ public class GameSceneWiringTests
         ["GameOverView"] = new[] { "_music", "_lava", "_hud", "_monochrome", "_ash", "_extinguish" },
         ["EndingView"] = new[] { "_creditsMusic" },
         ["EndingBirthView"] = new[] { "_birthSound", "_ring", "_whiteSword" },
-        ["RunOpeningView"] = new[] { "_sparks", "_impact", "_frame", "_iron" },
+        ["RunOpeningView"] = new[] { "_sparks", "_impact" },
         ["TitleView"] = new[] { "_emblem", "_book", "_seal", "_shine", "_backdrop", "_sparks", "_music", "_strike" },
         ["ForgeStageView"] = new[] { "_pattern", "_silhouettes", "_radialReveal", "_revealBackground" },
         ["ForgeMusicView"] = new[] { "_layers" },
@@ -107,6 +107,7 @@ public class GameSceneWiringTests
         Assert.That(_installer.FindProperty("_runOpeningView").objectReferenceValue, Is.EqualTo(opening));
         Assert.That(result.FindProperty("_opening").objectReferenceValue, Is.EqualTo(opening));
         Assert.That(opening.gameObject.activeInHierarchy, Is.True);
+        Assert.That(new SerializedObject(opening).FindProperty("_panels").arraySize, Is.EqualTo(3));
     }
 
     [Test]
