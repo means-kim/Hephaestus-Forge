@@ -10,6 +10,7 @@ public class EtherView : MonoBehaviour
     [SerializeField] private CommonUiCatalog _catalog;
 
     private GetCurrencyDisplayUseCase _getCurrencyDisplayUseCase;
+    private string _latest;
 
     private void Awake()
     {
@@ -21,11 +22,31 @@ public class EtherView : MonoBehaviour
 
     public void Initialize(GetCurrencyDisplayUseCase getCurrencyDisplayUseCase)
     {
+        if (_getCurrencyDisplayUseCase == getCurrencyDisplayUseCase)
+        {
+            return;
+        }
+
+        Unsubscribe();
+        _latest = null;
+        Draw();
         _getCurrencyDisplayUseCase = getCurrencyDisplayUseCase;
         _getCurrencyDisplayUseCase.Changed += Show;
     }
 
-    private void OnDestroy()
+    private void OnEnable() => Draw();
+
+    private void Draw()
+    {
+        if (_etherText != null)
+        {
+            _etherText.text = _latest ?? "";
+        }
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_getCurrencyDisplayUseCase != null)
         {
@@ -35,7 +56,16 @@ public class EtherView : MonoBehaviour
 
     private void Show(CurrencyDisplay display)
     {
-        _etherText.text = display.EtherText;
-        gameObject.SetActive(true);
+        bool first = _latest == null;
+        _latest = display.EtherText;
+        if (first)
+        {
+            gameObject.SetActive(true);
+        }
+
+        if (isActiveAndEnabled)
+        {
+            Draw();
+        }
     }
 }
