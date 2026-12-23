@@ -7,7 +7,7 @@ public class ShopMiniOffer
         AssetKey = relic.AssetKey;
         Border = grade.ColorHex;
         Purchased = slot.IsPurchased;
-        Label = Purchased ? "구매 완료" : $"{relic.Price} 에테르";
+        Label = Purchased ? "구매 완료" : card.PriceLabel;
         Locked = slot.IsLocked;
         Legendary = !slot.IsPurchased && relic.Grade == "legendary";
         Candidate = !slot.IsPurchased && card.Candidates.Length > 0;

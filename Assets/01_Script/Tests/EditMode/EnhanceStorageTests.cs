@@ -675,6 +675,45 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void StorageAnimationBlocksMovesUntilBothInputLocksAreReleased()
+    {
+        Restore(15, new EquipmentInstanceDto[5]);
+        var slots = new EquipmentInstanceDto[5];
+        slots[3] = Item(_active, 15, 3);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(Guid.NewGuid(), 0, slots));
+        var animation = new UniTaskCompletionSource();
+        var pending = _storage.StoreAsync(3, _ => animation.Task);
+        var move = new MoveStorageSlotUseCase(_storage);
+        int requests = 0;
+        move.Requested += (from, source, to, target) =>
+        {
+            requests++;
+            Assert.AreEqual(3, from);
+            Assert.AreEqual(_active, source);
+            Assert.AreEqual(1, to);
+            Assert.IsNull(target);
+        };
+        Assert.IsTrue(_storage.Busy);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsFalse(move.Execute(3, 1));
+        Assert.IsNull(_storage.StoreAsync(1, _ => UniTask.CompletedTask).GetAwaiter().GetResult());
+        using (_status.LockInput())
+        {
+            animation.TrySetResult();
+            Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+            Assert.IsFalse(_storage.Busy);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsFalse(move.Execute(3, 1));
+        }
+        Assert.AreEqual(0, requests);
+        Assert.AreEqual(1, _exchange.StoreCalls);
+        Assert.IsTrue(move.Execute(3, 1));
+        Assert.AreEqual(1, requests);
+        Assert.AreEqual(_active, _storage.Slots[3].InstanceId);
+        Assert.IsNull(_storage.Slots[1]);
+    }
+
+    [Test]
     public void MoveRequiresLoadedSlotsAndDoesNotChangeLocalOrder()
     {
         var move = new MoveStorageSlotUseCase(_storage);
