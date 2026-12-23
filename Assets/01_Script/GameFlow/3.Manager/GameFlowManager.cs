@@ -32,6 +32,9 @@ public class GameFlowManager
     // 판정이 바뀌면 알린다. 결과 연출이 끝난 뒤에 온다.
     public event Action Changed;
 
+    // 게임 오버 연출. 끝나면 회차에서 나온다. 정하지 않으면 바로 나온다.
+    public Func<UniTask> PlayGameOver { get; set; }
+
     // 회차 밖이거나 아직 받지 못했으면 null이다.
     public RecoveryDto Recovery { get; private set; }
 
@@ -103,8 +106,22 @@ public class GameFlowManager
 
         Recovery = recovery;
         Changed?.Invoke();
-        // 게임 오버 연출과 결과 화면이 생기기 전까지는 타이틀로 나간다.
         if (recovery.IsExhausted)
+        {
+            await EndAsync(id);
+        }
+    }
+
+    // 결과 화면이 생기기 전까지는 연출 뒤에 타이틀로 나간다.
+    private async UniTask EndAsync(int id)
+    {
+        if (PlayGameOver != null)
+        {
+            await PlayGameOver();
+        }
+
+        // 연출 중에 통신이 끊겨 이미 나왔으면 다시 나가지 않는다.
+        if (id == _receivedId)
         {
             _runManager.Leave();
         }
