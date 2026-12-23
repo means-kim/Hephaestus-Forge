@@ -22,10 +22,16 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _button.onClick.AddListener(popup.Open);
         _sprite = sprite;
         _grade = grade;
+        // 상세 설명 아래에 갱신 정보를 붙여도 아이콘 쪽으로 늘어나지 않게 한다.
+        var rect = _tooltip.rectTransform;
+        rect.anchoredPosition += Vector2.up * (rect.rect.height * (1f - rect.pivot.y));
+        rect.pivot = new Vector2(rect.pivot.x, 1f);
+        rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rect.rect.height + 76f);
+        _tooltip.raycastTarget = false;
         _tooltip.gameObject.SetActive(false);
     }
 
-    public void Draw(ShopCard card, bool hasNew, bool autoRefresh)
+    public void Draw(ShopCard card, bool hasNew, bool autoRefresh, string refreshInfo)
     {
         var offer = new ShopMiniOffer(card, _grade(card.Relic.Grade), hasNew);
         var sprite = _sprite(offer.AssetKey);
@@ -34,7 +40,7 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _price.text = offer.Label;
         _candidate.SetActive(offer.Candidate);
         _fresh.SetActive(offer.Fresh);
-        _tooltip.text = offer.Tooltip;
+        _tooltip.text = $"{offer.Tooltip}\n{refreshInfo}";
         if (autoRefresh && offer.Fresh)
         {
             _pulse.SetTrigger("AutoRefresh");

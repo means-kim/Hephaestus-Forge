@@ -262,18 +262,21 @@ public class ShopPopupView : MonoBehaviour
             return;
         }
         _data = next;
-        bool displayed = _notice.Draw(next.Version, next.HasNew, _popup.activeInHierarchy);
+        bool visible = _popup.activeInHierarchy;
+        bool displayed = _notice.Draw(next.Version, visible ? next.HasNew : next.HasFreshOffer, visible);
         _replace.gameObject.SetActive(false);
         _newBadge.SetActive(_notice.Badge);
+        string cost = next.RefreshLabel;
+        string odds = next.ProbabilityLabel;
+        string refreshInfo = $"갱신 · {cost}\n첫 새 상품\n{odds}";
         for (int i = 0; i < _cards.Length; ++i)
         {
             _cards[i].Show(_data.Cards[i]);
-            _mini?[i].Draw(_data.Cards[i], _notice.Badge, _notice.Pulse);
+            _mini?[i].Draw(next.Cards[i], _notice.Badge, _notice.Pulse, refreshInfo);
         }
 
-        var p = _data.Probability;
-        _probability.text = $"첫 새 상품 · 일반 {p.CommonWeight:F2}% / 희귀 {p.RareWeight:F2}% / 전설 {p.LegendaryWeight:F2}%";
-        _cost.text = _data.Free > 0 ? $"무료 {_data.Free}회" : $"{_data.Cost} 에테르";
+        _probability.text = $"첫 새 상품 · {odds}";
+        _cost.text = cost;
         _refresh.interactable = _data.CanRefresh;
         if (displayed)
         {
