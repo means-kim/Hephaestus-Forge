@@ -461,6 +461,8 @@ public class CodexTests
         var rows = CodexGrowthRow.Build(growth, config, _items.Sum(i => i.StartGold), currency, basis);
         CollectionAssert.AreEqual(new decimal[] { 5000, 3, 50, 35, 2, 125 }, rows.Select(r => r.Result));
         CollectionAssert.AreEqual(new[] { 100, 38, 100, 100, 100, 100 }, rows.Select(r => r.Percent));
+        CollectionAssert.AreEqual(new[] { false, false, true, true, true, true },
+            rows.Select(r => r.Timing.StartsWith("이번 회차 적용", StringComparison.Ordinal)));
         growth.RareBonus = 0.012345m;
         Assert.AreEqual(41.2345m, CodexGrowthRow.Build(growth, config, 1700, currency, basis)[2].Result);
         growth.Counts = new Dictionary<string, int> { { "buff", 3 } };
