@@ -518,18 +518,33 @@ public class EnhanceTests
         _enhanceManager.Changed += () => states.Add(_enhanceManager.State);
         _repository.Response = Response(Result("success", 10, 11), 11, 4);
 
-        var task = _enhanceManager.EnhanceAsync(null, _ => strike.Task, _ => UniTask.CompletedTask);
+        _repository.Response.RequestId = "confirmed-hit";
+        EnhancePresentationPlan started = null;
+        EnhancePresentationPlan shown = null;
+        var task = _enhanceManager.EnhanceAsync(null, plan =>
+        {
+            started = plan;
+            return strike.Task;
+        }, plan =>
+        {
+            shown = plan;
+            return UniTask.CompletedTask;
+        });
         Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.Unavailable));
         // 응답이 300ms 뒤에 왔으므로 더 기다리지 않는다.
         _nowMs = 300;
         _repository.Complete();
         task.GetAwaiter().GetResult();
 
+        Assert.AreEqual("confirmed-hit", started.RequestId);
+        Assert.IsNull(shown);
         // 타격 연출이 끝나지 않아도 다음 강화를 할 수 있다.
         Assert.That(_equipmentManager.Active.CurrentLevel, Is.EqualTo(11));
         Assert.That(_enhanceManager.GetDisplay().Combo, Is.EqualTo(4));
         Assert.That(_enhanceManager.Judge(false), Is.EqualTo(EnhanceBlock.None));
         Assert.That(states.Distinct(), Is.EqualTo(new[] { EnhanceState.Requesting, EnhanceState.Cooldown, EnhanceState.Idle }));
+        strike.TrySetResult();
+        Assert.AreSame(started, shown);
     }
 
     [Test]

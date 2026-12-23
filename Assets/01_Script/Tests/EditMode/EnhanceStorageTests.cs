@@ -740,6 +740,7 @@ public class EnhanceStorageTests
             Guid after = destroyed ? Guid.NewGuid() : _active;
             int level = isCleared ? 100 : 99;
             _response.Final = Success(99, null, Changes(after, destroyed ? 49 : level, new EquipmentInstanceDto[5]));
+            _response.Final.RequestId = "confirmed-final";
             var result = _response.Final.Result;
             result.IsFinal = true;
             result.IsCleared = isCleared;
@@ -769,6 +770,7 @@ public class EnhanceStorageTests
             {
                 handoffs++;
                 Assert.AreSame(result, plan.Result);
+                Assert.AreEqual("confirmed-final", plan.RequestId);
                 return pending.Task;
             };
             nowMs = 2500;
