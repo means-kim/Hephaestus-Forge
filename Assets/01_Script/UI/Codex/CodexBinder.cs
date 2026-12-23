@@ -21,6 +21,7 @@ public class CodexBinder : MonoBehaviour
         _enter = enter;
         _tutorial = tutorial;
         _presentation.ResolveIcon = icon;
+        _book.ResolveIcon = icon;
         _book.SharedCancel = true;
         _book.Bind(open, enter, get, navigate);
         _book.Opened += Opened;
@@ -49,6 +50,7 @@ public class CodexBinder : MonoBehaviour
         if (_book != null)
         {
             _book.Opened -= Opened;
+            _book.ResolveIcon = null;
         }
         if (_presentation != null)
         {

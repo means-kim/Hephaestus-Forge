@@ -17,6 +17,9 @@ public class CodexCard
     public string AssetKey { get; private set; }
     public bool IsNew { get; private set; }
     public bool Registered { get; private set; }
+    public bool Discovered { get; private set; }
+    public bool ShowArtwork => Registered || (Discovered && Category == "synergy");
+    public string Clue { get; private set; }
     public int[] Levels { get; private set; } = Array.Empty<int>();
     public int? Highest { get; private set; }
 
@@ -30,12 +33,22 @@ public class CodexCard
             Number = item.DisplayId,
             Name = "???",
             Hint = item.Hint,
+            Discovered = entry?.Status == "discovered",
             Detail = item.Hint,
             IsNew = entry?.IsNew == true,
             Registered = entry?.Status == "registered"
         };
         if (entry == null)
         {
+            if (item.Category == "equipment" && item.RequiredLevel.HasValue)
+            {
+                card.Clue = $"강화 +{item.RequiredLevel}";
+            }
+            else if (item.Category == "synergy" && source.ValueKind == JsonValueKind.Object
+                && source.TryGetProperty("required_relic_ids", out var required))
+            {
+                card.Clue = $"필요 유물 {required.GetArrayLength()}개";
+            }
             return card;
         }
 
@@ -75,7 +88,22 @@ public class CodexCard
         return card;
     }
 
-    // 발견한 유물과 시너지의 연결 툴팁은 기존 공개 범위를 유지한다.
+    // 등록 전에는 기획상 공개된 정보와 획득 힌트만 합친다.
+    public string PreviewText()
+    {
+        string heading = $"{Number} {Name} {Loadout}".TrimEnd();
+        if (!string.IsNullOrEmpty(Clue))
+        {
+            heading += $"\n{Clue}";
+        }
+        if (Detail != Hint && !string.IsNullOrEmpty(Detail))
+        {
+            heading += $"\n{Detail}";
+        }
+        return Detail != null && Detail.StartsWith($"{Hint}\n", StringComparison.Ordinal)
+            ? heading : $"{heading}\n획득 힌트 · {Hint}";
+    }
+
     public string DetailText()
     {
         if (!Registered)
