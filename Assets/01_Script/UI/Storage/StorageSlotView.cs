@@ -35,11 +35,21 @@ public class StorageSlotView : MonoBehaviour
         _button.onClick.AddListener(() => click(index));
     }
 
-    public void Render(int index, EquipmentDisplay item, bool selected, Func<string, Sprite> sprite, bool selection = false)
+    public static string SlotLabel(int index, EquipmentDisplay item, bool compact)
+    {
+        if (item == null)
+        {
+            return $"{index + 1}  빈칸";
+        }
+        return compact ? $"{index + 1}  +{item.Level}" : $"{index + 1}  +{item.Level} {item.Name}";
+    }
+
+    public void Render(int index, EquipmentDisplay item, bool selected, Func<string, Sprite> sprite,
+        bool selection = false, bool compact = false)
     {
         _icon.sprite = item == null ? null : sprite(item.AssetKey);
         _icon.enabled = !_arriving && _icon.sprite != null;
-        _label.text = item == null ? $"{index + 1}  빈칸" : $"{index + 1}  +{item.Level} {item.Name}";
+        _label.text = SlotLabel(index, item, compact);
         _frame.color = item != null && ColorUtility.TryParseHtmlString(item.GradeColorHex, out Color color)
             ? color : Color.white;
         _highlight.SetActive(selected);
