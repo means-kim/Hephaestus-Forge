@@ -50,7 +50,7 @@ public class EquipmentClickView : MonoBehaviour, IPointerDownHandler, IPointerCl
     // 끌기 시작한 클릭은 StorageDragController가 취소해 여기로 오지 않는다.
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (!_enhanceInputView.isActiveAndEnabled || eventData.button != PointerEventData.InputButton.Left)
+        if (eventData.button != PointerEventData.InputButton.Left)
         {
             return;
         }
@@ -61,7 +61,7 @@ public class EquipmentClickView : MonoBehaviour, IPointerDownHandler, IPointerCl
             return;
         }
         _press = null;
-        if ((press.Session, press.EquipmentId) != _enhanceUseCase.InputTarget)
+        if ((press.Session, press.EquipmentId) != _enhanceUseCase.InputTarget || !_enhanceInputView.isActiveAndEnabled)
         {
             eventData.eligibleForClick = false;
             return;
