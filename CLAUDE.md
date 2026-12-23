@@ -26,7 +26,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 세션마다 지정된 워크트리와 브랜치를 쓴다. 자기 기능의 코드·시험·문서만 고친다. 다른 기능은 ADR에 적힌 계약으로 호출한다. 경계 변경이 필요하면 담당자에게 요청한다.
 - `codex-integration`이 통합 브랜치, GameScene, GameInstaller, Core, UI/Core, Assets/Settings, Packages, ProjectSettings, NuGet 설정, asmdef와 공용 지침을 맡는다. 프로젝트 규칙은 CLAUDE.md에서만 고친다. 화면별 프리팹은 `codex-visual`이 맡고 같은 파일을 동시에 저장하지 않는다.
 - 서버 검증은 `codex-kpi`, 클라이언트 분석은 `codex-analytics`, 저장·복구는 `codex-save`가 인계한다. DB는 하나다. 변경 SQL은 supabase/migrations/에 남기고 서버 적용은 기존 허용 범위에서 `codex-integration`으로 일원화한다. 보류 중인 적용은 그대로 둔다.
-- 사용자가 다시 사용 중지를 지시할 때까지 Unity Editor 사용을 허용한다. [에디터 운영 절차](docs/parallel/unity-check-codex.md)에 따라 `codex-visual`이 대화형 Editor, `codex-integration`이 독립 프로젝트 배치 1개를 맡는다. 다른 세션은 검증 요청을 모은다. 사용자 변경, 원본 에셋과 다른 세션의 프로세스는 보존한다.
+- 모든 세션과 후속 배정에서 컴퓨터 직접 제어를 금지한다. CUA, OS 마우스·키보드 입력, 창 포커스 강제 전환, 데스크톱 캡처, 브라우저 직접 조작을 하지 않는다. 코드 편집·셸·Git·테스트·로그 분석은 계속하되 이 수단으로도 금지한 조작을 하지 않는다.
+- Unity 조작은 `codex-visual`과 `codex-integration`만 대상 프로젝트 경로와 PID를 확인한 뒤 Unity MCP·Unity CLI·Unity 자체 배치로 수행한다. 입력은 게임 내부 시뮬레이션만, 캡처는 Game View 캡처만 허용한다. 실제 음향 청취와 브라우저 조작 등 수행할 수 없는 항목은 미확인으로 기록한다. [에디터 운영 절차](docs/parallel/unity-check-codex.md)에 따라 원본 포함 최대 두 Editor와 두 번째 실행 전 가용 메모리 6GiB 이상을 지킨다. 사용자 변경, 원본 에셋과 다른 세션의 프로세스는 보존한다.
 - 기능별 lint와 관련 시험을 먼저 실행한다. Unity 재생 확인이 남은 PR에 대상과 재현 절차를 적는다. 통합 담당은 같은 커밋의 컴파일·EditMode·필요한 화면 검증을 확인한다. 문서만 바꾼 경우 Unity 확인을 생략한다. 에이전트 간 PR 리뷰를 기다리지 않는다.
 - 아래 브랜치 정리는 실제로 병합된 해당 작업 브랜치에만 적용한다. 통합용 브랜치와 사용 중인 워크트리를 임의로 삭제하지 않는다.
 - PR이 `main`에 합쳐지면 그 브랜치를 원격과 로컬에서 지운다. 사용자에게 다시 묻지 않아도 된다.

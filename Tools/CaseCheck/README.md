@@ -23,6 +23,23 @@ node Tools/CaseCheck/run.cjs storage
 - SHP는 원문 §21 예외 27개와 §23 질문 83개에 각각 EX와 TC 번호를 붙였다. 질문의 ‘예’는 해당 동작을 뜻한다. 추첨 경계와 반복 상한은 메모리 DB에서 등급 난수와 정렬 시드만 고정해 검사한다. 복원은 새 실행 ID로 `load_game`을 호출한 결과이며, 실제 프로세스 종료나 화면은 검증하지 않는다.
 - STO는 원문 §18 예외 22개와 §20 질문 59개를 같은 방식으로 대조한다. 장비 위치와 이력은 새 실행 ID의 이어하기 응답과 비교한다. 조작·표시까지 필요한 사례는 서버 판정이 있어도 미확인으로 둔다.
 
+## CORE-12 격리 WebGL 모의 통신
+
+`node Tools/CaseCheck/web-mock-test.cjs`는 소켓을 열지 않고 Node 요청·응답 대역으로 검사한다. `WEB_MOCK_OK`는 로그인·가입·토큰 갱신·로그아웃·규칙 546개·회차 시작·중단 저장·같은 사용자 재개·다른 사용자 분리와 오류 거절을 확인한 결과다. 실제 SDK와 브라우저 입력은 별도 검증한다.
+
+통합 담당의 별도 로컬 정적 서버에서 한 번만 생성한다. API 경로는 정적 파일이나 다른 서버에 넘기지 않는다.
+
+```js
+const {createMock} = require('./Tools/CaseCheck/web-mock.cjs')
+const api = await createMock() // 서버 초기화
+await api(req, res) // /auth/ 및 /rest/ 요청 처리
+await api.close() // 서버 종료
+```
+
+- IPv4 `127.0.0.1:18742` 동일 출처와 `apikey: local-only`를 사용한다. 서버는 루프백에만 바인딩하고 별도 브라우저에서 외부 연결을 차단한다. 처리기 자체는 파일 제공·포트 개방·외부 전달을 하지 않는다. 미등록 경로·함수, 다른 출처, 잘못된 키를 거절한다.
+- 고정 모의 로그인은 `mock01`, 가입 전용은 `mock02`이며 공통 모의 입력은 `LocalOnly1234`다. UI가 ID를 소문자 `@hephaestus.invalid` 식별자로 변환한다. 실제 자격 증명을 사용하지 않는다. 인증은 임의 토큰을 발급하는 대역이다. 세션 만료 시간 경과와 외부 인증은 검증하지 않는다.
+- 각 인스턴스는 현재 체크아웃의 마이그레이션으로 빈 메모리 DB를 만든다. 같은 인스턴스에서만 새로고침·재로그인 후 저장이 유지된다. 보류 SQL이 없는 후보와 대조하며 Editor 전용 Tools/LocalPlay는 사용하지 않는다.
+
 ## 서버 미확인 사례
 
 `node Tools/CaseCheck/remaining.cjs`는 [서버 확인 §5](../../docs/qa/server-check.md)의 경계 상태를 만든다. 실행별 결과와 원본 사례 ID는 [추가 대조표](../../docs/qa/cases/remaining.md)에 정리했다. 기능별 판정표는 기존 `run.cjs`로 확인한다.
