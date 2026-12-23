@@ -6,6 +6,8 @@ public class AnalyticsHoldRecorder : MonoBehaviour, IPointerDownHandler, IPointe
 {
     private RecordFinalChargeUseCase _recordFinalChargeUseCase;
     private HoldButtonView _holdButton;
+    private bool _focused = true;
+    private bool _paused;
 
     public void Initialize(RecordFinalChargeUseCase recordFinalChargeUseCase, HoldButtonView holdButton)
     {
@@ -16,13 +18,24 @@ public class AnalyticsHoldRecorder : MonoBehaviour, IPointerDownHandler, IPointe
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        _recordFinalChargeUseCase.Start();
+        // HoldButtonView가 받는 입력과 일치시킨다.
+        if (_holdButton.isActiveAndEnabled && _focused && !_paused && eventData.button == PointerEventData.InputButton.Left)
+        {
+            _recordFinalChargeUseCase.Start();
+        }
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        _recordFinalChargeUseCase.Cancel();
+        if (eventData.button == PointerEventData.InputButton.Left)
+        {
+            _recordFinalChargeUseCase.Cancel();
+        }
     }
+
+    private void OnApplicationFocus(bool focused) => _focused = focused;
+
+    private void OnApplicationPause(bool paused) => _paused = paused;
 
     public void OnPointerExit(PointerEventData eventData)
     {
