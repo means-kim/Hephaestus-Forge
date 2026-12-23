@@ -14,7 +14,7 @@ async function one(q,p){
     assert.equal(data.length,1,q)
     return Object.values(data[0])[0]
 }
-const {prepare,request,reconnect}=require('./request.cjs')({one,assert})
+const {prepare,request,reconnect,login}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g')
 const valid=async()=>assert.equal(await one('select _save_valid(g) from game_saves g'),true)
 const load=async(mode='check')=>request('load_game',{mode,execution_id:id()},{load:true})
@@ -472,6 +472,60 @@ async function finalCompletion(){
     assert.equal(await events('run_clear'),1)
     assert.equal(await events('run_end'),1)
 }
+async function endingCompletion(){
+    await equip('R01',0,1)
+    await equip('R06',1,1)
+    await exec('update game_saves set current_ether=1')
+    await shop(['R07','R02','R03'])
+    await purchase({slot_index:0,relic_id:'R07'})
+    await pause()
+    await registerExcept('EQ-021','')
+    const growth=()=>one('select _codex_growth(auth.uid())')
+    assert.equal((await growth()).registered,54)
+    const g=await save()
+    const run_id=g.run_id
+    await draw(.18,.22)
+    const final=await lost('enhance_final',{equipment_id:g.equipment_state.instance_id,attempt_id:id(),buff_timer:null})
+    const closed=await one('select to_jsonb(r) from game_runs r')
+    const stats=()=>one("select to_jsonb(s)-'updated_at' from player_statistics s")
+    const totals=await stats()
+    const state=closed.final_state
+    assert.deepEqual([closed.status,closed.statistics_applied,state.level,state.equipment_id,state.active_synergies,
+        closed.run_statistics.synergy_activations,totals.total_clears,totals.highest_level],
+        ['cleared',true,100,'EQ-021',['S01'],['S01'],1,100])
+    const done=await growth()
+    assert.deepEqual([done.registered,done.is_complete,done.free_refresh_max],[55,true,2])
+    assert.deepEqual(state.codex_growth,done)
+    assert.equal((await load()).result.run_result,null)
+    const retries=[final]
+    for(const phase of ['ending','credits','result','confirmed']){
+        retries.push(await lost('update_ending_phase',{run_id,phase},{load:true}))
+        await login()
+        const report=(await load()).result.run_result
+        if(phase==='confirmed') assert.equal(report,null)
+        else assert.deepEqual([report.ending_phase,report.run_id,report.final_state,report.statistics],
+            [phase,run_id,state,closed.run_statistics])
+        assert.deepEqual(await stats(),totals)
+        assert.deepEqual(await growth(),done)
+        for(const retry of retries) await retry()
+    }
+    await request('start_game',{execution_id:id()},{load:true})
+    const fresh=await save()
+    assert.notEqual(fresh.run_id,run_id)
+    for(const retry of retries.reverse()) await retry()
+    assert.deepEqual(await one('select to_jsonb(r) from game_runs r where run_id=$1',[run_id]),closed)
+    assert.deepEqual(await stats(),{...totals,total_runs:2})
+    assert.deepEqual(await growth(),done)
+    for(const type of ['run_end','run_clear','codex_completed','synergy_activated']) assert.equal(await events(type),1,type)
+    assert.equal(await one('select count(*) from enhancement_logs where is_final'),1)
+    assert.deepEqual([fresh.current_gold,fresh.current_ether,fresh.shop_state.free_refresh_remaining,
+        fresh.current_level,totals.total_attempts],[5000,8,2,0,2])
+    assert.deepEqual(await one("select coalesce(run_statistics->'synergy_activations','[]') from game_runs where run_id=$1",
+        [fresh.run_id]),[])
+    await enhance('success')
+    await final()
+    assert.equal((await save()).current_level,1)
+}
 async function replaceCompletion(){
     await registerExcept('R07','')
     await equip('R01',0,1)
@@ -730,7 +784,7 @@ async function main(){
     const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,
         shop,equip,pause,enhance})
     const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events,chooseRoll})
-    const tests=[...sales,...trades,hitBefore,hitAfter,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
+    const tests=[...sales,...trades,hitBefore,hitAfter,finalCompletion,endingCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
