@@ -286,6 +286,7 @@ public sealed class GameFeelView : MonoBehaviour
             _recordSource = gameObject.AddComponent<AudioSource>();
             _recordSource.playOnAwake = false;
         }
+        AudioChannelView.Match(_recordSource);
         _recordSource.PlayOneShot(_record);
     }
 
