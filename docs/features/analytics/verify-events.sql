@@ -5,15 +5,20 @@ declare
   v jsonb; base jsonb; batch jsonb; bad record; save_before jsonb; play_before jsonb; logs_before bigint; requests_before bigint;
   g public.game_events; n public.network_logs; x public.error_logs; analytics_id uuid; i integer;
 begin
-  select p.player_id into u from public.profiles p join public.player_progress a using (player_id) join public.player_statistics b using (player_id)
+  -- 실제 유저는 고르지 않는다. 테스트 계정이거나 플레이 기록이 없는 계정만 쓴다. 진행 중인 회차가 있으면 교체한다.
+  select p.player_id, cur.run_id into u, run_key from public.profiles p join public.player_progress a using (player_id) join public.player_statistics b using (player_id)
     join public.analytics_preferences c using (player_id)
-    where not exists (select from public.game_runs r where r.player_id = p.player_id) limit 1;
-  select p.player_id into other from public.profiles p where p.player_id <> u
-    and not exists (select from public.game_runs r where r.player_id = p.player_id and r.status = 'in_progress') limit 1;
+    left join public.game_runs cur on cur.player_id = p.player_id and cur.status = 'in_progress'
+    where p.login_id ilike 'coretest%' or not exists (select from public.game_runs r where r.player_id = p.player_id) limit 1;
+  select p.player_id, cur.run_id into other, other_run from public.profiles p
+    left join public.game_runs cur on cur.player_id = p.player_id and cur.status = 'in_progress'
+    where p.player_id <> u and (p.login_id ilike 'coretest%' or not exists (select from public.game_runs r where r.player_id = p.player_id)) limit 1;
   if u is null or other is null then raise exception 'NEED_TWO_TEST_PROFILES'; end if;
-  run_key := public._handle_start_game(u, null, jsonb_build_object('execution_id', gen_random_uuid())) #>> '{result,run,run_id}';
-  insert into public.game_runs (player_id, game_version_id, balance_version_id, initial_state)
-    select other, r.game_version_id, r.balance_version_id, '{}' from public.game_runs r where r.run_id = run_key returning run_id into other_run;
+  run_key := public._handle_start_game(u, run_key, jsonb_build_object('execution_id', gen_random_uuid())) #>> '{result,run,run_id}';
+  if other_run is null then
+    insert into public.game_runs (player_id, game_version_id, balance_version_id, initial_state)
+      select other, r.game_version_id, r.balance_version_id, '{}' from public.game_runs r where r.run_id = run_key returning run_id into other_run;
+  end if;
   update public.game_runs r set is_test = true where r.run_id = run_key;
   insert into auth.sessions (id, user_id, created_at) values (s, u, now()), (s2, u, now());
   insert into public.active_sessions (player_id, session_id) values (u, s) on conflict (player_id) do update set session_id = excluded.session_id;
