@@ -23,6 +23,10 @@ public class BuffBarView : MonoBehaviour
     private bool _expanded;
     private int _seconds;
     private bool _paused;
+    private IReadOnlyList<BuffEventDto> _arriving;
+
+    // 서버 응답 없이 시간이 다 된 버프를 종료 연출에 알린다.
+    public event Action<BuffEventDto> TimerEnded;
 
     public double RemainingMs => _useCase.RemainingMs;
     public bool Paused => _useCase.IsTimerPaused;
@@ -96,7 +100,14 @@ public class BuffBarView : MonoBehaviour
             return;
         }
 
+        IReadOnlyList<BuffStateDto> before = _items;
         _useCase.RefreshTimer();
+        // 만료를 알리면 Refresh가 목록을 바꾼다.
+        if (before != _items)
+        {
+            NotifyTimerEnd(before);
+        }
+
         if (!_expanded && _hover == null)
         {
             return;
@@ -106,6 +117,56 @@ public class BuffBarView : MonoBehaviour
         {
             DrawTip();
         }
+    }
+
+    private void NotifyTimerEnd(IReadOnlyList<BuffStateDto> before)
+    {
+        BuffEventDto ending = BuffEffectPlan.TimerEnd(before, _items);
+        if (ending != null)
+        {
+            TimerEnded?.Invoke(ending);
+        }
+    }
+
+    // null이면 숨긴 칸을 모두 보인다.
+    public void HoldArrivals(IReadOnlyList<BuffEventDto> awards)
+    {
+        if (_arriving == awards)
+        {
+            return;
+        }
+
+        _arriving = awards;
+        MarkArrivals();
+    }
+
+    private void MarkArrivals()
+    {
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i] != null)
+            {
+                _slots[i].SetArriving(IsArriving(i));
+            }
+        }
+    }
+
+    private bool IsArriving(int index)
+    {
+        if (_arriving == null)
+        {
+            return false;
+        }
+
+        foreach (BuffEventDto award in _arriving)
+        {
+            if (BuffEffectPlan.FindSlot(_items, award) == index)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void Refresh()
@@ -132,6 +193,7 @@ public class BuffBarView : MonoBehaviour
             }
         }
 
+        MarkArrivals();
         int count = _items.Count - BuffDisplayText.Capacity;
         _overflow.gameObject.SetActive(count > 0);
         _extraCount.text = count > 0 ? $"+{count}" : "";

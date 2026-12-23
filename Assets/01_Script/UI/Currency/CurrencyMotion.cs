@@ -17,6 +17,8 @@ internal sealed class CurrencyMotion
     private float _age = Duration;
     private long _delta;
 
+    public CurrencyReason Reason { get; private set; }
+
     public CurrencyMotion(Transform parent, Image target, TMP_FontAsset font, Image trail)
     {
         _target = target;
@@ -47,14 +49,15 @@ internal sealed class CurrencyMotion
     {
         _spent = change.Current < change.Previous;
         _gold = change.Type == CurrencyType.Gold;
-        long delta = change.Current - change.Previous;
-        // 같은 비행에 합산해도 첫 지급의 도착 시각은 미루지 않는다.
-        if (_age >= Arrival)
+        // 환급과 판매는 같은 골드라도 별도 연출이다. 같은 사유의 연속 지급만 합친다.
+        if (_age >= Arrival || Reason != change.Reason)
         {
             _age = 0;
             _delta = 0;
+            Reason = change.Reason;
         }
-        _delta += delta;
+        long actual = System.Math.Abs(change.Actual);
+        _delta += _spent ? -actual : actual;
         _amount.text = _delta.ToString("+#,0;-#,0;0");
         // 판매 금화는 장비에서 출발하는 SellEffectView가 이미 그린다.
         bool sale = change.Reason is CurrencyReason.EquipmentSale or CurrencyReason.BulkSale or CurrencyReason.AutoSale;
@@ -123,6 +126,7 @@ internal sealed class CurrencyMotion
         if (_amount != null)
         {
             _amount.enabled = false;
+            _amount.text = "";
             _amount.transform.localScale = Vector3.one;
         }
     }

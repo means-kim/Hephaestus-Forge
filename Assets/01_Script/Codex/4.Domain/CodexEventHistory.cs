@@ -32,7 +32,7 @@ public class CodexEventHistory
         }
 
         float seconds = categories.Length > 0 ? config.CategorySeconds : config.RegistrationSeconds;
-        return new CodexPresentation
+        var presentation = new CodexPresentation
         {
             RegisteredIds = ids,
             Categories = categories,
@@ -40,5 +40,7 @@ public class CodexEventHistory
             Seconds = complete ? config.CompleteSeconds : seconds,
             Growth = growth
         };
+        presentation.DescribeCompletion(config);
+        return presentation;
     }
 }

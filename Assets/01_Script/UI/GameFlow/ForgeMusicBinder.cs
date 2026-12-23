@@ -21,6 +21,13 @@ public sealed class ForgeMusicBinder : MonoBehaviour
             _music.SetGain(1);
         }
     }
+    public void SetPaused(bool paused)
+    {
+        if (_music != null)
+        {
+            _music.SetPaused(paused);
+        }
+    }
     public void Stop()
     {
         if (_music != null)

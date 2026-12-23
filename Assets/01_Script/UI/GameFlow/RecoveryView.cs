@@ -167,7 +167,7 @@ public class RecoveryView : MonoBehaviour
             _flame.alpha *= 0.4f;
         }
         _notice.SetActive(true);
-        _shortage.text = $"<color=#FF675C>강화 비용 부족 · {next.Shortage:N0} G</color>";
+        _shortage.text = $"<color=#FF675C>강화에 {next.Shortage:N0} G 부족</color>";
         var action = next.FirstAction;
         _advice.text = RecoveryText.Advice(next, action?.RelicId == null ? null : _name?.Invoke(action.RelicId));
         _glow = action?.Type switch
@@ -188,6 +188,10 @@ public class RecoveryView : MonoBehaviour
             return;
         }
         _age = 0;
+        if (_glow != null)
+        {
+            _glow.alpha = 1;
+        }
         _shortage.transform.localScale = _labelScale;
         if (_warning != null)
         {
@@ -301,6 +305,7 @@ public class RecoveryView : MonoBehaviour
             }
             if (accepted)
             {
+                Clear();
                 Abandoned?.Invoke();
             }
         }

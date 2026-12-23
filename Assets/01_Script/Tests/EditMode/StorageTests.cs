@@ -34,7 +34,7 @@ public class StorageTests
             Assert.IsFalse(warning.activeSelf);
             effects.ShowCapacity(0);
             Assert.IsTrue(warning.activeSelf);
-            effects.PlayAsync(null, null, null, true, 0.3f).GetAwaiter().GetResult();
+            effects.PlayAsync(null, null, true, 0.3f, default).GetAwaiter().GetResult();
             effects.Stop();
             Assert.IsTrue(warning.activeSelf);
             effects.ShowCapacity(1);
@@ -328,6 +328,16 @@ public class StorageTests
         Assert.AreEqual(expected, DragDropResolver.Resolve(Sample(), start, from, end, to));
     }
 
+    [TestCase(DragPoint.StorageSlot, 4, new[] { 0, 1, 2, 3 })]
+    [TestCase(DragPoint.StorageSlot, 0, new[] { 1, 2, 3, 4 })]
+    [TestCase(DragPoint.StorageSlot, 1, new int[0])]
+    [TestCase(DragPoint.ActiveEquipment, -1, new[] { 0, 1, 2, 3, 4 })]
+    public void DragHighlightsOnlyReachableSlots(DragPoint start, int from, int[] expected)
+    {
+        StorageSlots slots = Sample();
+        CollectionAssert.AreEqual(expected, Enumerable.Range(0, 5).Where(i => DragDropResolver.CanDrop(slots, start, from, i)));
+    }
+
     [Test]
     public void RestoreAndReplaySwapPreserveGapsAndEquipmentHistory()
     {
@@ -473,6 +483,32 @@ public class StorageTests
         Assert.IsTrue(sale.MatchesEffects(buffs.Buffs, Bound(0)));
         buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new { buffs = new[] { active } }));
         Assert.IsFalse(sale.MatchesEffects(buffs.Buffs, Bound(0)));
+    }
+
+    [TestCase(0f, 0f, 0f)]
+    [TestCase(0.05f, 0.259f, 0f)]
+    [TestCase(0.1f, 0.741f, 0.5f)]
+    [TestCase(0.15f, 1f, 1f)]
+    [TestCase(0.3f, 1f, 1f)]
+    public void OutgoingItemArrivesBeforeSlotBounce(float time, float outgoing, float burst)
+    {
+        Assert.AreEqual(outgoing, StorageMotion.Outgoing(time), 0.001f);
+        Assert.AreEqual(burst, StorageMotion.Burst(time), 0.001f);
+    }
+
+    [Test]
+    public void DetailShowsCountAndOnlySingleSelectedItem()
+    {
+        StorageSlots slots = Sample();
+        var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
+        var view = new StorageViewModel(slots, equipment.GetDisplay, Array.Empty<BuffStateDto>());
+        Guid first = slots[0].InstanceId;
+        Guid last = slots[4].InstanceId;
+        Assert.AreEqual("보관함 2/5", StorageDetailPopup.CountLabel(slots));
+        Assert.AreEqual(last, StorageDetailPopup.SelectedItem(view, new[] { last }).InstanceId);
+        Assert.IsNull(StorageDetailPopup.SelectedItem(view, Array.Empty<Guid>()));
+        Assert.IsNull(StorageDetailPopup.SelectedItem(view, new[] { first, last }));
+        Assert.IsNull(StorageDetailPopup.SelectedItem(view, new[] { Guid.NewGuid() }));
     }
 
     [Test]

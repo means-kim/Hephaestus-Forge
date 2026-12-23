@@ -91,6 +91,25 @@ public class RelicDragResponseTests
     }
 
     [Test]
+    public void HoverUsesConfirmedLayoutWithoutAnotherPointerEnter()
+    {
+        var slot = Get<RectTransform>("_slots").GetChild(2).GetComponent<RelicSlotView>();
+        StartDrag();
+        typeof(RelicSlotView).GetMethod("OnPointerEnter").Invoke(slot, new[] { _pointer });
+        Drop();
+        AssertClean();
+        _moves[0].TrySetResult(new Response { Success = true });
+        _summary.TrySetResult(_after);
+        var tooltip = Get<TMPro.TMP_Text>("_tooltip");
+        Assert.IsTrue(tooltip.transform.parent.gameObject.activeSelf);
+        StringAssert.Contains("R15", tooltip.text);
+        StringAssert.DoesNotContain("이동 후 예상", tooltip.text);
+        typeof(RelicSlotView).GetMethod("OnPointerExit").Invoke(slot, new[] { _pointer });
+        _bar.Show(_after);
+        AssertClean();
+    }
+
+    [Test]
     public void LockImmediatelyBeforeDropClearsPreviewWithoutSending()
     {
         StartDrag();

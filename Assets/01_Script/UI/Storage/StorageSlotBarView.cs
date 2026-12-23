@@ -48,6 +48,8 @@ public class StorageSlotBarView : MonoBehaviour
     private int _selected = -1;
     private bool _selecting;
     private bool _busy;
+    // 상세·만석 창이 하단 안내를 가리므로 거절 사유를 창 안에도 표시한다.
+    private string _message;
 
     public bool Ready => _input?.Ready == true;
     internal bool CanPress => Ready && Available;
@@ -227,10 +229,11 @@ public class StorageSlotBarView : MonoBehaviour
         if (action == StorageAction.EnterSlotSelection || action == StorageAction.OpenFullManagement)
         {
             _pause = _input.Pause();
+            _message = null;
             _selecting = action == StorageAction.EnterSlotSelection;
             _full.gameObject.SetActive(!_selecting);
             Opened?.Invoke();
-            _notice.text = _selecting ? "빈 슬롯을 선택하세요." : "교체하거나 판매할 장비를 선택하세요.";
+            ShowGuide();
             Render();
             return;
         }
@@ -247,6 +250,8 @@ public class StorageSlotBarView : MonoBehaviour
 
         if (_full.gameObject.activeSelf)
         {
+            _message = null;
+            ShowGuide();
             _selected = _selected == index ? -1 : index;
             Render();
             return;
@@ -273,6 +278,7 @@ public class StorageSlotBarView : MonoBehaviour
         }
 
         _pause = _input.Pause();
+        _message = null;
         _detail.gameObject.SetActive(true);
         _sounds.Play(this, _panelOpenSound);
         Opened?.Invoke();
@@ -292,6 +298,7 @@ public class StorageSlotBarView : MonoBehaviour
             return;
         }
 
+        _message = null;
         if (item.CurrentLevel == 99)
         {
             _bulk.Clear();
@@ -319,6 +326,7 @@ public class StorageSlotBarView : MonoBehaviour
             return;
         }
 
+        _message = null;
         _bulk.Clear();
         foreach (Guid id in _input.View.Slots.BulkCandidates)
         {
@@ -339,7 +347,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private async UniTask ExecuteAsync(StorageAction action, int index)
     {
-        _busy = true;
+        BeginRequest();
         try
         {
             RpcResponseDto<StorageResponseDto> response;
@@ -353,7 +361,7 @@ public class StorageSlotBarView : MonoBehaviour
                         view => _swapPopup.ConfirmAsync(view, index, _combo(), _sprite), PlayAsync);
                     break;
                 default:
-                    _notice.text = "최초 지급 단계보다 높고 +100 미만인 장비만 보관할 수 있습니다.";
+                    _message = _notice.text = "최초 지급 단계보다 높고 +100 미만인 장비만 보관할 수 있습니다.";
                     return;
             }
 
@@ -361,8 +369,7 @@ public class StorageSlotBarView : MonoBehaviour
         }
         finally
         {
-            _busy = false;
-            RefreshCapacity();
+            EndRequest();
         }
     }
 
@@ -373,15 +380,14 @@ public class StorageSlotBarView : MonoBehaviour
             return;
         }
 
-        _busy = true;
+        BeginRequest();
         try
         {
             Report(await _combined.ExecuteAsync(_selected, ConfirmSaleAsync, PlayAsync));
         }
         finally
         {
-            _busy = false;
-            RefreshCapacity();
+            EndRequest();
         }
     }
 
@@ -392,7 +398,7 @@ public class StorageSlotBarView : MonoBehaviour
             return;
         }
 
-        _busy = true;
+        BeginRequest();
         try
         {
             UniTask<bool> Confirm(SalePreview sale) => _input.ConfirmStoredSaleAsync(sale, ConfirmSaleAsync);
@@ -403,8 +409,7 @@ public class StorageSlotBarView : MonoBehaviour
         }
         finally
         {
-            _busy = false;
-            RefreshCapacity();
+            EndRequest();
         }
     }
 
@@ -412,8 +417,56 @@ public class StorageSlotBarView : MonoBehaviour
     {
         if (this != null && isActiveAndEnabled && _notice != null && response?.Success == false)
         {
-            _notice.text = response.Message;
+            _message = _notice.text = response.Message;
         }
+    }
+
+    private void BeginRequest()
+    {
+        _busy = true;
+        _message = null;
+        ShowGuide();
+        AcceptPointer(_full, false);
+        AcceptPointer(_detail, false);
+    }
+
+    // 취소·거절 뒤 선택은 유지하고 안내와 예상 보상만 현재 상태로 다시 그린다.
+    private void EndRequest()
+    {
+        _busy = false;
+        if (this == null)
+        {
+            return;
+        }
+        AcceptPointer(_full, true);
+        AcceptPointer(_detail, true);
+        RefreshCapacity();
+        Render();
+    }
+
+    private void ShowGuide()
+    {
+        if (_notice == null)
+        {
+            return;
+        }
+        bool managing = _full != null && _full.gameObject.activeSelf;
+        _notice.text = managing ? "교체하거나 판매할 장비를 선택하세요." : _selecting ? "빈 슬롯을 선택하세요." : "";
+    }
+
+    // 처리 중 누른 버튼을 잠금 해제 뒤에 놓아도 클릭되지 않게 뒤쪽 배경이 포인터를 받는다.
+    private static void AcceptPointer(Component popup, bool accept)
+    {
+        if (popup == null || popup.transform.childCount == 0)
+        {
+            return;
+        }
+        GameObject surface = popup.transform.GetChild(0).gameObject;
+        if (!surface.TryGetComponent(out CanvasGroup group))
+        {
+            group = surface.AddComponent<CanvasGroup>();
+        }
+        group.blocksRaycasts = accept;
     }
 
     public static float ImpactTime(string action, float duration)
@@ -423,6 +476,25 @@ public class StorageSlotBarView : MonoBehaviour
             return duration;
         }
         return Math.Min(duration, action == "swap" ? 0.20f : 0.15f);
+    }
+
+    // 목표 도달로 자동 보관된 장비도 수동 보관과 같은 연출로 슬롯에 넣는다. 장비 상태를 반영한 뒤 부른다.
+    internal UniTask PlayAutoStoredAsync(EnhanceAutoActionDto action)
+    {
+        if (!Ready || action?.Type != "stored")
+        {
+            return UniTask.CompletedTask;
+        }
+        if (action.SlotIndex is not (>= 0 and < 5) || !action.StoredEquipmentId.HasValue)
+        {
+            return UniTask.CompletedTask;
+        }
+        return PlayAsync(new StorageResponseDto
+        {
+            Action = "store",
+            SlotIndex = action.SlotIndex.Value,
+            StoredEquipmentId = action.StoredEquipmentId.Value
+        });
     }
 
     private UniTask PlayAsync(StorageResponseDto result)
@@ -451,9 +523,9 @@ public class StorageSlotBarView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
-        var active = swap && view.Active != null ? _sprite(view.Active.AssetKey) : null;
-        return UniTask.WhenAll(slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound)),
-            _effects.PlayAsync(slot, _sprite(item.AssetKey), active, swap, duration));
+        ColorUtility.TryParseHtmlString(item.GradeColorHex, out Color grade);
+        return UniTask.WhenAll(slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound), bounce: !swap, glow: !swap),
+            _effects.PlayAsync(slot, _sprite(item.AssetKey), swap, duration, grade));
     }
 
     private async UniTask<bool> ConfirmSaleAsync(SalePreview preview)
@@ -527,6 +599,7 @@ public class StorageSlotBarView : MonoBehaviour
         CancelConfirmation();
         _selected = -1;
         _selecting = false;
+        _message = null;
         _bulk.Clear();
         _pause?.Dispose();
         _pause = null;
@@ -570,19 +643,21 @@ public class StorageSlotBarView : MonoBehaviour
         }
         for (int i = 0; i < _slots.Length; i++)
         {
-            bool highlight = _selected == i || (_dragSnapshot != null && (_dragSource == DragPoint.ActiveEquipment || _dragIndex == i));
-            highlight |= _selecting && view.Items[i] == null;
+            bool highlight = _selected == i || (_selecting && view.Items[i] == null);
+            highlight |= _dragSnapshot != null && DragDropResolver.CanDrop(_dragSnapshot, _dragSource, _dragIndex, i);
             _slots[i].Render(i, view.Items[i], highlight, _sprite, compact: true);
         }
 
         if (_full.gameObject.activeSelf)
         {
+            _full.Message = _message;
             _full.Render(view, _selected, _selected < 0 ? null : _input.Preview(_selected), _sprite);
         }
         if (_detail.gameObject.activeSelf)
         {
             IReadOnlyList<Guid> ids = _selected < 0 ? _bulk.SelectedIds : new[] { view.Items[_selected].InstanceId };
             SalePreview preview = _selected < 0 ? _bulk.GetPreview() : _input.Preview(_selected);
+            _detail.Message = _message;
             _detail.Render(view, ids, preview, _sprite);
         }
     }

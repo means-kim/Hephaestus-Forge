@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using UnityEngine;
 
 public class BuffEffectVisualTests
 {
@@ -168,6 +169,39 @@ public class BuffEffectVisualTests
         Assert.AreEqual(0.24f, BuffEffectPlan.EndDelay(end, events));
         consume.InstanceId = Guid.NewGuid();
         Assert.AreEqual(0, BuffEffectPlan.EndDelay(end, events));
+    }
+
+    [Test]
+    public void 시간이_다_된_버프만_종료_이벤트가_된다()
+    {
+        var timed = new BuffStateDto { SourceId = "B02", InstanceId = Guid.NewGuid(), Level = 3, DurationMs = 5000 };
+        var counted = new BuffStateDto { SourceId = "B03", InstanceId = Guid.NewGuid(), RemainingUses = 1 };
+        var before = new[] { timed, counted };
+        BuffEventDto ending = BuffEffectPlan.TimerEnd(before, new[] { counted });
+        Assert.AreEqual(("end", "B02", timed.InstanceId, 3), (ending.Type, ending.BuffId, ending.InstanceId, ending.Level));
+        Assert.IsNull(BuffEffectPlan.TimerEnd(before, new[] { timed }));
+        Assert.IsNull(BuffEffectPlan.TimerEnd(new[] { counted }, new BuffStateDto[0]));
+    }
+
+    [Test]
+    public void 획득한_칸은_도착할_때까지_숨긴다()
+    {
+        var slot = new GameObject("Slot", typeof(RectTransform));
+        try
+        {
+            var icon = slot.AddComponent<BuffIconView>();
+            icon.SetArriving(false);
+            Assert.IsNull(slot.GetComponent<CanvasGroup>());
+            icon.SetArriving(true);
+            var group = slot.GetComponent<CanvasGroup>();
+            Assert.AreEqual((0f, false), (group.alpha, group.blocksRaycasts));
+            icon.SetArriving(false);
+            Assert.AreEqual((1f, true), (group.alpha, group.blocksRaycasts));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(slot);
+        }
     }
 
     [Test]

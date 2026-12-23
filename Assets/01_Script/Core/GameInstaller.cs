@@ -92,8 +92,33 @@ public class GameInstaller : MonoBehaviour
 
     [SerializeField] private ContentIcons _contentIcons;
 
+    [SerializeField] private AudioToggleView _titleAudioToggles;
+    [SerializeField] private AudioToggleView _pauseAudioToggles;
+
+    private void InitializeAudio()
+    {
+        var preferences = new AudioPreferenceUseCase(new AudioPreferenceManager(new AudioPreferenceRepository()));
+        gameObject.AddComponent<AudioChannelView>().Initialize(preferences);
+        _titleAudioToggles.Initialize(preferences);
+        _pauseAudioToggles.Initialize(preferences);
+        if (_pauseRunBinder != null && _forgeMusicBinder != null)
+        {
+            _pauseRunBinder.PausedChanged += _forgeMusicBinder.SetPaused;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_pauseRunBinder != null && _forgeMusicBinder != null)
+        {
+            _pauseRunBinder.PausedChanged -= _forgeMusicBinder.SetPaused;
+        }
+    }
+
     private void Awake()
     {
+        InitializeAudio();
+
         // Repository
         Client client = SupabaseClientFactory.Create();
         var authRepository = new AuthRepository(client);
@@ -270,7 +295,9 @@ public class GameInstaller : MonoBehaviour
         _sellPriceView.Initialize(getSalePreviewUseCase);
         _sellConfirmPopup.Initialize();
         _sellEffectView.Initialize(playSaleEffectUseCase);
-        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed;
+        // Tab 직후에는 StorageInputBinder.Update가 아직 입력을 잠그지 않았다.
+        bool StorageBlocksGameplay() => _storageBinder != null && _storageBinder.BlocksGameplay;
+        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay();
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
@@ -321,6 +348,8 @@ public class GameInstaller : MonoBehaviour
         if (_forgeMusicBinder != null)
         {
             _forgeMusicBinder.Initialize(getForgeStageUseCase, leaveRunUseCase);
+            _forgeMusicBinder.gameObject.AddComponent<ForgeCueBinder>().Initialize(
+                new WatchForgeCueUseCase(playEnhanceEffectUseCase, equipmentManager));
         }
 
         if (_finalChallengeBinder != null)
@@ -408,11 +437,14 @@ public class GameInstaller : MonoBehaviour
         if (_storageBinder != null)
         {
             _storageBinder.Initialize(
-                new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager),
-                new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),
-                new SellAndStoreUseCase(storageManager, playSaleEffectUseCase), sellStoredEquipmentUseCase, bulkSellUseCase,
+                new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager, playEquipmentEffectUseCase),
+                new SwapEquipmentUseCase(storageManager, playEquipmentEffectUseCase), new MoveStorageSlotUseCase(storageManager),
+                new SellAndStoreUseCase(storageManager, playSaleEffectUseCase, playEquipmentEffectUseCase),
+                sellStoredEquipmentUseCase, bulkSellUseCase,
                 tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
-            sellActiveEquipmentUseCase.IsStorageBlocked = () => _storageBinder.BlocksGameplay;
+            playEnhanceEffectUseCase.ResultRequested += plan =>
+                _storageBinder.PlayAutoStoredAsync(plan.Result.AutoAction).Forget();
+            sellActiveEquipmentUseCase.IsStorageBlocked = StorageBlocksGameplay;
             gameObject.AddComponent<StorageInputBinder>().Initialize(
                 _storageBinder, inputGate, _anvilDropArea, _enhanceInputView, _sellInputView, _relicBarView);
             _equipmentDragView.Initialize(getActiveEquipmentDisplayUseCase, _contentIcons.GetEquipment);

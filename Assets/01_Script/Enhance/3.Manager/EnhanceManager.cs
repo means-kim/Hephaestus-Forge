@@ -37,6 +37,7 @@ public class EnhanceManager
         _runStateManager = runStateManager;
         _getNowMs = getNowMs;
         gameRequestManager.StateChangesReceived += ReceiveStateChanges;
+        _runStateManager.Restored += _ => Restored?.Invoke();
         _stateMachine.Changed += Notify;
         _equipmentManager.Changed += Notify;
         _buffManager.Changed += Notify;
@@ -55,6 +56,9 @@ public class EnhanceManager
 
     // 진행 단계, 미리보기, 콤보나 목표가 바뀌면 알린다.
     public event Action Changed;
+
+    // 새 게임, 이어하기, 다시 맞추기로 전체 상태를 다시 받았다.
+    public event Action Restored;
 
     internal (int Session, Guid? EquipmentId) InputTarget =>
         (_buffManager.Presentation.Session, _equipmentManager.Active?.InstanceId);

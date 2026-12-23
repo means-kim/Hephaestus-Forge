@@ -186,6 +186,36 @@ public class AnalyticsNetworkTests
     }
 
     [Test]
+    public void 시간_초과한_요청의_늦은_인증_재전송은_다음_요청의_입력_차단을_가져가지_않는다()
+    {
+        RpcRequestDto previous = CreateRequest();
+        _status.Begin();
+        Action<string, Exception> expired = _network.StartAttempt(Rpc, previous, false);
+        _nowMs += RequestPolicy.GetLimit(Rpc).TotalMilliseconds;
+        _status.End();
+
+        RpcRequestDto current = CreateRequest();
+        _status.Begin();
+        Action<string, Exception> end = _network.StartAttempt(Rpc, current, false);
+        _nowMs += 50;
+        expired(null, CreateHttpFailure(401));
+        _network.RecordSessionRefreshed();
+        _network.StartAttempt(Rpc, previous, false)(null, null);
+        _nowMs += 100;
+        end(null, null);
+        _status.End();
+
+        JsonElement[] sent = Flush().Where(item => item.GetProperty("event_type").GetString() == "network_request").ToArray();
+        JsonElement[] old = Data(sent.Where(item => item.GetProperty("request_id").GetString() == previous.RequestId));
+        Assert.That(old.Select(item => item.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 2 }));
+        AssertUnanswered(old[0], true, "NETWORK_TIMEOUT");
+        Assert.That(old[1].TryGetProperty("input_block_ms", out _), Is.False);
+        JsonElement active = sent.Single(item => item.GetProperty("request_id").GetString() == current.RequestId).GetProperty("data");
+        Assert.That(active.GetProperty("is_success").GetBoolean(), Is.True);
+        Assert.That(active.GetProperty("input_block_ms").GetInt64(), Is.EqualTo(150));
+    }
+
+    [Test]
     public void 세션을_갱신하고_다시_보내면_만료된_시도와_갱신과_새_시도를_나눈다()
     {
         RpcRequestDto request = CreateRequest();

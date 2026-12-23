@@ -158,6 +158,43 @@ public class EnhanceStorageTests
         Assert.IsFalse(_storage.Slots.CanStore);
     }
 
+    [TestCase(false, EquipmentEffect.NewEquipmentAfterSale)]
+    [TestCase(true, EquipmentEffect.NewEquipment)]
+    public void TransferDropsActiveItemOnceAndWaitsForLanding(bool swap, EquipmentEffect expected)
+    {
+        var next = Guid.NewGuid();
+        var items = new EquipmentInstanceDto[5];
+        items[0] = swap ? Item(next, 15, 0) : null;
+        Restore(15, items);
+        items[0] = Item(_active, 15, 0);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(next, 15, items));
+        var effects = new PlayEquipmentEffectUseCase(_equipment);
+        var landing = new UniTaskCompletionSource();
+        var drops = new List<EquipmentEffect>();
+        effects.Requested += effect =>
+        {
+            Assert.AreEqual(next, effects.ActiveId, "새 활성 장비를 반영한 뒤 떨어뜨린다.");
+            drops.Add(effect);
+            return landing.Task;
+        };
+        int plays = 0;
+        UniTask Play(StorageResponseDto result)
+        {
+            plays++;
+            return UniTask.CompletedTask;
+        }
+        var pending = swap
+            ? new SwapEquipmentUseCase(_storage, effects).ExecuteAsync(0, _ => UniTask.FromResult(true), Play)
+            : new StoreEquipmentUseCase(_storage, effects).ExecuteAsync(0, Play);
+        CollectionAssert.AreEqual(new[] { expected }, drops);
+        Assert.AreEqual(1, plays);
+        AssertBlocked();
+        landing.TrySetResult();
+        Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+        Assert.IsTrue(_storage.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     [Test]
     public void EqualLevelSwapAfterCancelExchangesFirstSlotIdsOnce()
     {
@@ -1788,6 +1825,61 @@ public class EnhanceStorageTests
         Assert.IsFalse(_storage.Busy);
     }
 
+    [Test]
+    public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
+    {
+        Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
+        var root = new UnityEngine.GameObject("FullSaleCancelTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            UnityEngine.GameObject Child(string name)
+            {
+                var child = new UnityEngine.GameObject(name, typeof(UnityEngine.RectTransform));
+                child.transform.SetParent(root.transform);
+                return child;
+            }
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var full = Child("Full").AddComponent<StorageFullPopup>();
+            var surface = new UnityEngine.GameObject("Surface", typeof(UnityEngine.RectTransform));
+            surface.transform.SetParent(full.transform);
+            var notice = Child("Notice").AddComponent<TMPro.TextMeshProUGUI>();
+            var text = Child("Text").AddComponent<TMPro.TextMeshProUGUI>();
+            var sale = Child("Sale").AddComponent<SellConfirmPopup>();
+            foreach (string key in new[] { "_equipmentText", "_rewardText", "_lostEffectText", "_questionText" })
+            {
+                Set(sale, key, text);
+            }
+            Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
+            Set(bar, "_combined", new SellAndStoreUseCase(_storage, null));
+            Set(bar, "_full", full);
+            Set(bar, "_salePopup", sale);
+            Set(bar, "_notice", notice);
+            Set(bar, "_selected", 4);
+            object Call(string name, params object[] args) => typeof(StorageSlotBarView).GetMethod(name, Fields).Invoke(bar, args);
+            object Get(string name) => typeof(StorageSlotBarView).GetField(name, Fields).GetValue(bar);
+
+            ((UniTask)Call("ExecuteAsync", StorageAction.ShowUnavailable, 4)).GetAwaiter().GetResult();
+            Assert.AreEqual(notice.text, Get("_message"));
+
+            // 부모가 꺼져 있어 확인창은 열리는 즉시 취소로 응답한다.
+            ((UniTask)Call("SellAndStoreAsync")).GetAwaiter().GetResult();
+            Assert.AreEqual(0, _exchange.StoreCalls);
+            Assert.AreEqual(4, Get("_selected"));
+            Assert.IsNull(Get("_message"));
+            Assert.AreEqual("교체하거나 판매할 장비를 선택하세요.", notice.text);
+            Assert.IsTrue(surface.GetComponent<UnityEngine.CanvasGroup>().blocksRaycasts);
+            Assert.IsFalse(bar.BlocksGameplay);
+            Assert.IsFalse(_status.IsInputLocked);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void RejectedSlotDropRestoresImageAndReleasesOnlyDragLock(bool occupied)
@@ -1832,6 +1924,94 @@ public class EnhanceStorageTests
             Assert.AreEqual(items[4]?.InstanceId, _storage.Slots[4]?.InstanceId);
             Assert.IsFalse(_status.IsInputLocked);
             Assert.IsFalse(_buffs.IsTimerPaused);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PressDuringSlotDropCannotClickOrMoveImageAfterReply(bool accepted)
+    {
+        var source = Item(Guid.NewGuid(), 15, 0);
+        Restore(15, new[] { source, null, null, null, null });
+        var root = new UnityEngine.GameObject("SlotRepressTest", typeof(UnityEngine.RectTransform));
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            var input = new ResolveStorageInputUseCase(_storage);
+            var bar = root.AddComponent<StorageSlotBarView>();
+            Set(bar, "_input", input);
+            Set(bar, "_move", new MoveStorageSlotUseCase(_storage));
+            Set(bar, "_bulk", new BulkSellUseCase(_sell, _equipment, null));
+            Set(bar, "_slots", new StorageSlotView[5]);
+            input.Changed += () => typeof(StorageSlotBarView).GetMethod("ResetView", Fields).Invoke(bar, null);
+            var image = root.AddComponent<UnityEngine.CanvasGroup>();
+            var drag = root.AddComponent<StorageDragController>();
+            var target = new UnityEngine.GameObject("Target", typeof(UnityEngine.RectTransform));
+            // GetComponentInParent는 비활성 부모를 건너뛰므로 도착 슬롯은 활성 상태로 따로 둔다.
+            var end = target.AddComponent<StorageDragController>();
+            Set(drag, "_bar", bar);
+            Set(drag, "_image", image);
+            Set(drag, "_point", DragPoint.StorageSlot);
+            Set(end, "_bar", bar);
+            Set(end, "_point", DragPoint.StorageSlot);
+            Set(end, "_slot", 4);
+            try
+            {
+                var type = typeof(StorageDragController);
+                var pointerType = type.GetMethod("OnDrag").GetParameters()[0].ParameterType;
+                var pointer = Activator.CreateInstance(pointerType, new object[] { null });
+                void Send(string name) => type.GetMethod(name).Invoke(drag, new[] { pointer });
+                void Move(float x) => pointerType.GetProperty("position").SetValue(pointer, new UnityEngine.Vector2(x, 0));
+                var click = pointerType.GetProperty("eligibleForClick");
+                var hit = pointerType.GetProperty("pointerCurrentRaycast");
+                object raycast = Activator.CreateInstance(hit.PropertyType);
+                hit.PropertyType.GetProperty("gameObject").SetValue(raycast, target);
+
+                Move(30);
+                Send("OnInitializePotentialDrag");
+                Send("OnDrag");
+                hit.SetValue(pointer, raycast);
+                Send("OnEndDrag");
+                Assert.AreEqual(1, _exchange.MoveCalls);
+
+                var dropped = image.transform.position;
+                click.SetValue(pointer, true);
+                Send("OnInitializePotentialDrag");
+                Assert.AreEqual(false, click.GetValue(pointer), "응답 대기 중 누른 슬롯은 해제 뒤 클릭되지 않는다.");
+                Move(90);
+                Send("OnDrag");
+                Assert.AreEqual(dropped, image.transform.position);
+
+                source.SlotIndex = 4;
+                _exchange.MoveReply.TrySetResult(new RpcResponseDto<StorageResponseDto>
+                {
+                    Success = accepted,
+                    Result = new StorageResponseDto { Action = "move", StoredEquipmentId = source.InstanceId, SlotIndex = 4 },
+                    StateChanges = JsonSerializer.SerializeToElement(new
+                    {
+                        active_equipment = Item(_active, 15),
+                        storage = new[] { null, null, null, null, source }
+                    })
+                });
+                Assert.IsFalse(bar.BlocksGameplay);
+                Assert.IsFalse(_status.IsInputLocked);
+                Assert.AreEqual(UnityEngine.Vector3.zero, image.transform.position);
+                Send("OnDrag");
+                Assert.IsFalse(bar.BlocksGameplay, "대기 중 누른 입력으로 다시 끌 수 없다.");
+                click.SetValue(pointer, true);
+                Send("OnInitializePotentialDrag");
+                Assert.AreEqual(true, click.GetValue(pointer), "잠금 해제 뒤 새로 누르면 클릭할 수 있다.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(target);
+            }
         }
         finally
         {

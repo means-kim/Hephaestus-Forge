@@ -40,6 +40,7 @@ public class RecoveryVisualTests
             StringAssert.Contains("10 G", Field<TMPro.TMP_Text>("_shortage").text);
             StringAssert.Contains("상점 2번", Field<TMPro.TMP_Text>("_advice").text);
             Assert.AreSame(Field<CanvasGroup>("_shopGlow"), Field<CanvasGroup>("_glow"));
+            Assert.AreEqual(1f, Field<CanvasGroup>("_shopGlow").alpha);
             Assert.IsFalse(requests.IsInputLocked);
             Invoke("Ask");
             Assert.IsTrue(requests.IsInputLocked);
@@ -108,6 +109,24 @@ public class RecoveryVisualTests
         StringAssert.DoesNotContain("확률", RecoveryText.Advice(dto, null));
         dto.IsChance = true;
         StringAssert.Contains("확률에 따른 회생", RecoveryText.Advice(dto, null));
+    }
+
+    [Test]
+    public void FirstActionSeparatesPossibleSaleGainAndNetRefund()
+    {
+        var action = new RecoveryActionDto { Type = RecoveryActionDto.SellEquipment, GoldGain = 1200 };
+        var state = new RecoveryDto { FirstAction = action, IsChance = true };
+        StringAssert.Contains("최대 +1,200 G", RecoveryText.Advice(state, null));
+        state.IsChance = false;
+        action.GoldGain = 0;
+        StringAssert.Contains("무상 판매", RecoveryText.Advice(state, null));
+        action.Type = RecoveryActionDto.PurchaseRelic;
+        action.SlotIndex = 1;
+        action.ReplaceRelicSlot = 0;
+        action.EtherCost = -2;
+        StringAssert.Contains("에테르 2개 증가", RecoveryText.Advice(state, "불씨"));
+        action.EtherCost = 0;
+        StringAssert.Contains("에테르 소모 없음", RecoveryText.Advice(state, "불씨"));
     }
 
     [Test]

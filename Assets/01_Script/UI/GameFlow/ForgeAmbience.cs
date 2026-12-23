@@ -89,6 +89,8 @@ public sealed class ForgeAmbience
             _shots = CreateSource(host);
         }
         _shots.volume = gain;
+        // 단발음도 음원 이름으로 환경음 설정을 따르게 한다.
+        _shots.clip = clip;
         _shots.PlayOneShot(clip);
     }
 

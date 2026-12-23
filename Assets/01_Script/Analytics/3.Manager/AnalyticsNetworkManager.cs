@@ -13,8 +13,9 @@ public class AnalyticsNetworkManager
     private readonly Func<double> _getNowMs;
     private readonly Func<DateTime> _getUtcNow;
 
-    // 요청별로 보낸 횟수. 요청 객체가 사라지면 함께 사라진다.
-    private readonly ConditionalWeakTable<RpcRequestDto, StrongBox<int>> _sendCounts = new();
+    // 인증 갱신 뒤 늦게 재개된 요청도 처음 전송한 순번과 입력 잠금에 속한다.
+    private readonly ConditionalWeakTable<RpcRequestDto, SendHistory> _history = new();
+    private SendHistory _foreground;
 
     // 아직 응답을 기다리는 시도
     private readonly HashSet<AnalyticsRequestAttempt> _waiting = new();
@@ -48,7 +49,16 @@ public class AnalyticsNetworkManager
         }
 
         // 도중에 참여해도 전송 순번이 맞도록 횟수는 항상 센다.
-        int index = ++_sendCounts.GetValue(request, _ => new StrongBox<int>()).Value;
+        if (!_history.TryGetValue(request, out SendHistory history))
+        {
+            history = !isBackground && _foreground != null &&
+                (_foreground.RequestId == null || _foreground.RequestId == request.RequestId)
+                ? _foreground : new SendHistory();
+            history.RequestId = request.RequestId;
+            _history.Add(request, history);
+        }
+
+        int index = ++history.Count;
         if (!_consentManager.IsCollecting)
         {
             return null;
@@ -56,7 +66,7 @@ public class AnalyticsNetworkManager
 
         var attempt = new AnalyticsRequestAttempt(rpcName, request.RequestId, index, _getUtcNow(), _getNowMs());
         _waiting.Add(attempt);
-        if (!isBackground)
+        if (!isBackground && history == _foreground)
         {
             RecordBlocking(null);
             _blocking = attempt;
@@ -109,12 +119,14 @@ public class AnalyticsNetworkManager
         switch (status)
         {
             case RequestStatus.Waiting:
+                _foreground ??= new SendHistory();
                 _blockedAtMs ??= _getNowMs();
                 break;
             case RequestStatus.Failed:
                 RecordLost();
                 break;
             case RequestStatus.Idle:
+                _foreground = null;
                 RecordBlocking((long?)(_getNowMs() - _blockedAtMs));
                 _blockedAtMs = null;
                 break;
@@ -182,5 +194,11 @@ public class AnalyticsNetworkManager
         }
 
         return mode.ValueKind == JsonValueKind.String && mode.GetString() == "sync";
+    }
+
+    private class SendHistory
+    {
+        public string RequestId;
+        public int Count;
     }
 }

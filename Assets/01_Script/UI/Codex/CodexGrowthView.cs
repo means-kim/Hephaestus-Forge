@@ -1,3 +1,4 @@
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,6 +7,16 @@ public class CodexGrowthView : MonoBehaviour
 {
     [SerializeField] private TMP_Text[] _labels;
     [SerializeField] private Image[] _gauges;
+
+    // 완성 연출도 성장 현황과 같은 게이지 그림을 쓴다.
+    internal Sprite GaugeSprite
+    {
+        get
+        {
+            var gauge = _gauges?.FirstOrDefault();
+            return gauge != null ? gauge.sprite : null;
+        }
+    }
 
     public void Show(CodexGrowthRow[] rows)
     {
