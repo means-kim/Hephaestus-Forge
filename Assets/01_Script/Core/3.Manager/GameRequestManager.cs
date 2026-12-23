@@ -43,6 +43,11 @@ public class GameRequestManager
         // 재시도할 때도 같은 ID와 내용을 보내도록 요청을 한 번만 만든다.
         RpcRequestDto request = CreateRequest(_runVersion.RunId, _runVersion.SaveVersion, payload);
         RpcResponseDto<TResult> response = await ExecuteAsync<TResult>(rpcName, request);
+        if (response == null)
+        {
+            return null;
+        }
+
         if (response.Success)
         {
             if (!_runVersion.TryAdvance(request.RunId, response.SaveVersion))
@@ -71,6 +76,11 @@ public class GameRequestManager
             RpcRequestDto request = CreateRequest(_runVersion.RunId, null, payload);
             RpcResponseDto<JsonElement> response = await RequestManager.LimitAsync(
                 RequestPolicy.GetLimit(rpcName), () => CallAsync<JsonElement>(rpcName, request, true));
+            if (!IsCurrentSession(request))
+            {
+                return false;
+            }
+
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
             return response.Success;
         }
@@ -85,10 +95,12 @@ public class GameRequestManager
         }
     }
 
-    // 회차를 시작하거나 불러오는 요청. 응답의 회차와 버전은 RunManager가 정한다.
-    public UniTask<RpcResponseDto<TResult>> EnterAsync<TResult>(string rpcName, string runId, long? saveVersion, object payload)
+    // 회차를 시작하거나 불러오는 요청. 응답의 회차와 버전은 RunManager가 정한다. 응답 전에 로그아웃했으면 포기한 요청으로 본다.
+    public async UniTask<RpcResponseDto<TResult>> EnterAsync<TResult>(
+        string rpcName, string runId, long? saveVersion, object payload)
     {
-        return ExecuteAsync<TResult>(rpcName, CreateRequest(runId, saveVersion, payload));
+        return await ExecuteAsync<TResult>(rpcName, CreateRequest(runId, saveVersion, payload))
+            ?? throw new RequestAbandonedException(null);
     }
 
     private RpcRequestDto CreateRequest(string runId, long? saveVersion, object payload)
@@ -106,19 +118,34 @@ public class GameRequestManager
             payload);
     }
 
+    private bool IsCurrentSession(RpcRequestDto request)
+    {
+        return _authManager.Player?.SessionId == request.SessionId;
+    }
+
+    // 응답 전에 로그아웃하거나 다른 계정으로 바뀌었으면 null을 돌려준다. 늦은 응답이 새 세션을 끝내거나 새 회차를 바꾸면 안 된다.
     private async UniTask<RpcResponseDto<TResult>> ExecuteAsync<TResult>(string rpcName, RpcRequestDto request)
     {
         try
         {
             RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(
                 rpcName, () => CallAsync<TResult>(rpcName, request, false));
+            if (!IsCurrentSession(request))
+            {
+                return null;
+            }
+
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
             return response;
         }
         catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
         {
-            // 서버에서 처리됐는지 알 수 없으므로 회차에 다시 들어갈 때 새로 불러온다.
-            Interrupt();
+            // 서버에서 처리됐는지 알 수 없으므로 회차에 다시 들어갈 때 새로 불러온다. 이미 다른 세션이면 그 회차를 끊지 않는다.
+            if (_authManager.Player == null || IsCurrentSession(request))
+            {
+                Interrupt();
+            }
+
             throw;
         }
     }
