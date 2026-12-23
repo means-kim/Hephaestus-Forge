@@ -809,6 +809,40 @@ public class EnhanceTests
         Assert.AreSame(started, shown);
     }
 
+    [TestCase("failure")]
+    [TestCase("success")]
+    [TestCase("destroy")]
+    public void 타격_중_계정이_바뀌면_이전_장비와_축복을_공개하지_않는다(string outcome)
+    {
+        _buffManager.Presentation.BeginAccount();
+        var strike = new UniTaskCompletionSource();
+        int after = outcome switch { "success" => 15, "destroy" => 0, _ => 10 };
+        var result = Result(outcome, 10, after);
+        result.IsDestroyed = outcome == "destroy";
+        if (outcome == "success")
+        {
+            result.Evolution.FirstReachedIndices = new[] { 3 };
+        }
+        _repository.Response = Response(result, after, 0);
+        int reveals = 0;
+        var task = _enhanceManager.EnhanceAsync(null, _ => strike.Task, _ =>
+        {
+            reveals++;
+            return UniTask.CompletedTask;
+        });
+        _nowMs = 300;
+        _repository.Complete();
+        _buffManager.Presentation.BeginAccount();
+        _equipmentManager.ApplyStateChanges(Parse(EquipmentState(49)));
+        strike.TrySetResult();
+        task.GetAwaiter().GetResult();
+        Assert.AreEqual(49, _equipmentManager.Active.CurrentLevel);
+        Assert.AreEqual(0, reveals);
+        Assert.IsNull(_buffManager.Presentation.Changes());
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffManager.IsTimerPaused);
+    }
+
     [Test]
     public void 진화_연출은_타격_뒤에_반영하고_끝날_때까지_입력과_B02를_멈춘다()
     {

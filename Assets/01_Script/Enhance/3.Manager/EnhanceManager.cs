@@ -137,15 +137,24 @@ public class EnhanceManager
         Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
     {
         double acceptedMs = _getNowMs();
+        int session = _buffManager.Presentation.Session;
         // 접수 시점부터 통신 정지가 풀린 뒤의 연출 판단까지 한 토큰으로 잇는다.
         using IDisposable pause = _buffManager.PauseTimer();
         _stateMachine.Enter(EnhanceState.Requesting);
         try
         {
             RpcResponseDto<EnhanceResultDto> response = await send();
+            if (session != _buffManager.Presentation.Session)
+            {
+                return null;
+            }
             if (response?.Success == true)
             {
-                await PresentAsync(response, strike, reveal, pause);
+                await PresentAsync(response, strike, reveal, pause, session);
+                if (session != _buffManager.Presentation.Session)
+                {
+                    return null;
+                }
             }
 
             // 토큰은 중복 반환에 안전하다. 입력 대기 중에는 시간을 차감한다.
@@ -167,7 +176,7 @@ public class EnhanceManager
 
     private async UniTask PresentAsync(
         RpcResponseDto<EnhanceResultDto> response,
-        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal, IDisposable pause)
+        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal, IDisposable pause, int session)
     {
         EnhancePresentationPlan plan = CreatePlan(response);
         if (!plan.IsBlocking)
@@ -175,7 +184,7 @@ public class EnhanceManager
             pause.Dispose();
             // 일반 결과는 바로 반영하고 연출은 다음 입력과 겹쳐 재생한다.
             Apply(response.StateChanges);
-            StrikeAndRevealAsync(plan, strike, reveal).Forget();
+            StrikeAndRevealAsync(plan, strike, reveal, session).Forget();
             return;
         }
 
@@ -188,17 +197,28 @@ public class EnhanceManager
         }
         finally
         {
-            Apply(response.StateChanges);
+            // 통신이 끝나도 타격을 기다리는 사이 로그아웃할 수 있다.
+            if (session == _buffManager.Presentation.Session)
+            {
+                Apply(response.StateChanges);
+            }
         }
 
-        await reveal(plan);
+        if (session == _buffManager.Presentation.Session)
+        {
+            await reveal(plan);
+        }
     }
 
-    private static async UniTask StrikeAndRevealAsync(
-        EnhancePresentationPlan plan, Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+    private async UniTask StrikeAndRevealAsync(
+        EnhancePresentationPlan plan, Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal,
+        int session)
     {
         await strike(plan);
-        await reveal(plan);
+        if (session == _buffManager.Presentation.Session)
+        {
+            await reveal(plan);
+        }
     }
 
     private EnhancePresentationPlan CreatePlan(RpcResponseDto<EnhanceResultDto> response)
