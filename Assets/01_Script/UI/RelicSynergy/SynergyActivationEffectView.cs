@@ -47,7 +47,6 @@ public class SynergyActivationEffectView : MonoBehaviour
         {
             _overlay.blocksRaycasts = true;
             _heading.text = rules.Length > 1 ? "이중 시너지!" : "시너지 완성!";
-            _wave.sprite = catalog.Get("UI18");
             for (int i = 0; i < rules.Length; i++)
             {
                 var rule = rules[i];
