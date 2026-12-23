@@ -133,6 +133,25 @@ public class StorageManager
         }
     }
 
+    // 슬롯 이동은 위치만 바꾼다. 같은 ID라도 강화 단계와 장비별 발동 이력을 덮어쓰면 안 된다.
+    private static bool SameEquipment(EquipmentInstance before, EquipmentInstanceDto after)
+    {
+        if (before == null || after == null)
+        {
+            return before == null && after == null;
+        }
+        if (before.InstanceId != after.InstanceId || before.StoredOrder != after.StoredOrder)
+        {
+            return false;
+        }
+        if (before.CurrentLevel != after.CurrentLevel || before.InitialLevel != after.InitialLevel)
+        {
+            return false;
+        }
+        return before.HighestLevel == after.HighestLevel
+            && (before.UsedEffects ?? Array.Empty<string>()).SequenceEqual(after.UsedEffects ?? Enumerable.Empty<string>());
+    }
+
     private static EquipmentSnapshotDto ReadMove(RpcResponseDto<StorageResponseDto> response, StorageSlots slots, int from, int to)
     {
         var result = response.Result;
@@ -145,7 +164,7 @@ public class StorageManager
             throw new JsonException("보관함 이동 대상이 일치하지 않습니다.");
         }
         var snapshot = response.StateChanges.Deserialize<EquipmentSnapshotDto>();
-        if (snapshot?.Storage?.Count != 5 || snapshot.ActiveEquipment?.InstanceId != slots.Active?.InstanceId)
+        if (snapshot?.Storage?.Count != 5 || !SameEquipment(slots.Active, snapshot.ActiveEquipment))
         {
             throw new JsonException("보관함 이동 응답의 장비 구성이 올바르지 않습니다.");
         }
@@ -153,7 +172,7 @@ public class StorageManager
         {
             var before = slots[i == from ? to : i == to ? from : i];
             var after = snapshot.Storage[i];
-            if (before?.InstanceId != after?.InstanceId || before?.StoredOrder != after?.StoredOrder)
+            if (!SameEquipment(before, after))
             {
                 throw new JsonException("보관함 이동 응답의 장비나 보관 순서가 올바르지 않습니다.");
             }
@@ -283,7 +302,8 @@ public class StorageManager
                     return null;
                 }
 
-                Apply(response.StateChanges);
+                var snapshot = ReadTransfer(response, slots, index, action);
+                Apply(response.StateChanges, snapshot);
                 await play(response.Result);
             }
 
@@ -295,7 +315,53 @@ public class StorageManager
         }
     }
 
-    private void Apply(JsonElement changes)
+    // 판매 표시와 이동 연출이 같은 거래를 가리키는지 상태 변경 알림 전에 확인한다.
+    private static EquipmentSnapshotDto ReadTransfer(RpcResponseDto<StorageResponseDto> response,
+        StorageSlots slots, int index, StorageAction action)
+    {
+        var result = response.Result;
+        string expected = action switch
+        {
+            StorageAction.ConfirmSwap => "swap",
+            StorageAction.OpenFullManagement => "sell_and_store",
+            _ => "store"
+        };
+        if (result?.Action != expected || result.SlotIndex != index)
+        {
+            throw new JsonException("보관함 처리 종류나 대상 슬롯이 일치하지 않습니다.");
+        }
+        if (result.StoredEquipmentId != slots.Active.InstanceId)
+        {
+            throw new JsonException("보관 대상 장비가 일치하지 않습니다.");
+        }
+        if (action == StorageAction.OpenFullManagement)
+        {
+            var sold = result.Sale?.Sold;
+            if (sold?.Length != 1 || sold[0]?.EquipmentId != slots[index].InstanceId)
+            {
+                throw new JsonException("판매 후 보관의 판매 대상이 일치하지 않습니다.");
+            }
+        }
+
+        var snapshot = response.StateChanges.Deserialize<EquipmentSnapshotDto>();
+        if (snapshot?.Storage?.Count != 5 || snapshot.ActiveEquipment == null)
+        {
+            throw new JsonException("보관함 응답의 장비 구성이 올바르지 않습니다.");
+        }
+        var stored = snapshot.Storage[index];
+        if (stored?.InstanceId != result.StoredEquipmentId || stored.SlotIndex != index)
+        {
+            throw new JsonException("보관된 장비와 이동 대상이 일치하지 않습니다.");
+        }
+        Guid? active = action == StorageAction.ConfirmSwap ? slots[index].InstanceId : result.NewEquipmentId;
+        if (snapshot.ActiveEquipment.InstanceId != active || active == result.StoredEquipmentId)
+        {
+            throw new JsonException("보관 후 활성 장비가 일치하지 않습니다.");
+        }
+        return snapshot;
+    }
+
+    private void Apply(JsonElement changes, EquipmentSnapshotDto snapshot)
     {
         if (changes.TryGetProperty("relics", out _))
         {
@@ -313,7 +379,7 @@ public class StorageManager
         }
 
         EnhanceChanged?.Invoke(enhance);
-        _equipment.ApplyStateChanges(changes);
+        _equipment.ApplySnapshot(snapshot);
         // 상점 변경 알림에서 판매 후 잔액과 새 장비로 구매 가능 여부를 계산한다.
         if (changes.TryGetProperty("shop", out JsonElement shop))
         {

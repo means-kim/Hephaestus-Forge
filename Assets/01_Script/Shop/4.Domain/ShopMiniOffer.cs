@@ -14,7 +14,7 @@ public class ShopMiniOffer
         bool drawn = slot.IsNewSlot && !slot.IsLocked;
         bool unread = hasNew && !Purchased;
         Fresh = unread && drawn;
-        Tooltip = $"{grade.Name} · {card.Description()}";
+        Tooltip = $"{grade.Name} · {card.Description(compact: true)}";
     }
 
     public string AssetKey { get; }
