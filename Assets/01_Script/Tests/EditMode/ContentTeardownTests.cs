@@ -31,6 +31,25 @@ public class ContentTeardownTests
     private static void Call(object view, string name) =>
         view.GetType().GetMethod(name, Flags).Invoke(view, null);
 
+    [Test]
+    public void SigningOutRestoresHiddenEquipmentOnlyOnce()
+    {
+        var binder = _root.AddComponent<BuffEffectBinder>();
+        var equipment = Child();
+        var broken = Child().gameObject.AddComponent<Image>();
+        equipment.localScale = Vector3.zero;
+        Set(binder, "_equipment", equipment);
+        Set(binder, "_brokenEquipment", broken);
+        Set(binder, "_hiddenScale", Vector3.one * 2);
+        Call(binder, "Forget");
+        Assert.IsFalse(broken.enabled);
+        Assert.AreEqual(Vector3.one * 2, equipment.localScale);
+
+        equipment.localScale = Vector3.one;
+        Call(binder, "RestoreEquipment");
+        Assert.AreEqual(Vector3.one, equipment.localScale);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void FlipRestoresSurvivingHalfWhenOtherHalfIsDestroyed(bool removeBack)
