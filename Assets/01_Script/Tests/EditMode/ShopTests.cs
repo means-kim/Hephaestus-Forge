@@ -72,8 +72,11 @@ public class ShopTests
         };
     }
 
-    [Test]
-    public void ViewUsesEquippedRelicsAndPreviewsReplacementWithoutBuying()
+    [TestCase("move")]
+    [TestCase("ether")]
+    [TestCase("multiplier")]
+    [TestCase("unchanged")]
+    public void ReplacementRequiresCurrentEquipmentAndSettlement(string change)
     {
         var rows = _master.Rules.GetAll("shop", "shop_config").Concat(_master.Rules.GetAll("shop", "shop_probability_table")).ToList();
         foreach (var file in new[] { "20261222153000_relic_rules.sql", "20261222180000_synergy_rules.sql" })
@@ -120,7 +123,8 @@ public class ShopTests
             LifetimeStats = new CurrencyLifetimeStatsDto()
         });
         var synergy = new SynergyManager(_master, relics);
-        var shop = new ShopManager(null, _master, _status, currency, relics, synergy, _buffs);
+        var server = new DelayedShopRepository();
+        var shop = new ShopManager(server, _master, _status, currency, relics, synergy, _buffs);
         _snapshot.Slots[0].RelicId = "R07";
         shop.Restore(_snapshot);
         var view = new GetShopViewUseCase(shop, new GetSynergyCandidatesUseCase(synergy), new PreviewSynergyChangeUseCase(synergy));
@@ -133,12 +137,47 @@ public class ShopTests
         Assert.AreEqual(0, currency.Balance.Ether);
 
         Assert.IsTrue(shop.SetOpen(true));
-        relics.Apply(new RelicChangesDto { Relics = relics.GetSlots().Move(2, 3, 0).After.Slots });
+        var current = relics.GetSlots().Summary(0).Slots;
+        switch (change)
+        {
+            case "move":
+                current = relics.GetSlots().Move(2, 3, 0).After.Slots;
+                break;
+            case "ether":
+                currency.ApplySnapshot(new CurrencySnapshotDto
+                {
+                    Ether = 1,
+                    RunStats = new CurrencyRunStatsDto(),
+                    LifetimeStats = new CurrencyLifetimeStatsDto()
+                });
+                break;
+            case "multiplier":
+                current[0].Multiplier = 1.5m;
+                break;
+        }
+
+        relics.Apply(new RelicChangesDto { Relics = current });
+        int redraws = 0;
+        shop.Changed += () => redraws++;
+        var reply = new RpcResponseDto<ShopResponseDto> { ErrorCode = RpcErrorCode.VersionConflict };
+        server.Reply.TrySetResult(reply);
         var purchase = new PurchaseRelicUseCase(shop);
         var response = purchase.ExecuteAsync(7, card.Slot, card.Choices[2]).GetAwaiter().GetResult();
-        Assert.AreEqual(RpcErrorCode.InvalidRelic, response.ErrorCode);
+        if (change == "unchanged")
+        {
+            Assert.AreSame(reply, response);
+            Assert.AreEqual(1, server.Calls);
+            Assert.AreEqual(0, redraws);
+        }
+        else
+        {
+            Assert.AreEqual(RpcErrorCode.InvalidRelic, response.ErrorCode);
+            Assert.AreEqual(0, server.Calls);
+            Assert.AreEqual(1, redraws);
+        }
+
         Assert.AreEqual(ShopState.Idle, shop.State);
-        Assert.AreEqual(3, relics.GetSlots().Summary(0).Slots.Last().SlotIndex);
+        Assert.AreEqual(change == "move" ? 3 : 2, relics.GetSlots().Summary(0).Slots.Last().SlotIndex);
         shop.SetOpen(false);
     }
 
