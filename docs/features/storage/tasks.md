@@ -46,10 +46,14 @@
 - **QA08 상세 경유 확정 보류.** +1을 첫 칸에 보관 → 새 검 +1 → Tab → Slot0 → Swap → 교체 중앙. `local-hitdepth.txt` 19:28:28에서 Details:18:2:Detail이 Accept:6:2:Swap보다 앞서 가로챘다. #280 `93aa6908`과 `14292dcf`의 GameScene에서 Detail·Full·Swap의 Canvas 정렬 순서가 모두 2다. 통합 담당이 Swap을 3으로 조정한 뒤 visual이 같은 경로에서 첫 적중 Accept와 교체 결과를 재확인해야 한다. 하단 직접 교체와 구분한다.
 - **QA08 정렬 후보 대조.** 통합 로컬 `c532410e`는 Swap을 3으로 올리고 Detail·Full보다 높고 5보다 낮은지 검사한다. `StorageSlotBarView`는 상세와 하단 모두 같은 확인창을 거치며 취소 후 busy를 해제한다. SQL 분리본에서 동일 단계 취소 후 재시도 시험을 통과했다. 실제 중앙 클릭 결과는 이 시험으로 판정하지 않는다.
   - **남은 확인** 보관·교체·이동의 실제 입력과 귀속 경고, 서버 거절 뒤 위치를 대조한다.
+  - [x] QA08 상세 경유 확정. 이전 후보에서 가려졌던 중앙 버튼을 visual의 격리 Play `7ced9867` 1440×1080에서 재확인했다. 활성·첫 칸 모두 +1에서 Tab → Slot0 → Swap → Esc로 선택 유지 후 다시 Swap → 중앙 Accept가 Details보다 먼저 적중했다(정렬 3 > 2). `swap_equipment` 응답 1건, 창 닫힘과 콤보 표시 해제, 두 장비 ID 교환을 확인했다. 탭 복귀 후 저장 → 타이틀 → 같은 Play에서 이어하기 뒤에도 ID·회차·990G·0 에테르가 유지됐다. 근거는 visual의 `Logs/visual-play/qa2-{confirm,swap,resume}.txt`와 `qa2-cancel.png`다.
 - [ ] STO-12 `StorageFullPopup`에 교체·판매 후 보관·취소를 구성한다. `SellAndStoreUseCase`는 판매 확인 등급을 조회한 뒤 `store_equipment` 한 번만 호출한다.
 - [x] STO-11·12 거래 응답과 #280 연출 대상 대조. `SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement`에서 슬롯 범위 초과, 보관 ID·동작·신규 활성 ID 불일치, 판매 결과 누락과 다른 장비 판매를 모의했다. 수정 전 6건 모두 성공으로 처리했다. 수정 후 보관함에서 장비·잔액·상점 상태를 반영하거나 연출을 호출하기 전에 거절하고 입력과 B02 정지를 해제했다. 정상 보관·교체·판매 후 보관 포함 독립 NUnitLite 11건 통과. 서버 거래 원복이나 실제 Play 검증을 의미하지 않는다.
   - **남은 확인** 만석에서 교체·판매 후 보관·취소를 누르고 실패 시 화면 복원을 확인한다.
+  - [x] QA08 만석 경유 교체. 같은 격리 후보에서 Store 5/5 → Slot0 → Swap → 중앙 Accept가 Full보다 먼저 적중했다(정렬 3 > 2). `swap_equipment` 응답 누계 1 → 2, 활성·첫 칸 +1 ID 교환, 904G·0 에테르 유지와 창 닫힘을 확인했다. 근거는 visual의 `Logs/visual-play/qa2-fullswap.txt`다. 판매 후 보관과 일괄 판매는 별도 경로다.
+  - [x] QA08 5번 판매 후 보관. #293·302 전 `7ced9867` 격리 Play 1440×1080에서 5/5 → Slot4 → SellAndStore 후 활성 +1이 5번으로 이동하고 새 검 +0, 904 → 915G, `store_equipment` 응답 누계 5 → 6을 관찰했다. 포커스 복귀 후 계속 → 저장 → 같은 Play에서 이어하기 뒤 회차·활성·5번 ID와 915G·0 에테르 유지. 근거는 visual의 `qa2-sellconfirm.txt`, `qa2-sellresume.txt`다.
 - [ ] STO-13 개별·일괄 판매는 판매 UseCase를 재사용한다. 전체 선택에서 빈 슬롯과 99강을 제외하고 개별 99강 판매는 특별 경고를 거친다.
+  - [x] QA08 저단계 일괄 판매. 같은 후보의 `qa2-all.png`에서 +1 네 개와 +2 한 개의 선택 합계 67G, `qa2-bulk.png`에서 915 → 982G와 빈칸 5개, `qa2-shop.txt`에서 `sell_equipment_batch` 응답 1건을 확인했다. 전송 횟수는 미측정이다. 사라질 귀속 효과가 없는 +0~49는 확인창 없이 판매한다. +50~98 포함 또는 귀속 효과가 사라지는 조건에서 취소와 재입력은 실제 Play 미확인이다. 선택 테두리와 글자 겹침은 visual에 전달했다.
   - **남은 확인** 전체 선택과 +99 개별 판매 경고를 실제 슬롯에서 확인한다.
 
 ## 완료 확인
