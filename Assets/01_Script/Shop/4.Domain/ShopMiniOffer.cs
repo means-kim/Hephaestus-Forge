@@ -6,22 +6,21 @@ public class ShopMiniOffer
         var relic = card.Relic;
         AssetKey = relic.AssetKey;
         Border = grade.ColorHex;
-        Label = slot.IsPurchased ? "구매 완료" : $"{relic.Price} 에테르";
+        Purchased = slot.IsPurchased;
+        Label = Purchased ? "구매 완료" : $"{relic.Price} 에테르";
         Locked = slot.IsLocked;
         Legendary = !slot.IsPurchased && relic.Grade == "legendary";
         Candidate = !slot.IsPurchased && card.Candidates.Length > 0;
         bool drawn = slot.IsNewSlot && !slot.IsLocked;
-        Fresh = hasNew && drawn;
-        if (slot.IsPurchased)
-        {
-            Fresh = false;
-        }
+        bool unread = hasNew && !Purchased;
+        Fresh = unread && drawn;
         Tooltip = $"{grade.Name} · {card.Description()}";
     }
 
     public string AssetKey { get; }
     public string Border { get; }
     public string Label { get; }
+    public bool Purchased { get; }
     public bool Locked { get; }
     public bool Legendary { get; }
     public bool Candidate { get; }

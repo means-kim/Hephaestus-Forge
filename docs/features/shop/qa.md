@@ -74,7 +74,7 @@ Q는 [PR #14](https://github.com/means-kim/Hephaestus-Forge/pull/14)의 SHOP_OK,
 | 38 | 일반 구매 시 정확한 가격이 차감되는가? | 통과 S 구매와 교체 구매 |
 | 39 | 빈 슬롯이 있다면 즉시 장착되는가? | 부분 E PurchaseUpdatesAllManagersBeforeAnimation · 서버 첫 빈 칸 |
 | 40 | 구매 이후 상점 팝업이 유지되는가? | 통과 E PurchaseUpdatesAllManagersBeforeAnimation · 화면 유지 |
-| 41 | 구매 완료 상품이 흑백으로 표시되는가? | 미검 화면 · 흑백 처리 |
+| 41 | 구매 완료 상품이 흑백으로 표시되는가? | 작성 ShopProductView 구매 완료 재질·도장 전환 · 화면 흑백 재질 연결 확인 필요 |
 | 42 | 하나의 상점에서 3개 상품을 모두 구매할 수 있는가? | 부분 E50 SoldOutShopRejectsStaleBuyAndLockUntilNextRun · 서버 연속 세 번 구매 |
 | 43 | 동일한 상품을 다시 구매할 수 없는가? | 통과 Q DUPLICATE_PURCHASE · 통과 E50 SoldOutShopRejectsStaleBuyAndLockUntilNextRun |
 | 44 | 교체 구매 시 반환 금액이 정상 적용되는가? | 통과 Q REPLACE · S 구매와 교체 구매 |
@@ -116,8 +116,8 @@ Q는 [PR #14](https://github.com/means-kim/Hephaestus-Forge/pull/14)의 SHOP_OK,
 | 65 | 상품별 가격 및 효과가 정확한가? | 부분 E50 LockAndRefreshCountersSurviveReopenWithoutChangingPrice · 화면 가격과 효과 |
 | 66 | 구매 불가 상품 가격이 붉은색으로 표시되는가? | 부분 E50 LockAndRefreshCountersSurviveReopenWithoutChangingPrice · 화면 TMP 색상 |
 | 67 | 부족한 에테르 수량이 올바른가? | 통과 E NetSettlementAndFiveCardStates · 통과 E50 LockAndRefreshCountersSurviveReopenWithoutChangingPrice |
-| 68 | 상품 등급별 테두리가 구분되는가? | 미검 화면 · 등급별 테두리 |
-| 69 | 잠금 상태 사슬 및 봉인 문양이 출력되는가? | 미검 화면 · 잠금 문양 |
+| 68 | 상품 등급별 테두리가 구분되는가? | 작성 ShopProductView 등급 색상 반영 · 화면 확인 필요 |
+| 69 | 잠금 상태 사슬 및 봉인 문양이 출력되는가? | 작성 ShopProductView 잠금 장식 전환 · 화면 사슬·봉인 연결 필요 |
 | 70 | 에테르 분해 및 재생성 연출이 정상 작동하는가? | 부분 E50 OnlyFreshLegendariesCount · 화면 일반 분해와 재생성 |
 | 71 | 전설 유물이 마지막에 강조되는가? | 부분 E50 OnlyFreshLegendariesCount · 화면 전설 강조 시점 |
 | 72 | 전설 유물 3개 등장 전용 연출이 작동하는가? | 부분 E50 OnlyFreshLegendariesCount · 화면 전용 클립 |
