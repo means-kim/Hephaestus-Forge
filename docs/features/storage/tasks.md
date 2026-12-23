@@ -83,3 +83,7 @@
 
 - STO-20 → [ENH-19](../enhance/tasks.md)
 - STO-21 → [ANA-09](../analytics/tasks.md)
+
+## 게임필 연동 · 보관과 교체
+
+- [ ] [GF-13](../game-feel/tasks.md) STO-11~13에서 4/5 → 5/5, 만석 판매 후 보관, 교체 취소, 일괄 판매의 경고·선택·위치 복원과 중복 표시 여부를 검사한다.
