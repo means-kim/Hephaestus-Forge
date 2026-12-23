@@ -9,5 +9,6 @@ public enum SaveScreenState
     Rejected,
     Unknown,
     Completed,
-    Conflict
+    Conflict,
+    SigningOut
 }

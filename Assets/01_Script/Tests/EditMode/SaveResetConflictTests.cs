@@ -17,14 +17,21 @@ public class SaveResetConflictTests
             calls++;
             return UniTask.FromResult(new RpcResponseDto<SaveResetDto> { ErrorCode = code, SaveVersion = 8 });
         });
+        string session = "session";
         var screen = new SaveScreenManager(repository, new RequestStatusManager(), version,
-            () => "session", () => true, () => now);
-        screen.RequireLogin += () => logins++;
+            () => session, () => true, () => now);
+        screen.RequireLogin += () =>
+        {
+            logins++;
+            session = null;
+        };
         screen.Warn();
         screen.BeginHold();
         now = 3;
         screen.TickAsync().GetAwaiter().GetResult();
         Assert.Zero(logins);
+        screen.Confirm();
+        Assert.AreNotEqual(SaveScreenState.Closed, screen.State);
         screen.Confirm();
         screen.Warn();
         screen.BeginHold();
@@ -35,6 +42,8 @@ public class SaveResetConflictTests
         Assert.AreEqual(7, version.SaveVersion);
 
         screen.Disconnect();
+        Assert.AreEqual(SaveScreenState.Closed, screen.State);
+        session = "next";
         version.Start("B", 8);
         screen.Warn();
         Assert.AreEqual(SaveScreenState.Warning, screen.State);

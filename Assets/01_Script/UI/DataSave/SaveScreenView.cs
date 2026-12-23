@@ -40,7 +40,7 @@ public class SaveScreenView : MonoBehaviour
         _dialog.SetActive(state != SaveScreenState.Closed);
         _hold.gameObject.SetActive(warning);
         _cancel.gameObject.SetActive(warning);
-        _confirm.gameObject.SetActive(!warning && state != SaveScreenState.Sending);
+        _confirm.gameObject.SetActive(!warning && state is not (SaveScreenState.Sending or SaveScreenState.SigningOut));
         _progress.fillAmount = _actions.Progress;
         _message.richText = false;
         _message.text = state switch
@@ -53,6 +53,7 @@ public class SaveScreenView : MonoBehaviour
                 + "튜토리얼과 최초 연출 기록, 백업이 삭제되고 기존 저장 세션이 종료됩니다.\n"
                 + "계정은 유지되며 분석 데이터에는 별도 보관 정책이 적용됩니다.\n초기화하려면 초기화 버튼을 3초간 누르세요.",
             SaveScreenState.Sending => "게임 데이터를 초기화하고 있습니다.",
+            SaveScreenState.SigningOut => "로그인 화면으로 돌아가고 있습니다.",
             SaveScreenState.Conflict => "저장 정보 또는 요청이 일치하지 않아 초기화를 중단했습니다.\n다시 로그인해 최신 저장 상태를 확인해 주세요.",
             SaveScreenState.Rejected => "초기화 요청이 거절되었습니다. 계정 상태를 확인한 뒤 다시 시도해 주세요.",
             SaveScreenState.Unknown => "초기화 결과를 확인할 수 없습니다. 타이틀에서 다시 로그인해 저장 상태를 확인해 주세요.",

@@ -304,7 +304,7 @@ public class SaveScreenManager
 
     public void Confirm()
     {
-        if (State is SaveScreenState.Closed or SaveScreenState.Sending)
+        if (State is SaveScreenState.Closed or SaveScreenState.Sending or SaveScreenState.SigningOut)
         {
             return;
         }
@@ -316,14 +316,21 @@ public class SaveScreenManager
         var state = State;
         // 충돌 응답의 버전만으로 초기화 대상을 바꾸지 않는다. 로그인 후 회차와 버전을 함께 다시 조회한다.
         _loginRequired = current && state is SaveScreenState.Completed or SaveScreenState.Unknown or SaveScreenState.Conflict;
+        if (_loginRequired)
+        {
+            // 인증 정보는 즉시 지워지지만 로그아웃 통신이 끝나야 SignedOut에서 Disconnect를 호출한다.
+            Set(SaveScreenState.SigningOut);
+            RequireLogin?.Invoke();
+            // 이미 인증이 끝난 뒤 결과를 확인했다면 대기할 기존 세션이 없다.
+            if (!_loginRequired || (_owner != null && _session() == null))
+            {
+                return;
+            }
+        }
         var notice = _notice;
         _notice = null;
         Clear();
         notice?.TrySetResult(current && state == SaveScreenState.Recovered);
-        if (_loginRequired)
-        {
-            RequireLogin?.Invoke();
-        }
     }
 
     public void Disconnect()
