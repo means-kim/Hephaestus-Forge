@@ -29,12 +29,20 @@ public class EtherView : MonoBehaviour
 
         Unsubscribe();
         _latest = null;
-        _etherText.text = "";
+        Draw();
         _getCurrencyDisplayUseCase = getCurrencyDisplayUseCase;
         _getCurrencyDisplayUseCase.Changed += Show;
     }
 
-    private void OnEnable() => _etherText.text = _latest ?? "";
+    private void OnEnable() => Draw();
+
+    private void Draw()
+    {
+        if (_etherText != null)
+        {
+            _etherText.text = _latest ?? "";
+        }
+    }
 
     private void OnDestroy() => Unsubscribe();
 
@@ -57,7 +65,7 @@ public class EtherView : MonoBehaviour
 
         if (isActiveAndEnabled)
         {
-            _etherText.text = _latest;
+            Draw();
         }
     }
 }

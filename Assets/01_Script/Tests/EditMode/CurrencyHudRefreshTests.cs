@@ -169,6 +169,38 @@ public class CurrencyHudRefreshTests
         Assert.AreEqual("초과된 10,002 G가 소멸했습니다.", Text(view, "_noticeText"));
     }
 
+    [TestCase("_icon")]
+    [TestCase("_warningIcon")]
+    [TestCase("_goldText")]
+    [TestCase("_etherText")]
+    [TestCase("_noticeText")]
+    public void MissingReferenceDoesNotInterruptOtherBalanceUpdates(string field)
+    {
+        var gold = _hud.GetComponentInChildren<GoldView>(true);
+        var ether = _hud.GetComponentInChildren<EtherView>(true);
+        var notice = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        Component owner = field == "_etherText" ? ether : field == "_noticeText" ? notice : gold;
+        var serialized = new SerializedObject(owner);
+        serialized.FindProperty(field).objectReferenceValue = null;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        Lifecycle(gold, "Awake");
+        gold.Initialize(_display, _changes);
+        ether.Initialize(_display);
+        notice.Initialize(_changes);
+        Apply(99999999999, 999);
+        _changes.NotifyShortage(CurrencyType.Ether, 1000);
+        Lifecycle(gold, "OnDisable");
+        Lifecycle(notice, "OnDisable");
+        if (field != "_goldText")
+        {
+            Assert.AreEqual("999.99억 G", Text(gold, "_goldText"));
+        }
+        if (field != "_etherText")
+        {
+            Assert.AreEqual("999", Text(ether, "_etherText"));
+        }
+    }
+
     private void Apply(long gold, int ether)
     {
         _manager.ApplySnapshot(new CurrencySnapshotDto

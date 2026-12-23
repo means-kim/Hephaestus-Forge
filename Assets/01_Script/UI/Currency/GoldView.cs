@@ -29,6 +29,11 @@ public class GoldView : MonoBehaviour
 
     private void Awake()
     {
+        if (_icon == null)
+        {
+            return;
+        }
+
         _rest = _icon.transform.localScale;
         if (_catalog != null)
         {
@@ -45,10 +50,15 @@ public class GoldView : MonoBehaviour
         }
     }
 
-    private void OnDisable()
+    private void OnDisable() => ResetBounce();
+
+    private void ResetBounce()
     {
         _bounceRemaining = 0;
-        _icon.transform.localScale = _rest;
+        if (_icon != null)
+        {
+            _icon.transform.localScale = _rest;
+        }
     }
 
     public void Initialize(
@@ -70,14 +80,19 @@ public class GoldView : MonoBehaviour
         Unsubscribe();
         if (_latest != null && isActiveAndEnabled)
         {
-            _icon.transform.localScale = _rest;
+            ResetBounce();
         }
 
         _latest = null;
         _counter.Snap(0);
-        _bounceRemaining = 0;
-        _goldText.text = "";
-        _warningIcon.SetActive(false);
+        if (_goldText != null)
+        {
+            _goldText.text = "";
+        }
+        if (_warningIcon != null)
+        {
+            _warningIcon.SetActive(false);
+        }
 
         _getCurrencyDisplayUseCase = getCurrencyDisplayUseCase;
         _showCurrencyChangesUseCase = showCurrencyChangesUseCase;
@@ -87,13 +102,13 @@ public class GoldView : MonoBehaviour
 
     private void Update()
     {
-        if (_counter.IsCounting)
+        if (_counter.IsCounting && _goldText != null)
         {
             _counter.Tick(Time.unscaledDeltaTime);
             _goldText.text = GoldFormatter.Format(_counter.Shown);
         }
 
-        if (_bounceRemaining > 0)
+        if (_bounceRemaining > 0 && _icon != null)
         {
             _bounceRemaining = Mathf.Max(0, _bounceRemaining - Time.unscaledDeltaTime);
             float wave = Mathf.Sin(_bounceRemaining / BounceSeconds * Mathf.PI);
@@ -134,6 +149,15 @@ public class GoldView : MonoBehaviour
 
     private void Draw(CurrencyDisplay display)
     {
+        if (_warningIcon != null)
+        {
+            _warningIcon.SetActive(display.GoldState is GoldState.Warning or GoldState.Insufficient);
+        }
+        if (_goldText == null)
+        {
+            return;
+        }
+
         _goldText.text = GoldFormatter.Format(_counter.Shown);
         _goldText.color = display.GoldState switch
         {
@@ -141,7 +165,6 @@ public class GoldView : MonoBehaviour
             GoldState.Insufficient => _insufficientColor,
             _ => _normalColor
         };
-        _warningIcon.SetActive(display.GoldState is GoldState.Warning or GoldState.Insufficient);
     }
 
     private void Bounce()

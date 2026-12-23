@@ -50,7 +50,7 @@ public class CurrencyNoticeView : MonoBehaviour
     private void Clear()
     {
         _policy = new CurrencyNoticePolicy();
-        _noticeText.text = "";
+        Refresh();
     }
 
     private void Update()
@@ -86,6 +86,9 @@ public class CurrencyNoticeView : MonoBehaviour
 
     private void Refresh()
     {
-        _noticeText.text = string.Join("\n", _policy.Notices.Select(CurrencyMessage.Get));
+        if (_noticeText != null)
+        {
+            _noticeText.text = string.Join("\n", _policy.Notices.Select(CurrencyMessage.Get));
+        }
     }
 }
