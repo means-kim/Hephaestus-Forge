@@ -36,6 +36,47 @@ public class ShopManager
     public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
     public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
 
+    public async UniTask<bool> ApproveAsync(long version, Func<UniTask<bool?>> check, Func<UniTask<bool>> confirm)
+    {
+        if (!CanInteract || Snapshot.ShopVersion != version)
+        {
+            return false;
+        }
+
+        var original = Snapshot;
+        try
+        {
+            // 회생 검사는 공용 잠금 중에 생략되므로 중복 클릭은 상점 상태로 먼저 막는다.
+            SetState(ShopState.Requesting);
+            bool? warning = await check();
+            if (_pause == null || Snapshot != original)
+            {
+                return false;
+            }
+
+            if (!warning.HasValue || _status.IsInputLocked)
+            {
+                return false;
+            }
+
+            if (warning.Value)
+            {
+                using var input = _status.LockInput();
+                if (!await confirm())
+                {
+                    return false;
+                }
+            }
+
+            bool current = _pause != null && Snapshot == original;
+            return current && !_status.IsInputLocked;
+        }
+        finally
+        {
+            SetState(_pause == null ? ShopState.Closed : ShopState.Idle);
+        }
+    }
+
     // 화면 파괴는 일반 닫기와 달리 요청 중에도 상점 소유 토큰을 회수해야 한다.
     public void DetachView()
     {

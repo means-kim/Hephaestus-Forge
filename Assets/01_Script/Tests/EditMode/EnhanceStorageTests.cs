@@ -173,9 +173,7 @@ public class EnhanceStorageTests
         Assert.AreEqual(15, _enhance.TargetLevel);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void LeavingWithShopOpenReleasesPopupAndAllowsResume(bool disableFirst)
+    private RunManager ResumeWithShop()
     {
         var changes = Changes(_active, 15, new EquipmentInstanceDto[5]);
         changes["shop"] = new ShopStateDto
@@ -185,8 +183,88 @@ public class EnhanceStorageTests
         };
         var source = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(changes) };
         var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
-        var leave = new LeaveRunUseCase(runs);
         runs.ResumeAsync().GetAwaiter().GetResult();
+        return runs;
+    }
+
+    private sealed class FailedRecovery : GameFlowRepository
+    {
+        public FailedRecovery() : base(null) { }
+
+        public RecoveryActionDto Action { get; private set; }
+        public RpcResponseDto<RecoveryCheckDto> Reply { get; set; }
+
+        public override UniTask<RpcResponseDto<RecoveryCheckDto>> CheckRecoveryAsync(RecoveryActionDto action)
+        {
+            Action = action;
+            return UniTask.FromResult(Reply);
+        }
+    }
+
+    [TestCase("purchase")]
+    [TestCase("replace")]
+    [TestCase("refresh")]
+    public void UnverifiedLastChanceStopsShopAction(string operation)
+    {
+        var runs = ResumeWithShop();
+        var server = new FailedRecovery();
+        if (operation == "replace")
+        {
+            server.Reply = new RpcResponseDto<RecoveryCheckDto> { Success = false, Result = new RecoveryCheckDto() };
+        }
+        else if (operation == "refresh")
+        {
+            server.Reply = new RpcResponseDto<RecoveryCheckDto> { Success = true };
+        }
+
+        var flow = new GameFlowManager(server, _requests, runs, _runState, _status);
+        var open = new OpenShopUseCase(_shop);
+        Assert.IsTrue(open.ExecuteAsync(true).GetAwaiter().GetResult());
+        var root = new UnityEngine.GameObject("ShopCheckTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var view = root.AddComponent<ShopPopupView>();
+            void Set(string key, object value) => typeof(ShopPopupView).GetField(key, Fields).SetValue(view, value);
+            Set("_open", open);
+            Set("_lastChance", new CheckLastChanceUseCase(flow));
+            Set("_replace", root.AddComponent<ShopReplaceView>());
+            Set("_data", new ShopViewData { Version = 1, Free = 1 });
+            Set("_buy", new PurchaseRelicUseCase(_shop));
+            Set("_redraw", new RefreshShopUseCase(_shop));
+            Set("_effects", root.AddComponent<ShopEffectView>());
+            var states = new List<ShopState>();
+            _shop.StateChanged += states.Add;
+            bool refresh = operation == "refresh";
+            var method = typeof(ShopPopupView).GetMethod(refresh ? "RefreshAsync" : "PurchaseAsync", Fields);
+            var slot = _shop.Snapshot.Slots[1];
+            var move = new RelicMovePreview { Removed = new UserRelicDto { SlotIndex = 2 } };
+            var target = operation == "replace" ? new ShopReplacement(move, 1, 1, 999) : null;
+            var args = refresh ? null : new object[] { 1L, slot, target };
+            ((UniTask)method.Invoke(view, args)).GetAwaiter().GetResult();
+
+            Assert.AreEqual(refresh ? RecoveryActionDto.RefreshShop : RecoveryActionDto.PurchaseRelic, server.Action.Type);
+            Assert.AreEqual(refresh ? null : slot.RelicId, server.Action.RelicId);
+            Assert.AreEqual(refresh ? (int?)null : slot.SlotIndex, server.Action.SlotIndex);
+            Assert.AreEqual(target?.Move.Removed.SlotIndex, server.Action.ReplaceRelicSlot);
+            // 판정만 요청하고 구매·갱신 요청으로 다시 진입하지 않는다.
+            CollectionAssert.AreEqual(new[] { ShopState.Requesting, ShopState.Idle }, states);
+            Assert.IsTrue(open.CanInteract);
+        }
+        finally
+        {
+            open.DetachView();
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LeavingWithShopOpenReleasesPopupAndAllowsResume(bool disableFirst)
+    {
+        var runs = ResumeWithShop();
+        var leave = new LeaveRunUseCase(runs);
         var root = new UnityEngine.GameObject("ShopExitTest");
         root.SetActive(false);
         try

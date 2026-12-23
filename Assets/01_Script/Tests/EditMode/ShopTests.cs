@@ -622,6 +622,166 @@ public class ShopTests
     }
 
     [Test]
+    public void SaleRefreshAtEtherCapReplacesPurchasedSlotAndKeepsLockedOffer()
+    {
+        var currency = new CurrencyManager(_master);
+        var relics = new RelicManager(_master, null, _status);
+        var run = new RunStateManager(currency, new EquipmentManager(_master), relics,
+            new SynergyManager(_master, relics), _buffs, _shop);
+        _snapshot.Slots[0].IsLocked = true;
+        _snapshot.Slots[1].IsPurchased = true;
+        _snapshot.HasNew = false;
+        var balance = new CurrencySnapshotDto
+        {
+            Ether = 999,
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        };
+        run.Restore(JsonSerializer.SerializeToElement(new { shop = _snapshot, currency = balance }));
+        int changes = 0;
+        _shop.Changed += () => changes++;
+        run.Apply(JsonSerializer.SerializeToElement(new { currency = balance }));
+        Assert.AreEqual(0, changes);
+        Assert.IsTrue(_shop.Snapshot.Slots[1].IsPurchased);
+        var refreshed = new ShopStateDto
+        {
+            ShopVersion = 8,
+            HasNew = true,
+            Slots = new[]
+            {
+                _snapshot.Slots[0],
+                new ShopSlotDto { SlotIndex = 1, RelicId = "R04", IsNewSlot = true },
+                new ShopSlotDto { SlotIndex = 2, RelicId = "R05", IsNewSlot = true }
+            }
+        };
+        run.Apply(JsonSerializer.SerializeToElement(new { shop = refreshed, currency = balance }));
+        Assert.AreEqual(1, changes);
+        Assert.AreEqual(999, currency.Balance.Ether);
+        Assert.IsTrue(_shop.Snapshot.HasNew);
+        Assert.IsTrue(_shop.Snapshot.Slots[0].IsLocked);
+        Assert.IsFalse(_shop.Snapshot.Slots[1].IsPurchased);
+        CollectionAssert.AreEqual(new[] { "R01", "R04", "R05" }, _shop.Snapshot.Slots.Select(s => s.RelicId));
+        Assert.AreEqual(ShopState.Closed, _shop.State);
+    }
+
+    [Test]
+    public void SafeRefreshSkipsWarningAndDoesNotQueueAnotherClick()
+    {
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        var open = new OpenShopUseCase(shop);
+        var check = new UniTaskCompletionSource<bool?>();
+        int checks = 0;
+        UniTask<bool?> Check()
+        {
+            Assert.IsFalse(_status.IsInputLocked);
+            checks++;
+            return check.Task;
+        }
+
+        UniTask<bool> Unexpected() => throw new System.InvalidOperationException();
+        var pending = open.ApproveAsync(7, Check, Unexpected);
+        Assert.IsFalse(open.CanInteract);
+        Assert.IsFalse(open.ApproveAsync(7, Check, Unexpected).GetAwaiter().GetResult());
+        Assert.IsNull(shop.RefreshAsync(7, null).GetAwaiter().GetResult());
+        check.TrySetResult(false);
+        Assert.IsTrue(pending.GetAwaiter().GetResult());
+        Assert.AreEqual(1, checks);
+        Assert.IsTrue(open.CanInteract);
+        Assert.IsTrue(shop.SetOpen(false));
+    }
+
+    [Test]
+    public void MissingLastChanceResultCancelsWithoutPromptAndAllowsRetry()
+    {
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        var open = new OpenShopUseCase(shop);
+        UniTask<bool> Unexpected() => throw new System.InvalidOperationException();
+
+        var failed = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(null), Unexpected);
+        Assert.IsFalse(failed.GetAwaiter().GetResult());
+        Assert.AreEqual(0, server.Calls);
+        Assert.IsTrue(open.CanInteract);
+
+        var retry = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(false), Unexpected);
+        Assert.IsTrue(retry.GetAwaiter().GetResult());
+        Assert.IsTrue(shop.SetOpen(false));
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [TestCase("confirm", true)]
+    [TestCase("cancel", false)]
+    [TestCase("restore", false)]
+    [TestCase("leave", false)]
+    public void LastChanceRequiresConfirmationForCurrentShop(string reason, bool expected)
+    {
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        var open = new OpenShopUseCase(shop);
+        var decision = new UniTaskCompletionSource<bool>();
+        var pending = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(true), () => decision.Task);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsFalse(shop.SetOpen(false));
+        Assert.IsNull(shop.PurchaseAsync(7, _snapshot.Slots[0], null, null).GetAwaiter().GetResult());
+        if (reason == "restore")
+        {
+            shop.Restore(new ShopStateDto { Slots = _snapshot.Slots, ShopVersion = 7 });
+        }
+        else if (reason == "leave")
+        {
+            open.DetachView();
+        }
+
+        decision.TrySetResult(reason != "cancel");
+        bool approved = pending.GetAwaiter().GetResult();
+        Assert.AreEqual(expected, approved);
+        Assert.IsFalse(_status.IsInputLocked);
+        if (approved)
+        {
+            server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
+            shop.PurchaseAsync(7, _snapshot.Slots[0], null, null).GetAwaiter().GetResult();
+        }
+
+        Assert.AreEqual(expected ? 1 : 0, server.Calls);
+        Assert.AreEqual(reason == "leave" ? ShopState.Closed : ShopState.Idle, shop.State);
+        open.DetachView();
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void CodexGrowthChangesWeightsWithoutRerollingLockedCards()
+    {
+        LoadCatalog();
+        var currency = new CurrencyManager(_master);
+        currency.ApplySnapshot(new CurrencySnapshotDto
+        {
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        });
+        var relics = new RelicManager(_master, null, _status);
+        var book = new CodexManager(_master, null, _buffs, _status, null);
+        var shop = new ShopManager(null, _master, _status, currency, relics, null, _buffs, book);
+        _snapshot.Slots[1].IsLocked = true;
+        shop.Restore(_snapshot);
+        var before = shop.View(99, 0, 0, 0);
+        var ids = before.Cards.Select(c => c.Slot.RelicId).ToArray();
+        Assert.AreEqual(30m, before.Probability.CommonWeight);
+        book.Restore(new CodexStateDto
+        {
+            Entries = System.Array.Empty<CodexEntryDto>(),
+            Growth = new CodexGrowthDto { Target = 55, RareBonus = 0.10m, LegendaryBonus = 0.05m }
+        });
+        var after = shop.View(99, 0, 0, 0);
+        Assert.AreEqual(15m, after.Probability.CommonWeight);
+        Assert.AreEqual(50m, after.Probability.RareWeight);
+        Assert.AreEqual(35m, after.Probability.LegendaryWeight);
+        CollectionAssert.AreEqual(ids, after.Cards.Select(c => c.Slot.RelicId));
+        Assert.IsTrue(after.Cards[1].Slot.IsLocked);
+        Assert.AreEqual(before.Version, after.Version);
+    }
+
+    [Test]
     public void SoldOutShopRejectsStaleBuyAndLockUntilNextRun()
     {
         var server = new DelayedShopRepository();
