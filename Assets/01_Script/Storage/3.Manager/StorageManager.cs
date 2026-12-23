@@ -133,6 +133,25 @@ public class StorageManager
         }
     }
 
+    // 슬롯 이동은 위치만 바꾼다. 같은 ID라도 강화 단계와 장비별 발동 이력을 덮어쓰면 안 된다.
+    private static bool SameEquipment(EquipmentInstance before, EquipmentInstanceDto after)
+    {
+        if (before == null || after == null)
+        {
+            return before == null && after == null;
+        }
+        if (before.InstanceId != after.InstanceId || before.StoredOrder != after.StoredOrder)
+        {
+            return false;
+        }
+        if (before.CurrentLevel != after.CurrentLevel || before.InitialLevel != after.InitialLevel)
+        {
+            return false;
+        }
+        return before.HighestLevel == after.HighestLevel
+            && (before.UsedEffects ?? Array.Empty<string>()).SequenceEqual(after.UsedEffects ?? Enumerable.Empty<string>());
+    }
+
     private static EquipmentSnapshotDto ReadMove(RpcResponseDto<StorageResponseDto> response, StorageSlots slots, int from, int to)
     {
         var result = response.Result;
@@ -145,7 +164,7 @@ public class StorageManager
             throw new JsonException("보관함 이동 대상이 일치하지 않습니다.");
         }
         var snapshot = response.StateChanges.Deserialize<EquipmentSnapshotDto>();
-        if (snapshot?.Storage?.Count != 5 || snapshot.ActiveEquipment?.InstanceId != slots.Active?.InstanceId)
+        if (snapshot?.Storage?.Count != 5 || !SameEquipment(slots.Active, snapshot.ActiveEquipment))
         {
             throw new JsonException("보관함 이동 응답의 장비 구성이 올바르지 않습니다.");
         }
@@ -153,7 +172,7 @@ public class StorageManager
         {
             var before = slots[i == from ? to : i == to ? from : i];
             var after = snapshot.Storage[i];
-            if (before?.InstanceId != after?.InstanceId || before?.StoredOrder != after?.StoredOrder)
+            if (!SameEquipment(before, after))
             {
                 throw new JsonException("보관함 이동 응답의 장비나 보관 순서가 올바르지 않습니다.");
             }

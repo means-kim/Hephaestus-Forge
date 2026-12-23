@@ -1242,12 +1242,16 @@ public class EnhanceStorageTests
     [TestCase(false, "logout")]
     [TestCase(true, "account")]
     [TestCase(true, "next")]
+    [TestCase(true, "activeLevel")]
+    [TestCase(false, "storedLevel")]
+    [TestCase(true, "lostEffect")]
     public void MoveWaitsForServerAndKeepsCombo(bool occupied, string outcome)
     {
         var context = ("session", "run");
         _storage.RequestContext = () => context;
         var items = new EquipmentInstanceDto[5];
         var source = Item(Guid.NewGuid(), 99, 0);
+        source.UsedEffects = new List<string> { "R19" };
         var target = occupied ? Item(Guid.NewGuid(), 15, 4) : null;
         items[0] = source;
         items[4] = target;
@@ -1283,6 +1287,14 @@ public class EnhanceStorageTests
             });
         }
         source.SlotIndex = 4;
+        if (outcome == "storedLevel")
+        {
+            source.CurrentLevel = 98;
+        }
+        if (outcome == "lostEffect")
+        {
+            source.UsedEffects = new List<string>();
+        }
         context = outcome switch
         {
             "logout" => (null, null),
@@ -1307,7 +1319,7 @@ public class EnhanceStorageTests
                 Result = new StorageResponseDto { Action = "move", StoredEquipmentId = source.InstanceId, SlotIndex = 4 },
                 StateChanges = JsonSerializer.SerializeToElement(new
                 {
-                    active_equipment = Item(_active, 0),
+                    active_equipment = Item(_active, outcome == "activeLevel" ? 1 : 0),
                     storage = new[] { target, null, null, null, source }
                 })
             });
@@ -1320,8 +1332,19 @@ public class EnhanceStorageTests
                 Assert.AreEqual(0, _storage.Slots[4].StoredOrder);
                 animation.TrySetResult();
             }
-            var reply = pending.GetAwaiter().GetResult();
-            Assert.AreEqual(outcome is "reload" or "logout" or "account" or "next", reply == null);
+            if (outcome is "activeLevel" or "storedLevel" or "lostEffect")
+            {
+                Assert.AreEqual(0, plays);
+                Assert.Throws<JsonException>(() => pending.GetAwaiter().GetResult());
+                Assert.AreEqual(0, _equipment.Active.CurrentLevel);
+                Assert.AreEqual(99, _storage.Slots[0].CurrentLevel);
+                CollectionAssert.AreEqual(new[] { "R19" }, _storage.Slots[0].UsedEffects);
+            }
+            else
+            {
+                var reply = pending.GetAwaiter().GetResult();
+                Assert.AreEqual(outcome is "reload" or "logout" or "account" or "next", reply == null);
+            }
         }
         if (outcome != "accept")
         {
