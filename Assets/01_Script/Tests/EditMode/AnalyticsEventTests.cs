@@ -319,7 +319,7 @@ public class AnalyticsEventTests
         {
             SessionId = sessionId,
             Profile = new ProfileDto { LoginId = loginId },
-            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status }
+            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = AnalyticsPreference.NoticeVersion }
         };
         _consent.SignIn();
     }
@@ -385,7 +385,7 @@ public class AnalyticsEventTests
             return new RpcResponseDto<AnalyticsPreferenceDto>
             {
                 Success = true,
-                Result = new AnalyticsPreferenceDto { ParticipationStatus = status }
+                Result = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = AnalyticsPreference.NoticeVersion }
             };
         }
 
