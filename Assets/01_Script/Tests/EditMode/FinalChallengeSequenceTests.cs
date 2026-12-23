@@ -1,0 +1,126 @@
+using NUnit.Framework;
+
+public class FinalChallengeSequenceTests
+{
+    [TestCase(false, 60)]
+    [TestCase(true, 20)]
+    public void EntryFinishesOnBoundaryFrame(bool seen, int frames)
+    {
+        var sequence = new FinalChallengeSequence();
+        sequence.Enter(seen);
+        for (int i = 1; i < frames; i++)
+        {
+            Assert.IsFalse(sequence.AdvanceEntry(0.05f));
+        }
+        Assert.IsTrue(sequence.AdvanceEntry(0.05f));
+        Assert.AreEqual(sequence.Duration, sequence.Age);
+        Assert.IsFalse(sequence.AdvanceEntry(0.05f));
+    }
+
+    [TestCase(false, 3)]
+    [TestCase(true, 1)]
+    public void EntryUsesProvidedHistoryAndFinishesOnce(bool seen, int seconds)
+    {
+        var sequence = new FinalChallengeSequence();
+        Assert.IsTrue(sequence.Enter(seen));
+        Assert.IsFalse(sequence.AdvanceEntry(seconds - 0.01f));
+        Assert.IsFalse(sequence.Enter(!seen));
+        Assert.AreEqual(seconds, sequence.Duration);
+        Assert.IsTrue(sequence.AdvanceEntry(0.02f));
+        Assert.IsFalse(sequence.AdvanceEntry(10));
+        Assert.AreEqual(seconds, sequence.Age);
+        sequence.Leave();
+        Assert.IsTrue(sequence.Enter(true));
+        Assert.AreEqual(1, sequence.Duration);
+        Assert.AreEqual(0, sequence.Age);
+    }
+
+    [Test]
+    public void EntryIgnoresInputAlreadyHeldUntilEmpty()
+    {
+        var sequence = new FinalChallengeSequence();
+        sequence.Enter(false);
+        sequence.ObserveGauge(0.5f);
+        sequence.AdvanceEntry(3);
+        sequence.ObserveGauge(0.9f);
+        Assert.AreEqual(0, sequence.Gauge);
+        sequence.ObserveGauge(0);
+        sequence.ObserveGauge(0.1f);
+        Assert.AreEqual(0.5f, sequence.Gauge, 0.001f);
+    }
+
+    [TestCase(0.15f, 0.5f, 0, 0, 0, 1, false, false)]
+    [TestCase(0.45f, 1, 0.5f, 0, 0, 1, false, false)]
+    [TestCase(0.75f, 1, 1, 0.5f, 0, 1, false, false)]
+    [TestCase(1.05f, 1, 1, 1, 0.5f, 1, true, false)]
+    [TestCase(1.3f, 1, 1, 1, 1, 0.5f, true, false)]
+    [TestCase(1.4f, 1, 1, 1, 1, 0, false, true)]
+    [TestCase(1.49f, 1, 1, 1, 1, 0, false, true)]
+    [TestCase(1.5f, 1, 1, 1, 1, 0, false, true)]
+    public void PresentationFollowsExistingFill(float seconds, float gauge, float energy,
+        float rotation, float zoom, float ui, bool beat, bool silent)
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(seconds / 1.5f);
+        Assert.AreEqual(gauge, sequence.Gauge, 0.001f);
+        Assert.AreEqual(energy, sequence.Energy, 0.001f);
+        Assert.AreEqual(rotation, sequence.Rotation, 0.001f);
+        Assert.AreEqual(zoom, sequence.Zoom, 0.001f);
+        Assert.AreEqual(ui, sequence.Surroundings, 0.001f);
+        Assert.AreEqual(beat, sequence.Heartbeat);
+        Assert.AreEqual(silent, sequence.Silent);
+    }
+
+    [Test]
+    public void SimpleReleaseAllowsImmediateRetryWithoutEntry()
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(1.49f / 1.5f);
+        sequence.ObserveGauge(0);
+        AssertRestored(sequence);
+        Assert.IsFalse(sequence.Enter(false));
+        Assert.IsFalse(sequence.Entering);
+        sequence.ObserveGauge(0.2f);
+        Assert.AreEqual(0.3f, sequence.ChargeSeconds, 0.001f);
+    }
+
+    [TestCase(0.7f)]
+    [TestCase(0.99f)]
+    public void InterruptRejectsStaleGaugeAndLeaveClearsEffects(float fill)
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(fill);
+        sequence.Interrupt();
+        sequence.Interrupt();
+        sequence.ObserveGauge(fill);
+        AssertRestored(sequence);
+        Assert.IsFalse(sequence.Enter(true));
+        sequence.ObserveGauge(0);
+        sequence.ObserveGauge(fill);
+        Assert.Greater(sequence.Zoom, 0);
+        sequence.Leave();
+        sequence.ObserveGauge(fill);
+        AssertRestored(sequence);
+        Assert.IsFalse(sequence.Active);
+    }
+
+    private static FinalChallengeSequence Ready()
+    {
+        var sequence = new FinalChallengeSequence();
+        sequence.Enter(true);
+        sequence.AdvanceEntry(1);
+        sequence.ObserveGauge(0);
+        return sequence;
+    }
+
+    private static void AssertRestored(FinalChallengeSequence sequence)
+    {
+        Assert.AreEqual(0, sequence.Gauge);
+        Assert.AreEqual(0, sequence.Energy);
+        Assert.AreEqual(0, sequence.Rotation);
+        Assert.AreEqual(0, sequence.Zoom);
+        Assert.AreEqual(1, sequence.Surroundings);
+        Assert.IsFalse(sequence.Heartbeat);
+        Assert.IsFalse(sequence.Silent);
+    }
+}
