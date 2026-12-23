@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class TitleViewTests
 {
@@ -18,6 +19,9 @@ public class TitleViewTests
             Assert.That(menu.Find("Resume").gameObject.activeSelf, Is.EqualTo(hasSave));
             Assert.That(menu.Find("NewGame").gameObject.activeSelf, Is.EqualTo(hasSave));
             Assert.That(menu.Find("Exit").gameObject.activeSelf, Is.True);
+            var exit = menu.Find("Exit").GetComponent<Button>();
+            var left = menu.Find(hasSave ? "NewGame" : "Start").GetComponent<Button>();
+            Assert.AreSame(left, exit.navigation.selectOnLeft);
             Assert.That(instance.transform.Find("Confirmation").gameObject.activeSelf, Is.False);
         }
         finally
