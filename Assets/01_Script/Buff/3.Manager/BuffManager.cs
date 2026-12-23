@@ -23,6 +23,9 @@ public class BuffManager
     // 목록이 바뀌거나 B02가 만료되면 알린다.
     public event Action Changed;
 
+    // 판매·보관·교체로 장비가 떠나 끝난 귀속 버프를 알린다. 강화 응답은 강화 연출이 따로 재생한다.
+    public event Action<IReadOnlyList<BuffEventDto>> Released;
+
     public BuffPresentationManager Presentation { get; } = new();
 
     // 표시 순서대로 돌려준다. 만료된 B02는 서버가 지우기 전에도 빼고, 보관 장비의 효과도 뺀다.
@@ -56,6 +59,15 @@ public class BuffManager
         SyncTimer();
         _isExpiryNotified = _timer.IsExpired;
         Changed?.Invoke();
+    }
+
+    // 상태를 반영한 뒤에 부른다.
+    public void NotifyReleased(BuffEventDto[] events)
+    {
+        if (events?.Length > 0)
+        {
+            Released?.Invoke(events);
+        }
     }
 
     // 장비를 팔거나 옮기면 영향을 받는 B04, B07, SB04. 보관 장비의 SB04도 돌려준다.

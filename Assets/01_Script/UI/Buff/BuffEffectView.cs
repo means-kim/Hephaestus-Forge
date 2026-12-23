@@ -71,8 +71,33 @@ public class BuffEffectView : MonoBehaviour
         {
             CancelPlayback();
         }
+        StopListening();
         _buffs = buffs;
         _requests = requests;
+        _buffs.Released += PlayReleased;
+    }
+
+    private void StopListening()
+    {
+        if (_buffs != null)
+        {
+            _buffs.Released -= PlayReleased;
+        }
+    }
+
+    // 판매·보관·교체로 해제된 버프는 입력을 막지 않고 종료 효과만 재생한다.
+    private void PlayReleased(IReadOnlyList<BuffEventDto> events)
+    {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        SyncSession();
+        foreach (BuffEventDto item in events)
+        {
+            PlayInstant(item, events);
+        }
     }
 
     private void Awake()
@@ -88,6 +113,7 @@ public class BuffEffectView : MonoBehaviour
 
     private void OnDestroy()
     {
+        StopListening();
         if (_skip != null)
         {
             _skip.onClick.RemoveListener(Skip);

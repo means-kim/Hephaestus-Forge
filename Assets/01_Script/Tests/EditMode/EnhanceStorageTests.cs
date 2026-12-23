@@ -2129,6 +2129,55 @@ public class EnhanceStorageTests
         }
     }
 
+    // 서버가 상태와 함께 보낸 귀속 버프의 종료를 반영한 뒤 한 번만 알린다.
+    [TestCase("sell")]
+    [TestCase("store")]
+    [TestCase("swap")]
+    public void ReleasedBuffsAreReportedOnceAfterStateIsApplied(string action)
+    {
+        Guid stored = Guid.NewGuid();
+        Guid next = action == "swap" ? stored : Guid.NewGuid();
+        var items = new EquipmentInstanceDto[5];
+        items[2] = action == "swap" ? Item(stored, 50, 2) : null;
+        Restore(50, items);
+        var moved = new EquipmentInstanceDto[5];
+        moved[2] = action == "sell" ? null : Item(_active, 50, 2);
+        var changes = Changes(next, 0, moved);
+        changes["currency"] = new { gold = 1000, ether = 0, run_stats = new { }, lifetime_stats = new { } };
+        _exchange.Changes = JsonSerializer.SerializeToElement(changes);
+        var ending = new BuffEventDto { Type = "end", BuffId = "B07", Level = 5 };
+        _exchange.BuffEvents = new[] { ending };
+        var reports = new List<BuffEventDto>();
+        _buffs.Released += events =>
+        {
+            Assert.AreEqual(next, _equipment.Active.InstanceId);
+            reports.AddRange(events);
+        };
+
+        if (action == "sell")
+        {
+            _batch.ActiveReply.TrySetResult(new RpcResponseDto<SellResponseDto>
+            {
+                Success = true,
+                StateChanges = _exchange.Changes,
+                Result = new SellResponseDto { Sold = Array.Empty<SoldItemDto>(), BuffEvents = _exchange.BuffEvents }
+            });
+            _sell.SellAsync(_equipment.Active, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask).GetAwaiter().GetResult();
+        }
+        else
+        {
+            var task = action == "swap"
+                ? _storage.SwapAsync(2, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask)
+                : _storage.StoreAsync(2, _ => UniTask.CompletedTask);
+            Assert.IsTrue(task.GetAwaiter().GetResult().Success);
+        }
+
+        CollectionAssert.AreEqual(new[] { ending }, reports);
+        _buffs.NotifyReleased(null);
+        _buffs.NotifyReleased(Array.Empty<BuffEventDto>());
+        Assert.AreEqual(1, reports.Count);
+    }
+
     private void AssertFinal()
     {
         Assert.AreEqual(_active, _equipment.Active.InstanceId);
@@ -2401,6 +2450,7 @@ public class EnhanceStorageTests
         }
         public Guid Stored { get; private set; }
         public StorageResponseDto StoreResult { get; set; }
+        public BuffEventDto[] BuffEvents { get; set; }
         public Guid? Sold { get; private set; }
         public bool Reject { get; set; }
 
@@ -2423,6 +2473,7 @@ public class EnhanceStorageTests
                     Action = sell.HasValue ? "sell_and_store" : "store",
                     SlotIndex = slot,
                     StoredEquipmentId = active,
+                    BuffEvents = BuffEvents,
                     Sale = sell.HasValue ? new SellResponseDto
                     {
                         SaleType = "stored",
@@ -2446,6 +2497,7 @@ public class EnhanceStorageTests
                 {
                     Action = "swap",
                     SlotIndex = slot,
+                    BuffEvents = BuffEvents,
                     StoredEquipmentId = Changes.GetProperty("storage")[slot].GetProperty("instance_id").GetGuid()
                 }
             });

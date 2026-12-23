@@ -30,5 +30,5 @@ public class StorageResponseDto
 
     [Preserve]
     [JsonPropertyName("buff_events")]
-    public System.Text.Json.JsonElement BuffEvents { get; set; }
+    public BuffEventDto[] BuffEvents { get; set; }
 }

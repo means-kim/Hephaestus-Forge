@@ -42,4 +42,9 @@ public class SellResponseDto
     [Preserve]
     [JsonPropertyName("is_combo_reset")]
     public bool IsComboReset { get; set; }
+
+    // 활성 장비와 함께 끝난 귀속 버프. 자동 판매는 강화 응답의 목록에 이미 합쳐져 있다.
+    [Preserve]
+    [JsonPropertyName("buff_events")]
+    public BuffEventDto[] BuffEvents { get; set; }
 }
