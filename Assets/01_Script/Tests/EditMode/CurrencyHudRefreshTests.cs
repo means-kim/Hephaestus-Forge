@@ -247,6 +247,38 @@ public class CurrencyHudRefreshTests
         Assert.AreEqual("초과된 10,002 G가 소멸했습니다.", Text(view, "_noticeText"));
     }
 
+    [Test]
+    public void RepeatedRewardsReuseGraphicsAndLeaveLatestBalancesOnDisable()
+    {
+        var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        var gold = _hud.GetComponentInChildren<GoldView>(true);
+        var ether = _hud.GetComponentInChildren<EtherView>(true);
+        gold.Initialize(_display, _changes);
+        ether.Initialize(_display);
+        view.Initialize(_changes);
+        Apply(500, 0);
+        int initial = view.transform.childCount;
+        for (int i = 1; i <= 3; i++)
+        {
+            Apply(500, i);
+            _changes.Execute(new CurrencyChangeDto
+            {
+                Reason = "bulk_sale",
+                Currency = "ether",
+                Actual = 1,
+                Requested = 1,
+                Previous = i - 1,
+                Current = i
+            });
+        }
+        Assert.AreEqual(initial + 2, view.transform.childCount);
+        _hud.SetActive(false);
+        _hud.SetActive(true);
+        Assert.AreEqual("3", Text(ether, "_etherText"));
+        Assert.AreEqual("500 G", Text(gold, "_goldText"));
+        Assert.IsFalse(view.transform.Find("Reward").GetComponent<UnityEngine.UI.Image>().enabled);
+    }
+
     [TestCase("_icon")]
     [TestCase("_warningIcon")]
     [TestCase("_goldText")]

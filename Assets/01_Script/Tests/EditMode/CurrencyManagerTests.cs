@@ -102,6 +102,27 @@ public class CurrencyManagerTests
         Assert.That(_notices[0].LostAmount, Is.EqualTo(2));
     }
 
+    [Test]
+    public void 재화_연출은_복원과_실수령_없는_변동을_제외한다()
+    {
+        var motions = new List<CurrencyChange>();
+        _showChanges.MotionRequested += motions.Add;
+        Apply(930, 999);
+        _showChanges.Execute(
+            Change("gold", "enhancement_cost", 100, 0, 1000, 900),
+            Change("gold", "great_success_refund", 30, 0, 900, 930),
+            Change("ether", "bulk_sale", 3, 2, 998, 999),
+            Change("ether", "equipment_sale", 3, 3, 999, 999),
+            Change("gold", "equipment_sale", 0, 0, 930, 930));
+        Apply(930, 999);
+
+        Assert.AreEqual(3, motions.Count);
+        Assert.AreEqual(900, motions[0].Current);
+        Assert.AreEqual(930, motions[1].Current);
+        Assert.AreEqual(1, motions[2].Actual);
+        Assert.AreEqual(999, motions[2].Current);
+    }
+
     private void Apply(long gold, int ether)
     {
         _manager.ApplyStateChanges(Parse($@"{{""currency"":{{""gold"":{gold},""ether"":{ether},""run_initial_gold"":1000,""run_initial_ether"":0,
