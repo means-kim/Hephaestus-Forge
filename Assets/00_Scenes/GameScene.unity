@@ -3806,6 +3806,11 @@ MonoBehaviour:
   _analyticsInputBinder: {fileID: 1889804740}
   _analyticsScreenBinder: {fileID: 1889804741}
   _analyticsTutorialBinder: {fileID: 1889804742}
+  _contentIcons:
+    _equipments: {fileID: 11400000, guid: a9685c7a6685cf7488cec3210e60b011, type: 2}
+    _relics: {fileID: 11400000, guid: 9db9f71c4d7b4511b2d9fc4019d2dafe, type: 2}
+    _synergies: {fileID: 11400000, guid: ca56bcb80a8748b4847f45a9e1c7c76b, type: 2}
+    _buffs: {fileID: 11400000, guid: bc29c23ed49f4c168a8422115b1eae24, type: 2}
 --- !u!4 &381436559
 Transform:
   m_ObjectHideFlags: 0

@@ -42,6 +42,12 @@ public class SynergyBinder : MonoBehaviour
         _playEnhanceEffectUseCase.ResultRequested -= PlayTriggers;
     }
 
+    // 구매로 완성한 시너지를 상점이 유물 획득 연출 다음에 재생한다.
+    public UniTask CompleteAsync(SynergyChangeDto change)
+    {
+        return _synergyPanelView.CompleteAsync(change);
+    }
+
     private void Refresh()
     {
         // 기획 데이터는 회차에 들어간 뒤에 있고 회차마다 버전이 다를 수 있으므로 그때마다 넘긴다.

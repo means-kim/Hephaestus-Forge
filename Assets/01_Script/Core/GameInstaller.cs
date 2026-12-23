@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using Supabase;
 using UnityEngine;
@@ -58,7 +59,14 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private AnalyticsTutorialBinder _analyticsTutorialBinder;
     [SerializeField] private PauseRunBinder _pauseRunBinder;
     [SerializeField] private ForgeMusicBinder _forgeMusicBinder;
+    [SerializeField] private ShopBinder _shopBinder;
+    [SerializeField] private StorageBinder _storageBinder;
+    [SerializeField] private StorageSlotBarView _storageSlotBarView;
+    [SerializeField] private CodexBinder _codexBinder;
+    [SerializeField] private CodexView _codexView;
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
+
+    [SerializeField] private ContentIcons _contentIcons;
 
     private void Awake()
     {
@@ -84,11 +92,17 @@ public class GameInstaller : MonoBehaviour
         var synergyManager = new SynergyManager(masterDataManager, relicManager);
         Func<double> getNowMs = () => Time.realtimeSinceStartupAsDouble * 1000;
         var buffManager = new BuffManager(requestStatusManager, new BuffTimer(getNowMs));
+        var playStateRepository = new PlayStateRepository(gameRequestManager);
+        // 도감이 회차 시간을 멈추지만 시간 관리자는 회차 상태가 있어야 만들 수 있어 나중에 넣는다.
+        PlayTimeManager playTimeManager = null;
+        var codexManager = new CodexManager(
+            masterDataManager, CodexRepository.FromPlayState(playStateRepository), buffManager, requestStatusManager,
+            () => playTimeManager.PauseClock(), relicManager);
         var shopManager = new ShopManager(
             new ShopRepository(gameRequestManager), masterDataManager, requestStatusManager,
-            currencyManager, relicManager, synergyManager, buffManager);
+            currencyManager, relicManager, synergyManager, buffManager, codexManager);
         var runStateManager = new RunStateManager(
-            currencyManager, equipmentManager, relicManager, synergyManager, buffManager, shopManager);
+            currencyManager, equipmentManager, relicManager, synergyManager, buffManager, shopManager, codexManager);
         var sellManager = new SellManager(
             new SellRepository(gameRequestManager), masterDataManager, requestStatusManager, currencyManager,
             equipmentManager, relicManager, buffManager, shopManager, runStateManager);
@@ -102,9 +116,20 @@ public class GameInstaller : MonoBehaviour
         var tutorialManager = new TutorialManager(buffManager);
         runStateManager.Restored += tutorialManager.Restore;
         runManager.Left += tutorialManager.Leave;
-        var playTimeManager = new PlayTimeManager(
-            new PlayStateRepository(gameRequestManager), runManager, buffManager, requestStatusManager,
+        playTimeManager = new PlayTimeManager(
+            playStateRepository, runManager, buffManager, requestStatusManager,
             new PausableClock(getNowMs), tutorialManager);
+        // 타이틀로 나가면 회차가 없어 저장할 수 없으므로 책을 덮을 때 읽은 항목을 보낸다.
+        codexManager.OpenChanged += isOpen =>
+        {
+            if (!isOpen)
+            {
+                codexManager.FlushAsync().Forget();
+            }
+        };
+        var storageManager = new StorageManager(
+            new StorageRepository(gameRequestManager), masterDataManager, equipmentManager, buffManager, sellManager,
+            shopManager, currencyManager, relicManager, synergyManager, requestStatusManager);
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
         var runResultManager = new RunResultManager();
@@ -154,7 +179,6 @@ public class GameInstaller : MonoBehaviour
         var getSynergyInfoUseCase = new GetSynergyInfoUseCase(masterDataManager);
         var buffUseCase = new BuffUseCase(buffManager);
         var getBuffInfoUseCase = new GetBuffInfoUseCase(masterDataManager);
-        // 상점 화면 프리팹을 만들면 ShopPopupView.Bind에 넘긴다.
         var openShopUseCase = new OpenShopUseCase(shopManager);
         var getShopViewUseCase = new GetShopViewUseCase(
             shopManager, getSynergyCandidatesUseCase, previewSynergyChangeUseCase);
@@ -166,7 +190,6 @@ public class GameInstaller : MonoBehaviour
         var getSalePreviewUseCase = new GetSalePreviewUseCase(sellManager, equipmentManager, currencyManager);
         var sellActiveEquipmentUseCase = new SellActiveEquipmentUseCase(
             sellManager, equipmentManager, playSaleEffectUseCase);
-        // 보관함 화면(STO)을 만들면 아래 두 객체를 넘긴다.
         var sellStoredEquipmentUseCase = new SellStoredEquipmentUseCase(
             sellManager, equipmentManager, playSaleEffectUseCase);
         var bulkSellUseCase = new BulkSellUseCase(sellManager, equipmentManager, playSaleEffectUseCase);
@@ -179,6 +202,7 @@ public class GameInstaller : MonoBehaviour
             enhanceManager, playTimeManager, runManager, playEnhanceEffectUseCase);
         var tutorialUseCase = new TutorialUseCase(tutorialManager, requestStatusManager);
         new WatchTutorialUseCase(tutorialUseCase, playEnhanceEffectUseCase, playSaleEffectUseCase);
+        var watchRunContextUseCase = new WatchRunContextUseCase(runManager, runStateManager, enhanceManager);
         var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
         var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
@@ -189,7 +213,6 @@ public class GameInstaller : MonoBehaviour
         var getRunResultUseCase = new GetRunResultUseCase(runResultManager);
         var checkRunUseCase = new CheckRunUseCase(runManager, hasResultScreens ? runResultChoiceManager : null);
         var watchRunUseCase = new WatchRunUseCase(runManager, runResultManager, authManager, gameRequestManager);
-        // 상점 화면을 연결할 때 넘긴다.
         var checkLastChanceUseCase = new CheckLastChanceUseCase(gameFlowManager);
         var recordFinalChargeUseCase = new RecordFinalChargeUseCase(analyticsEventManager, enhanceManager, getNowMs);
 
@@ -264,6 +287,41 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
             watchRunUseCase, _endingBinder);
+        Func<CodexPresentation, UniTask> showCodex = _ => UniTask.CompletedTask;
+        if (_codexBinder != null)
+        {
+            showCodex = _codexBinder.ShowAsync;
+            _codexBinder.Initialize(
+                new OpenCodexUseCase(codexManager), new EnterCodexCategoryUseCase(codexManager),
+                new GetCodexViewUseCase(codexManager), new NavigateCodexLinkUseCase(codexManager), tutorialUseCase,
+                _contentIcons.GetContent);
+            new WatchCodexUseCase(codexManager, requestStatusManager, playEnhanceEffectUseCase, showCodex);
+            watchRunContextUseCase.Changed += (highestLevel, _) => _codexBinder.UpdateHighestLevel(highestLevel);
+        }
+
+        if (_shopBinder != null)
+        {
+            // 새 상품을 확인한 기록은 서버 요청이 정해지기 전까지 보내지 않는다.
+            _shopBinder.Initialize(
+                openShopUseCase, getShopViewUseCase, refreshShopUseCase, purchaseRelicUseCase, toggleShopLockUseCase,
+                leaveRunUseCase, checkLastChanceUseCase, new PlayCodexEventsUseCase(codexManager, showCodex),
+                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, _ => { },
+                _relicBarView.AcquireAsync, _synergyBinder.CompleteAsync);
+            watchRunContextUseCase.Changed += _shopBinder.UpdateContext;
+        }
+
+        if (_storageBinder != null)
+        {
+            // 칸끼리 옮기는 요청은 서버 함수가 정해지기 전이라 MoveStorageSlotUseCase.Requested를 연결하지 않는다.
+            _storageBinder.Initialize(
+                new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager),
+                new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),
+                new SellAndStoreUseCase(storageManager, playSaleEffectUseCase), sellStoredEquipmentUseCase, bulkSellUseCase,
+                tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
+            gameObject.AddComponent<StorageInputBinder>().Initialize(
+                _storageBinder, inputGate, _enhanceInputView, _sellInputView, _relicBarView);
+        }
+
         // 계속하기 화면이 없으면 탭을 떠났다가 돌아올 수 없으므로 화면이 있을 때만 일시정지를 쓴다.
         PauseRunManager pauseRunManager = null;
         if (_pauseRunBinder != null)
@@ -295,19 +353,24 @@ public class GameInstaller : MonoBehaviour
         if (_tutorialBinder != null)
         {
             var tutorialInputBinder = gameObject.AddComponent<TutorialInputBinder>();
+            Behaviour[] blockedInputs = { _sellInputView, _relicBarView, _storageSlotBarView, _codexView };
             tutorialInputBinder.Initialize(
-                tutorialUseCase, enhanceUseCase, inputGate, _sellInputView, _relicBarView);
+                tutorialUseCase, enhanceUseCase, inputGate, blockedInputs.Where(input => input != null).ToArray());
             var tutorialTargets = new TutorialTargets(new Dictionary<string, Component>
             {
                 ["T01"] = _enhanceInfoView,
                 ["T02"] = _sellInputView,
+                ["T03"] = _codexView,
                 ["T04"] = _sellInputView,
+                ["T05"] = _storageSlotBarView,
                 ["T06"] = _targetLevelPanel,
+                ["T07"] = _shopBinder,
                 ["T08"] = _relicBarView,
                 ["T09"] = _relicBarView,
                 ["T10"] = _relicBarView,
                 ["T11"] = _enhanceInfoView,
                 ["T12"] = _buffBarView,
+                ["T13"] = _codexView,
                 ["T14"] = _finalEnhancePanel
             });
             _tutorialBinder.Initialize(
