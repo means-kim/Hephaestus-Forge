@@ -238,6 +238,86 @@ async function lostFinal(){
         [{destroyed_level:99,first_retry_ms:5000,recovery_attempts:1,recovery_gold_cost:hit.result.actual_cost,
             recovery_50_ms:null,recovery_80_ms:null,recovery_100_ms:null}])
 }
+async function interruptedFinal(){
+    await pause()
+    const old=await save()
+    await draw(.96,.99)
+    const retry=await lost('enhance_final',{equipment_id:old.equipment_state.instance_id,attempt_id:id(),buff_timer:null})
+    const destruction=()=>one('select to_jsonb(d) from destruction_logs d')
+    const initial=await destruction()
+    assert.equal(initial.destroyed_level,99)
+    assert.equal(initial.recovery_status,'recovering')
+    const interruptions=await events('run_interrupted')
+    const suspend=await prepare('update_play_state',{suspend:true})
+    assert.equal((await suspend()).success,true)
+    await reconnect()
+    assert.equal((await suspend()).success,true)
+    assert.equal(await events('run_suspend'),1)
+    assert.equal(await events('run_interrupted'),interruptions)
+    assert.equal((await destruction()).recovery_details.last_interruption,'run_suspend')
+    // 새 실행에서 check를 두 번 거친 뒤 같은 실행 ID로 재개한다.
+    const execution_id=id()
+    for(const mode of ['check','check','resume']){
+        await request('load_game',{mode,execution_id},{load:true,replay:true})
+    }
+    assert.equal(await events('run_interrupted'),interruptions+1)
+    const paused=await destruction()
+    assert.equal(paused.recovery_details.last_interruption,'run_interrupted')
+    assert.equal(paused.recovery_status,'recovering')
+    assert.equal(paused.first_retry_ms,null)
+    await retry()
+    const replace=await lost('start_game',{execution_id:id()})
+    assert.notEqual((await save()).run_id,old.run_id)
+    const closed=await destruction()
+    assert.deepEqual([closed.log_id,closed.run_id,closed.recovery_status,closed.recovery_details.end_reason],
+        [initial.log_id,old.run_id,'ended','replaced'])
+    assert.deepEqual([closed.recovery_attempts,closed.recovery_gold_cost,closed.recovery_50_ms,
+        closed.recovery_80_ms,closed.recovery_100_ms],[0,0,null,null,null])
+    await enhance('success')
+    await replace()
+    await retry()
+    assert.deepEqual(await destruction(),closed)
+    assert.equal(await events('run_end'),1)
+}
+async function consentReplay(){
+    const choose=async(status,sequence)=>{
+        const v=await request('update_analytics_participation',{status,sequence,notice_version:'2026-12-23'},{load:true})
+        assert.equal(v.result.participation_status,status)
+    }
+    const hit=async()=>lost('enhance_equipment',{equipment_id:(await save()).equipment_state.instance_id,buff_timer:null})
+    const tutorial=await hit()
+    const first=await save()
+    assert.equal(first.current_level,1)
+    assert.deepEqual(await rows(`select is_tutorial,free_source,actual_cost,final_result,final_probabilities
+        from enhancement_logs`),[{is_tutorial:true,free_source:'T01',actual_cost:0,final_result:'success',
+        final_probabilities:{success:1,great_success:0,failure:0,slip:0,great_failure:0,destroy:0}}])
+    await request('update_play_state',{suspend:true})
+    await choose('declined',1)
+    await reconnect()
+    await tutorial()
+    const count=()=>one('select count(*) from game_events')
+    const before=await count()
+    await draw(.18,.22)
+    const privateHit=await hit()
+    const paid=await save()
+    assert(paid.current_gold<first.current_gold)
+    assert.equal(paid.save_version,first.save_version+2)
+    await request('update_play_state',{suspend:true})
+    assert.equal(await count(),before)
+    assert.equal(await one('select count(*) from enhancement_logs'),1)
+    await choose('accepted',1) // 재로그인한 세션의 첫 선택
+    await reconnect()
+    await privateHit()
+    await tutorial()
+    assert.equal(await one('select count(*) from enhancement_logs'),1)
+    const costs=()=>one("select count(*) from currency_logs where change_type='enhance'")
+    assert.equal(await costs(),0)
+    assert.equal(await events('run_resume'),1)
+    assert.equal(await one('select resume_count from game_runs'),2)
+    await enhance('success')
+    assert.equal(await one('select count(*) from enhancement_logs where not is_tutorial and actual_cost>0'),1)
+    assert.equal(await costs(),1)
+}
 // 최초 응답은 비교에만 쓴다. 이후 진행은 저장을 다시 읽어 결정한다.
 async function lost(name,payload,options){
     const send=await prepare(name,payload,options)
@@ -248,7 +328,8 @@ async function lost(name,payload,options){
     const snapshot=async()=>{
         const state={}
         for(const table of ['game_saves','save_backups','processed_requests','game_runs','player_statistics',
-            'codex_entries','game_events','sale_logs','currency_logs','enhancement_logs','destruction_logs']){
+            'player_progress','analytics_preferences','codex_entries','game_events','sale_logs','currency_logs',
+            'enhancement_logs','destruction_logs']){
             state[table]=await rows('select to_jsonb(t) from '+table+' t order by to_jsonb(t)')
         }
         return state
@@ -404,8 +485,8 @@ async function scenario(name,test) {
     await exec('begin')
     try {
         await run('Tools/CaseCheck/player.sql')
-        await exec(`update player_progress set tutorial_state='{"completed":["T01"]}';
-            update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'`)
+        if(test!==consentReplay) await exec(`update player_progress set tutorial_state='{"completed":["T01"]}'`)
+        await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
         await request('start_game',{execution_id:id()},{load:true})
         await test()
         await exec('set constraints all immediate')
@@ -419,7 +500,7 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    const tests=[saleRecovery,spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
+    const tests=[consentReplay,interruptedFinal,saleRecovery,spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
     const selected=new Set(process.argv.slice(2))
     for(const name of selected) assert(tests.some(test=>test.name===name),'unknown scenario '+name)
