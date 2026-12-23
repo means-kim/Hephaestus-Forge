@@ -50,6 +50,7 @@ async function apply(extra){
         assert.deepEqual(grants,[{anon:false,authenticated:!name.startsWith('_')}],name)
     }
     console.log('ACL_OK',...seen.keys())
+    return sql.has('20261223233100_codex_bookmark_replay.sql')
 }
 const {request,prepare,reconnect}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g where player_id=auth.uid()')
@@ -59,12 +60,14 @@ async function periodic(runId,payload,req=id(),expected=null){
     assert.deepEqual([result.request_id,result.success,result.error_code],[req,expected===null,expected])
     return result
 }
-async function run(name,test){
+async function run(name,test,{start=true}={}){
     await exec('begin')
     try {
         await exec(read('Tools/CaseCheck/player.sql'))
-        await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
-        await request('start_game',{execution_id:id()},{load:true})
+        if(start){
+            await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
+            await request('start_game',{execution_id:id()},{load:true})
+        }
         await test()
         await exec('set constraints all immediate')
         console.log('PASS',name)
@@ -76,11 +79,13 @@ async function run(name,test){
 async function main(){
     const [group='all',...extra]=process.argv.slice(2)
     const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
-        buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs')}
+        buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
+        activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs'),
+        window:require('./return-window.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
-    await apply(extra)
+    const bookmarks=await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert})
+        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert,bookmarks})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')

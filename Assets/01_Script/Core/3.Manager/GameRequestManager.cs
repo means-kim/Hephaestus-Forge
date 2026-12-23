@@ -159,8 +159,25 @@ public class GameRequestManager
     {
         try
         {
-            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(
-                rpcName, () => _authManager.CallWithSessionAsync(() => AttemptAsync<TResult>(rpcName, request, false)));
+            // 재시도 버튼을 누르거나 인증 갱신이 끝났을 때 요청 주체가 달라질 수 있다.
+            async UniTask<RpcResponseDto<TResult>> SendIfCurrentAsync()
+            {
+                if (!IsCurrentSession(request))
+                {
+                    return null;
+                }
+
+                try
+                {
+                    return await _authManager.CallWithSessionAsync(() => AttemptAsync<TResult>(rpcName, request, false));
+                }
+                catch (RequestFailedException) when (!IsCurrentSession(request))
+                {
+                    return null;
+                }
+            }
+
+            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(rpcName, SendIfCurrentAsync);
             if (!IsCurrentSession(request))
             {
                 return null;

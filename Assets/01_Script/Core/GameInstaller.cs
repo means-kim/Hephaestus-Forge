@@ -81,6 +81,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private RectTransform _relicTarget;
     [SerializeField] private RectTransform _shopTarget;
     [SerializeField] private RectTransform _storageTarget;
+    [SerializeField] private RectTransform _targetButton;
     [SerializeField] private RectTransform _codexTarget;
 
     [SerializeField] private ContentIcons _contentIcons;
@@ -429,7 +430,7 @@ public class GameInstaller : MonoBehaviour
             var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
             _pauseRunBinder.Initialize(new PauseRunUseCase(
                 pauseRunManager, popupDismisser.DismissConfirmation, popupDismisser.DismissDetail,
-                _pauseRunBinder.TryDismissMenu));
+                () => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) || _pauseRunBinder.TryDismissMenu()));
             new RecordPauseUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, pauseRunManager, getNowMs);
         }
@@ -443,12 +444,13 @@ public class GameInstaller : MonoBehaviour
                 tutorialUseCase, enhanceUseCase, inputGate, blockedInputs.Where(input => input != null).ToArray());
             var tutorialTargets = new TutorialTargets(new Dictionary<string, Component>
             {
+                [TutorialView.PauseTarget] = _pauseRunBinder == null ? null : _pauseRunBinder.PauseButton,
                 ["T01"] = _enhanceInfoView,
                 ["T02"] = _sellInputView,
                 ["T03"] = _codexTarget,
                 ["T04"] = _sellInputView,
                 ["T05"] = _storageTarget,
-                ["T06"] = _targetLevelPanel,
+                ["T06"] = _targetButton,
                 ["T07"] = _shopTarget,
                 ["T08"] = _relicTarget,
                 ["T09"] = _relicTarget,

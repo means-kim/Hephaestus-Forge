@@ -16,6 +16,7 @@ public class TitleBinder : MonoBehaviour
     private WatchRunUseCase _watchRunUseCase;
     private EndingBinder _endingBinder;
     private bool _isBusy;
+    private int _accountVersion;
 
     public event Action NewRunStarted;
 
@@ -32,7 +33,7 @@ public class TitleBinder : MonoBehaviour
         _leaveRunUseCase = leaveRunUseCase;
         _watchRunUseCase = watchRunUseCase;
         _endingBinder = endingBinder;
-        _accountView.SignedIn += Open;
+        _accountView.SignedIn += OpenAccount;
         _accountView.SignedOut += Close;
         _leaveRunUseCase.Left += OnLeft;
         _watchRunUseCase.Entered += Hide;
@@ -51,7 +52,7 @@ public class TitleBinder : MonoBehaviour
             return;
         }
 
-        _accountView.SignedIn -= Open;
+        _accountView.SignedIn -= OpenAccount;
         _accountView.SignedOut -= Close;
         _leaveRunUseCase.Left -= OnLeft;
         _watchRunUseCase.Entered -= Hide;
@@ -81,8 +82,15 @@ public class TitleBinder : MonoBehaviour
         }
     }
 
+    private void OpenAccount()
+    {
+        _accountVersion++;
+        Open();
+    }
+
     private void Close()
     {
+        _accountVersion++;
         _leaveRunUseCase.Execute();
         _watchRunUseCase.CloseResult();
         ShowTitle(false);
@@ -101,8 +109,12 @@ public class TitleBinder : MonoBehaviour
 
     private async UniTask StartNewRunAsync()
     {
+        int version = _accountVersion;
         await _startRunUseCase.ExecuteAsync();
-        NewRunStarted?.Invoke();
+        if (version == _accountVersion)
+        {
+            NewRunStarted?.Invoke();
+        }
     }
 
     private void ContinueRun()
@@ -112,9 +124,14 @@ public class TitleBinder : MonoBehaviour
 
     private async UniTask OpenAsync()
     {
+        int version = _accountVersion;
         ShowTitle(false);
         _accountView.gameObject.SetActive(true);
         RunEntryDto entry = await _checkRunUseCase.ExecuteAsync();
+        if (version != _accountVersion)
+        {
+            return;
+        }
         if (ShowResult(false))
         {
             Hide();
@@ -138,12 +155,17 @@ public class TitleBinder : MonoBehaviour
 
     private async UniTask EnterAsync(Func<UniTask> enter)
     {
+        int version = _accountVersion;
         try
         {
             await enter();
         }
         catch (Exception exception) when (exception is RequestAbandonedException or RunRejectedException)
         {
+            if (version != _accountVersion)
+            {
+                return;
+            }
             // 서버에서 처리됐을 수도 있으므로 메뉴를 다시 만든다.
             Debug.LogWarning(exception);
             await OpenAsync();
@@ -165,6 +187,7 @@ public class TitleBinder : MonoBehaviour
             return;
         }
 
+        int version = _accountVersion;
         _isBusy = true;
         try
         {
@@ -172,6 +195,10 @@ public class TitleBinder : MonoBehaviour
         }
         catch (Exception exception)
         {
+            if (version != _accountVersion)
+            {
+                return;
+            }
             // 저장 정보를 받지 못했거나 세션이 끝났으면 다시 로그인하게 한다.
             Debug.LogWarning(exception);
             _accountView.SignOut(AuthMessage.From(exception));
@@ -179,6 +206,11 @@ public class TitleBinder : MonoBehaviour
         finally
         {
             _isBusy = false;
+            // 이전 요청의 입력 잠금이 풀린 뒤 마지막 로그인만 다시 조회한다.
+            if (version != _accountVersion && this != null && _accountView.IsSignedIn)
+            {
+                Open();
+            }
         }
     }
 }
