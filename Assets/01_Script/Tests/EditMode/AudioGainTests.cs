@@ -56,7 +56,7 @@ public class AudioGainTests
         // 재생마다 이득을 넣는 재생기의 소스에는 다시 곱하지 않는다.
         var clip = AudioClip.Create("SE14_Panel", 8, 1, 8000, false);
         _created.Add(clip);
-        new ContentSoundPlayer().Play(view, clip);
+        AudioPreferenceTests.PlayEffect(view, clip);
         Assert.AreEqual(1f, view.GetComponent<AudioSource>().volume, 0.001f);
     }
 
