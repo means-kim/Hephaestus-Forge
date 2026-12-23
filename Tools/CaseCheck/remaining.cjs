@@ -789,6 +789,10 @@ async function main(){
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
     const selected=new Set(process.argv.slice(2))
+    // 미해결 집계 비교는 명시적으로 요청할 때만 실행한다.
+    if(selected.has('inheritedHit') || selected.has('inheritedBelow')){
+        tests.push(...require('../KpiCheck/inherited-recovery.cjs')({exec,rows,request,save,level,reconnect,equip,enhance}))
+    }
     for(const name of selected) assert(tests.some(test=>test.name===name),'unknown scenario '+name)
     if(!selected.size) await access()
     for(const test of tests){
