@@ -34,6 +34,12 @@ public class SellManager
 
     public event Action<SaleState> StateChanged;
 
+    public event Action RelicMoved
+    {
+        add => _relicManager.Moved += value;
+        remove => _relicManager.Moved -= value;
+    }
+
     public SaleState State { get; private set; }
 
     // 상점을 열어 둔 동안에는 판매하지 않는다.
