@@ -209,3 +209,58 @@ join supabase_migrations.schema_migrations m on m.name = e.name;
 - **영향:** 이 지표의 목표는 10% 이하다. 파괴를 겪고 바로 그만둔 사람이 많을수록 실제보다 좋게 나온다. 게임 진행과 저장에는 영향이 없다.
 - **제안:** 파괴 뒤 30초 안에 마지막 유효 행동이 있고 그 뒤 5분 넘게 행동이 없으면 확정 표본에서 빼 `estimated30`에 둔다. 돌아온 사람에게 이미 쓰는 기준과 같다. 중단으로 확정해 셀지는 기준 결정이 필요하다.
 - **담당:** codex-kpi. 고치면 위 검사의 `quit-after-break`가 `GAP closed`로 바뀐다. `--strict`를 붙이면 문제가 남았을 때 실패한다.
+
+## 6. 모의 서버와 실제 연결의 차이
+
+기준은 `integration/next` `e68a120c`의 `Tools/CaseCheck/web-mock.cjs`와 `Tools/LocalPlay/web-serve.cjs`다. 제품의 저장소 코드와 Supabase 8.19.0을 .NET 10에서 모의 서버에 연결해 실제로 보내는 요청을 기록했다. 실제 서버의 오류 형식은 [Supabase Auth 소스](https://github.com/supabase/auth/tree/master/internal/api)와 [PostgREST 문서](https://docs.postgrest.org/en/stable/references/errors.html)를 기준으로 만들어 같은 코드에 넣었다. 실제 서버와 브라우저는 쓰지 않았다.
+
+### 고칠 것
+
+| 번호 | 문제 | 영향 | 담당 |
+| --- | --- | --- | --- |
+| 1 | 모의 서버가 `GET /auth/v1/user`를 거절한다. 라이브러리는 토큰을 갱신한 직후 이 주소를 부른다. | 로그인하고 59분이 지나면 게임이 토큰을 갱신하다 실패해 로그아웃된다. **모의 서버에서만 생기는 실패다.** 긴 웹 확인에서 게임 결함으로 오해할 수 있다. | codex-kpi(`web-mock.cjs`), codex-integration(`web-serve.cjs`) |
+| 2 | `UnityWebRequestHandler.CreateResponse`가 `GetResponseHeaders()`의 null을 검사하지 않는다. [Unity 소스](https://github.com/Unity-Technologies/UnityCsReference/blob/6000.3/Modules/UnityWebRequest/Public/UnityWebRequest.bindings.cs)는 읽을 헤더가 없으면 null을 돌려준다. | 주소가 다른 서버의 응답은 브라우저가 일부 헤더만 보여 준다. 본문이 없는 로그아웃 응답(204)에서 null이 될 수 있다. 다른 곳에서 로그인해 세션이 끝난 경우에는 안내 대신 `NullReferenceException`이 나온다. 같은 주소를 쓰는 모의 서버에서는 드러나지 않는다. 실제로 null이 되는지는 **미확인**이다. | codex-integration |
+
+- **1번 재현:** 로그인 → `RefreshSessionAsync` → `AuthFailure.Unknown`(405). 사본에서 이 주소가 토큰의 사용자를 돌려주게 하면 갱신이 성공한다. 브라우저는 같은 주소의 GET에 `Origin`을 보내지 않으므로 `web-serve.cjs`의 `Origin` 검사와 POST 제한도 이 주소에서는 풀어야 한다.
+- **2번 재현:** 로그아웃 응답에서 이 예외를 내면 `AuthRepository.SignOutAsync`를 그대로 통과한다. 로그아웃 버튼은 모든 예외를 받아 로그인 화면으로 돌아가지만 `AuthManager.ThrowIfSessionEndedAsync`는 막지 못한다. null이면 빈 목록으로 바꾸면 된다.
+
+### 모의로 확인됨
+
+| 항목 | 결과 |
+| --- | --- |
+| 주소와 방식 | 로그인, 가입, 갱신, 로그아웃, RPC의 주소와 POST가 모의 서버의 허용 목록과 같다. 빠진 것은 `GET /auth/v1/user` 하나다. |
+| 헤더 | `apikey`, `Authorization`, `X-Client-Info`, `traceparent`, `Content-Type`을 보내고 RPC에는 `Content-Profile`을 더한다. 로그인 전 `Authorization`은 공개 키다. |
+| 본문 | RPC의 인자 5개와 null, 가입의 `data.login_id`를 모의 서버가 같은 이름으로 읽는다. |
+| 성공 응답 | 로그인, 가입, 계정 초기화, 규칙, 회차 시작, 로그아웃을 제품 코드가 읽는다. 만료 시각은 1시간 뒤로 계산된다. |
+| 인증 거절 | 틀린 비밀번호와 중복 가입이 각각 맞는 안내로 바뀐다. |
+
+### 실제 서버에서만 확인됨
+
+"처리 확인"은 실제 형식의 응답을 제품 코드에 넣어 본 결과다. 서버가 그렇게 응답하는지까지 확인한 것은 아니다.
+
+| 항목 | 모의 서버와 다른 점 | 처리 확인 |
+| --- | --- | --- |
+| CORS 사전 요청 | 모의 서버는 게임과 주소가 같아 생기지 않는다. | 같은 8.19.0으로 로그인과 RPC의 POST가 2026-12-22 WebGL 빌드에서 통과했다(CORE-01). 토큰 갱신 뒤의 GET, 로그아웃, itch.io 주소에서는 미확인이다. |
+| 만료된 토큰 | 모의 토큰은 시간이 지나도 만료되지 않는다. | 401 `PGRST303`은 갱신 뒤 한 번 더 보내는 오류로 분류된다. |
+| 로그아웃하거나 갱신한 뒤의 옛 토큰 | 모의는 바로 401이다. 실제 서버는 만료 전까지 RPC를 받고, 로그아웃했으면 `AUTH_REQUIRED`로 거절한다([서버 검증](server-check.md) 순서 3). | 두 형식 모두 처리 코드가 있다. |
+| 권한 거절 `42501` | 모의에는 없다. 로그인 전 401, 로그인 뒤 403이다. | 401은 갱신, 403은 재시도 없는 실패로 분류된다. |
+| 없는 함수 | 모의는 자체 404다. 실제는 `PGRST202`다. | 재시도 없는 실패다. |
+| 약한 비밀번호, 요청 한도 | 모의에는 없다. | 가입과 로그인은 맞는 안내로 바뀐다. 갱신 중 429를 받으면 잠시 뒤 다시 시도하지 않고 로그아웃된다. |
+| 서버 오류와 시간 초과 | 모의는 요청을 하나씩 처리하고 늦지 않는다. SQL 오류는 모두 400이다. | 500, 502(HTML), 504, 522, 연결 실패는 모두 재시도 대상으로 분류된다. |
+| 갱신 토큰 재사용 | 모의는 한 번 쓰면 바로 거절한다. 실제 서버는 설정한 짧은 시간 동안 다시 받을 수 있다. | 거절되면 세션 만료로 안내한다. |
+
+라이브러리는 `X-Supabase-Api-Version`을 보내지 않으므로 Auth 오류는 `error_code`가 있는 형식으로 온다. 모의 서버도 이 이름을 쓴다. 라이브러리를 올려 새 형식(`code`만 있음)을 받게 되면 틀린 비밀번호도 알 수 없는 오류로 바뀌므로 다시 확인한다.
+
+## 7. 오늘 바뀐 저장·판매·결과 응답
+
+기준은 `57d15625`에서 `c4127ad1`까지이고, 로컬 DB에서 확인했다. 어긋난 것은 없다. 그 뒤 `b75f0269`까지는 문서만 바뀌었다.
+
+| 대상 | 결과 |
+| --- | --- |
+| 형식 검사(`claude-dto-contract.cjs`) | 문제 0건 |
+| 종료 검사(`claude-ends.cjs`) | 다섯 종료가 한 번씩 집계된다. 5절의 `quit-after-break` GAP 1건은 그대로다. 수정(`699cd7e7`)이 codex-kpi의 로컬 브랜치에만 있고 통합되지 않았기 때문이다. |
+| 서버 SQL, DTO, `link.xml` | 바뀌지 않았다. |
+| 판매 | 확인창을 연 뒤 대상이나 정산이 바뀌면 보내지 않는 조건만 늘었다. 요청과 응답 형식은 같다. |
+| 끝난 회차 조회(`load_game`의 `check`) | 본편 전(`birth`)과 결과 확인 뒤에는 `run_result`가 없고, 엔딩·크레딧·결과에서는 상태와 단계가 맞는 결과가 온다. 게임 오버와 포기도 같다. `SaveScreenManager`의 일치 검사가 이 응답을 모두 받는 조건임을 코드로 대조했다. |
+
+열린 PR #353의 저장 결과 단계 검증은 통합본에 없어 확인하지 않았다.

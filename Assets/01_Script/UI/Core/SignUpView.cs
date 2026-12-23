@@ -59,7 +59,7 @@ public class SignUpView : MonoBehaviour
     private async UniTaskVoid SignUpAsync()
     {
         SetInteractable(false);
-        _messageText.text = "Creating account...";
+        _messageText.text = "계정을 만들고 있습니다.";
         try
         {
             string loginId = await _signUpUseCase.ExecuteAsync(_idInput.text, _passwordInput.text, _passwordConfirmInput.text);

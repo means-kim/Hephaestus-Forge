@@ -352,6 +352,48 @@ public class AnalyticsInputTests
         }
     }
 
+    [Test]
+    public void 참여_전에_열린_도움말은_다시_열어야_기록하고_일시정지_중에는_세지_않는다()
+    {
+        GameObject instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            SignIn("declined");
+            var view = instance.GetComponentInChildren<TutorialView>(true);
+            var binder = BindTutorial(instance, view, () => string.Empty);
+            _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true, Pending = new[] { "T11" } });
+            Call(binder, "Update");
+            view.ShowHelp("T02");
+            Assert.That(_events.WaitingCount, Is.Zero);
+
+            SignIn("accepted");
+            Call(binder, "Update");
+            view.ShowHelp("T02");
+            Assert.That(view.TryDismissHelp(), Is.True);
+            view.ShowHelp("T11");
+            view.ShowHelp("T02");
+            view.ShowHelp("T02");
+            Call(binder, "Update");
+            Assert.That(view.TryDismissHelp(), Is.True);
+            _pause.Pause();
+            view.ShowHelp("T02");
+            _pause.SetAway(true);
+            _pause.SetAway(false);
+            _nowMs = 700;
+            _pause.Continue();
+            Call(binder, "Update");
+            view.ShowHelp("T02");
+            Assert.That(Flush(), Is.EqualTo(new[]
+            {
+                "tutorial_help_open {}", @"pause {""reason"":""manual""}", @"resume {""duration_ms"":700}", "tutorial_help_open {}"
+            }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     private AnalyticsTutorialBinder BindTutorial(GameObject instance, TutorialView view, Func<string> finalRates)
     {
         var actions = new TutorialUseCase(_tutorial, _status);
@@ -384,15 +426,28 @@ public class AnalyticsInputTests
             view.enabled = false;
             Call(binder, "Update");
             results.Restore(CreateResult("credits"));
+            view.enabled = true;
+            view.Play(_status, EndingSequence.Phase.Credits, 1, 0, "1분", "100", "장비", true, "", "");
             Call(binder, "Update");
+            _nowMs = 25000;
+            view.Stop();
+            Call(binder, "Update");
+            _nowMs = 28000;
+            view.Play(_status, EndingSequence.Phase.Credits, 1, 0, "1분", "100", "장비", true, "", "");
+            Call(binder, "Update");
+            Call(binder, "Update");
+            _nowMs = 48000;
+            view.Stop();
             results.Restore(CreateResult("result"));
             Call(binder, "Update");
-            _nowMs = 23000;
+            _nowMs = 51000;
             results.Acknowledge("one");
             Call(binder, "Update");
             Assert.That(Flush(), Is.EqualTo(new[]
             {
                 "screen_open:ending_story {}", @"screen_close:ending_story {""duration_ms"":20000}",
+                "screen_open:ending_credits {}", @"screen_close:ending_credits {""duration_ms"":5000}",
+                "screen_open:ending_credits {}", @"screen_close:ending_credits {""duration_ms"":20000}",
                 "screen_open:run_result {}", @"screen_close:run_result {""duration_ms"":3000}"
             }));
         }

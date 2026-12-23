@@ -27,6 +27,7 @@ public class PauseRunManager
     public event Action CancelPendingInput;
     public PauseState State { get; private set; }
     public bool Available => !_away && _run.IsPlaying;
+    public bool Requesting => _requests.Status != RequestStatus.Idle;
 
     public void Pause(bool fromEscape = false)
     {

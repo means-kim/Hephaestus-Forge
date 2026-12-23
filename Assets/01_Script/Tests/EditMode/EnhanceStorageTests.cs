@@ -213,6 +213,105 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void RackRefreshesFiveLabelsAndDetailsAfterSwapAndResume()
+    {
+        var lower = Guid.NewGuid();
+        var final = Guid.NewGuid();
+        var slots = new EquipmentInstanceDto[5];
+        slots[0] = Item(lower, 10, 0);
+        slots[4] = Item(final, 99, 4);
+        Restore(10, slots);
+        var input = new ResolveStorageInputUseCase(_storage);
+        var labels = new List<string[]>();
+        void Capture()
+        {
+            labels.Add(input.View.Items.Select((item, i) => StorageSlotView.SlotLabel(i, item, true)).ToArray());
+        }
+        Capture();
+        input.Changed += Capture;
+        var before = input.View.Items[4];
+        StringAssert.StartsWith($"+99 {before.Name}\n", SaleMessage.GetEquipments(new[] { before }));
+        CollectionAssert.AreEqual(new[] { lower }, input.View.Slots.BulkCandidates);
+
+        slots[4] = Item(_active, 10, 4);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(final, 99, slots));
+        var swap = _storage.SwapAsync(4, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask);
+        Assert.IsTrue(swap.GetAwaiter().GetResult().Success);
+        var after = input.View.Items[4];
+        Assert.AreEqual(_active, after.InstanceId);
+        Assert.AreNotEqual(before.AssetKey, after.AssetKey);
+        StringAssert.StartsWith($"+10 {after.Name}\n", SaleMessage.GetEquipments(new[] { after }));
+        CollectionAssert.AreEquivalent(new[] { lower, _active }, input.View.Slots.BulkCandidates);
+
+        var saved = new SavedRun { Snapshot = _exchange.Changes };
+        var runs = new RunManager(saved, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(_active, input.View.Items[4].InstanceId);
+        slots[4] = null;
+        saved.Snapshot = JsonSerializer.SerializeToElement(Changes(final, 99, slots));
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        Assert.IsNull(input.View.Items[4]);
+        CollectionAssert.AreEqual(new[] { lower }, input.View.Slots.BulkCandidates);
+        CollectionAssert.AreEqual(new[] { "1  +10", "2  빈칸", "3  빈칸", "4  빈칸", "5  +99" }, labels[0]);
+        CollectionAssert.AreEqual(new[] { "1  +10", "2  빈칸", "3  빈칸", "4  빈칸", "5  +10" }, labels[1]);
+        CollectionAssert.AreEqual(labels[1], labels[2]);
+        CollectionAssert.AreEqual(new[] { "1  +10", "2  빈칸", "3  빈칸", "4  빈칸", "5  빈칸" }, labels[3]);
+    }
+
+    [Test]
+    public void RackClearsSingleAndBulkSelectionWhenEquipmentChanges()
+    {
+        var slots = new EquipmentInstanceDto[5];
+        var final = Guid.NewGuid();
+        slots[0] = Item(Guid.NewGuid(), 10, 0);
+        slots[4] = Item(final, 99, 4);
+        Restore(10, slots);
+        var root = new UnityEngine.GameObject("RackSelectionTest");
+        root.SetActive(false);
+        try
+        {
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var input = new ResolveStorageInputUseCase(_storage);
+            var bulk = new BulkSellUseCase(_sell, _equipment, null);
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var type = typeof(StorageSlotBarView);
+            type.GetField("_input", Fields).SetValue(bar, input);
+            type.GetField("_bulk", Fields).SetValue(bar, bulk);
+            type.GetField("_slots", Fields).SetValue(bar, Array.Empty<StorageSlotView>());
+            var selected = type.GetField("_selected", Fields);
+            void Select(int slot) => type.GetMethod("Select", Fields).Invoke(bar, new object[] { slot });
+            input.Changed += () => type.GetMethod("ResetView", Fields).Invoke(bar, null);
+
+            Select(0);
+            Select(4);
+            Assert.IsEmpty(bulk.SelectedIds);
+            Assert.AreEqual(4, selected.GetValue(bar));
+            slots[4] = Item(_active, 10, 4);
+            _exchange.Changes = JsonSerializer.SerializeToElement(Changes(final, 99, slots));
+            var swap = _storage.SwapAsync(4, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask);
+            Assert.IsTrue(swap.GetAwaiter().GetResult().Success);
+            Assert.AreEqual(-1, selected.GetValue(bar));
+
+            Select(0);
+            Select(4);
+            Assert.AreEqual(2, bulk.SelectedIds.Count);
+            slots[4] = null;
+            var saved = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(Changes(final, 99, slots)) };
+            var runs = new RunManager(saved, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Assert.IsEmpty(bulk.SelectedIds);
+            Select(4);
+            Assert.AreEqual(-1, selected.GetValue(bar));
+            Select(0);
+            Assert.AreEqual(0, selected.GetValue(bar));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void ReachingAndReequippingFinalItemRequiresFinalInputEachTime()
     {
         Guid lower = Guid.NewGuid();
@@ -911,6 +1010,15 @@ public class EnhanceStorageTests
 
             int equipmentPlays = 0;
             int handoffs = 0;
+            var strike = new UniTaskCompletionSource<bool>();
+            int strikes = 0;
+            play.StrikeRequested += _ => strikes++;
+            play.WaitForFinalStrikeAsync = plan =>
+            {
+                Assert.AreEqual(1, strikes);
+                Assert.AreSame(result, plan.Result);
+                return strike.Task;
+            };
             var pending = new UniTaskCompletionSource();
             effects.Requested += _ =>
             {
@@ -927,7 +1035,17 @@ public class EnhanceStorageTests
             nowMs = 2500;
             var final = new FinalEnhanceUseCase(_enhance, time, runs, play);
             UniTask attempt = final.ExecuteAsync();
+            Assert.AreEqual(1, strikes);
+            Assert.AreEqual(99, _equipment.Active.CurrentLevel);
+            Assert.AreEqual(_active, _equipment.Active.InstanceId);
+            Assert.AreEqual(0, revealed);
+            Assert.AreEqual(0, handoffs);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+            strike.TrySetResult(true);
             await UniTask.WaitUntil(() => handoffs > 0).Timeout(TimeSpan.FromSeconds(5));
+            Assert.AreEqual(after, _equipment.Active.InstanceId);
+            Assert.AreEqual(destroyed ? 49 : level, _equipment.Active.CurrentLevel);
             Assert.AreEqual(0, left);
             Assert.IsFalse(final.CanExecute);
             Assert.AreEqual(UniTaskStatus.Pending, attempt.Status);
@@ -940,6 +1058,37 @@ public class EnhanceStorageTests
             Assert.AreEqual(isCleared ? 1 : 0, left);
             Assert.AreEqual(!isCleared, runs.IsPlaying);
         });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 최종_타격_중_계정이나_검이_바뀌면_이전_성공으로_회차를_끝내지_않는다(bool account)
+    {
+        var slots = new EquipmentInstanceDto[5];
+        Restore(99, slots);
+        _response.Final = Success(99, null, Changes(_active, 100, slots));
+        _response.Final.Result.IsFinal = true;
+        _response.Final.Result.IsCleared = true;
+        var strike = new UniTaskCompletionSource<bool>();
+        var play = new PlayEnhanceEffectUseCase(_enhance, null, _sell, null, null, null);
+        play.WaitForFinalStrikeAsync = _ => strike.Task;
+        int revealed = 0;
+        play.ResultRequested += _ => revealed++;
+        var attempt = _enhance.EnhanceFinalAsync(Guid.NewGuid(), null, play.StrikeAsync, play.RevealAsync);
+        Assert.AreEqual(UniTaskStatus.Pending, attempt.Status);
+        Guid current = account ? _active : Guid.NewGuid();
+        if (account)
+        {
+            _buffs.Presentation.BeginAccount();
+        }
+        _equipment.ApplyStateChanges(JsonSerializer.SerializeToElement(Changes(current, 99, slots)));
+        strike.TrySetResult(true);
+        Assert.IsNull(attempt.GetAwaiter().GetResult());
+        Assert.AreEqual(current, _equipment.Active.InstanceId);
+        Assert.AreEqual(99, _equipment.Active.CurrentLevel);
+        Assert.AreEqual(0, revealed);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
     [Test]

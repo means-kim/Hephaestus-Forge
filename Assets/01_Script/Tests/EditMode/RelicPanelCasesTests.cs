@@ -37,6 +37,20 @@ public class RelicPanelCasesTests
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(_root);
 
+    [Test]
+    public void DismissConsumesOnlyTheFirstEscapeWhileManagementIsOpen()
+    {
+        _bar.Show(new RelicStatSummary(Array.Empty<UserRelicDto>()));
+        var closed = 0;
+        _bar.PopupChanged += open => closed += open ? 0 : 1;
+        Assert.IsFalse(_bar.TryDismissManagement());
+        _bar.Open(0);
+        Assert.IsTrue(_bar.TryDismissManagement());
+        Assert.IsFalse(_bar.IsOpen);
+        Assert.IsFalse(_bar.TryDismissManagement());
+        Assert.AreEqual(1, closed);
+    }
+
     // REL-TC-68~71. 중간 빈칸이 있어도 마지막 슬롯을 당기지 않는다.
     [Test]
     public void FifthSlotKeepsGradeCounterAndTooltipAfterReplacingConsumableWithCharge()

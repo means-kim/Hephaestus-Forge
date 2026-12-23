@@ -6,6 +6,8 @@ public class BuffEffectPlan
     private const float RevealSeconds = 0.28f;
 
     public bool Special { get; }
+    // 최종 파괴의 동시 획득은 BuffDestructionView에서 축복음 한 번으로 알린다.
+    public bool PlayIndividualAwardSound => Count > 0 && !Special;
     public bool CanSkip { get; }
     public int Count { get; }
     public float Start { get; }

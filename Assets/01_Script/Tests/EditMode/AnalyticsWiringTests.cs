@@ -67,6 +67,25 @@ public class AnalyticsWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase("_probabilityDetailPopup")]
+    [TestCase("_targetLevelPanel")]
+    public void EscapeClosesHelpBeforeDetail(string field)
+    {
+        var tutorial = Find<TutorialView>();
+        tutorial.LoadHistory(new[] { "T01" }, false);
+        var popup = ((UnityEngine.Component)Get(Find<GameInstaller>(), field)).gameObject;
+        popup.SetActive(true);
+        tutorial.ShowHelp("T02");
+        Assert.That(Get(tutorial, "_help"), Is.EqualTo("T02"));
+        var actions = (PauseRunUseCase)Get(Find<PauseRunBinder>(), "_actions");
+        actions.Escape();
+        Assert.That(Get(tutorial, "_help"), Is.Null);
+        Assert.That(popup.activeInHierarchy, Is.True);
+        actions.Escape();
+        Assert.That(popup.activeSelf, Is.False);
+        Assert.That(actions.State, Is.EqualTo(PauseState.Playing));
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void 누른_뒤_계정이나_장비가_바뀌면_이전_클릭을_폐기한다(bool changeAccount)

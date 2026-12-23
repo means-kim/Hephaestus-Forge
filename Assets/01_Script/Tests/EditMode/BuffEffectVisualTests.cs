@@ -24,6 +24,7 @@ public class BuffEffectVisualTests
     public void OrdinaryAwardsAppearInOrderBeforeSharedFlight(int count, float duration)
     {
         var plan = new BuffEffectPlan(count, true, false, false, true);
+        Assert.IsTrue(plan.PlayIndividualAwardSound);
         Assert.AreEqual(duration, plan.Duration);
         Assert.LessOrEqual(plan.Total + 0.08f, 1.5f);
         Assert.IsFalse(plan.CanSkip);
@@ -60,6 +61,7 @@ public class BuffEffectVisualTests
         for (int count = 0; count <= 4; count++)
         {
             var plan = new BuffEffectPlan(count, true, true, false, true);
+            Assert.IsFalse(plan.PlayIndividualAwardSound);
             Assert.AreEqual(count > 0, plan.CanSkip);
         }
     }

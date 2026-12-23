@@ -27,6 +27,9 @@ public class PlayEnhanceEffectUseCase
     // 망치를 내려친다.
     public event Action<EnhancePresentationPlan> StrikeRequested;
 
+    // 최종 타격 화면의 시계를 공유한다. 포커스 이탈 중에는 공개도 함께 멈춘다.
+    public Func<EnhancePresentationPlan, UniTask<bool>> WaitForFinalStrikeAsync { get; set; }
+
     // 결과, 보호, 콤보를 보여 준다. 다음 입력을 막지 않는다.
     public event Action<EnhancePresentationPlan> ResultRequested;
 
@@ -47,6 +50,12 @@ public class PlayEnhanceEffectUseCase
         }
 
         StrikeRequested?.Invoke(plan);
+        if (plan.Result.IsFinal && WaitForFinalStrikeAsync != null)
+        {
+            // 화면이 닫혀도 같은 계정과 검의 확정 응답은 관리자가 반영한다.
+            await WaitForFinalStrikeAsync(plan);
+            return;
+        }
         await UniTask.Delay(TimeSpan.FromSeconds(_enhanceManager.Config.HammerStrikeTime), DelayType.Realtime);
     }
 
