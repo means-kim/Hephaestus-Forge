@@ -22,6 +22,7 @@ public class EnhanceStorageTests
     private CurrencyManager _currency;
     private Enhancement _response;
     private Exchange _exchange;
+    private BatchSale _batch;
     private RunStateManager _runState;
     private MasterDataManager _master;
     private GameRequestManager _requests;
@@ -69,7 +70,8 @@ public class EnhanceStorageTests
         _runState = run;
         _version = new RunVersion();
         _requests = new GameRequestManager(null, null, null, _version);
-        _sell = new SellManager(null, master, _status, currency, _equipment, relics, _buffs, _shop, run);
+        _batch = new BatchSale();
+        _sell = new SellManager(_batch, master, _status, currency, _equipment, relics, _buffs, _shop, run);
         _response = new Enhancement();
         _enhance = new EnhanceManager(_response, master, _requests,
             _status, currency, _equipment, _buffs, _sell, run, () => 0);
@@ -1065,6 +1067,120 @@ public class EnhanceStorageTests
         }
     }
 
+    [Test]
+    public void FiveSelectedSalesReconfirmNewBoundEffectAndKeepSelectionAfterRejection()
+    {
+        ResumeWithShop();
+        SetSaleBalance();
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        var ids = items.Select(item => item.InstanceId).Reverse().ToArray();
+        var bulk = new BulkSellUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
+        foreach (var id in ids)
+        {
+            Assert.IsTrue(bulk.Toggle(id));
+        }
+        var balance = _currency.Balance;
+        var slots = _equipment.Storage;
+        var choice = new UniTaskCompletionSource<bool>();
+        var pending = bulk.ExecuteAsync(sale => _storage.ConfirmStoredSaleAsync(sale, _ => choice.Task));
+        _buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new
+        {
+            buffs = new[] { new { source_id = "SB04", equipment_instance_id = ids[4], reason = "STORED" } }
+        }));
+        choice.TrySetResult(true);
+        Assert.IsEmpty(_batch.Requests);
+        Assert.IsNull(pending.GetAwaiter().GetResult());
+        foreach (bool accept in new[] { true, false, true })
+        {
+            var retry = bulk.ExecuteAsync(sale => _storage.ConfirmStoredSaleAsync(sale, preview =>
+            {
+                CollectionAssert.AreEqual(new[] { "SB04" }, preview.LostEffectIds);
+                Assert.IsTrue(_status.IsInputLocked);
+                return UniTask.FromResult(accept);
+            })).GetAwaiter().GetResult();
+            Assert.AreEqual(accept, retry != null);
+            CollectionAssert.AreEqual(ids, bulk.SelectedIds);
+            Assert.AreSame(slots, _equipment.Storage);
+            Assert.AreSame(balance, _currency.Balance);
+            Assert.IsTrue(_storage.Available);
+            Assert.IsFalse(_buffs.IsTimerPaused);
+        }
+        Assert.AreEqual(2, _batch.Requests.Count);
+        foreach (var request in _batch.Requests)
+        {
+            CollectionAssert.AreEqual(ids, request);
+        }
+    }
+
+    private void SetSaleBalance()
+    {
+        _currency.ApplySnapshot(new CurrencySnapshotDto
+        {
+            Gold = 1000,
+            Ether = 2,
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        });
+    }
+
+    [Test]
+    public void FillingLastSlotThenRejectedSaleKeepsFiveItemsForRetry()
+    {
+        ResumeWithShop();
+        SetSaleBalance();
+        var items = Enumerable.Range(0, 5).Select(i => i == 4 ? null : Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(50, items);
+        Assert.AreEqual(4, _storage.Slots.FirstEmpty);
+        var next = Guid.NewGuid();
+        items[4] = Item(_active, 50, 4);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(next, 0, items));
+        Assert.IsTrue(_storage.StoreAsync(4, _ => UniTask.CompletedTask).GetAwaiter().GetResult().Success);
+        Assert.AreEqual(0, _storage.Slots.EmptyCount);
+        Assert.IsFalse(_storage.Slots.CanStore);
+
+        // 새 검을 강화한 뒤 방금 채운 칸을 판매 대상으로 선택한다.
+        _equipment.ApplySnapshot(new EquipmentSnapshotDto { ActiveEquipment = Item(next, 15), Storage = items.ToList() });
+        var slots = _equipment.Storage;
+        var balance = _currency.Balance;
+        var shop = _shop.Snapshot;
+        _exchange.Reject = true;
+        var rejected = _storage.SellAndStoreAsync(4, _ => UniTask.FromResult(true), _ => throw new InvalidOperationException());
+        Assert.IsFalse(rejected.GetAwaiter().GetResult().Success);
+        Assert.AreSame(slots, _equipment.Storage);
+        Assert.AreSame(balance, _currency.Balance);
+        Assert.AreSame(shop, _shop.Snapshot);
+        Assert.AreEqual(next, _equipment.Active.InstanceId);
+        Assert.IsTrue(_storage.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+
+        var choice = new UniTaskCompletionSource<bool>();
+        var retry = _storage.SellAndStoreAsync(4, _ => choice.Task, _ => UniTask.CompletedTask);
+        using (_status.LockInput())
+        {
+            choice.TrySetResult(true);
+            Assert.IsNull(retry.GetAwaiter().GetResult());
+            Assert.IsFalse(_storage.Available);
+        }
+        Assert.AreEqual(2, _exchange.StoreCalls);
+        _exchange.Reject = false;
+        items[4] = Item(next, 15, 4);
+        var fresh = Guid.NewGuid();
+        var changes = Changes(fresh, 0, items);
+        changes["currency"] = new { gold = 39405, ether = 10, run_stats = new { }, lifetime_stats = new { } };
+        _exchange.Changes = JsonSerializer.SerializeToElement(changes);
+        var accepted = _storage.SellAndStoreAsync(4, _ => UniTask.FromResult(true), _ => UniTask.CompletedTask);
+        Assert.IsTrue(accepted.GetAwaiter().GetResult().Success);
+        Assert.AreEqual(3, _exchange.StoreCalls);
+        Assert.AreEqual(_active, _exchange.Sold);
+        Assert.AreEqual(fresh, _equipment.Active.InstanceId);
+        Assert.AreEqual(next, _storage.Slots[4].InstanceId);
+        Assert.AreEqual(39405, _currency.Balance.Gold);
+        Assert.AreEqual(10, _currency.Balance.Ether);
+        Assert.IsTrue(_storage.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     [TestCase("restore")]
     [TestCase("logout")]
     [TestCase("same")]
@@ -1642,6 +1758,19 @@ public class EnhanceStorageTests
                 },
                 StateChanges = Snapshot
             });
+        }
+    }
+
+    private sealed class BatchSale : SellRepository
+    {
+        public BatchSale() : base(null) { }
+
+        public List<Guid[]> Requests { get; } = new();
+
+        public override UniTask<RpcResponseDto<SellResponseDto>> SellBatchAsync(IReadOnlyList<Guid> equipmentIds)
+        {
+            Requests.Add(equipmentIds.ToArray());
+            return UniTask.FromResult(new RpcResponseDto<SellResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
         }
     }
 
