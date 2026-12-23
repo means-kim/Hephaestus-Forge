@@ -348,6 +348,68 @@ public class CurrencyHudRefreshTests
     }
 
     [Test]
+    public void FullOverflowClearsPreviousEtherGainButKeepsLossNotice()
+    {
+        var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        view.Initialize(_changes);
+        _changes.Execute(new CurrencyChangeDto
+        {
+            Currency = "ether",
+            Reason = "equipment_sale",
+            Previous = 995,
+            Current = 999,
+            Requested = 10,
+            Actual = 4,
+            Overflow = 6
+        });
+        var amount = view.transform.Find("Change").GetComponent<TMPro.TMP_Text>();
+        Assert.AreEqual("+4", amount.text);
+        _changes.Execute(new CurrencyChangeDto
+        {
+            Currency = "ether",
+            Reason = "equipment_sale",
+            Previous = 999,
+            Current = 999,
+            Requested = 7,
+            Actual = 0,
+            Overflow = 7
+        });
+        Assert.IsEmpty(amount.text);
+        Assert.IsFalse(view.transform.Find("Reward").GetComponent<UnityEngine.UI.Image>().enabled);
+        StringAssert.Contains("7개", Text(view, "_noticeText"));
+    }
+
+    [Test]
+    public void FreeSnapshotClearsPaidCostAndRefundButPreviewDoesNot()
+    {
+        var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        view.Initialize(_changes);
+        Apply(930, 0);
+        _changes.Execute(
+            new CurrencyChangeDto
+            {
+                Currency = "gold",
+                Reason = "enhancement_cost",
+                Previous = 1000,
+                Current = 900,
+                Actual = -100
+            },
+            new CurrencyChangeDto
+            {
+                Currency = "gold",
+                Reason = "great_success_refund",
+                Previous = 900,
+                Current = 930,
+                Actual = 30
+            });
+        _manager.SetEnhanceCost(100, true);
+        var amounts = System.Array.FindAll(view.GetComponentsInChildren<TMPro.TMP_Text>(true), t => t.name == "Change");
+        CollectionAssert.AreEquivalent(new[] { "-100", "+30" }, System.Array.ConvertAll(amounts, t => t.text));
+        Apply(930, 0);
+        Assert.IsTrue(System.Array.TrueForAll(amounts, t => !t.enabled && t.text == ""));
+    }
+
+    [Test]
     public void MissingEtherSpriteSkipsFlightButKeepsActualAmount()
     {
         var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
