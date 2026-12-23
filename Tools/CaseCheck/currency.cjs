@@ -22,10 +22,45 @@ module.exports = async ctx => {
     recovery('TC72','GOLD','10 G, 0에테르 ready')
     ref('TC70','enhance','R08','잔액 0에서 R08 무료 강화','회생 수단 R08 무료 강화')
     unknown('EX18 EX21 EX22 EX23 EX24 EX25 EX26 EX27 EX28 TC37 TC41 TC42 TC43 TC44 TC45 TC46 TC47 TC48 TC49 TC50 TC51 TC52 TC53 TC62 TC63','Unity 조작·표시 확인 필요')
-    unknown('EX38 TC73 TC74 TC75','실제 종료·재접속 필요')
+    unknown('EX38 TC73 TC74','지급·소비 후 새 세션 복원은 TC75에서 확인, 연출 중 실제 강제 종료는 미확인')
     unknown('EX36 TC65','집계 화면의 0 분모 처리 확인 필요')
-    unknown('EX37','음수 저장은 CHECK 제약으로 차단, 손상 복구 미확인')
     const {go,prep,balance,save,sell,error} = await require('./play.cjs')(ctx)
+    const {request,reconnect}=require('./request.cjs')(ctx)
+    const {randomUUID}=require('node:crypto')
+    await exec('savepoint reconnect')
+    await prep(15)
+    await request('sell_equipment',{equipment_id:(await save()).equipment_state.instance_id},{replay:true})
+    await exec("select set_config('test.result','failure',true),set_config('test.delta','0',true)")
+    await request('enhance_equipment',{equipment_id:(await save()).equipment_state.instance_id,buff_timer:null},{replay:true})
+    const settled=await balance()
+    assert(settled.run_stats.gold_spent>0 && settled.gold>1000000)
+    const same=[]
+    for(let i=0;i<2;i++){
+        const restored=await reconnect()
+        assert.deepEqual([restored.currency.gold,restored.currency.ether],[settled.gold,settled.ether])
+        same.push(require('node:util').isDeepStrictEqual(await balance(),settled))
+    }
+    check('TC75','판매·소비 후 새 모의 세션 2회 재접속, 잔액·회차·누적 통계 불변',same,[true,true])
+    await exec('rollback to reconnect; release reconnect')
+    // 정상 제약의 거절부터 검사한다. 그 뒤 메모리 DB의 이 분기에서만 손상 행을 만든다.
+    await exec('savepoint corrupt')
+    for(const unit of ['gold','ether']){
+        const table='game_saves_current_'+unit+'_check'
+        const damage='update game_saves set current_'+unit+'=-1'
+        assert((await error(damage)).includes(table))
+        await request('load_game',{mode:'sync',execution_id:randomUUID()},{load:true})
+        const before=await balance()
+        await exec('set constraints all immediate; alter table game_saves drop constraint '+table+'; '+damage)
+        assert.equal(await one('select _save_valid(g) from game_saves g'),false)
+        const failed=await request('update_play_state',{},{success:false})
+        assert.deepEqual([failed.error_code,failed.state_changes.save_recovery],['SAVE_FAILED','reload_required'])
+        const restored=await request('load_game',{mode:'resume',execution_id:randomUUID()},{load:true})
+        assert.equal(restored.result.save_recovered,true)
+        assert.deepEqual(await balance(),before)
+    }
+    check('EX37','음수 골드·에테르 CHECK 거절 후 제약을 임시 해제해 손상 주입, 재조회·백업 복구 후 유효',
+        await one('select _save_valid(g) from game_saves g'),true)
+    await exec('rollback to corrupt; release corrupt')
     const spend = n=>"select _currency_spend(auth.uid(),'gold',"+n+",'enhancement_cost')"
     const earn = (n,kind='gold')=>"select _currency_earn(auth.uid(),'"+kind+"',"+n+",'great_success_refund')"
     check('EX01','-1 지급',await error(earn(-1)),'INVALID_AMOUNT')

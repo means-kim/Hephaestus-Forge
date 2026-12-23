@@ -10,6 +10,7 @@ public class CurrencyNoticeView : MonoBehaviour
     [SerializeField] private Image _goldIcon;
     [SerializeField] private Image _etherIcon;
     [SerializeField] private Image _etherTrail;
+    [SerializeField] private AudioSource _goldGainSound;
 
     private readonly CurrencyMotion[] _motions = new CurrencyMotion[4];
 
@@ -92,6 +93,7 @@ public class CurrencyNoticeView : MonoBehaviour
 
     private void Play(CurrencyChange change)
     {
+        PlayGoldGain(change);
         bool gold = change.Type == CurrencyType.Gold;
         var icon = gold ? _goldIcon : _etherIcon;
         if (icon == null || _noticeText == null)
@@ -103,6 +105,36 @@ public class CurrencyNoticeView : MonoBehaviour
         int index = (gold ? 0 : 2) + (change.Current < change.Previous ? 1 : 0);
         _motions[index] ??= new CurrencyMotion(transform, icon, _noticeText.font, index == 2 ? _etherTrail : null);
         _motions[index].Play(change);
+    }
+
+    private void PlayGoldGain(CurrencyChange change)
+    {
+        if (!isActiveAndEnabled || _goldGainSound == null)
+        {
+            return;
+        }
+        if (!_goldGainSound.isActiveAndEnabled || _goldGainSound.clip == null)
+        {
+            return;
+        }
+        if (IsNonSaleGoldGain(change))
+        {
+            _goldGainSound.PlayOneShot(_goldGainSound.clip);
+        }
+    }
+
+    // 보관함 개별 판매도 EquipmentSale이다. 모든 판매음은 SellEffectView에서 한 번만 낸다.
+    public static bool IsNonSaleGoldGain(CurrencyChange change)
+    {
+        if (change.Type != CurrencyType.Gold || change.Actual <= 0)
+        {
+            return false;
+        }
+        if (change.Current <= change.Previous)
+        {
+            return false;
+        }
+        return change.Reason is not (CurrencyReason.EquipmentSale or CurrencyReason.AutoSale or CurrencyReason.BulkSale);
     }
 
     private void Show(CurrencyNotice notice)

@@ -92,6 +92,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::TitleButtonFeedback
   _metal: {fileID: 3366420076350685991}
+  _hoverSound: {fileID: 8300000, guid: 817816440471678458399111317ba714, type: 3}
+  _wood: {fileID: 8300000, guid: a71acc735da92214ab41f54b45dab12a, type: 3}
+  _paper: {fileID: 8300000, guid: 8e8b23e8f67d8f24aa47bddb01c4164c, type: 3}
+  _surface: 0
 --- !u!114 &1826011880364979557
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -243,6 +247,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::TitleButtonFeedback
   _metal: {fileID: 3366420076350685991}
+  _hoverSound: {fileID: 8300000, guid: 817816440471678458399111317ba714, type: 3}
+  _wood: {fileID: 8300000, guid: a71acc735da92214ab41f54b45dab12a, type: 3}
+  _paper: {fileID: 8300000, guid: 8e8b23e8f67d8f24aa47bddb01c4164c, type: 3}
+  _surface: 0
 --- !u!114 &2812431350636033424
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -394,6 +402,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::TitleButtonFeedback
   _metal: {fileID: 3366420076350685991}
+  _hoverSound: {fileID: 8300000, guid: 817816440471678458399111317ba714, type: 3}
+  _wood: {fileID: 8300000, guid: a71acc735da92214ab41f54b45dab12a, type: 3}
+  _paper: {fileID: 8300000, guid: 8e8b23e8f67d8f24aa47bddb01c4164c, type: 3}
+  _surface: 0
 --- !u!114 &6309657646273403727
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1721,6 +1733,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::TitleButtonFeedback
   _metal: {fileID: 3366420076350685991}
+  _hoverSound: {fileID: 8300000, guid: 817816440471678458399111317ba714, type: 3}
+  _wood: {fileID: 8300000, guid: a71acc735da92214ab41f54b45dab12a, type: 3}
+  _paper: {fileID: 8300000, guid: 8e8b23e8f67d8f24aa47bddb01c4164c, type: 3}
+  _surface: 0
 --- !u!114 &3050075162725282275
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2509,6 +2525,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::TitleButtonFeedback
   _metal: {fileID: 3366420076350685991}
+  _hoverSound: {fileID: 8300000, guid: 817816440471678458399111317ba714, type: 3}
+  _wood: {fileID: 8300000, guid: a71acc735da92214ab41f54b45dab12a, type: 3}
+  _paper: {fileID: 8300000, guid: 8e8b23e8f67d8f24aa47bddb01c4164c, type: 3}
+  _surface: 0
 --- !u!114 &9197796245448906171
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3013,6 +3033,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::TitleButtonFeedback
   _metal: {fileID: 3366420076350685991}
+  _hoverSound: {fileID: 8300000, guid: 817816440471678458399111317ba714, type: 3}
+  _wood: {fileID: 8300000, guid: a71acc735da92214ab41f54b45dab12a, type: 3}
+  _paper: {fileID: 8300000, guid: 8e8b23e8f67d8f24aa47bddb01c4164c, type: 3}
+  _surface: 0
 --- !u!114 &7544957666325720708
 MonoBehaviour:
   m_ObjectHideFlags: 0

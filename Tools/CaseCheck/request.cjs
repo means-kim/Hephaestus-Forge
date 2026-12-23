@@ -13,5 +13,16 @@ module.exports = ({one,assert}) => {
     }
     const resume=async()=> (await request('load_game',{execution_id:randomUUID(),mode:'resume'},{load:true})).state_changes
     const restart=async()=> (await request('start_game',{execution_id:randomUUID()})).state_changes
-    return {request,resume,restart}
+    // 같은 모의 계정에 새 인증 세션과 실행 ID를 발급한다. 실제 Auth나 브라우저는 쓰지 않는다.
+    async function reconnect(){
+        const session=randomUUID()
+        await one(`with s as (insert into auth.sessions
+            select $1::uuid,auth.uid(),max(created_at)+interval '1 second',now() from auth.sessions
+            where user_id=auth.uid() returning id)
+            select set_config('request.jwt.claims',(auth.jwt()||jsonb_build_object('session_id',id))::text,true) from s`,[session])
+        const login=await one('select initialize_player(gen_random_uuid())')
+        assert.equal(login.result?.session_id,session)
+        return resume()
+    }
+    return {request,resume,restart,reconnect}
 }

@@ -189,6 +189,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c68f6b403bcbc245ad4349de7d34f53, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ShopEffectView
+  _shopOpenSound: {fileID: 8300000, guid: 331af85bba9bff64bb7ccafd0e98612d, type: 3}
+  _buySound: {fileID: 8300000, guid: 7ca75f79eec606d41b06ee8f00aa677a, type: 3}
+  _refreshSound: {fileID: 8300000, guid: b0b06c65d7efa78439786e6742f257a4, type: 3}
+  _lockSound: {fileID: 8300000, guid: 7f627abf62404fb449f34fc1e098ed50, type: 3}
+  _unlockSound: {fileID: 8300000, guid: 420a47241973328448f9cd62aa6d0bdb, type: 3}
+  _revealSound: {fileID: 8300000, guid: 54e5de581b117c647801391025bce53e, type: 3}
+  _tripleSound: {fileID: 8300000, guid: 698e1fffd7becb742b9d29222d081b76, type: 3}
   _animator: {fileID: 648201862393072310}
   _flip: {fileID: 0}
   _goldRing: {fileID: 0}

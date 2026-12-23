@@ -19,6 +19,14 @@ public class PauseRunBinder : MonoBehaviour
         _view.Initialize(actions);
     }
 
+    public void PlaySettingsOpened()
+    {
+        if (_view != null)
+        {
+            _view.PlaySettingsOpened();
+        }
+    }
+
     // PauseRunUseCase의 마지막 콜백으로 넘긴다. 확인창과 상세창이 먼저 처리된다.
     public bool TryDismissMenu() => _shop.TryDismiss() || _storage.TryDismiss() || _codex.TryDismiss();
 }

@@ -62,6 +62,21 @@ public class EnhanceEffectCatalog : ScriptableObject
     [SerializeField] private AudioClip _swingSound;
     [SerializeField] private AudioClip[] _comboSounds = new AudioClip[ComboTier.Platinum];
     [SerializeField] private AudioClip _comboEntry;
+    [SerializeField] private AudioClip _comboEnd;
+
+    // 보조음은 겹침 조건과 음량이 확정되기 전까지 할당만 한다. 망치 변형과 섞지 않는다.
+    [SerializeField] private AudioClip _strikeEdge;
+    [SerializeField] private AudioClip _strikeAnvil;
+    [SerializeField] private AudioClip _strikeBody;
+    [SerializeField] private AudioClip _strikeOvertone;
+    [SerializeField] private AudioClip _strikeDivine;
+    [SerializeField] private AudioClip _strikeFate;
+    [SerializeField] private AudioClip _successBloom;
+    [SerializeField] private AudioClip _breakShards;
+    [SerializeField] private AudioClip _breakRupture;
+    [SerializeField] private AudioClip _comboChain;
+
+    public AudioClip ComboEnd => _comboEnd;
 
     public AudioClip StrikeSound => _strikeSound;
 

@@ -1,0 +1,288 @@
+// server-check `5. 빈 PGlite에서 각 사례를 새 모의 계정으로 시작한 뒤 롤백한다.
+const {PGlite}=require('@electric-sql/pglite')
+const {randomUUID:id}=require('node:crypto')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+const root=path.resolve(__dirname,'../..')
+const db=new PGlite()
+const exec=q=>db.exec(q)
+const run=file=>exec(fs.readFileSync(path.join(root,file),'utf8'))
+const rows=async(q,p=[])=>(await db.query(q,p)).rows
+async function one(q,p){
+    const data=await rows(q,p)
+    assert.equal(data.length,1,q)
+    return Object.values(data[0])[0]
+}
+const {request}=require('./request.cjs')({one,assert})
+const save=()=>one('select to_jsonb(g) from game_saves g')
+const valid=async()=>assert.equal(await one('select _save_valid(g) from game_saves g'),true)
+const load=async(mode='check')=>request('load_game',{mode,execution_id:id()},{load:true})
+const events=type=>one('select count(*) from game_events where event_type=$1',[type])
+const equip=(relic,slot,price)=>one('select _relic_equip(auth.uid(),$1,$2,$3)',[relic,slot,price])
+async function level(lv,gold,ether=0) {
+    await rows(`update game_saves set current_level=$1,highest_level=$1,current_gold=$2,current_ether=$3,
+        equipment_state=equipment_state||jsonb_build_object('current_level',$1::smallint,'highest_level',$1::smallint,
+        'equipment_id',$4::text)`,[lv,gold,ether,'EQ-'+String(1+Math.floor(lv/5)).padStart(3,'0')])
+    await valid()
+}
+// 시드만 고른다. 추첨 함수, 확률표와 판정 후 처리는 수정하지 않는다.
+async function draw(lo,hi) {
+    const seed=await one(`select n from generate_series(1,10000) n
+        where (select random() from setseed(n/10000.0)) between $1 and $2 limit 1`,[lo,hi])
+    assert(Number.isInteger(seed))
+    await one('select setseed($1)',[seed/10000])
+}
+async function enhance(kind,final=false) {
+    const g=await save()
+    const payload={equipment_id:g.equipment_state.instance_id,buff_timer:null}
+    if(final) payload.attempt_id=id()
+    if(kind==='destroy') await draw(.96,.99)
+    else {
+        const rates=await one("select _enhance_plan(auth.uid(),true)#>'{probabilities,final}'")
+        const base=rates.great_success+(kind==='failure'?rates.success:0)
+        await draw(base+rates[kind]*.2,base+rates[kind]*.8)
+    }
+    const v=await request(final?'enhance_final':'enhance_equipment',payload,{replay:true})
+    assert.equal(v.result.initial_result,kind)
+    await valid()
+    return v
+}
+async function finish(status) {
+    const cleared=status==='cleared'
+    const g=await save()
+    const phase=cleared?'birth':'result'
+    // check는 저장 버전을 올린다. 거절된 요청의 전후는 check가 끝난 상태끼리 비교한다.
+    assert.equal(g.ending_phase,phase)
+    await valid()
+    assert.deepEqual(await rows('select status,end_reason from game_runs'),[{status,end_reason:status}])
+    assert.equal(await events(cleared?'run_clear':'run_game_over'),1)
+    assert.equal(await events('run_end'),1)
+    const end=await one("select event_data from game_events where event_type='run_end'")
+    assert.deepEqual([end.reason,end.level,end.gold,end.ether],[status,g.current_level,g.current_gold,g.current_ether])
+    const check=await load()
+    assert.equal(check.result.run.status,status)
+    assert.equal(check.result.run_result?.ending_phase??null,cleared?null:'result')
+    const checked=await save()
+    assert.deepEqual(checked,{...g,save_version:g.save_version+1})
+    const blocked=await request('update_play_state',{play_time:{elapsed_ms:100,active_ms:0}},{success:false})
+    assert.equal(blocked.error_code,'INVALID_GAME_STATE')
+    assert.deepEqual(await save(),checked)
+    for(const next of cleared?['ending','credits','result','confirmed']:['confirmed']) {
+        await request('update_ending_phase',{run_id:g.run_id,phase:next},{load:true,replay:true})
+        const again=await load()
+        assert.equal(again.result.run_result?.ending_phase??null,next==='confirmed'?null:next)
+        assert.equal((await save()).ending_phase,next)
+        await valid()
+    }
+    assert.deepEqual(await rows('select total_clears,total_game_overs from player_statistics'),
+        [{total_clears:+cleared,total_game_overs:+!cleared}])
+    assert.equal(await events('run_end'),1)
+}
+async function pause() {
+    await level(98,100000000)
+    const v=await enhance('success')
+    const g=await save()
+    const eq=g.equipment_state.instance_id
+    assert.deepEqual([v.result.auto_action.type,g.current_level,g.play_state.paused_equipment_id],['paused',99,eq])
+    const denied=await request('enhance_equipment',{equipment_id:eq,buff_timer:null},{success:false})
+    assert.equal(denied.error_code,'INVALID_GAME_STATE')
+    assert.deepEqual(await save(),g)
+    const resume=await load('resume')
+    assert.equal(resume.state_changes.enhance.paused_equipment_id,eq)
+    assert.equal(await one('select count(*) from enhancement_logs'),1)
+    await valid()
+}
+async function clear() {
+    await pause()
+    const g=await save()
+    const v=await enhance('success',true)
+    const after=await save()
+    assert.deepEqual([v.result.actual_cost,v.result.is_cleared,after.current_level,after.current_gold,
+        after.equipment_state.equipment_id],[0,true,100,g.current_gold,'EQ-021'])
+    assert.deepEqual(await rows('select level_before,level_after,actual_cost,final_result from enhancement_logs where is_final'),
+        [{level_before:99,level_after:100,actual_cost:0,final_result:'success'}])
+    await finish('cleared')
+}
+async function broken() {
+    await pause()
+    const v=await enhance('destroy',true)
+    assert.equal(v.result.is_destroyed,true)
+    assert.equal(await one("select count(*) from enhancement_logs where is_final and final_result='destroy'"),1)
+    assert.equal(v.result.actual_cost,0)
+    assert.equal(await one("select count(*) from destruction_logs where destroyed_level=99"),1)
+    assert.equal(await events('run_end'),0)
+    assert.equal((await load('resume')).result.run.status,'in_progress')
+}
+async function over() {
+    await level(0,10)
+    const v=await enhance('failure')
+    assert.deepEqual([v.result.actual_cost,v.state_changes.flow.status,(await save()).current_gold],[10,'exhausted',0])
+    await finish('game_over')
+}
+async function shop(ids) {
+    const products=ids.map((relic_id,slot_index)=>({slot_index,relic_id,is_locked:false,is_new_slot:true,is_purchased:false}))
+    await rows("update game_saves set shop_state=jsonb_set(shop_state,'{products}',$1)",[JSON.stringify(products)])
+    await one('select _codex_discover_relics(auth.uid())')
+    await valid()
+}
+const purchase=async({slot_index,relic_id,replace_relic_slot=null})=>
+    request('purchase_relic',{shop_version:(await save()).shop_state.shop_version,slot_index,relic_id,replace_relic_slot},{replay:true})
+const guide=async()=> (await request('check_recovery',{action:null})).state_changes.flow
+async function lastPurchase(){
+    await level(0,0,1)
+    await shop(['R01','R08','R11'])
+    const action={type:'purchase_relic',slot_index:0,relic_id:'R01',replace_relic_slot:null}
+    const preview=await request('check_recovery',{action})
+    assert.equal(preview.result.is_last_chance,true)
+    assert.equal(preview.state_changes.flow.first_action.relic_id,'R08')
+    assert.equal((await save()).current_ether,1)
+    const paid=await purchase(action)
+    assert.deepEqual([paid.state_changes.flow.status,(await save()).current_ether],['exhausted',0])
+    await finish('game_over')
+}
+async function chain(){
+    // R19로 비용이 오른 상태. 빈칸에 먼저 사고 다음 구매에서 R19를 교체한다.
+    await level(0,10,1)
+    await equip('R19',0,10)
+    await shop(['R01','R04','R05'])
+    let flow=await guide()
+    for(const slot of [null,0]){
+        assert.deepEqual([flow.status,flow.is_chance,flow.first_action?.type,flow.first_action?.replace_relic_slot],
+            ['recoverable',false,'purchase_relic',slot])
+        const paid=await purchase(flow.first_action)
+        flow=paid.state_changes.flow
+        assert.deepEqual(await guide(),flow)
+    }
+    assert.deepEqual([flow.status,flow.cost,(await save()).shop_state.purchase_count],['ready',10,2])
+    await enhance('success')
+}
+async function saleChance(win) {
+    await level(1,0)
+    await equip('R19',0,10)
+    await equip('R09',3,1)
+    await shop(['R11','R12','R13'])
+    // 판매 외 경로를 없앤다.
+    await exec(`update game_saves set shop_state=jsonb_set(shop_state,'{products}',
+        (select jsonb_agg(p||'{"is_purchased":true}') from jsonb_array_elements(shop_state->'products') p))`)
+    const f=await guide()
+    assert.deepEqual([f.status,f.is_chance,f.first_action?.type],['recoverable',true,'sell_equipment'])
+    await draw(...(win?[.01,.1]:[.6,.8]))
+    const v=await request('sell_equipment',{equipment_id:f.first_action.equipment_id},{replay:true})
+    assert.deepEqual([v.result.total_gold,v.state_changes.flow.cost,v.result.sold[0].extra_triggered],[win?17:11,15,win])
+    assert.equal(v.state_changes.flow.status,win?'ready':'exhausted')
+    if(!win) await finish('game_over')
+}
+async function registerExcept(missing,category){
+    await rows(`insert into codex_entries(player_id,category,content_id,status,is_new,highest_level,acquired_levels)
+        select auth.uid(),d->>'category',d->>'content_id','registered',true,
+        case when d->>'category'='buff' then 1 end,case when d->>'category'='buff' then '[1]'::jsonb else '[]'::jsonb end
+        from _codex_rules(auth.uid(),'codex_items') d where d->>'content_id'<>$1 and d->>'category'<>$2
+        on conflict(player_id,content_id) do update set status='registered'`,[missing,category])
+    await one("select _codex_finalize(auth.uid(),'{}')")
+}
+async function codex(){
+    // R07 하나만 없는 54종. 유물과 전체 완성을 같은 거래에서 처리한다.
+    await registerExcept('R07','')
+    await exec("update game_saves set current_ether=3")
+    await shop(['R07','R01','R03'])
+    const growth=()=>one('select _codex_growth(auth.uid())')
+    assert.equal((await growth()).registered,54)
+    await purchase({slot_index:0,relic_id:'R07'})
+    const done=await growth()
+    assert.deepEqual([done.registered,done.is_complete,done.free_refresh_max],[55,true,2])
+    assert.equal(await events('codex_completed'),1)
+    assert.equal(await events('codex_category_completed'),1)
+    for(const n of [2,1,0]){
+        const g=await save()
+        assert.deepEqual([g.shop_state.free_refresh_remaining,g.current_ether],[n,2])
+        if(n) await request('refresh_shop',{shop_version:g.shop_state.shop_version},{replay:true})
+    }
+    await load('resume')
+    assert.equal((await save()).shop_state.free_refresh_remaining,0)
+    assert.equal(await events('codex_completed'),1)
+}
+async function cap(){
+    await level(50,1000,995)
+    const sale=await request('sell_equipment',{equipment_id:(await save()).equipment_state.instance_id},{replay:true})
+    assert.deepEqual([sale.result.total_ether,sale.result.ether_overflow,(await save()).current_ether],[4,4,999])
+    assert.deepEqual(await rows("select amount_before,delta_amount,amount_after,lost_amount from currency_logs where currency_type='ether' and change_type='sale'"),
+        [{amount_before:995,delta_amount:4,amount_after:999,lost_amount:4}])
+}
+async function protectedFinal(){
+    await pause()
+    await equip('R11',0,4)
+    const v=await enhance('destroy',true)
+    assert.equal(v.result.protection.source_id,'R11')
+    assert.equal(v.result.actual_cost,0)
+    const resumed=await load('resume')
+    assert.deepEqual([resumed.result.run.status,(await save()).current_level,await events('run_end')],['in_progress',99,0])
+    assert.equal(await one('select count(*) from destruction_logs'),0)
+    assert.equal(await one('select count(*) from enhancement_logs where is_final and destruction_protected'),1)
+}
+async function logFailure(){
+    // 선택 기록이 실패해도 필수 저장과 요청 재전송은 한 번만 확정된다.
+    await exec(`create function pg_temp.reject_log() returns trigger language plpgsql as $fault$
+        begin raise exception 'TEST_LOG_FAILURE'; end $fault$;
+        create trigger reject_log before insert on enhancement_logs
+            for each row execute function pg_temp.reject_log()`)
+    const before=await save()
+    const v=await enhance('success')
+    const after=await save()
+    assert.deepEqual([after.current_level,before.current_gold-after.current_gold,
+        after.save_version-before.save_version,v.result.actual_cost,await one('select count(*) from enhancement_logs')],
+        [1,10,1,10,0])
+    await exec('drop trigger reject_log on enhancement_logs')
+    await enhance('success')
+    assert.equal(await one('select count(*) from enhancement_logs'),1)
+}
+async function limit(){
+    await level(0,0,3)
+    await equip('R08',0,1)
+    await shop(['R01','R04','R05'])
+    // 증폭 해제 뒤 소모 3회인 R08이 남은 상태. 유물은 완성했고 시너지는 미등록이다.
+    await exec("update game_saves set relic_state=jsonb_set(relic_state,'{0,consumed_uses}','3')")
+    await registerExcept('','synergy')
+    assert.equal((await save()).shop_state.free_refresh_remaining,1)
+    const t=performance.now()
+    const f=await guide()
+    console.log('check_recovery local',Math.round(performance.now()-t),'ms')
+    assert.deepEqual([f.status,f.is_chance,f.first_action],['recoverable',true,{type:'refresh_shop',ether_cost:0}])
+    // 원본 호출을 마친 뒤 메모리 DB의 한도 분기에만 표식을 넣어 실제 도달을 구분한다.
+    const def=await one("select pg_get_functiondef('_flow_search(jsonb,boolean)'::regprocedure)")
+    const marker="return case when p_allows_chance then v_firsts[2] end;"
+    assert(def.includes('for v_index in 1..200 loop') && def.includes(marker))
+    await exec('savepoint instrument')
+    await exec(def.replace(marker,"raise exception 'LIMIT';"))
+    await assert.rejects(one("select _flow_search(_flow_context(auth.uid()),true)"),{code:'P0001',message:'LIMIT'})
+    await exec('rollback to instrument; release instrument')
+}
+async function scenario(name,test) {
+    await exec('begin')
+    try {
+        await run('Tools/CaseCheck/player.sql')
+        await exec(`update player_progress set tutorial_state='{"completed":["T01"]}';
+            update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'`)
+        await request('start_game',{execution_id:id()},{load:true})
+        await test()
+        await exec('set constraints all immediate')
+        await valid()
+        console.log(name,'OK')
+    } finally {await exec('rollback')}
+}
+async function main(){
+    const start=performance.now()
+    await run('Tools/CaseCheck/auth.sql')
+    const dir='supabase/migrations/'
+    const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
+    for(const f of files) await run(dir+f)
+    for(const test of [clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit]) await scenario(test.name,test)
+    for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
+    for(const table of ['auth.users','game_saves','game_runs','processed_requests','game_events']){
+        assert.equal(await one('select count(*) from '+table),0,table+' rollback')
+    }
+    const ms=Math.round(performance.now()-start)
+    console.log(files.length,'migrations',ms,'ms')
+    assert(ms<60000)
+}
+main().catch(e=>{console.error(e.stack,e.where,e.query?.slice(0,250));process.exitCode=1}).finally(()=>db.close())
