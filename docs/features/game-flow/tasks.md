@@ -230,6 +230,8 @@ dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn --inclu
 
 ### FLW-34·50 안내 이력
 
+- [x] `TutorialTests.ReloadDuringPlusFifteenKeepsActiveGuideAheadOfStorage`에서 +15 직후 이력 재수신 시 T04가 T05 뒤로 밀리는 문제를 재현했다. 재수신 전후 T04 → T05 순서와 각각 한 번만 닫히는 것을 확인했다.
+
 - [x] 2026-12-23 상점과 보관함의 버튼 진입 시 안내 이력과 입력 잠금을 다시 검사한다. TutorialTests·TutorialVisualTests 8건을 .NET NUnitLite로 확인했다. 이력 전, T01 중, 성공 후 잠금 유지, 해제, 회차 이탈과 T04 → T05, 전체 스킵을 포함한다.
 - Unity 미확인. 새 회차 이력 수신 전과 T01 중 축소 상품·보관 버튼과 단축키를 누른다. 첫 성공 연출이 끝나기 전에는 메뉴가 열리지 않아야 한다. 이후 메뉴를 열어 ESC로 닫고 Space 첫 강화와 도움말 입력이 겹치지 않는지 확인한다.
 

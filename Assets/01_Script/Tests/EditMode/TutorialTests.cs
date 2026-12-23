@@ -109,6 +109,23 @@ public class TutorialTests
     }
 
     [Test]
+    public void ReloadDuringPlusFifteenKeepsActiveGuideAheadOfStorage()
+    {
+        var history = new TutorialHistoryDto { FirstCompleted = true, Completed = new[] { "T02" } };
+        _tutorial.Load(history);
+        _tutorial.Observe(TutorialTrigger.None, 15);
+        Assert.AreEqual("T04", _queue.Current);
+        _tutorial.Load(history);
+        Assert.AreEqual("T04", _queue.Current);
+        _actions.Complete(_queue.Close(false));
+        Assert.AreEqual("T05", _queue.Current);
+        _tutorial.Load(history);
+        Assert.AreEqual("T05", _queue.Current);
+        _actions.Complete(_queue.Close(false));
+        Assert.IsNull(_queue.Current);
+    }
+
+    [Test]
     public void ProgressQueuesEachGuideOnce()
     {
         _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
