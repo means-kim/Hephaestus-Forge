@@ -11,7 +11,9 @@ public class CodexCard
     public string Number { get; private set; }
     public string Name { get; private set; }
     public string Detail { get; private set; }
+    public string Hint { get; private set; }
     public string Description { get; private set; }
+    public string Quote { get; private set; }
     public string AssetKey { get; private set; }
     public bool IsNew { get; private set; }
     public bool Registered { get; private set; }
@@ -27,6 +29,7 @@ public class CodexCard
             Category = item.Category,
             Number = item.DisplayId,
             Name = "???",
+            Hint = item.Hint,
             Detail = item.Hint,
             IsNew = entry?.IsNew == true,
             Registered = entry?.Status == "registered"
@@ -56,7 +59,8 @@ public class CodexCard
         }
 
         card.AssetKey = Text(source, "asset_key");
-        card.Description = Text(source, "lore") ?? Text(source, "description");
+        card.Description = item.Description ?? Text(source, "lore") ?? Text(source, "description");
+        card.Quote = item.Quote;
         card.Levels = entry.AcquiredLevels ?? Array.Empty<int>();
         card.Highest = entry.HighestLevel;
         if (item.Category == "equipment")
@@ -69,6 +73,33 @@ public class CodexCard
         }
 
         return card;
+    }
+
+    // 발견한 유물과 시너지의 연결 툴팁은 기존 공개 범위를 유지한다.
+    public string DetailText()
+    {
+        if (!Registered)
+        {
+            return Hint;
+        }
+
+        string text = $"{Name}  {Loadout}";
+        if (Detail != Hint)
+        {
+            text += $"\n{Detail}";
+        }
+
+        if (!string.IsNullOrEmpty(Description))
+        {
+            text += $"\n{Description}";
+        }
+
+        if (!string.IsNullOrEmpty(Quote))
+        {
+            text += $"\n{Quote}\n— 헤파이스토스";
+        }
+
+        return $"{text}\n획득 힌트 · {Hint}";
     }
 
     internal void SetLoadout(JsonElement source, string[] owned)
