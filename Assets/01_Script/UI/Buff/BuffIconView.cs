@@ -81,8 +81,14 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private void ResetPose()
     {
         _pulse = 0;
-        _counter.transform.localScale = _rest;
-        _frame.canvasRenderer.SetAlpha(1f);
+        if (_counter != null)
+        {
+            _counter.transform.localScale = _rest;
+        }
+        if (_frame != null)
+        {
+            _frame.canvasRenderer.SetAlpha(1f);
+        }
     }
 
     private void OnDisable()

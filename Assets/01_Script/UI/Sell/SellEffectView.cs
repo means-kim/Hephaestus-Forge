@@ -44,7 +44,10 @@ public class SellEffectView : MonoBehaviour
     private void StopPlayback()
     {
         _playCount++;
-        _sound.Stop();
+        if (_sound != null)
+        {
+            _sound.Stop();
+        }
         ShowCoins(false);
     }
 
@@ -104,9 +107,12 @@ public class SellEffectView : MonoBehaviour
 
     private void ShowCoins(bool isShown)
     {
-        foreach (RectTransform coin in _coins)
+        foreach (RectTransform coin in _coins ?? System.Array.Empty<RectTransform>())
         {
-            coin.gameObject.SetActive(isShown);
+            if (coin != null)
+            {
+                coin.gameObject.SetActive(isShown);
+            }
         }
     }
 }

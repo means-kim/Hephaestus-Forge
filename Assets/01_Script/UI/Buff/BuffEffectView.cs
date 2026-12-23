@@ -66,7 +66,13 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
-    private void OnDestroy() => _skip.onClick.RemoveListener(Skip);
+    private void OnDestroy()
+    {
+        if (_skip != null)
+        {
+            _skip.onClick.RemoveListener(Skip);
+        }
+    }
 
     public UniTask PlayAsync(IReadOnlyList<BuffEventDto> events, bool destroyed, bool special,
         bool seenNormal, bool seenSpecial, Sprite replacement, string inheritance)
@@ -335,13 +341,16 @@ public class BuffEffectView : MonoBehaviour
 
     private void ClearReaction()
     {
-        if (_shake > 0)
+        if (_shake > 0 && _shakeWrapper != null)
         {
             _shakeWrapper.anchoredPosition = _rest;
         }
         foreach (var pair in _bounces)
         {
-            pair.Key.localScale = pair.Value;
+            if (pair.Key != null)
+            {
+                pair.Key.localScale = pair.Value;
+            }
         }
         _bounces.Clear();
         _shake = _bounce = 0;
@@ -357,15 +366,33 @@ public class BuffEffectView : MonoBehaviour
 
     private void OnDisable()
     {
-        if (_finished != null)
+        // 파괴 순서에 의존하지 않게 완료·스킵 연출과 분리한다.
+        var done = _finished;
+        _finished = null;
+        _skipPending = false;
+        _awards.Clear();
+        if (_skip != null)
         {
-            Finish(false);
+            _skip.gameObject.SetActive(false);
+        }
+        if (_destruction != null && _destruction.gameObject.activeSelf)
+        {
+            _destruction.Close();
         }
         ClearReaction();
         StopSound();
-        foreach (var burst in _pool)
+        foreach (var burst in _pool ?? Array.Empty<BuffBurstView>())
         {
-            burst.Release();
+            if (burst != null)
+            {
+                burst.Release();
+            }
+        }
+        if (done != null)
+        {
+            _pause.Dispose();
+            _lock.Dispose();
+            done.TrySetResult();
         }
     }
 }

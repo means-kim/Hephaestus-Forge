@@ -35,7 +35,14 @@ public class EvolutionEffectView : MonoBehaviour
 
         _playing = false;
         _playCount++;
-        Pose(1);
+        if (_equipment != null)
+        {
+            _equipment.localScale = Vector3.one;
+        }
+        if (_flash != null)
+        {
+            _flash.color = new Color(1, 1, 1, 0);
+        }
     }
 
     private void OnDestroy() => Unsubscribe();
@@ -73,7 +80,14 @@ public class EvolutionEffectView : MonoBehaviour
             }
         }
 
-        Pose(1);
+        if (_equipment != null)
+        {
+            _equipment.localScale = Vector3.one;
+        }
+        if (_flash != null)
+        {
+            _flash.color = new Color(1, 1, 1, 0);
+        }
         _playing = false;
     }
 

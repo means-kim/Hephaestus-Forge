@@ -29,8 +29,11 @@ public class EnhanceInputView : MonoBehaviour
 
     private void OnDisable()
     {
-        _enhanceAction.action.performed -= OnPerformed;
-        _enhanceAction.action.Disable();
+        if (_enhanceAction != null && _enhanceAction.action != null)
+        {
+            _enhanceAction.action.performed -= OnPerformed;
+            _enhanceAction.action.Disable();
+        }
         ClearInput();
     }
 
