@@ -3,11 +3,15 @@ using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 
-// HammerView와 강화 효과음은 기존 타격 이벤트를 쓴다. 이 화면은 반동과 방어만 더한다.
+// 확대·반동·SE29는 공통 재생기가 맡는다. 성공 섬광은 초심 공개에만 있다.
 public sealed class FinalImpactView : MonoBehaviour
 {
     [SerializeField] private GameObject _overlay;
-    [SerializeField] private RectTransform _frame;
+    [SerializeField] private CanvasGroup _hud;
+    [SerializeField] private CanvasGroup _circle;
+    [SerializeField] private RectTransform _bolts;
+    [SerializeField] private RectTransform _anvil;
+    [SerializeField] private RectTransform _hammer;
     [SerializeField] private CanvasGroup _flash;
     [SerializeField] private CanvasGroup _shock;
     [SerializeField] private CanvasGroup _silhouette;
@@ -16,7 +20,6 @@ public sealed class FinalImpactView : MonoBehaviour
     [SerializeField] private TMP_Text _caption;
     [SerializeField] private GameObject _r11;
     [SerializeField] private GameObject _r18;
-    [SerializeField] private AudioSource _rumble;
 
     private PlayEnhanceEffectUseCase _effects;
     private LeaveRunUseCase _leave;
@@ -28,7 +31,10 @@ public sealed class FinalImpactView : MonoBehaviour
     private UniTaskCompletionSource _finished;
     private IDisposable _input;
     private IDisposable _timer;
-    private Vector2 _origin;
+    private float _hudAlpha;
+    private Vector3 _boltScale;
+    private Vector3 _anvilScale;
+    private Quaternion _rest;
     private Vector3 _scale;
     private bool _paused;
     private bool _focused = true;
@@ -37,6 +43,8 @@ public sealed class FinalImpactView : MonoBehaviour
 
     public bool IsPlaying => _sequence != null;
     public event Action Finished;
+    public bool IsStriking => _strike != null;
+    public event Action<bool> StrikeEnded;
 
     public void Initialize(PlayEnhanceEffectUseCase effects, LeaveRunUseCase leave,
         RequestStatusManager requests, BuffUseCase buffs)
@@ -67,7 +75,22 @@ public sealed class FinalImpactView : MonoBehaviour
         _sequence = new FinalImpactSequence(plan);
         _strike = new UniTaskCompletionSource<bool>();
         _finished = new UniTaskCompletionSource();
-        _origin = _frame.anchoredPosition;
+        if (_hud != null)
+        {
+            _hudAlpha = _hud.alpha;
+        }
+        if (_bolts != null)
+        {
+            _boltScale = _bolts.localScale;
+        }
+        if (_anvil != null)
+        {
+            _anvilScale = _anvil.localScale;
+        }
+        if (_hammer != null)
+        {
+            _rest = _hammer.localRotation;
+        }
         _scale = _shock.transform.localScale;
         _input = _requests.LockInput();
         _timer = _buffs.PauseTimer();
@@ -75,10 +98,6 @@ public sealed class FinalImpactView : MonoBehaviour
         _hidden = false;
         _skipBlessing = false;
         Draw();
-        if (_rumble != null)
-        {
-            _rumble.Play();
-        }
         RefreshVisibility();
     }
 
@@ -118,19 +137,11 @@ public sealed class FinalImpactView : MonoBehaviour
         if (hidden)
         {
             _sequence.Suspend();
-            _frame.anchoredPosition = _origin;
+            DrawStrike(1);
             _overlay.SetActive(false);
-            if (_rumble != null)
-            {
-                _rumble.Pause();
-            }
             return;
         }
         Draw();
-        if (_rumble != null)
-        {
-            _rumble.UnPause();
-        }
     }
 
     private void LateUpdate()
@@ -146,11 +157,14 @@ public sealed class FinalImpactView : MonoBehaviour
         {
             var strike = _strike;
             _strike = null;
-            if (_rumble != null)
+            try
             {
-                _rumble.Stop();
+                StrikeEnded?.Invoke(true);
             }
-            strike.TrySetResult(true);
+            finally
+            {
+                strike.TrySetResult(true);
+            }
         }
         if (_sequence != current || current.Striking)
         {
@@ -162,14 +176,45 @@ public sealed class FinalImpactView : MonoBehaviour
         }
     }
 
+    public static float Descent(float age) => Mathf.InverseLerp(0.6f, 0.8f, age);
+
+    private void DrawStrike(float age)
+    {
+        bool active = age < FinalImpactSequence.StrikeSeconds;
+        float circle = Mathf.InverseLerp(0.15f, 0.35f, age);
+        float gather = Mathf.InverseLerp(0.35f, 0.6f, age);
+        if (_hud != null)
+        {
+            _hud.alpha = active ? _hudAlpha * (1 - Mathf.InverseLerp(0, 0.15f, age)) : _hudAlpha;
+        }
+        if (_circle != null)
+        {
+            _circle.alpha = active ? circle : 0;
+        }
+        if (_bolts != null)
+        {
+            _bolts.localScale = _boltScale * (active ? circle * (1 - gather) : 0);
+        }
+        if (_anvil != null)
+        {
+            _anvil.localScale = _anvilScale * (active ? 1 + 0.15f * gather : 1);
+        }
+        if (_hammer != null)
+        {
+            _hammer.localRotation = active ? _rest * Quaternion.Euler(0, 0, -60.5f * Descent(age)) : _rest;
+        }
+    }
+
     private void Draw()
     {
         float age = _sequence.Age;
-        float impact = Mathf.InverseLerp(0.14f, 0.74f, age);
-        float kick = age < 0.14f ? 0 : (1 - impact) * (1 - impact);
-        _frame.anchoredPosition = _origin + new Vector2(Mathf.Sin(age * 93) * 7, -Mathf.Cos(age * 72) * 12) * kick;
-        _flash.alpha = kick * kick;
-        _shock.alpha = Mathf.Sin(impact * Mathf.PI);
+        DrawStrike(age);
+        float impact = Mathf.InverseLerp(0.9f, 1, age);
+        if (_flash != null)
+        {
+            _flash.alpha = 0;
+        }
+        _shock.alpha = _sequence.Striking ? Mathf.Sin(impact * Mathf.PI) : 0;
         _shock.transform.localScale = _scale * Mathf.Lerp(0.3f, 2.5f, impact);
         _silhouette.alpha = Mathf.InverseLerp(0.2f, 0.5f, age) * (1 - Mathf.InverseLerp(0.75f, 1, age));
 
@@ -221,17 +266,22 @@ public sealed class FinalImpactView : MonoBehaviour
         _sequence = null;
         _strike = null;
         _finished = null;
-        _frame.anchoredPosition = _origin;
+        DrawStrike(1);
+        if (_bolts != null)
+        {
+            _bolts.localScale = _boltScale;
+        }
         _shock.transform.localScale = _scale;
         _overlay.SetActive(false);
-        if (_rumble != null)
-        {
-            _rumble.Stop();
-        }
+
         _timer.Dispose();
         _input.Dispose();
         try
         {
+            if (strike != null)
+            {
+                StrikeEnded?.Invoke(false);
+            }
             if (completed)
             {
                 Finished?.Invoke();
