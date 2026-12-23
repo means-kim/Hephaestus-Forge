@@ -27,17 +27,23 @@ public class GameOverView : MonoBehaviour
 
     public void Play(RequestStatusManager requests, int bestLevel)
     {
-        if (!isActiveAndEnabled || _input != null)
+        // Binder는 재생을 요청한 뒤 Finished를 기다린다. 중복 요청은 진행 중인 재생에 합류한다.
+        if (_input != null)
         {
+            return;
+        }
+        if (!isActiveAndEnabled)
+        {
+            Finished?.Invoke();
             return;
         }
         _input = requests.LockInput();
         _age = 0;
         _volume = _music == null ? 0 : _music.volume;
         _speed = _lava == null ? 0 : _lava.speed;
-        _auraAlpha = _aura.alpha;
-        _fireAlpha = _fire.alpha;
-        _emberAlpha = _ember.alpha;
+        _auraAlpha = _aura == null ? 0 : _aura.alpha;
+        _fireAlpha = _fire == null ? 0 : _fire.alpha;
+        _emberAlpha = _ember == null ? 0 : _ember.alpha;
         _title.text = "불꽃이 꺼졌다";
         _line.text = RecoveryText.Farewell(bestLevel);
         _blocker.SetActive(true);
@@ -54,8 +60,7 @@ public class GameOverView : MonoBehaviour
         Draw();
         if (_age >= Duration)
         {
-            Restore();
-            Finished?.Invoke();
+            Finish();
         }
     }
 
@@ -70,20 +75,28 @@ public class GameOverView : MonoBehaviour
         {
             _music.volume = _volume * (1 - Mathf.InverseLerp(0, 0.3f, _age));
         }
-        _aura.alpha = _auraAlpha * (1 - Mathf.InverseLerp(0.3f, 0.8f, _age));
+        SetAlpha(_aura, _auraAlpha * (1 - Mathf.InverseLerp(0.3f, 0.8f, _age)));
         if (_lava != null)
         {
             _lava.speed = _speed * LavaSpeed(_age);
         }
-        _fire.alpha = _fireAlpha * (1 - Mathf.InverseLerp(1.3f, 1.8f, _age));
-        _ember.alpha = _emberAlpha * (1 - Mathf.InverseLerp(1.8f, 2.1f, _age));
+        SetAlpha(_fire, _fireAlpha * (1 - Mathf.InverseLerp(1.3f, 1.8f, _age)));
+        SetAlpha(_ember, _emberAlpha * (1 - Mathf.InverseLerp(1.8f, 2.1f, _age)));
         _black.alpha = Mathf.InverseLerp(2.1f, 2.5f, _age);
         _caption.alpha = CaptionAlpha(_age);
     }
 
-    private void OnDisable() => Restore();
+    private static void SetAlpha(CanvasGroup group, float alpha)
+    {
+        if (group != null)
+        {
+            group.alpha = alpha;
+        }
+    }
 
-    private void Restore()
+    private void OnDisable() => Finish();
+
+    private void Finish()
     {
         if (_input == null)
         {
@@ -99,10 +112,11 @@ public class GameOverView : MonoBehaviour
         {
             _lava.speed = _speed;
         }
-        _aura.alpha = _auraAlpha;
-        _fire.alpha = _fireAlpha;
-        _ember.alpha = _emberAlpha;
+        SetAlpha(_aura, _auraAlpha);
+        SetAlpha(_fire, _fireAlpha);
+        SetAlpha(_ember, _emberAlpha);
         _black.alpha = _caption.alpha = 0;
         _blocker.SetActive(false);
+        Finished?.Invoke();
     }
 }

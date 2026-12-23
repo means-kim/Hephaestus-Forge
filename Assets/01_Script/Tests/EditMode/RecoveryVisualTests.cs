@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 
 public class RecoveryVisualTests
 {
@@ -53,6 +55,35 @@ public class RecoveryVisualTests
         Assert.That(GameOverView.Duration, Is.EqualTo(3));
         Assert.That(GameOverView.LavaSpeed(age), Is.EqualTo(speed).Within(0.0001f));
         Assert.That(GameOverView.CaptionAlpha(age), Is.EqualTo(alpha).Within(0.0001f));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GameOverWithoutSceneEffectsReleasesWaiterOnce(bool active)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/GameOver.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            instance.SetActive(active);
+            var view = instance.GetComponent<GameOverView>();
+            var requests = new RequestStatusManager();
+            int finished = 0;
+            view.Finished += () => finished++;
+            view.Play(requests, 99);
+            Assert.AreEqual(active, requests.IsInputLocked);
+            if (active)
+            {
+                view.SendMessage("OnDisable");
+                view.SendMessage("OnDisable");
+            }
+            Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
     }
 
     [TestCase(5)]

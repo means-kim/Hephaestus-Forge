@@ -78,8 +78,15 @@ public class RecoveryView : MonoBehaviour
         if (_current != null)
         {
             _shortage.transform.localScale = _labelScale;
-            _goldWrapper.anchoredPosition = _rest;
-            _flame.alpha = _heat;
+            if (_goldWrapper != null)
+            {
+                _goldWrapper.anchoredPosition = _rest;
+            }
+            if (_flame != null)
+            {
+                _flame.alpha = _heat;
+            }
+            _warning?.Stop();
             _current = null;
         }
         _storageGlow.alpha = _saleGlow.alpha = _shopGlow.alpha = _relicGlow.alpha = 0;
@@ -104,10 +111,16 @@ public class RecoveryView : MonoBehaviour
             return;
         }
         _current = next;
-        _rest = _goldWrapper.anchoredPosition;
+        if (_goldWrapper != null)
+        {
+            _rest = _goldWrapper.anchoredPosition;
+        }
         _labelScale = _shortage.transform.localScale;
-        _heat = _flame.alpha;
-        _flame.alpha *= 0.4f;
+        if (_flame != null)
+        {
+            _heat = _flame.alpha;
+            _flame.alpha *= 0.4f;
+        }
         _notice.SetActive(true);
         _shortage.text = $"<color=#FF675C>강화 비용 부족 · {next.Shortage:N0} G</color>";
         var action = next.FirstAction;
@@ -147,7 +160,10 @@ public class RecoveryView : MonoBehaviour
         }
         _shortage.transform.localScale = _labelScale * ShortageScale(_age);
         float shake = Mathf.Max(0, 1 - (_age / 0.35f)) * Mathf.Sin(_age * 85);
-        _goldWrapper.anchoredPosition = _rest + (Vector2.right * (shake * 9));
+        if (_goldWrapper != null)
+        {
+            _goldWrapper.anchoredPosition = _rest + (Vector2.right * (shake * 9));
+        }
     }
 
     public static float ShortageScale(float age)
