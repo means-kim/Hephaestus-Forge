@@ -35,8 +35,11 @@ public class BuffVisualTests
     {
         var item = new BuffStateDto { DurationMs = 6250, Reason = "FINAL_ENHANCE" };
         string tip = BuffDisplayText.Tooltip(item, "번개", "효과", 4100, false);
-        Assert.That(tip, Does.Contain("5초").And.Contain("최종 강화").And.Not.Contain("시간 정지"));
-        Assert.That(BuffDisplayText.Tooltip(item, "번개", "효과", 4100, true), Does.Contain("시간 정지"));
+        Assert.That(tip, Does.Contain("5초").And.Contain("최종 강화").And.Contain("계속 감소").And.Not.Contain("시간 정지"));
+        Assert.That(BuffDisplayText.Tooltip(item, "번개", "효과", 4100, true),
+            Does.Contain("시간 정지").And.Not.Contain("계속 감소"));
+        item.IsApplicable = true;
+        Assert.That(BuffDisplayText.Tooltip(item, "번개", "효과", 4100, false), Does.Not.Contain("계속 감소"));
     }
 
     [Test]
