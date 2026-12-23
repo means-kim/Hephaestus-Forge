@@ -168,6 +168,20 @@ public class EquipmentManagerTests
         CollectionAssert.AreEqual(new[] { next.InstanceId }, owners);
     }
 
+    [TestCase(49, null)]
+    [TestCase(50, "FX21")]
+    [TestCase(55, null)]
+    [TestCase(75, "FX22")]
+    [TestCase(80, null)]
+    public void 등급_마법진은_현재_장비의_단계로_정한다(int level, string expected)
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        Apply(Active.Replace("\"current_level\":17", $"\"current_level\":{level}"));
+        Assert.AreEqual(expected, play.GrowthCircleId);
+        Apply("null");
+        Assert.IsNull(play.GrowthCircleId);
+    }
+
     [Test]
     public void EvolutionFlashCannotSurviveDropAndReturnBetweenFrames()
     {

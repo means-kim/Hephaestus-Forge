@@ -29,6 +29,11 @@ public class PlayEquipmentEffectUseCase
     public Guid? ActiveId => _equipmentManager.Active?.InstanceId;
     public int? ActiveLevel => _equipmentManager.Active?.CurrentLevel;
 
+    // 지금 단계가 전설·신화의 첫 단계일 때만 있다.
+    public string GrowthCircleId => ActiveLevel is int level
+        ? EquipmentEvolutionDiff.CircleId(_equipmentManager.CreateResolver().GetIndex(level))
+        : null;
+
     public void ShowGrowth(Guid equipmentId, int level, int[] firstReached)
     {
         if (ActiveId != equipmentId || ActiveLevel != level)
