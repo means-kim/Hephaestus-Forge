@@ -15,6 +15,7 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private Image[] _icons;
     [SerializeField] private GameObject[] _seals;
     [SerializeField] private GameObject _goldCover;
+    [SerializeField] private Image _entryGlow;
     [SerializeField] private Animator _book;
     [SerializeField] private ParticleSystem _sparks;
     [SerializeField] private AudioSource _audio;
@@ -47,6 +48,11 @@ public class CodexPresentationView : MonoBehaviour
             Hide();
             _panel.alpha = 1;
             _panel.blocksRaycasts = item.Blocking;
+            if (_entryGlow != null)
+            {
+                _entryGlow.raycastTarget = false;
+                _entryGlow.enabled = !item.Blocking;
+            }
             _shade.SetActive(item.Blocking);
             _goldCover.SetActive(item.Complete);
             string[] keys = { "equipment", "relic", "synergy", "buff" };
@@ -56,6 +62,10 @@ public class CodexPresentationView : MonoBehaviour
             }
 
             _title.text = item.Complete ? "신화의 서 완성" : item.Blocking ? "카테고리 완성" : "도감 등록";
+            if (item.RegisteredIds.Length > 1)
+            {
+                _title.text += $" · {item.RegisteredIds.Length}종";
+            }
             var g = item.Growth;
             _reward.text = $"누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
                 + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
@@ -86,6 +96,12 @@ public class CodexPresentationView : MonoBehaviour
                 }
 
                 _panel.alpha = Mathf.Clamp01((1 - fraction) * 6);
+                if (_entryGlow != null && _entryGlow.enabled)
+                {
+                    var color = _entryGlow.color;
+                    color.a = Mathf.Sin(fraction * Mathf.PI);
+                    _entryGlow.color = color;
+                }
                 await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
             }
         }
@@ -101,6 +117,10 @@ public class CodexPresentationView : MonoBehaviour
     private void Hide()
     {
         _panel.alpha = 0;
+        if (_entryGlow != null)
+        {
+            _entryGlow.enabled = false;
+        }
         _panel.blocksRaycasts = false;
         _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         _audio.Stop();

@@ -257,6 +257,33 @@ public class CodexTests
     }
 
     [Test]
+    public void PreviewRevealsOnlyPublicCluesBeforeRegistration()
+    {
+        var item = _items.Single(i => i.ContentId == "S01");
+        var source = _master.Rules.GetAll("synergy", "synergies").First().RuleData;
+        var hidden = CodexCard.Create(item, null, source);
+        StringAssert.Contains("필요 유물 3개", hidden.PreviewText());
+        StringAssert.DoesNotContain("티케", hidden.PreviewText());
+        Assert.IsFalse(hidden.Discovered);
+        Assert.IsFalse(hidden.ShowArtwork);
+        var entry = new CodexEntryDto { Status = "discovered" };
+        var found = CodexCard.Create(item, entry, source);
+        Assert.IsTrue(found.Discovered);
+        Assert.IsTrue(found.ShowArtwork);
+        StringAssert.Contains("티케", found.PreviewText());
+        StringAssert.DoesNotContain("%", found.PreviewText());
+        Assert.AreEqual(item.Hint, found.DetailText());
+
+        var relic = CodexCard.Create(_items.Single(i => i.ContentId == "R01"), entry,
+            _master.Rules.GetAll("relic", "relics").First().RuleData);
+        StringAssert.Contains("4 에테르", relic.PreviewText());
+        StringAssert.Contains("효과", relic.PreviewText());
+        StringAssert.DoesNotContain("설명", relic.PreviewText());
+        Assert.IsNull(relic.AssetKey);
+        Assert.IsFalse(relic.ShowArtwork);
+    }
+
+    [Test]
     public void DiscoveryDoesNotRevealArtworkOrLore()
     {
         var source = _master.Rules.GetAll("relic", "relics").First().RuleData;

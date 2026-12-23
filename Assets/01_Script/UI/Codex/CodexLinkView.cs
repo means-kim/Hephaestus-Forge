@@ -9,6 +9,8 @@ public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     [SerializeField] private Button _button;
     [SerializeField] private TMP_Text _label;
     [SerializeField] private TMP_Text _tooltip;
+    [SerializeField] private Image _icon;
+    internal Image Icon => _icon;
     private Action _navigate;
 
     private void Awake()
@@ -20,7 +22,7 @@ public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     {
         _navigate = navigate;
         _label.text = $"{card.Number} {card.Name}";
-        _tooltip.text = $"{_label.text}\n{card.Detail}\n{card.Loadout}";
+        _tooltip.text = card.PreviewText();
         _tooltip.gameObject.SetActive(false);
         gameObject.SetActive(true);
     }
