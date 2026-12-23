@@ -375,5 +375,7 @@ public class CodexView : MonoBehaviour
         _wheel.action.performed -= Wheel;
         _get.Changed -= Redraw;
         EndSession();
+        // 타이틀로 나가면 이 화면의 주기 저장도 중단된다.
+        _enter.FlushAsync().Forget();
     }
 }

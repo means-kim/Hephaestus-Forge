@@ -120,7 +120,11 @@ public class AnalyticsConsentViewTests
             return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
             {
                 Success = true,
-                Result = new AnalyticsPreferenceDto { ParticipationStatus = request.Payload.GetProperty("status").GetString() }
+                Result = new AnalyticsPreferenceDto
+                {
+                    ParticipationStatus = request.Payload.GetProperty("status").GetString(),
+                    NoticeVersion = request.Payload.GetProperty("notice_version").GetString()
+                }
             });
         }
     }

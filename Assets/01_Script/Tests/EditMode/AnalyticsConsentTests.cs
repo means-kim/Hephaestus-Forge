@@ -36,6 +36,37 @@ public class AnalyticsConsentTests
         Assert.That(_repository.Sent, Is.Empty);
     }
 
+    [TestCase("accepted")]
+    [TestCase("declined")]
+    public void 수집_항목이_바뀌기_전의_선택은_다시_묻고_새_안내문으로_저장한다(string status)
+    {
+        SignIn(status, noticeVersion: "2026-12-22");
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Pending));
+        Assert.That(_consent.IsCollecting, Is.False);
+        Assert.That(_repository.Sent, Is.Empty);
+
+        Assert.That(Run(_consent.ChooseAsync(true)), Is.True);
+        Assert.That(_consent.IsCollecting, Is.True);
+        Assert.That(_repository.Payload(0), Is.EqualTo(("accepted", AnalyticsPreference.NoticeVersion, 1)));
+    }
+
+    [TestCase("accepted", AnalyticsParticipation.Accepted)]
+    [TestCase("declined", AnalyticsParticipation.Declined)]
+    public void 수집_항목이_그대로면_안내문_버전이_달라도_다시_묻지_않는다(string status, AnalyticsParticipation expected)
+    {
+        SignIn(status, noticeVersion: AnalyticsPreference.ItemsVersion);
+        Assert.That(_consent.Status, Is.EqualTo(expected));
+        SignIn(status, "session-2", noticeVersion: "9999-12-31");
+        Assert.That(_consent.Status, Is.EqualTo(expected));
+    }
+
+    // 항목 버전이 안내문 버전보다 새것이면 골라도 계속 다시 묻게 된다.
+    [Test]
+    public void 수집_항목의_버전은_안내문_버전보다_새것일_수_없다()
+    {
+        Assert.That(string.CompareOrdinal(AnalyticsPreference.ItemsVersion, AnalyticsPreference.NoticeVersion), Is.LessThanOrEqualTo(0));
+    }
+
     [Test]
     public void 참여는_서버가_확인한_뒤에만_적용한다()
     {
@@ -166,13 +197,14 @@ public class AnalyticsConsentTests
         Assert.That(_repository.Sent, Is.Empty);
     }
 
-    private void SignIn(string status, string sessionId = "session-1", string loginId = "tester1")
+    private void SignIn(string status, string sessionId = "session-1", string loginId = "tester1",
+        string noticeVersion = AnalyticsPreference.NoticeVersion)
     {
         _player = new PlayerStateDto
         {
             SessionId = sessionId,
             Profile = new ProfileDto { LoginId = loginId },
-            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status }
+            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = noticeVersion }
         };
         _consent.SignIn();
     }
@@ -187,7 +219,7 @@ public class AnalyticsConsentTests
         return new RpcResponseDto<AnalyticsPreferenceDto>
         {
             Success = true,
-            Result = new AnalyticsPreferenceDto { ParticipationStatus = status }
+            Result = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = AnalyticsPreference.NoticeVersion }
         };
     }
 

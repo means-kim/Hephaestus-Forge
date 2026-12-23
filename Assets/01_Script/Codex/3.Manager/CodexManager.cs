@@ -216,7 +216,8 @@ public class CodexManager
         {
             card.BuffLevels = _master.Rules.GetAll("buff", "buff_levels")
                 .Where(r => r.RuleData.GetProperty("buff_id").GetString() == item.ContentId)
-                .Select(BalanceRuleSet.Read<CodexBuffLevelDto>).OrderBy(l => l.Level).ToArray();
+                .Select(BalanceRuleSet.Read<CodexBuffLevelDto>).OrderBy(l => l.Level)
+                .Select(level => level.ForGrowth(Growth.BuffBonus)).ToArray();
         }
 
         card.SetLoadout(source, _relics?.GetEquippedIds());

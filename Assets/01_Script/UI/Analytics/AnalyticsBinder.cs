@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 로그인과 로그아웃을 분석 참여에 알리고, 아직 고르지 않은 계정에 안내를 연다.
+// 로그인과 로그아웃을 분석 참여에 알리고, 아직 고르지 않았거나 수집 항목이 바뀐 계정에 안내를 연다.
 public class AnalyticsBinder : MonoBehaviour
 {
     [SerializeField] private AnalyticsConsentView _consentView;
