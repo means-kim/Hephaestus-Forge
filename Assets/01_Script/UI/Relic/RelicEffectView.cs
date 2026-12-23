@@ -37,18 +37,40 @@ public class RelicEffectView : MonoBehaviour
     private RectTransform[] _moving;
     private Vector3[] _origins;
 
+    private bool HasLayer()
+    {
+        if (_slot == null || _equipment == null)
+        {
+            return false;
+        }
+        if (_center == null || _message == null)
+        {
+            return false;
+        }
+        if (_copy == null || _glow == null)
+        {
+            return false;
+        }
+        if (_shade == null || _energy == null)
+        {
+            return false;
+        }
+        return _shield != null && _crack != null;
+    }
+
     private void Awake()
     {
+        if (!HasLayer())
+        {
+            HideGraphics();
+            return;
+        }
+
         _iconScale = _copy.transform.localScale;
         _shieldScale = _shield.transform.localScale;
         _messageOrigin = _message.rectTransform.anchoredPosition;
         _moving = new[] { _copy.rectTransform, _glow.rectTransform, _energy.rectTransform, _shield.rectTransform, _crack.rectTransform };
         _origins = System.Array.ConvertAll(_moving, rect => rect.anchoredPosition3D);
-        foreach (var graphic in new Graphic[] { _copy, _glow, _energy, _shield, _shade, _crack, _message })
-        {
-            graphic.raycastTarget = false;
-        }
-
         if (_slotArtwork != null)
         {
             _artworkAlpha = _slotArtwork.alpha;
@@ -65,7 +87,7 @@ public class RelicEffectView : MonoBehaviour
 
     public async UniTask AcquireAsync(Sprite icon, RelicGradeDto grade, RelicAssetCatalog catalog, string key)
     {
-        if (!isActiveAndEnabled)
+        if (!isActiveAndEnabled || _moving == null)
         {
             return;
         }
@@ -107,7 +129,7 @@ public class RelicEffectView : MonoBehaviour
     public async UniTask PlayAsync(RelicEffectCue cue, Sprite icon, RelicGradeDto grade,
         RelicAssetCatalog catalog, string key, RequestStatusManager status = null)
     {
-        if (!isActiveAndEnabled)
+        if (!isActiveAndEnabled || _moving == null)
         {
             return;
         }
@@ -244,12 +266,18 @@ public class RelicEffectView : MonoBehaviour
         float elapsed = 0f;
         while (version == _version && elapsed < seconds)
         {
+            if (!HasLayer())
+            {
+                _version++;
+                ResetLayer();
+                return;
+            }
             draw(elapsed / seconds);
             await UniTask.NextFrame();
             elapsed += Time.unscaledDeltaTime;
         }
 
-        if (version == _version)
+        if (version == _version && HasLayer())
         {
             draw(1f);
         }
@@ -282,6 +310,18 @@ public class RelicEffectView : MonoBehaviour
 
     private void ResetLayer()
     {
+        // 참조가 사라져도 이전 연출의 잠금이 다음 입력까지 남지 않게 한다.
+        ReleaseProtection();
+        HideGraphics();
+        _burst.Clear();
+        if (_audio != null)
+        {
+            _audio.Stop();
+        }
+        if (_moving == null)
+        {
+            return;
+        }
         if (_slotArtwork != null)
         {
             _slotArtwork.alpha = _artworkAlpha;
@@ -289,25 +329,48 @@ public class RelicEffectView : MonoBehaviour
 
         for (int i = 0; i < _moving.Length; i++)
         {
-            _moving[i].anchoredPosition3D = _origins[i];
+            if (_moving[i] != null)
+            {
+                _moving[i].anchoredPosition3D = _origins[i];
+            }
         }
 
-        _copy.enabled = false;
-        _copy.sprite = null;
-        _copy.transform.localScale = _iconScale;
-        _glow.enabled = false;
-        _energy.enabled = false;
-        _shade.enabled = false;
-        _crack.enabled = false;
-        _shield.enabled = false;
-        _shield.transform.localScale = _shieldScale;
-        _message.alpha = 0f;
-        _message.rectTransform.anchoredPosition = _messageOrigin;
-        _burst.Clear();
-        ReleaseProtection();
-        if (_audio != null)
+        if (_copy != null)
         {
-            _audio.Stop();
+            _copy.sprite = null;
+            _copy.transform.localScale = _iconScale;
+        }
+        if (_shield != null)
+        {
+            _shield.transform.localScale = _shieldScale;
+        }
+        if (_message != null)
+        {
+            _message.rectTransform.anchoredPosition = _messageOrigin;
+        }
+    }
+
+    private void HideGraphics()
+    {
+        Hide(_copy);
+        Hide(_glow);
+        Hide(_energy);
+        Hide(_shade);
+        Hide(_crack);
+        Hide(_shield);
+        if (_message != null)
+        {
+            _message.alpha = 0f;
+            _message.raycastTarget = false;
+        }
+    }
+
+    private static void Hide(Image image)
+    {
+        if (image != null)
+        {
+            image.enabled = false;
+            image.raycastTarget = false;
         }
     }
 

@@ -5,6 +5,34 @@ using UnityEngine;
 public class RelicOverlayTests
 {
     [Test]
+    public void DisablingIncompleteLayerReleasesOnlyItsProtectionLock()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Relic/RelicBar.prefab");
+        var root = Object.Instantiate(prefab);
+        try
+        {
+            var view = root.GetComponentInChildren<RelicEffectView>(true);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance;
+            var type = typeof(RelicEffectView);
+            type.GetMethod("Awake", flags).Invoke(view, null);
+            var status = new RequestStatusManager();
+            using (status.LockInput())
+            {
+                type.GetField("_protectionLock", flags).SetValue(view, status.LockInput());
+                type.GetField("_shield", flags).SetValue(view, null);
+                type.GetMethod("OnDisable", flags).Invoke(view, null);
+                Assert.IsTrue(status.IsInputLocked);
+            }
+            Assert.IsFalse(status.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void MissingAssetKeyUsesOriginalRelicIdForAllSlotsAndEffects()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<RelicAssetCatalog>("Assets/07_Data/Relic/RelicAssetCatalog.asset");
