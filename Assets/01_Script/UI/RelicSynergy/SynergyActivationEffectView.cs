@@ -90,6 +90,7 @@ public class SynergyActivationEffectView : MonoBehaviour
         {
             return;
         }
+        bool completed = false;
         try
         {
             _blockingOverlay = _overlay;
@@ -149,23 +150,26 @@ public class SynergyActivationEffectView : MonoBehaviour
             var waveColor = rules.Length == 1 ? Theme(rules[0]) : Color.white;
             bool played = false;
             bool stopped = false;
-            for (float elapsed = 0; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+            for (float elapsed = 0; ; elapsed += Time.unscaledDeltaTime)
             {
                 var frame = new SynergyActivationFrame(elapsed, duration);
-                Draw(frame, waveColor, duration, elapsed / duration);
                 if (frame.AccentStarted && !played)
                 {
                     played = true;
-                    if (!frame.AccentFinished)
-                    {
-                        PlayAccents(accentIds);
-                    }
+                    // 짧은 재활성에서 한 프레임이 강조 구간을 넘겨도 소리는 한 번 낸다.
+                    PlayAccents(accentIds, !frame.AccentFinished);
+                }
+                if (elapsed >= duration)
+                {
+                    completed = true;
+                    break;
                 }
 
+                Draw(frame, waveColor, duration, elapsed / duration, rules, accentIds);
                 if (frame.AccentFinished && !stopped)
                 {
                     stopped = true;
-                    StopAccents();
+                    StopParticles();
                 }
 
                 await UniTask.NextFrame();
@@ -187,7 +191,7 @@ public class SynergyActivationEffectView : MonoBehaviour
         {
             if (version == _version)
             {
-                Clear();
+                Clear(stopAudio: !completed);
             }
         }
     }
@@ -242,7 +246,8 @@ public class SynergyActivationEffectView : MonoBehaviour
         line.enabled = true;
     }
 
-    private void Draw(SynergyActivationFrame frame, Color waveColor, float duration, float time)
+    private void Draw(SynergyActivationFrame frame, Color waveColor, float duration, float time,
+        SynergyDto[] rules, string[] accentIds)
     {
         bool first = duration > 0.5f;
         if (_links != null)
@@ -265,9 +270,12 @@ public class SynergyActivationEffectView : MonoBehaviour
         _overlay.alpha = frame.Overlay;
         float scale = Mathf.SmoothStep(0f, 1f, frame.Title);
         _heading.transform.localScale = _headingRest * (first ? scale : 0f);
-        for (int i = 0; i < _badges.Length; i++)
+        float seal = Mathf.InverseLerp(0.3f, 0.42f, time) * (1f - Mathf.InverseLerp(0.75f, 0.9f, time));
+        for (int i = 0; i < rules.Length; i++)
         {
-            _badges[i].transform.localScale = _badgeRest[i] * (Mathf.InverseLerp(0.3f, 0.42f, time) * (1f - Mathf.InverseLerp(0.75f, 0.9f, time)));
+            bool activated = Array.IndexOf(accentIds, rules[i].SynergyId) >= 0;
+            float pulse = activated ? frame.SealPulse * (first ? 0.2f : 0.1f) : 0f;
+            _badges[i].transform.localScale = _badgeRest[i] * (seal * (1f + pulse));
         }
 
         foreach (var glow in _slotGlows)
@@ -282,13 +290,13 @@ public class SynergyActivationEffectView : MonoBehaviour
         _wave.color = waveColor;
     }
 
-    private void PlayAccents(string[] accentIds)
+    private void PlayAccents(string[] accentIds, bool showParticles)
     {
         // 이중 완성에서 기존 배지는 함께 보여도 소리와 입자는 새로 켜진 조합에만 적용한다.
         foreach (var id in accentIds)
         {
-            var accent = Array.Find(_accents, item => item.Id == id);
-            if (accent?.Particles != null)
+            var accent = Array.Find(_accents, item => item?.Id == id);
+            if (showParticles && accent?.Particles != null)
             {
                 accent.Particles.Play();
             }
@@ -308,7 +316,7 @@ public class SynergyActivationEffectView : MonoBehaviour
         Clear();
     }
 
-    private void Clear()
+    private void Clear(bool stopAudio = true)
     {
         if (_links != null)
         {
@@ -328,7 +336,11 @@ public class SynergyActivationEffectView : MonoBehaviour
             overlay.blocksRaycasts = false;
             overlay.alpha = 0;
         }
-        StopAccents();
+        StopParticles();
+        if (stopAudio && _audio != null)
+        {
+            _audio.Stop();
+        }
         if (_badgeRest == null || !HasTargets())
         {
             return;
@@ -350,19 +362,14 @@ public class SynergyActivationEffectView : MonoBehaviour
         }
     }
 
-    private void StopAccents()
+    private void StopParticles()
     {
         foreach (var accent in _accents)
         {
-            if (accent.Particles != null)
+            if (accent?.Particles != null)
             {
                 accent.Particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
-        }
-
-        if (_audio != null)
-        {
-            _audio.Stop();
         }
     }
 }
