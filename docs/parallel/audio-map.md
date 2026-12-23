@@ -1,5 +1,40 @@
 # 음원 연결표
 
+## 2026-12-23 마감 후보 · GF-01
+
+`3620f8e`에서 시작한 visual의 `f53e01d` 기준이다. 추적 중인 WAV 139종의 .meta GUID를 Assets의 .unity, .prefab, .asset, .anim과 대조했다. 직접 참조는 66종에서 **72종**으로 늘었고 67종은 직접 참조가 없다. 중복 GUID는 한 번만 세었다. 동적 로드와 실제 출력은 미확인이다. 아래의 108종 표는 과거 기록이다.
+
+| 폴더 | 연결 / 전체 | 직접 참조가 없는 음원 |
+| --- | ---: | --- |
+| BGM/Layers | 8 / 10 | MU03_03 Fate, MU03_04 Risk는 배치 미정 |
+| BGM 직속 | 3 / 5 | MU01 Title, MU05 Over |
+| SFX/Buff | 0 / 10 | SE23 Buff, SE23 B01~08 Blessing, SE24 BuffEnd |
+| SFX/Codex | 1 / 4 | SE14_06 Tome, SE26 Dex, SE26_02 Register |
+| SFX/Enhancement | 23 / 27 | SE03 Fail 원본과 02~04. 01만 결과음으로 연결 |
+| SFX/Relic | 0 / 31 | SE14_07 Aura, SE21 공통·A~E·R01~20, SE37 01~03, SE38 Dissolve |
+| SFX/Special | 5 / 9 | SE29 FinalHit, SE31 Out, SE39 Rebirth, SE40 Rekindle |
+| SFX/Synergy | 0 / 8 | SE14_08 Rune, SE22 Synergy, SE22 S01~06 Seal |
+| Voice | 0 / 3 | VO01 Hephaestus 01~03 |
+| Ambience, SFX의 Combo·Economy·Shop·Storage·UI | 32 / 32 | 없음 |
+
+기존 [ScreenAudioPlan](../../Assets/01_Script/UI/GameFeelArt/ScreenAudioPlan.cs)의 48종을 파일과 필드로 대조했다. 타이틀 버튼 6곳과 음악 8개 소스의 순서·반복·자동 시작 해제도 확인했다. [게임필 원문 §12](../features/game-feel/spec-original.md)에 따라 `3eae089`에서 다음 7개 필드를 연결했다. 모두 자동 시작을 끄고 MU04만 기존 반복 설정을 유지했다.
+
+| 프리팹 | 필드 순서 | 음원과 재현 |
+| --- | --- | --- |
+| FinalChallenge | FinalChallengeView의 _music, _chargeSound, _cancelSound | MU04, SE28, SE28_02. 진입 → 홀드 → 중도 해제 → 재홀드 시 이전 소리 잔류 확인. 완주 후 SE29는 통합 담당이 GameScene에서 별도 확인 |
+| Ending | EndingBirthView의 _strike, _music, _birthSound 및 EndingView의 _creditsMusic | SE01_Hammer_01, MU06, SE30, MU07. 첫 타격 기록 유무를 나눠 5.3초에 회상 또는 기본음 하나, 5.8초에 초심음 한 번, 크레딧 전환 시 MU06 정지 확인 |
+
+### 승인 그림과 HUD 검증 근거
+
+원본 `C:\Users\k_ms9\Hephaestus Forge`의 대화형 Unity 6000.3.22f1(PID 85360)은 전후 모두 main `7972111`, 변경·미푸시 없음, GameScene 1개 저장 상태, 프리팹 모드와 플레이 꺼짐이었다. 후보와 씬·재화 코드가 달라 상태만 조회했다. 다음 결과는 작업 사본의 정적 검사다. 기존 EditMode 시험을 실행한 결과로 집계하지 않는다.
+
+- **GF-05·10·15** — GameFeelArtTests의 승인 목록과 대조해 FX15~20, SS05~20, UI25~32 총 30종의 카탈로그 GUID를 확인했다. SS 16개 시트에서 메타의 내부 ID, 카탈로그, 애니메이션의 104칸 순서가 일치했다. SS13은 아래 중앙 피벗, SS17은 위 왼쪽부터 288×148 네 칸씩 두 행, 반복은 SS11·16·18이다. UI25는 FinalChallenge에 직접 연결되고 나머지 29종은 UI 코드의 ID 사용처가 있다. FX21~30·MK01~06은 연결하지 않았다. QA14 마지막 컷·루프·셰이더 경계와 실제 출력은 미확인이다.
+- **GF-12 / REL-16·19** — RelicBar의 Slot0~4 형제 순서와 각 _effects → _slot 역참조, 장비·메시지·방패 등 레이어 필드를 확인했다. RelicEffectCue는 응답 SlotIndex로 선택하고 강화 보호음은 결과 쪽에 맡긴다. 슬롯별 _audio와 클립이 비어 있어 유물 전용음은 들을 수 없다. 개별 SE21은 등급 획득음까지 대체하므로 기존 보류를 유지한다. 재현은 R키 → 슬롯 교환 → R17 발동과 보호·마지막 소진 동시 응답 → 창 닫기 순이다. AN36 출발점, SE08 한 번, 잔상과 잠금 회수, 이동 실패 복원을 확인한다.
+- **GF-12 / SYN-15·19** — HUD 2칸·팝업 6행·발동 레이어 2개가 서로 다른 참조다. `a25e808`에서 강조 5개 중심을 상단 기준 -92에서 슬롯의 -100으로 맞추고 연결선을 그리기 전에 실제 형제 좌표를 읽는다. 완성용 _audio와 _accents는 비어 있다. SynergyActivationFrameTests의 최초 1.5초·이전 회차 0.5초·재활성 0.3초, 이중 완성 중 닫기·재개를 재생하고 S05가 강화 발동과 중복되지 않는지 확인한다.
+- **CUR-15** — GameScene의 HUD CanvasScaler(1920×1080, 일치율 0.5) 기준 1440×1080에서 유물 바 왼쪽은 논리 좌표 419.38이다. 기존 지출 영역 444~724가 첫 슬롯과 겹쳤다. `f53e01d`에서 증감은 264~414, 알림은 24~412로 조정했다. 1920×1080의 바 왼쪽은 548이다. 두 해상도에서 증감 4행과 관리 팝업 양 끝(중앙 ±788)이 계산상 범위 안이다. CurrencyHudRefreshTests의 상한 초과·비활성 후 복원에 대성공 비용과 환급 동시 표시를 더해 글자 잘림과 풀 회수를 확인한다. SE16은 비판매 골드 실증가만 HUD가 재생하고 개별·자동·일괄 판매는 SellEffectView가 맡는다. 각 판매와 실수령 0에서 중복·오재생 여부는 청취가 필요하다.
+
+### 이전 연결표 · 10614ac
+
 2026-12-23 `main`의 `10614ac` 기준 [음원 폴더](../../Assets/05_Audio/)의 WAV 108개를 대조했다. 모두 48 kHz다. 길이와 채널은 WAV 헤더를 기준으로 적었다.
 
 | 구분 | 등록 | 연결 | 미연결 |
