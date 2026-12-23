@@ -4,13 +4,16 @@ public sealed class GameFeelManager
 {
     private readonly HashSet<string> _seen = new();
     private string _runId;
+    private string _historyRunId;
 
     public void BeginRun(string runId)
     {
-        if (_runId != runId)
+        _runId = runId;
+        // 타이틀로 나가는 동안에는 요청을 받지 않는다. 같은 회차를 이어 하면 마지막 요청도 이미 본 것이다.
+        if (!string.IsNullOrWhiteSpace(runId) && _historyRunId != runId)
         {
             _seen.Clear();
-            _runId = runId;
+            _historyRunId = runId;
         }
     }
 
