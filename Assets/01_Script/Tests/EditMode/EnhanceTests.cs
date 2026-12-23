@@ -219,6 +219,25 @@ public class EnhanceTests
         Assert.That(Plan(result).TriggeredSynergyIds.Count(id => id == "S06"), Is.EqualTo(expected));
     }
 
+    [TestCase("success", null, 4)]
+    [TestCase("great_success", null, 4)]
+    [TestCase("failure", null, 0)]
+    [TestCase("destroy", "full", 0)]
+    [TestCase("slip", "drop_nullify", 0)]
+    public void 성공한_콤보만_강조한다(string type, string protection, int expected)
+    {
+        EnhanceResultDto result = Result(type, 10, 10);
+        result.NewCombo = 10;
+        result.Protection = protection == null ? null : new EnhanceProtectionDto { Type = protection };
+        var plan = new EnhancePresentationPlan(result, new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 10), 4);
+
+        Assert.That(plan.ComboEffectTier, Is.EqualTo(expected));
+        var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<EnhanceEffectCatalog>(
+            "Assets/07_Data/Enhance/EnhanceEffectCatalog.asset");
+        Assert.That(catalog.Get(plan).Sprite != null, Is.True);
+        Assert.That(catalog.GetComboSound(0), Is.Null);
+    }
+
     [TestCase("full", ProtectionKind.FullProtection)]
     [TestCase("replace_drop", ProtectionKind.DropReplacement)]
     [TestCase("drop_nullify", ProtectionKind.DropNullified)]

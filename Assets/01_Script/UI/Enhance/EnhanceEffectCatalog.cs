@@ -10,6 +10,17 @@ public class EnhanceEffectCatalog : ScriptableObject
     // 파괴나 하락을 막았을 때는 결과 대신 이 연출을 쓴다.
     [SerializeField] private EnhanceEffect _protection;
 
+    [SerializeField] private AudioClip _strikeSound;
+    [SerializeField] private AudioClip[] _comboSounds = new AudioClip[4];
+
+    public AudioClip StrikeSound => _strikeSound;
+
+    // 1~4단계에 덧붙이는 공명음
+    public AudioClip GetComboSound(int tier)
+    {
+        return tier > 0 && tier <= _comboSounds.Length ? _comboSounds[tier - 1] : null;
+    }
+
     public EnhanceEffect Get(EnhancePresentationPlan plan)
     {
         return plan.Protection == ProtectionKind.None
