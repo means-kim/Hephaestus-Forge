@@ -58,11 +58,11 @@ public sealed class FinalChallengeSequence
         }
     }
 
-    public void Interrupt()
+    public void Interrupt(bool gaugeCleared = false)
     {
         ChargeSeconds = 0;
-        // 탭 복귀 때 이전 홀드의 잔여 게이지가 다시 나타나지 않도록 한다.
-        _waitForEmpty = true;
+        // 이미 0을 확인했다면 다음 LateUpdate 전에 시작한 새 홀드도 표시한다.
+        _waitForEmpty = Entering || !gaugeCleared;
     }
 
     public void Leave()

@@ -84,6 +84,22 @@ public class FinalChallengeSequenceTests
         Assert.AreEqual(0.3f, sequence.ChargeSeconds, 0.001f);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ImmediatePressAfterCancelRequiresObservedReset(bool gaugeCleared)
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(0.99f);
+        sequence.Interrupt(gaugeCleared);
+        AssertRestored(sequence);
+
+        // 취소와 다음 누름 사이에 빈 게이지를 그리는 프레임이 없는 경우
+        sequence.ObserveGauge(0.7f);
+        Assert.AreEqual(gaugeCleared ? 1f : 0f, sequence.Gauge);
+        Assert.AreEqual(gaugeCleared, sequence.Heartbeat);
+        Assert.IsFalse(sequence.Entering);
+    }
+
     [TestCase(0.7f)]
     [TestCase(0.99f)]
     public void InterruptRejectsStaleGaugeAndLeaveClearsEffects(float fill)

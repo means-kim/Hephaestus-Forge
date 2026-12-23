@@ -121,7 +121,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         {
             _release?.Play();
         }
-        _sequence.Interrupt();
+        _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
         Draw();
     }
 
@@ -161,6 +161,7 @@ public sealed class FinalChallengeView : MonoBehaviour
             _music?.Pause();
             return;
         }
+        _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
         _effects.SetActive(true);
         Draw();
         _music?.UnPause();
