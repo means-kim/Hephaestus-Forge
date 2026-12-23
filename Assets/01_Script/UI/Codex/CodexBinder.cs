@@ -23,6 +23,7 @@ public class CodexBinder : MonoBehaviour
         _tutorial = tutorial;
         _presentation.ResolveIcon = icon;
         _presentation.ResolveBadgeName = get.BadgeName;
+        _presentation.BindGauge(_book.GaugeSprite);
         _book.ResolveIcon = icon;
         _book.SharedCancel = true;
         _book.Bind(open, enter, get, navigate);
