@@ -40,7 +40,7 @@ public class SignInView : MonoBehaviour
     private async UniTaskVoid SignInAsync()
     {
         SetInteractable(false);
-        _messageText.text = "Signing in...";
+        _messageText.text = "로그인 중입니다.";
         try
         {
             string loginId = await _signInUseCase.ExecuteAsync(_idInput.text, _passwordInput.text);
