@@ -31,19 +31,19 @@ public class EndingPanelTests
             const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
             sequence.Tick(7);
-            view.SendMessage("ShowPhase");
+            typeof(EndingView).GetMethod("ShowPhase", Flags).Invoke(view, null);
             Assert.IsTrue(overlay.Find("Detail").gameObject.activeSelf);
             Assert.IsFalse(overlay.Find("Completion").gameObject.activeSelf);
             if (stop == Phase.Codex)
             {
                 sequence.ReadInput(false, false);
                 sequence.ReadInput(true, true);
-                view.SendMessage("ShowPhase");
+                typeof(EndingView).GetMethod("ShowPhase", Flags).Invoke(view, null);
                 Assert.IsFalse(overlay.Find("Detail").gameObject.activeSelf);
                 Assert.IsTrue(overlay.Find("Completion").gameObject.activeSelf);
             }
 
-            view.SendMessage("OnDisable");
+            typeof(EndingView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.IsFalse(requests.IsInputLocked);
             foreach (string name in new[] { "Birth", "Detail", "Completion", "Story", "Credits" })
             {
@@ -53,7 +53,7 @@ public class EndingPanelTests
             Play(Phase.Story);
             Assert.AreEqual(1, stories);
             Assert.IsTrue(overlay.Find("Story").gameObject.activeInHierarchy);
-            view.SendMessage("OnDisable");
+            typeof(EndingView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.IsFalse(requests.IsInputLocked);
         }
         finally

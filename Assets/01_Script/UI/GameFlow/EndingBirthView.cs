@@ -58,14 +58,26 @@ public class EndingBirthView : MonoBehaviour
         if (t >= 5.3f && !_struck)
         {
             _struck = true;
-            _strike?.Play();
-            _music?.Play();
+            if (_strike != null)
+            {
+                _strike.Play();
+            }
+            if (_music != null)
+            {
+                _music.Play();
+            }
         }
     }
 
     public void StopAudio()
     {
-        _strike?.Stop();
-        _music?.Stop();
+        if (_strike != null)
+        {
+            _strike.Stop();
+        }
+        if (_music != null)
+        {
+            _music.Stop();
+        }
     }
 }
