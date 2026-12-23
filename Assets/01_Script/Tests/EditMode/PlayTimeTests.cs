@@ -50,17 +50,20 @@ public class PlayTimeTests
         try
         {
             var binder = root.AddComponent<PlayTimeBinder>();
+            void Notify(string name, params object[] args) => typeof(PlayTimeBinder)
+                .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(binder, args);
             var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
             binder.Initialize(new TrackPlayTimeUseCase(_playTime, pause));
             _nowMs += 5000;
-            binder.SendMessage("Update");
+            Notify("Update");
             _nowMs += 4000;
-            binder.SendMessage("Update");
+            Notify("Update");
             if (loseFocus)
             {
-                binder.SendMessage("OnApplicationFocus", false);
+                Notify("OnApplicationFocus", false);
             }
-            binder.SendMessage("OnApplicationQuit");
+            Notify("OnApplicationQuit");
             Assert.AreEqual(2, _saves.Sent.Count);
             Assert.AreEqual(5000, _saves.Sent[0].PlayTime.ElapsedMs);
             Assert.AreEqual(9000, _saves.Sent[1].PlayTime.ElapsedMs);
