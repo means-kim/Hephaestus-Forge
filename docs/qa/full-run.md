@@ -49,14 +49,14 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 | --- | --- | --- |
 | 19:24:53 | Mini0 → `local-shop4.png` `BC9E87AFAEA5` | 상점 열림. `local-shop1440.png`는 유물 관리 화면이므로 제외 |
 | 19:25:08~19 | `local-locks.txt`·`local-locks2.txt` | 일시정지 중 네 번 모두 blocked Panel. 잠금 요청 성공으로 세지 않음 |
-| 19:26:01~08 | Resume 후 Lock 두 번. `local-locking.txt` · `local-lockA.png` `0EEF689E2720` · `local-lockB.png` `46328EB094A2` | 후속 화면에서 두 번째 상품만 자물쇠와 잠금 해제 표시. 에테르 0, 1 에테르 부족. 구매 미확인 |
+| 19:26:01~08 | Resume 후 Lock 두 번. `local-locking.txt` · `local-lockA.png` `0EEF689E2720` · `local-lockB.png` `46328EB094A2` | 첫 상품에서 두 번째 상품으로 잠금 이동. 두 번째에만 자물쇠와 잠금 해제 표시. 에테르 0, 1 에테르 부족. 구매 미확인 |
 | 19:26:16 | SellButton → `local-sell.png` `61C3C13DAA8C` | +1 판매가 11G와 잔액 증가 일치. 1,000 → 1,011G, 활성 +0, 에테르 0, 두 번째 상품 잠금 표시 유지 |
 | 19:26:31~54 | 다시 +1 → Store → T06 Next → Store → Slot0. `local-store.png` `8D014C57C47F` · `local-stored.png` `2E3F37F042C6` | 1,001G, 1번 칸 +1, 활성 +0. Next 전에는 T06이 3~5번 슬롯 하단과 겹쳤다. 입력 차단은 미확인. stage2가 튜토리얼 담당에게 전달 |
 | 19:27:22~58 | 활성 +0에서 Swap 차단 → Space → Tab → Slot0 → Swap → Escape → Swap 재진입. `local-realconfirm.png` `14220B2BCE91` · `local-realcancel.png` `DBDDC1BCD65B` | +1 두 자루, 991G, 1콤보 초기화 경고. 취소 후 선택 화면 복귀. `local-accept.txt`의 blocked Details와 `local-swapped.png`는 여전히 확인창이다. 이 시도로 교체 확정을 판정하지 않는다 |
 
-**상세창과 다른 직접 교체 경로** · 19:29:23 상세창을 닫고 보관대 Slot0 → Accept를 눌렀다. `local-rackaccept.txt`에서 Accept가 먼저 검출됐고 `local-rackdone.png` `1AE6C2E35FFE`에서 확인창이 닫히고 콤보 표시가 사라졌다. 991G와 +1 두 자루가 보인다. 같은 외형·단계여서 이 화면만으로 개별 검의 위치 교환은 확인할 수 없다. 상세창 차단은 별개다.
+**상세창과 다른 직접 교체 경로** · 19:29:23 상세창을 닫고 보관대 Slot0 → Accept를 눌렀다. `local-rackaccept.txt`에서 Accept가 먼저 검출됐다. visual은 직접 교체 성공을 보고했고 `rpc-names.txt`에 `swap_equipment` 응답이 있다. `local-rackdone.png` `1AE6C2E35FFE`에서 확인창이 닫히고 콤보 표시가 사라졌다. 991G와 +1 두 자루가 보인다. 같은 외형·단계여서 이 화면만으로 개별 검의 위치 교환은 확인할 수 없다. 상세창 차단은 별개다.
 
-19:29:40 `local-burst.txt`의 five 입력 표본 뒤 `local-burst.png` `0A909F8B8F5F`에서 +3, 956G, 1 COMBO가 보인다. 실제 입력 간격·확정 요청 수·접촉 프레임은 미확인이다. 이후 B → Next → Card0 → Escape에서 대장간 버튼 목록이 돌아왔다(`local-book.txt`, `local-book2.txt`, `local-cardclose.txt`). 도감 완성이나 엔딩 복귀로 집계하지 않는다.
+19:29:40 visual이 약 0.2초 간격으로 Space 5회를 보냈다(`local-burst.txt`). 교체 뒤 `rpc-names.txt`의 강화 응답 로그는 3건 늘었고 `audio-burst.txt`의 피크는 0.6205였다. `local-burst.png` `0A909F8B8F5F`에서 +3, 956G, 1 COMBO가 보인다. 응답 순서만으로 나머지 두 입력의 처리 원인, 접촉 프레임, 예약·중복음은 판단할 수 없다. 이후 B → Next → Card0 → Escape 한 번에 도감만 닫히고 대장간 버튼 목록이 돌아왔다(`local-book.txt`, `local-book2.txt`, `local-cardclose.txt`). 도감 완성이나 엔딩 복귀로 집계하지 않는다.
 
 ### 실제 플레이 재개 순서
 
@@ -72,9 +72,9 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 ### 결함과 담당 전달
 
 - **가입 안내 겹침** — 원본과 후보 두 해상도에서 폼을 열면 제목과 안내가 분리되어야 하나 겹친다. UI/Core·씬 담당 integration에 두 해상도 재현을 전달했다. `f99e700d`에서 제목 겹침 해소를 확인했다. 등록을 제출하지 않고 Back으로 닫는다.
-- **QA08 교체 확정 차단** — `f99e700d` 1440×1080에서 1번 칸과 활성 검이 모두 +1일 때 Tab → Slot0 → Swap → 확인창의 교체 버튼 중앙을 누른다. 위치만 교체돼야 하나 `local-blocked2.txt`와 `local-hitdepth.txt`에서 활성 상태인 Accept(깊이 6)보다 뒤쪽 Details(깊이 18)가 먼저 검출됐다. `local-blocked2.png` `14220B2BCE91`은 확인창 상태다. stage2·integration에 전달했다. stage2 확인 결과 #280에서도 Swap·Detail·Full의 Canvas 정렬값은 모두 2다. 수정 후보에서 같은 입력으로 확인창 종료, 두 검의 위치, 콤보 초기화, 잔액 유지를 검증한다.
+- **QA08 교체 확정 차단** — `f99e700d` 1440×1080에서 1번 칸과 활성 검이 모두 +1일 때 Tab → Slot0 → Swap → 확인창의 교체 버튼 중앙을 누른다. 위치만 교체돼야 하나 `local-blocked2.txt`와 `local-hitdepth.txt`에서 활성 상태인 Accept(깊이 6)보다 뒤쪽 Details(깊이 18)가 먼저 검출됐다. 차단된 시도의 캡처는 교체 근거에서 제외했다. stage2·integration에 전달했다. stage2 확인 결과 #280에서도 Swap·Detail·Full의 Canvas 정렬값은 모두 2다. 수정 후보에서 같은 입력으로 확인창 종료, 두 검의 위치, 콤보 초기화, 잔액 유지를 검증한다.
 - **QA01·07 기록음** — [독립 검토 #284](https://github.com/means-kim/Hephaestus-Forge/pull/284)의 CPR-01은 0.32초 뒤 예정된 SE25가 0.2초 뒤의 다음 타격에 의해 취소되는 코드 재현이다. flow에 전달했다. 이번 첫 강화의 실제 연타·청취 결과는 없다.
-- **첫 강화 가독성(CPR-02)** — `local-first.png`의 1 COMBO 중앙에 금색 테두리가 겹치고 장비명 뒤로 모루 선이 지나간다. `local-hud1440.png`에서도 같은 현상을 visual이 확인했다. forge는 38pt 글자 위 고정 96×48 테두리를 확인했다. 장비명은 visual이 씬 담당에게 전달한다.
+- **첫 강화 가독성(CPR-02)** — `local-first.png`의 1 COMBO 중앙에 금색 테두리가 겹치고 장비명 뒤로 모루 선이 지나간다. `local-hud1440.png`에서도 같은 현상을 visual이 확인했다. forge는 38pt 글자 위 고정 96×48 테두리를 확인했다. [#287](https://github.com/means-kim/Hephaestus-Forge/pull/287)의 `7e6ef0c5` 포함 후보에서 두 해상도로 재확인한다. 장비명은 visual이 씬 담당에게 전달한다.
 - **QA07·13·15 공통 효과** — flow 제보와 `f024de16` GameScene을 대조했다. GameInstaller가 가리키는 GameFeelView(2086096486)의 `_hit`·`_particles`·`_flash`가 모두 fileID 0이다. 씬 담당에게 의도와 연결 확인을 요청했다. 일반 망치 정지나 ForgeSparkView만으로 공통 Animator·풀·섬광을 판정하지 않는다. 연결 후 flow·visual이 타격 중 이탈과 복귀를 확인한다.
 
 ## #272 이후 통합 EditMode
@@ -156,7 +156,7 @@ visual에 두 해상도의 기록과 구간별 재개 요청을 전달했다. �
 
 | QA | 모의 회차와 기능 시험 | Play에서 확인한 범위와 남은 판정 | 재현 입력과 기대값 | 담당 |
 | --- | --- | --- | --- | --- |
-| QA01 | 순차 강화만. EnhanceTests·RunVersionTests | Space 1회 +1, 연속 입력 후 +3. 간격·지연 미확인. CPR-01은 코드 재현 | 0·100·300ms 지연에서 0.2초 연타·재전송. 예약 0, 접촉·결과 각 1회. SE01과 접촉 프레임 비교 | forge·flow |
+| QA01 | 순차 강화만. EnhanceTests·RunVersionTests | 첫 +1, 약 0.2초 간격 5회에 응답 로그 +3건. 지연별 판정 미확인. CPR-01은 코드 재현 | 0·100·300ms 지연에서 0.2초 연타·재전송. 예약 0, 접촉·결과 각 1회. SE01과 접촉 프레임 비교 | forge·flow |
 | QA02 | 최종 확정 전 중단과 콜백 0회. EnhanceTests | 타격 전 오류 미관찰 | 타격 직전 통신 중단 후 복귀. 실패·파괴음 없이 다시 입력 가능 | forge·save |
 | QA03 | 성공·대성공·방어·파괴 상태만. ForgeFeelTests | 무음 식별 미확인 | 무음 8종 비교. 방향·형태로 판독하고 실제 파괴만 검 분리 | forge |
 | QA04 | 미포함. BuffEffectVisualTests | R19·S05 미도달 | R19와 S05 동시 조건에서 감소만 표시, 파괴·계승·축복 0회 | forge·visual |
