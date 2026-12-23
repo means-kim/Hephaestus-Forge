@@ -53,8 +53,14 @@ public sealed class FinalChallengeView : MonoBehaviour
         _hold.Completed += CompleteHold;
         _effects.SetActive(true);
         Draw();
-        _music?.Play();
-        _flames?.Play();
+        if (_music != null)
+        {
+            _music.Play();
+        }
+        if (_flames != null)
+        {
+            _flames.Play();
+        }
         RefreshVisibility();
     }
 
@@ -70,7 +76,10 @@ public sealed class FinalChallengeView : MonoBehaviour
         _sequence.ObserveGauge(_holdFill.fillAmount);
         if (previous > 0 && _sequence.ChargeSeconds == 0)
         {
-            _release?.Play();
+            if (_release != null)
+            {
+                _release.Play();
+            }
         }
         Draw();
         if (finished)
@@ -101,13 +110,17 @@ public sealed class FinalChallengeView : MonoBehaviour
             return;
         }
         _beat = _sequence.Heartbeat;
+        if (_heartbeat == null)
+        {
+            return;
+        }
         if (_beat)
         {
-            _heartbeat?.Play();
+            _heartbeat.Play();
         }
         else
         {
-            _heartbeat?.Stop();
+            _heartbeat.Stop();
         }
     }
 
@@ -119,7 +132,10 @@ public sealed class FinalChallengeView : MonoBehaviour
         }
         if (_sequence.ChargeSeconds > 0)
         {
-            _release?.Play();
+            if (_release != null)
+            {
+                _release.Play();
+            }
         }
         _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
         Draw();
@@ -158,13 +174,19 @@ public sealed class FinalChallengeView : MonoBehaviour
         if (hidden)
         {
             Restore();
-            _music?.Pause();
+            if (_music != null)
+            {
+                _music.Pause();
+            }
             return;
         }
         _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
         _effects.SetActive(true);
         Draw();
-        _music?.UnPause();
+        if (_music != null)
+        {
+            _music.UnPause();
+        }
     }
 
     private void OnDisable() => Leave();
@@ -179,7 +201,10 @@ public sealed class FinalChallengeView : MonoBehaviour
         Restore();
         _sequence.Leave();
         _suspended = false;
-        _music?.Stop();
+        if (_music != null)
+        {
+            _music.Stop();
+        }
     }
 
     private void Restore()
@@ -196,9 +221,18 @@ public sealed class FinalChallengeView : MonoBehaviour
         _entryBlocker.SetActive(false);
         _effects.SetActive(false);
         _beat = false;
-        _heartbeat?.Stop();
-        _flames?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        _release?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (_heartbeat != null)
+        {
+            _heartbeat.Stop();
+        }
+        if (_flames != null)
+        {
+            _flames.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        if (_release != null)
+        {
+            _release.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         if (_music != null)
         {
             _music.volume = _volume;
