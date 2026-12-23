@@ -35,6 +35,10 @@ public class SynergyPanelView : MonoBehaviour
     public void Initialize(GetSynergyStatusUseCase status, GetRelicSummaryUseCase summary, SynergyConfigDto config,
         Func<string, SynergyDto> rule, Func<string, string> relicName, Func<string, string> hint, Func<int> combo)
     {
+        if (_status != null)
+        {
+            CancelPlayback();
+        }
         _status = status.ExecuteAsync;
         _summary = summary.ExecuteAsync;
         _config = config;
@@ -109,7 +113,7 @@ public class SynergyPanelView : MonoBehaviour
         CheckPurchase(change);
 
         var ids = SynergyDisplay.CelebrationIds(change, _snapshot);
-        if (ids.Length > 0)
+        if (ids.Length > 0 && _completion != null)
         {
             float duration = (float)SynergyDisplay.Duration(change, _config);
             await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots);
@@ -128,6 +132,10 @@ public class SynergyPanelView : MonoBehaviour
     // 실제 발동한 결과만 전달받는다. 소진 직후 비활성화된 유물도 표시한다.
     public void PlayResult(EnhancePresentationPlan plan)
     {
+        if (plan?.Result == null)
+        {
+            return;
+        }
         PlayTriggers(plan.TriggeredSynergyIds, plan.Result);
     }
 
@@ -148,24 +156,45 @@ public class SynergyPanelView : MonoBehaviour
             return;
         }
 
-        bool rebirth = SynergyTriggerEffectView.CanShowRebirth(result);
-        var ids = triggeredIds.Where(id => !string.IsNullOrEmpty(id) && id != "S05").Distinct();
-        if (rebirth)
+        foreach (string id in TriggerOrder(triggeredIds, result))
         {
-            ids = ids.Append("S05");
-        }
-
-        foreach (string id in ids)
-        {
-            _nextTrigger %= _triggers.Length;
-            _triggers[_nextTrigger]?.Play(_catalog, _rule(id), result);
-            _nextTrigger = (_nextTrigger + 1) % _triggers.Length;
+            for (int i = 0; i < _triggers.Length; i++)
+            {
+                var view = _triggers[_nextTrigger % _triggers.Length];
+                _nextTrigger = (_nextTrigger + 1) % _triggers.Length;
+                if (view == null || !view.isActiveAndEnabled)
+                {
+                    continue;
+                }
+                view.Play(_catalog, _rule(id), result);
+                break;
+            }
         }
     }
 
-    private void OnDisable()
+    public static IEnumerable<string> TriggerOrder(IEnumerable<string> ids, EnhanceResultDto result)
+    {
+        var normal = ids.Where(id => !string.IsNullOrEmpty(id) && id != "S05").Distinct();
+        // 표시 칸보다 발동이 많아도 마지막에 배치한 재탄생은 덮어쓰지 않는다.
+        return SynergyTriggerEffectView.CanShowRebirth(result) ? normal.Append("S05") : normal;
+    }
+
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
     {
         _revision++;
+        _nextTrigger = 0;
+        if (_triggers != null)
+        {
+            foreach (var view in _triggers)
+            {
+                if (view != null)
+                {
+                    view.CancelPlayback();
+                }
+            }
+        }
         if (_lastChange != null)
         {
             _lastChange = null;

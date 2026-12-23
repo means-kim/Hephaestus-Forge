@@ -27,6 +27,17 @@ public class SynergyVisualTests
     }
 
     [Test]
+    public void TriggerOrderFiltersUnconfirmedRebirthAndKeepsConfirmedRebirthLast()
+    {
+        var ids = new[] { "S05", "S06", "S06", null, "S05" };
+        CollectionAssert.AreEqual(new[] { "S06" }, SynergyPanelView.TriggerOrder(ids, null));
+        var result = new EnhanceResultDto { IsDestroyed = true, InheritedLevel = 25 };
+        CollectionAssert.AreEqual(new[] { "S06", "S05" }, SynergyPanelView.TriggerOrder(ids, result));
+        result.Protection = new EnhanceProtectionDto { Type = "full" };
+        CollectionAssert.AreEqual(new[] { "S06" }, SynergyPanelView.TriggerOrder(ids, result));
+    }
+
+    [Test]
     public void FiveRebirthStagesOverlapAndFinishTogether()
     {
         for (int i = 0; i < 5; i++)
