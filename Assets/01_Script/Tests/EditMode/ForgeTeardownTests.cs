@@ -283,6 +283,59 @@ public class ForgeTeardownTests
     }
 
     [Test]
+    public void SaleLosingOneSlotOrGoldTargetRecallsOnlyAffectedParticles()
+    {
+        var view = _root.AddComponent<SellEffectView>();
+        RectTransform Child(string name)
+        {
+            var child = new GameObject(name, typeof(RectTransform));
+            child.transform.SetParent(_external.transform, false);
+            return (RectTransform)child.transform;
+        }
+        var first = Guid.NewGuid();
+        var last = Guid.NewGuid();
+        var sale = new SaleSummary(new SellResponseDto
+        {
+            SaleType = "bulk",
+            TotalGold = 2,
+            TotalEther = 1,
+            Sold = new[]
+            {
+                new SoldItemDto { EquipmentId = first, Gold = 1 },
+                new SoldItemDto { EquipmentId = last, Gold = 1, Ether = 1 }
+            }
+        }, new CurrencyBalance(new CurrencySnapshotDto { Gold = 2, Ether = 1 }),
+            new[] { (first, 0), (last, 4) });
+        var source = Child("첫 칸");
+        Set(view, "_storageHighlights", new[] { source, null, null, null, Child("마지막 칸") });
+        Set(view, "_goldIcon", Child("잔액"));
+        var coins = new[] { Child("금화 1"), Child("금화 2") };
+        var gems = new[] { Child("에테르") };
+        foreach (var particle in coins)
+        {
+            particle.gameObject.SetActive(false);
+        }
+        gems[0].gameObject.SetActive(false);
+        var pose = typeof(SellEffectView).GetMethod("Pose", Fields);
+        void Draw(RectTransform[] pool, bool ether) =>
+            pose.Invoke(view, new object[] { pool, pool.Length, sale, Vector3.zero, 0.75f, ether });
+
+        Draw(coins, false);
+        Draw(gems, true);
+        Assert.IsTrue(coins[0].gameObject.activeSelf);
+        source.gameObject.SetActive(false);
+        Draw(coins, false);
+        Assert.IsFalse(coins[0].gameObject.activeSelf);
+        Assert.IsTrue(coins[1].gameObject.activeSelf);
+
+        Set(view, "_goldIcon", null);
+        Draw(coins, false);
+        Draw(gems, true);
+        Assert.IsFalse(coins[1].gameObject.activeSelf);
+        Assert.IsTrue(gems[0].gameObject.activeSelf);
+    }
+
+    [Test]
     public void LostLandingAndSaleTargetsDoNotBlockCleanup()
     {
         var landing = _root.AddComponent<NewEquipmentEffectView>();
