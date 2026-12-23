@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 public class ShopCardView : MonoBehaviour
 {
+    [SerializeField] private GameObject _synergyGlow;
+    [SerializeField] private GameObject _synergyIcon;
     [SerializeField] private TMP_Text _description;
     [SerializeField] private TMP_Text _purchaseLabel;
     [SerializeField] private TMP_Text _lockLabel;
@@ -34,5 +36,7 @@ public class ShopCardView : MonoBehaviour
         _purchase.interactable = card.State == ShopPurchaseState.Available || card.State == ShopPurchaseState.ReplaceAvailable;
         _toggle.interactable = !card.Slot.IsPurchased;
         _lockLabel.text = card.Slot.IsLocked ? "잠금 해제" : "잠금";
+        _synergyGlow.SetActive(card.HighlightSynergy);
+        _synergyIcon.SetActive(card.HighlightSynergy);
     }
 }

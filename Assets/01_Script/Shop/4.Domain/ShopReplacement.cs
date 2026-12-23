@@ -21,6 +21,15 @@ public class ShopReplacement
     public int Balance { get; }
     public int Overflow { get; }
 
+    public string DescribeAmplification()
+    {
+        var retained = Move.Before.Slots.Join(Move.After.Slots, old => old.RelicId, next => next.RelicId,
+            (old, next) => new { old.RelicId, Before = old.Multiplier ?? 1m, After = next.Multiplier ?? 1m });
+        var changes = retained.Where(item => item.Before != item.After)
+            .Select(item => $"{item.RelicId} ×{item.Before:0.##} → ×{item.After:0.##}").ToArray();
+        return changes.Length > 0 ? "\n인접 증폭 " + string.Join(", ", changes) : "";
+    }
+
     // 같은 배치라도 사용 횟수와 성장, 증폭이 바뀌면 반환액이나 교체 효과가 달라진다.
     public bool Matches(UserRelicDto[] current, int ether)
     {

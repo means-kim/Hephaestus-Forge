@@ -111,10 +111,23 @@ public class SynergyTests
         var candidates = SynergyEvaluator.Candidates(status, new[] { "R06", "R06", "R12" });
         Assert.AreEqual(1, candidates.Count);
         CollectionAssert.AreEqual(new[] { "S01", "S03" }, candidates["R06"]);
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto { RelicId = "R06" },
+            Relic = new RelicDto { RelicId = "R06" },
+            Candidates = candidates["R06"]
+        };
+        Assert.IsTrue(card.HighlightSynergy);
+        StringAssert.Contains("시너지 완성 가능 · S01, S03", card.Description());
+        card.Slot.IsPurchased = true;
+        Assert.IsFalse(card.HighlightSynergy);
+        StringAssert.DoesNotContain("시너지 완성 가능", card.Description());
         var dual = SynergyEvaluator.Preview(_rules, owned, "R06", "R15", 5);
         CollectionAssert.AreEqual(candidates["R06"], dual.Activated);
         var single = SynergyEvaluator.Preview(_rules, owned, "R06", "R11", 5);
         CollectionAssert.AreEqual(new[] { "S01" }, single.Activated);
+        StringAssert.Contains("완성 S01, S03", dual.Describe());
+        StringAssert.DoesNotContain("S03", single.Describe());
         Assert.Throws<ArgumentException>(() => SynergyEvaluator.Preview(_rules, owned, "R06", null, 5));
     }
 
@@ -126,8 +139,35 @@ public class SynergyTests
         CollectionAssert.AreEqual(new[] { "S01" }, preview.Maintained);
         CollectionAssert.AreEqual(new[] { "S03" }, preview.Deactivated);
         CollectionAssert.IsEmpty(preview.Activated);
+        Assert.AreEqual("완성 없음 / 유지 S01 / 해제 S03", preview.Describe());
         CollectionAssert.AreEqual(new[] { "S01", "S03" },
             SynergyEvaluator.Active(_rules, new HashSet<string>(owned.Reverse())));
+    }
+
+    [Test]
+    public void ReplacementShowsOnlyRetainedRelicsWithChangedAmplification()
+    {
+        var move = new RelicMovePreview
+        {
+            Before = new RelicStatSummary(new[]
+            {
+                new UserRelicDto { RelicId = "R01", Multiplier = 1.75m },
+                new UserRelicDto { RelicId = "R15" },
+                new UserRelicDto { RelicId = "R07" }
+            }),
+            After = new RelicStatSummary(new[]
+            {
+                new UserRelicDto { RelicId = "R01", Multiplier = 1m },
+                new UserRelicDto { RelicId = "R06" },
+                new UserRelicDto { RelicId = "R07" }
+            })
+        };
+        string text = new ShopReplacement(move, 10, 1, 999).DescribeAmplification();
+        StringAssert.Contains("R01", text);
+        StringAssert.Contains("→ ×1", text);
+        StringAssert.DoesNotContain("R15", text);
+        StringAssert.DoesNotContain("R06", text);
+        StringAssert.DoesNotContain("R07", text);
     }
 
     [Test]
