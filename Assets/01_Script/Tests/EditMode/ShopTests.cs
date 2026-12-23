@@ -116,6 +116,7 @@ public class ShopTests
     [TestCase("differentOffer")]
     [TestCase("shortage")]
     [TestCase("cancel")]
+    [TestCase("pendingSelection")]
     [TestCase("unchanged")]
     public void ReplacementRequiresCurrentEquipmentAndSettlement(string change)
     {
@@ -154,6 +155,13 @@ public class ShopTests
         var current = relics.GetSlots().Summary(0).Slots;
         switch (change)
         {
+            case "pendingSelection":
+                CheckPendingSelection(card, shop);
+                Assert.AreEqual(0, server.Calls);
+                Assert.AreEqual(0, currency.Balance.Ether);
+                CollectionAssert.AreEqual(new[] { "R01", "R06", "R17" }, relics.GetEquippedIds());
+                Assert.IsTrue(shop.SetOpen(false));
+                return;
             case "cancel":
                 var decision = new UniTaskCompletionSource<bool>();
                 var pending = shop.ApproveAsync(7, () => UniTask.FromResult<bool?>(true), () => decision.Task);
@@ -213,6 +221,47 @@ public class ShopTests
         Assert.AreEqual(ShopState.Idle, shop.State);
         Assert.AreEqual(change == "move" ? 3 : 2, relics.GetSlots().Summary(0).Slots.Last().SlotIndex);
         shop.SetOpen(false);
+    }
+
+    private static void CheckPendingSelection(ShopCard card, ShopManager shop)
+    {
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var panel = Object.Instantiate(prefab.GetComponentInChildren<ShopReplaceView>(true));
+        try
+        {
+            var fields = new UnityEditor.SerializedObject(panel);
+            var slots = fields.FindProperty("_slots");
+            var detail = (TMPro.TMP_Text)fields.FindProperty("_detail").objectReferenceValue;
+            void Choose(int index)
+            {
+                var button = (UnityEngine.UI.Button)slots.GetArrayElementAtIndex(index).objectReferenceValue;
+                button.onClick.Invoke();
+            }
+
+            var open = new OpenShopUseCase(shop);
+            panel.Show(card, open, _ => Assert.Fail("취소한 교체 구매"));
+            Choose(2);
+            string selected = detail.text;
+            StringAssert.Contains("R17 반환 4", selected);
+            StringAssert.Contains("완성 S01", selected);
+            var check = new UniTaskCompletionSource<bool?>();
+            var decision = new UniTaskCompletionSource<bool>();
+            var pending = open.ApproveAsync(7, () => check.Task, () => decision.Task);
+            Choose(0);
+            Assert.AreEqual(selected, detail.text);
+            check.TrySetResult(true);
+            Choose(1);
+            decision.TrySetResult(false);
+            Assert.IsFalse(pending.GetAwaiter().GetResult());
+            Assert.AreEqual(selected, detail.text);
+            Choose(0);
+            StringAssert.Contains("R01 반환 0", detail.text);
+            StringAssert.DoesNotContain("완성 S01", detail.text);
+        }
+        finally
+        {
+            Object.DestroyImmediate(panel.gameObject);
+        }
     }
 
     [Test]
