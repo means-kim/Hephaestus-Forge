@@ -1,9 +1,10 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class ShopCardView : MonoBehaviour
+public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     private Image _back;
@@ -39,6 +40,75 @@ public class ShopCardView : MonoBehaviour
     [SerializeField] private TMP_Text _lockLabel;
     [SerializeField] private Button _purchase;
     [SerializeField] private Button _toggle;
+    private ShopCard _card;
+    private Outline _hover;
+    private bool _busy;
+
+    internal void BindHints(Action<string> show)
+    {
+        var image = GetComponent<Image>();
+        if (image != null)
+        {
+            image.raycastTarget = true;
+            _hover = gameObject.AddComponent<Outline>();
+            _hover.effectColor = new Color(1f, 0.79f, 0.32f, 0.9f);
+            _hover.effectDistance = new Vector2(3f, -3f);
+            _hover.enabled = false;
+        }
+        ShopActionHint.Bind(_purchase, show, () => PurchaseHint(_card));
+        ShopActionHint.Bind(_toggle, show, () => LockHint(_card));
+    }
+
+    internal static string PurchaseHint(ShopCard card)
+    {
+        string name = card.Relic.Name;
+        return card.State switch
+        {
+            ShopPurchaseState.Purchased => $"{name} · 이미 구매한 상품입니다.",
+            ShopPurchaseState.Unavailable => $"{name} · 이미 장착한 유물입니다.",
+            ShopPurchaseState.InsufficientEther => $"{name} · 가격 {card.Relic.Price} 에테르 · {card.Missing} 에테르 부족",
+            ShopPurchaseState.ReplaceAvailable => $"{name} · 교체할 유물을 선택해 반환량과 구매 비용을 확인하세요.",
+            _ => $"{name} · {card.Relic.Price} 에테르로 구매해 빈 슬롯에 장착합니다."
+        };
+    }
+
+    internal static string LockHint(ShopCard card)
+    {
+        if (card.Slot.IsPurchased)
+        {
+            return "이미 구매한 상품은 잠글 수 없습니다.";
+        }
+        return card.Slot.IsLocked ? "잠금 해제 · 다음 갱신부터 이 상품도 바뀝니다."
+            : "무료 잠금 · 갱신해도 한 상품을 유지합니다. 기존 잠금은 해제됩니다.";
+    }
+
+    public void OnPointerEnter(PointerEventData data)
+    {
+        if (_hover != null && !_busy)
+        {
+            _hover.enabled = true;
+        }
+    }
+
+    public void OnPointerExit(PointerEventData data) => ClearHover();
+    private void OnDisable() => ClearHover();
+
+    internal void ClearHover()
+    {
+        if (_hover != null)
+        {
+            _hover.enabled = false;
+        }
+    }
+
+    internal void SetBusy(bool busy)
+    {
+        _busy = busy;
+        ClearHover();
+        bool available = _card.State == ShopPurchaseState.Available || _card.State == ShopPurchaseState.ReplaceAvailable;
+        _purchase.interactable = !busy && available;
+        _toggle.interactable = !busy && !_card.Slot.IsPurchased;
+    }
 
     public void Bind(Action purchase, Action toggle, Action shortage = null)
     {
@@ -58,6 +128,7 @@ public class ShopCardView : MonoBehaviour
 
     public void Show(ShopCard card)
     {
+        _card = card;
         _description.text = card.Description();
         _purchaseLabel.text = card.State switch
         {
@@ -65,11 +136,10 @@ public class ShopCardView : MonoBehaviour
             ShopPurchaseState.ReplaceAvailable => "교체 구매",
             ShopPurchaseState.Purchased => "구매 완료",
             ShopPurchaseState.InsufficientEther => $"{card.Missing} 에테르 부족",
-            _ => "구매 불가"
+            _ => "이미 장착 중"
         };
-        _purchase.interactable = card.State == ShopPurchaseState.Available || card.State == ShopPurchaseState.ReplaceAvailable;
-        _toggle.interactable = !card.Slot.IsPurchased;
-        _lockLabel.text = card.Slot.IsLocked ? "잠금 해제" : "잠금";
+        SetBusy(_busy);
+        _lockLabel.text = card.Slot.IsPurchased ? "잠금 불가" : card.Slot.IsLocked ? "잠금 해제" : "잠금";
         _synergyGlow.SetActive(card.HighlightSynergy);
         _synergyIcon.SetActive(card.HighlightSynergy);
     }
