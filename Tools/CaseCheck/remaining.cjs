@@ -238,6 +238,177 @@ async function lostFinal(){
         [{destroyed_level:99,first_retry_ms:5000,recovery_attempts:1,recovery_gold_cost:hit.result.actual_cost,
             recovery_50_ms:null,recovery_80_ms:null,recovery_100_ms:null}])
 }
+async function interruptedFinal(){
+    await pause()
+    const old=await save()
+    await draw(.96,.99)
+    const retry=await lost('enhance_final',{equipment_id:old.equipment_state.instance_id,attempt_id:id(),buff_timer:null})
+    const destruction=()=>one('select to_jsonb(d) from destruction_logs d')
+    const initial=await destruction()
+    assert.equal(initial.destroyed_level,99)
+    assert.equal(initial.recovery_status,'recovering')
+    const interruptions=await events('run_interrupted')
+    const suspend=await prepare('update_play_state',{suspend:true})
+    assert.equal((await suspend()).success,true)
+    await reconnect()
+    assert.equal((await suspend()).success,true)
+    assert.equal(await events('run_suspend'),1)
+    assert.equal(await events('run_interrupted'),interruptions)
+    assert.equal((await destruction()).recovery_details.last_interruption,'run_suspend')
+    // 새 실행에서 check를 두 번 거친 뒤 같은 실행 ID로 재개한다.
+    const execution_id=id()
+    for(const mode of ['check','check','resume']){
+        await request('load_game',{mode,execution_id},{load:true,replay:true})
+    }
+    assert.equal(await events('run_interrupted'),interruptions+1)
+    const paused=await destruction()
+    assert.equal(paused.recovery_details.last_interruption,'run_interrupted')
+    assert.equal(paused.recovery_status,'recovering')
+    assert.equal(paused.first_retry_ms,null)
+    await retry()
+    const replace=await lost('start_game',{execution_id:id()})
+    assert.notEqual((await save()).run_id,old.run_id)
+    const closed=await destruction()
+    assert.deepEqual([closed.log_id,closed.run_id,closed.recovery_status,closed.recovery_details.end_reason],
+        [initial.log_id,old.run_id,'ended','replaced'])
+    assert.deepEqual([closed.recovery_attempts,closed.recovery_gold_cost,closed.recovery_50_ms,
+        closed.recovery_80_ms,closed.recovery_100_ms],[0,0,null,null,null])
+    await enhance('success')
+    await replace()
+    await retry()
+    assert.deepEqual(await destruction(),closed)
+    assert.equal(await events('run_end'),1)
+}
+async function storeBatch(){
+    const equipment_ids=[]
+    for(let slot_index=0;slot_index<3;slot_index++){
+        await level(20,1000,991)
+        const equipment_id=(await save()).equipment_state.instance_id
+        equipment_ids.push(equipment_id)
+        await request('store_equipment',{equipment_id,slot_index})
+    }
+    return {equipment_ids}
+}
+async function lateLogFailure(){
+    const payload=await storeBatch()
+    const before=await save()
+    const counts=()=>one(`select jsonb_build_array((select count(*) from game_events),
+        (select count(*) from sale_logs),(select count(*) from currency_logs))`)
+    const prior=await counts()
+    // 시퀀스는 분석 하위 거래가 원복돼도 도달 여부를 확인할 수 있다.
+    await exec(`create temporary sequence late_fault;
+        create function pg_temp.reject_ether() returns trigger language plpgsql as $fault$
+        begin
+            if (select count(*) from public.sale_logs where batch_id=new.source_event_id)=3
+                and exists(select from public.currency_logs where source_event_id=new.source_event_id and currency_type='gold')
+                and exists(select from public.game_events where event_id=new.source_event_id and event_type='equipment_batch_sell')
+            then perform nextval('pg_temp.late_fault'); end if;
+            raise exception 'TEST_ETHER_FAILURE';
+        end $fault$;
+        create trigger reject_ether after insert on currency_logs
+            for each row when (new.currency_type='ether' and new.change_type='sale')
+            execute function pg_temp.reject_ether()`)
+    const send=await prepare('sell_equipment_batch',payload)
+    const answer=await send()
+    assert.equal(answer.success,true)
+    assert.equal(await one("select currval('pg_temp.late_fault')"),1)
+    assert.deepEqual(await counts(),prior)
+    const sold=await save()
+    assert.equal(sold.current_ether,997)
+    assert.equal(sold.current_gold,before.current_gold+answer.result.total_gold)
+    assert.equal(sold.inventory_state.length,0)
+    assert.equal(sold.save_version,before.save_version+1)
+    assert.deepEqual(await one('select snapshot from save_backups'),before)
+    assert.deepEqual(await one('select response_data from processed_requests where request_id=$1',[answer.request_id]),answer)
+    await exec('drop trigger reject_ether on currency_logs')
+    assert.deepEqual(await send(),answer)
+    assert.deepEqual(await save(),sold)
+    assert.deepEqual(await counts(),prior)
+    await reconnect()
+    assert.deepEqual(await send(),answer)
+    assert.equal((await save()).current_ether,997)
+    assert.equal(await events('equipment_batch_sell'),0)
+    assert.equal(await one('select count(*) from sale_logs'),0)
+    assert.equal(await one("select count(*) from currency_logs where change_type='sale'"),0)
+}
+async function batchRefund(){
+    const sale=await lost('sell_equipment_batch',await storeBatch())
+    await reconnect()
+    assert.equal((await save()).current_ether,997)
+    await equip('R01',0,1)
+    await equip('R06',1,1)
+    await equip('R17',2,8)
+    await shop(['R07','R02','R03'])
+    const payload={slot_index:0,relic_id:'R07',replace_relic_slot:2,shop_version:(await save()).shop_state.shop_version}
+    const rejected=await prepare('purchase_relic',payload)
+    const refusal=await rejected()
+    assert.equal(refusal.error_code,'INVALID_REQUEST')
+    assert.equal(await events('relic_remove'),0)
+    await equip('R04',3,1)
+    await equip('R05',4,1)
+    await valid()
+    assert.deepEqual(await rejected(),refusal)
+    const buy=await lost('purchase_relic',payload)
+    assert.equal((await save()).current_ether,999)
+    // 유료 갱신으로 에테르를 쓴 뒤 앞선 두 요청을 역순으로 재전송한다.
+    await request('refresh_shop',{shop_version:(await save()).shop_state.shop_version})
+    await reconnect()
+    const g=await save()
+    assert.equal(g.current_ether,998)
+    assert.equal(g.inventory_state.length,0)
+    await buy()
+    await sale()
+    assert.deepEqual(await rows('select count(*) as items,count(distinct batch_id) as batches from sale_logs where is_batch'),
+        [{items:3,batches:1}])
+    assert.deepEqual(await rows(`select change_type,amount_before,delta_amount,amount_after,lost_amount
+        from currency_logs where currency_type='ether' and change_type in ('sale','relic_refund')
+        order by event_sequence`),[
+        {change_type:'sale',amount_before:991,delta_amount:6,amount_after:997,lost_amount:0},
+        {change_type:'relic_refund',amount_before:997,delta_amount:2,amount_after:999,lost_amount:1}])
+    assert.deepEqual(await rows(`select event_type,content_id from game_events
+        where event_type in ('relic_remove','synergy_activated') order by event_type`),
+        [{event_type:'relic_remove',content_id:'R17'},{event_type:'synergy_activated',content_id:'S01'}])
+    assert.equal(await events('relic_purchase'),1)
+}
+async function consentReplay(){
+    const choose=async(status,sequence)=>{
+        const v=await request('update_analytics_participation',{status,sequence,notice_version:'2026-12-23'},{load:true})
+        assert.equal(v.result.participation_status,status)
+    }
+    const hit=async()=>lost('enhance_equipment',{equipment_id:(await save()).equipment_state.instance_id,buff_timer:null})
+    const tutorial=await hit()
+    const first=await save()
+    assert.equal(first.current_level,1)
+    assert.deepEqual(await rows(`select is_tutorial,free_source,actual_cost,final_result,final_probabilities
+        from enhancement_logs`),[{is_tutorial:true,free_source:'T01',actual_cost:0,final_result:'success',
+        final_probabilities:{success:1,great_success:0,failure:0,slip:0,great_failure:0,destroy:0}}])
+    await request('update_play_state',{suspend:true})
+    await choose('declined',1)
+    await reconnect()
+    await tutorial()
+    const count=()=>one('select count(*) from game_events')
+    const before=await count()
+    await draw(.18,.22)
+    const privateHit=await hit()
+    const paid=await save()
+    assert(paid.current_gold<first.current_gold)
+    assert.equal(paid.save_version,first.save_version+2)
+    await request('update_play_state',{suspend:true})
+    assert.equal(await count(),before)
+    assert.equal(await one('select count(*) from enhancement_logs'),1)
+    await choose('accepted',1) // 재로그인한 세션의 첫 선택
+    await reconnect()
+    await privateHit()
+    await tutorial()
+    assert.equal(await one('select count(*) from enhancement_logs'),1)
+    const costs=()=>one("select count(*) from currency_logs where change_type='enhance'")
+    assert.equal(await costs(),0)
+    assert.equal(await events('run_resume'),1)
+    assert.equal(await one('select resume_count from game_runs'),2)
+    await enhance('success')
+    assert.equal(await one('select count(*) from enhancement_logs where not is_tutorial and actual_cost>0'),1)
+    assert.equal(await costs(),1)
+}
 // 최초 응답은 비교에만 쓴다. 이후 진행은 저장을 다시 읽어 결정한다.
 async function lost(name,payload,options){
     const send=await prepare(name,payload,options)
@@ -248,7 +419,8 @@ async function lost(name,payload,options){
     const snapshot=async()=>{
         const state={}
         for(const table of ['game_saves','save_backups','processed_requests','game_runs','player_statistics',
-            'codex_entries','game_events','sale_logs','currency_logs','enhancement_logs','destruction_logs']){
+            'player_progress','analytics_preferences','codex_entries','game_events','sale_logs','currency_logs',
+            'enhancement_logs','destruction_logs']){
             state[table]=await rows('select to_jsonb(t) from '+table+' t order by to_jsonb(t)')
         }
         return state
@@ -270,6 +442,46 @@ async function spentSale(){
     await retry()
     assert.equal(await one('select count(*) from sale_logs'),1)
     assert.equal(await one("select count(*) from currency_logs where currency_type='ether' and change_type='sale'"),1)
+}
+async function saleRecovery(){
+    await level(50,1000,995)
+    const before=await save()
+    const retry=await lost('sell_equipment',{equipment_id:before.equipment_state.instance_id})
+    const sold=await save()
+    assert.equal(sold.current_ether,999)
+    assert.notEqual(sold.equipment_state.instance_id,before.equipment_state.instance_id)
+    const corrupt=()=>exec(`update game_saves set equipment_state=equipment_state||'{"equipment_id":"EQ-999"}'`)
+    const backup=()=>one('select snapshot from save_backups')
+    // 판매 전 백업만 남은 경우에는 팔린 장비를 되살리지 않는다.
+    assert.deepEqual(await backup(),before)
+    await exec('savepoint before_sync')
+    await corrupt()
+    const damaged=await save()
+    const refused=await request('load_game',{mode:'resume',execution_id:id()},{load:true,success:false})
+    assert.deepEqual([refused.error_code,refused.state_changes.save_recovery],['SAVE_FAILED','unavailable'])
+    await retry()
+    assert.deepEqual(await save(),damaged)
+    assert.deepEqual(await backup(),before)
+    await exec('rollback to before_sync; release before_sync')
+
+    // 같은 판매에서 분기해 판매 후 정상 백업을 만든다.
+    await load('sync')
+    assert.deepEqual(await backup(),sold)
+    await corrupt()
+    const resume=await prepare('load_game',{mode:'resume',execution_id:id()},{load:true})
+    const restored=await resume()
+    assert.equal(restored.result.save_recovered,true)
+    const current=await save()
+    assert.equal(current.save_version,sold.save_version+2)
+    assert.deepEqual([current.equipment_state,current.current_gold,current.current_ether],
+        [sold.equipment_state,sold.current_gold,sold.current_ether])
+    await reconnect()
+    const latest=await save()
+    assert.deepEqual(await resume(),restored)
+    await retry()
+    assert.deepEqual(await save(),latest)
+    assert.equal(await one('select count(*) from sale_logs'),1)
+    assert.equal(await events('run_resume'),2)
 }
 async function lostRestart(){
     await level(0,10)
@@ -364,8 +576,8 @@ async function scenario(name,test) {
     await exec('begin')
     try {
         await run('Tools/CaseCheck/player.sql')
-        await exec(`update player_progress set tutorial_state='{"completed":["T01"]}';
-            update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'`)
+        if(test!==consentReplay) await exec(`update player_progress set tutorial_state='{"completed":["T01"]}'`)
+        await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
         await request('start_game',{execution_id:id()},{load:true})
         await test()
         await exec('set constraints all immediate')
@@ -379,10 +591,18 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    await access()
-    for(const test of [spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit])
-        await scenario(test.name,test)
-    for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
+    const tests=[lateLogFailure,batchRefund,consentReplay,interruptedFinal,saleRecovery,
+        spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
+        lastPurchase,chain,codex,cap,logFailure,limit]
+    const selected=new Set(process.argv.slice(2))
+    for(const name of selected) assert(tests.some(test=>test.name===name),'unknown scenario '+name)
+    if(!selected.size) await access()
+    for(const test of tests){
+        if(!selected.size || selected.has(test.name)) await scenario(test.name,test)
+    }
+    if(!selected.size){
+        for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
+    }
     for(const table of ['auth.users','game_saves','game_runs','processed_requests','game_events']){
         assert.equal(await one('select count(*) from '+table),0,table+' rollback')
     }

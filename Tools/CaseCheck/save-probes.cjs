@@ -290,7 +290,39 @@ module.exports=async ({db,check,unknown,balance})=>{
     assert.equal(win.result.level_after,100)
     const phases=[(await load('check')).result.run_result]
     for(const phase of ['ending','credits','result','confirmed']){
-        await replay('update_ending_phase',{run_id:seller.run_id,phase},{},id())
+        const step=['update_ending_phase',{run_id:seller.run_id,phase},{},id()]
+        const accepted=await replay(...step)
+        if(phase==='credits') await isolated(async()=>{
+            // 종료 단계는 공통 run_id 대신 본문에 회차를 담는다. B도 결과 확인 직전으로 만든다.
+            const owner=await snapshot()
+            await login(b)
+            await exec("update game_saves set current_gold=0,current_ether=0 where player_id=auth.uid()")
+            assert.equal((await load('sync')).result.run_result.ending_phase,'result')
+            const other=await snapshot()
+            const confirm={run_id:seller.run_id,phase:'confirmed'}
+            await exec('set local role authenticated')
+            const copied=await call(...step)
+            const foreign=await call('update_ending_phase',confirm)
+            await exec('reset role')
+            assert.deepEqual([copied.error_code,copied.result,copied.save_version,copied.state_changes],
+                ['REQUEST_CONFLICT',null,null,{}])
+            assert.deepEqual([foreign.error_code,foreign.result,foreign.state_changes],['INVALID_GAME_STATE',null,{}])
+            const changed=await snapshot()
+            assert.deepEqual(changed.slice(0,6),other.slice(0,6))
+            assert.equal(changed[6].length,other[6].length+1)
+            await login(a)
+            assert.deepEqual(await snapshot(),owner)
+            await rpc('update_ending_phase',{run_id:seller.run_id,phase:'result'})
+            const next=await rpc('start_game',{execution_id:id()})
+            const current=await snapshot()
+            assert.notEqual(current[0].run_id,seller.run_id)
+            assert.deepEqual(await call(...step),accepted)
+            assert.deepEqual(await snapshot(),current)
+            assert.equal((await call('update_ending_phase',confirm)).error_code,'INVALID_GAME_STATE')
+            assert.deepEqual((await snapshot()).slice(0,6),current.slice(0,6))
+            assert.equal(next.save_version,current[0].save_version)
+            console.log('ENDING_OWNER_OK')
+        })
         phases.push((await load('check')).result.run_result?.ending_phase??null)
     }
     assert.deepEqual(await rpc(...final),win)
