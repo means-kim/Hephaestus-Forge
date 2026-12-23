@@ -381,14 +381,19 @@ public class CodexManager
         Changed?.Invoke();
     }
 
+    // 등록이 확정된 항목의 표시에만 쓴다. 이름이 없어도 내부 ID는 보여 주지 않는다.
     public string BadgeName(string id)
     {
-        if (id == "EQ-021" && Definitions("equipment").TryGetValue(id, out var source)
-            && source.TryGetProperty("name", out var name) && !string.IsNullOrWhiteSpace(name.GetString()))
+        const string Unknown = "새 도감 항목";
+        var item = _master.Rules.GetAll("codex", "codex_items").Select(BalanceRuleSet.Read<CodexItemDto>)
+            .FirstOrDefault(i => i.ContentId == id);
+        if (item == null || !Definitions(item.Category).TryGetValue(id, out var source))
         {
-            return name.GetString();
+            return Unknown;
         }
-        return id;
+
+        string name = source.TryGetProperty("name", out var value) ? value.GetString() : null;
+        return string.IsNullOrWhiteSpace(name) ? Unknown : name;
     }
 
     public CodexPage Page(string category, int page)
