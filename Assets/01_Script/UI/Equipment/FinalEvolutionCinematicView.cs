@@ -24,13 +24,35 @@ public class FinalEvolutionCinematicView : MonoBehaviour
     private Sprite _afterSprite;
     private float _originalVolume;
 
+    private bool _playing;
+    private int _playCount;
+
     public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
     {
+        CancelPlayback();
+        Unsubscribe();
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _playEquipmentEffectUseCase.Requested += PlayAsync;
     }
 
-    private void OnDestroy()
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
+    {
+        if (!_playing)
+        {
+            return;
+        }
+
+        _playing = false;
+        _playCount++;
+        AudioListener.volume = _originalVolume;
+        _strikeSound.Stop();
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEquipmentEffectUseCase != null)
         {
@@ -45,11 +67,20 @@ public class FinalEvolutionCinematicView : MonoBehaviour
             return;
         }
 
+        CancelPlayback();
         (string beforeKey, string afterKey) = _playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys();
-        _beforeSprite = _catalog.GetEquipment(beforeKey)?.Sprite;
-        _afterSprite = _catalog.GetEquipment(afterKey)?.Sprite;
-        _originalVolume = AudioListener.volume;
+        _beforeSprite = _catalog.GetSprite(beforeKey);
+        _afterSprite = _catalog.GetSprite(afterKey);
         gameObject.SetActive(true);
+        if (!isActiveAndEnabled)
+        {
+            gameObject.SetActive(false);
+            throw new System.OperationCanceledException();
+        }
+
+        _originalVolume = AudioListener.volume;
+        _playing = true;
+        int playId = ++_playCount;
         try
         {
             var previous = FinalEvolutionPhase.Gather;
@@ -64,12 +95,20 @@ public class FinalEvolutionCinematicView : MonoBehaviour
                 previous = phase;
                 Pose(phase, progress);
                 await UniTask.Yield(destroyCancellationToken);
+                if (playId != _playCount)
+                {
+                    throw new System.OperationCanceledException();
+                }
             }
         }
         finally
         {
-            // 도중에 씬이 바뀌어도 소리를 되돌린다.
-            AudioListener.volume = _originalVolume;
+            // 중단 후 새 연출이 시작됐으면 새 연출의 음량을 유지한다.
+            if (playId == _playCount)
+            {
+                _playing = false;
+                AudioListener.volume = _originalVolume;
+            }
         }
 
         gameObject.SetActive(false);

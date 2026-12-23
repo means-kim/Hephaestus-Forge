@@ -15,14 +15,34 @@ public class NewEquipmentEffectView : MonoBehaviour
 
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
     private int _playCount;
+    private bool _playing;
 
     public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
     {
+        CancelPlayback();
+        Unsubscribe();
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _playEquipmentEffectUseCase.Requested += PlayAsync;
     }
 
-    private void OnDestroy()
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
+    {
+        if (!_playing)
+        {
+            return;
+        }
+
+        _playing = false;
+        _playCount++;
+        _landSound.Stop();
+        Pose(1);
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEquipmentEffectUseCase != null)
         {
@@ -37,7 +57,13 @@ public class NewEquipmentEffectView : MonoBehaviour
             return;
         }
 
-        // 재생 중에 다시 요청되면 앞의 연출은 멈춘다.
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        CancelPlayback();
+        _playing = true;
         int playId = ++_playCount;
         float seconds = _playEquipmentEffectUseCase.GetNewEquipmentSeconds(effect);
         bool isLanded = false;
@@ -65,6 +91,7 @@ public class NewEquipmentEffectView : MonoBehaviour
         }
 
         Pose(1);
+        _playing = false;
     }
 
     private void Land()
