@@ -159,12 +159,18 @@ public class StorageManager
                 };
             }
 
+            // 공통 요청 잠금이 끝나는 순간에도 장비 반영과 연출까지 입력을 막는다.
+            using IDisposable transaction = _status.LockInput();
             var response = action == StorageAction.ConfirmSwap
                 ? await _repository.SwapAsync(target.InstanceId, index)
                 : await _repository.StoreAsync(slots.Active.InstanceId, index, target?.InstanceId);
             if (response?.Success == true)
             {
-                using IDisposable animation = _status.LockInput();
+                if (_equipment.Active != slots.Active || !Ready || _equipment.Storage[index] != target)
+                {
+                    return null;
+                }
+
                 Apply(response.StateChanges);
                 await play(response.Result);
             }
