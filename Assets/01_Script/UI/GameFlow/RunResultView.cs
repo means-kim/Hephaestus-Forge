@@ -13,6 +13,8 @@ public class RunResultView : MonoBehaviour
     [SerializeField] private TMP_Text _ending;
     [SerializeField] private TMP_Text _farewell;
     [SerializeField] private GameObject _mythDecoration;
+    [SerializeField] private Image _ember;
+    [SerializeField] private Sprite _firstSword;
     [SerializeField] private GameObject _overview;
     [SerializeField] private Button _overviewTab;
     [SerializeField] private Button _detailsTab;
@@ -73,7 +75,13 @@ public class RunResultView : MonoBehaviour
         _details.text = text.Details();
         _growth.text = text.Growth();
         _ending.text = text.Ending(_relic, _synergy);
-        _mythDecoration.SetActive(result.Report.Status == "cleared");
+        bool cleared = result.Report.Status == "cleared";
+        _mythDecoration.SetActive(cleared);
+        if (_ember != null)
+        {
+            // 결과 재조회에는 활성 장비가 없으므로 초심과 같은 첫 검 그림을 사용한다.
+            _ember.overrideSprite = cleared ? _firstSword : null;
+        }
         _farewell.text = result.Report.Status == "game_over" ? RecoveryText.Farewell(result.HighestLevel) : "";
         ShowDetails(false);
         RefreshButtons();
