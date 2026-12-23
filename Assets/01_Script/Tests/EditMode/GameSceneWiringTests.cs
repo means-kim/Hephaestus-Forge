@@ -266,6 +266,7 @@ public class GameSceneWiringTests
 
     [TestCase("EQ-001")]
     [TestCase("EQ-020")]
+    [TestCase("EQ-021")]
     [TestCase("R20")]
     [TestCase("S06")]
     [TestCase("B08")]
@@ -274,7 +275,12 @@ public class GameSceneWiringTests
         var icons = (ContentIcons)typeof(GameInstaller)
             .GetField("_contentIcons", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .GetValue(_installer.targetObject);
-        Assert.That(icons.GetContent(contentId) != null, Is.True);
+        var icon = icons.GetContent(contentId);
+        Assert.That(icon != null, Is.True);
+        if (contentId == "EQ-021")
+        {
+            Assert.That(icon, Is.EqualTo(icons.GetContent("EQ-001")));
+        }
     }
 
     // 설치 스크립트는 위의 시험이 따로 본다.
