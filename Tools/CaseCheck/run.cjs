@@ -113,7 +113,7 @@ async function main() {
     const u = 'auth.uid()'
     async function setup() {
         // 일반 강화 효과를 대조하는 계정은 최초 무료 강화(T01)를 이미 마쳤다.
-        if (['enhance','relic','relic-synergy','buff'].includes(name)) {
+        if (['currency','enhance','relic','relic-synergy','buff'].includes(name)) {
             await exec(`update player_progress set tutorial_state='{"completed":["T01"]}' where player_id=auth.uid()`)
             assert.equal(await one('select _enhance_is_first(auth.uid())'),false)
         }
