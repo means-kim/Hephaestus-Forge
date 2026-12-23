@@ -182,8 +182,12 @@ public class GameOverView : MonoBehaviour
         SetAlpha(_aura, _auraAlpha);
         SetAlpha(_fire, _fireAlpha);
         SetAlpha(_ember, _emberAlpha);
-        _black.alpha = _caption.alpha = 0;
-        _blocker.SetActive(false);
+        SetAlpha(_black, 0);
+        SetAlpha(_caption, 0);
+        if (_blocker != null)
+        {
+            _blocker.SetActive(false);
+        }
         Finished?.Invoke();
     }
 }

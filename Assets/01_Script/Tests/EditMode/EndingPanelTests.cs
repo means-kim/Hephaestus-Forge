@@ -6,6 +6,29 @@ using Phase = EndingSequence.Phase;
 
 public class EndingPanelTests
 {
+    [Test]
+    public void DestroyingOverlayFirstStillReleasesInput()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var requests = new RequestStatusManager();
+            view.Play(requests, Phase.Story, 1, 0, "1분", "10", "", false, "", "");
+            Assert.IsTrue(requests.IsInputLocked);
+            Object.DestroyImmediate(instance.transform.Find("Overlay").gameObject);
+            view.Stop();
+            view.Stop();
+            Assert.IsFalse(requests.IsInputLocked);
+            Assert.IsFalse(view.IsPlaying);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [TestCase(Phase.Detail)]
     [TestCase(Phase.Codex)]
     public void InterruptedPanelsStayOffWhenStoryStarts(Phase stop)

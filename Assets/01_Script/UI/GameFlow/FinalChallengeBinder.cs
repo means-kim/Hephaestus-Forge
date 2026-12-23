@@ -28,6 +28,7 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         _display.Changed += Refresh;
         _leave.Left += Stop;
         _view.EntryFinished += _recordSeen;
+        _view.Enabled += Refresh;
         if (_impact != null)
         {
             _impact.Finished += Refresh;
@@ -37,6 +38,10 @@ public sealed class FinalChallengeBinder : MonoBehaviour
 
     private void Refresh()
     {
+        if (_view == null)
+        {
+            return;
+        }
         // 방어 결과가 먼저 반영돼도 보호막이 사라지기 전에 +99 진입을 반복하지 않는다.
         if (_impact != null && _impact.IsPlaying)
         {
@@ -45,11 +50,18 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         var display = _display.Execute();
         if (display.State == EnhanceState.TargetReached && display.Preview != null)
         {
-            if (!_active)
+            if (!_view.isActiveAndEnabled)
+            {
+                return;
+            }
+            if (!_active || !_view.IsActive)
             {
                 _active = true;
                 _submitted = false;
-                _music.EnterChallenge();
+                if (_music != null)
+                {
+                    _music.EnterChallenge();
+                }
                 _view.Enter(_alreadySeen());
             }
             return;
@@ -73,7 +85,10 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         {
             Leave();
             _submitted = false;
-            _music.ReturnToForge();
+            if (_music != null)
+            {
+                _music.ReturnToForge();
+            }
         }
     }
 
@@ -83,8 +98,14 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         {
             return;
         }
-        _hold.CancelHold();
-        _view.CancelHold();
+        if (_hold != null)
+        {
+            _hold.CancelHold();
+        }
+        if (_view != null)
+        {
+            _view.CancelHold();
+        }
         _charge?.Cancel();
     }
 
@@ -108,9 +129,20 @@ public sealed class FinalChallengeBinder : MonoBehaviour
     {
         if (_active)
         {
-            CancelHold();
-            _view.Leave();
+            // 종료 시 취소 연출을 다시 그리지 않고 입력과 화면을 각각 정리한다.
             _active = false;
+            if (_view != null)
+            {
+                _view.Leave();
+            }
+            if (!_submitted)
+            {
+                if (_hold != null)
+                {
+                    _hold.CancelHold();
+                }
+                _charge?.Cancel();
+            }
         }
     }
 
@@ -118,7 +150,10 @@ public sealed class FinalChallengeBinder : MonoBehaviour
     {
         Leave();
         _submitted = false;
-        _music.Stop();
+        if (_music != null)
+        {
+            _music.Stop();
+        }
     }
 
     private void OnDestroy() => Disconnect();
@@ -131,10 +166,25 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         }
         _display.Changed -= Refresh;
         _leave.Left -= Stop;
-        _view.EntryFinished -= _recordSeen;
+        if (_view != null)
+        {
+            _view.EntryFinished -= _recordSeen;
+            _view.Enabled -= Refresh;
+        }
         if (_impact != null)
         {
             _impact.Finished -= Refresh;
         }
+        _display = null;
+        bool muted = _active || _submitted;
+        Leave();
+        if (muted && _music != null)
+        {
+            if (_music != null)
+            {
+                _music.ReturnToForge();
+            }
+        }
+        _submitted = false;
     }
 }

@@ -271,8 +271,14 @@ public sealed class FinalImpactView : MonoBehaviour
         {
             _bolts.localScale = _boltScale;
         }
-        _shock.transform.localScale = _scale;
-        _overlay.SetActive(false);
+        if (_shock != null)
+        {
+            _shock.transform.localScale = _scale;
+        }
+        if (_overlay != null)
+        {
+            _overlay.SetActive(false);
+        }
 
         _timer.Dispose();
         _input.Dispose();

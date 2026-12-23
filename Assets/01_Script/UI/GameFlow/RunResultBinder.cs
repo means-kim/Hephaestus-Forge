@@ -42,7 +42,10 @@ public sealed class RunResultBinder : MonoBehaviour
         {
             _retry = null;
         }
-        _result.OnRequestFailed(runId);
+        if (_result != null)
+        {
+            _result.OnRequestFailed(runId);
+        }
     }
 
     private void Return() => ReturnedToTitle?.Invoke();
@@ -63,7 +66,10 @@ public sealed class RunResultBinder : MonoBehaviour
         _retry = null;
         if (current == null && IsNewRun(previous, _version.RunId))
         {
-            _opening.Play(_requests, true);
+            if (_opening != null)
+            {
+                _opening.Play(_requests, true);
+            }
         }
     }
 
@@ -80,9 +86,13 @@ public sealed class RunResultBinder : MonoBehaviour
         }
         _retry = null;
         _get.Changed -= CheckRetry;
-        _result.RetryRequested -= Retry;
-        _result.TitleRequested -= _choose.Title;
+        if (_result != null)
+        {
+            _result.RetryRequested -= Retry;
+            _result.TitleRequested -= _choose.Title;
+        }
         _choose.Failed -= Failed;
         _choose.ReturnedToTitle -= Return;
+        _get = null;
     }
 }
