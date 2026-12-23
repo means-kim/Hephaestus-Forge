@@ -75,7 +75,10 @@ public class BuffBurstView : MonoBehaviour
     {
         if (_pendingClip != null && _elapsed >= _delay)
         {
-            _sound?.PlayOneShot(_pendingClip);
+            if (_sound != null)
+            {
+                _sound.PlayOneShot(_pendingClip);
+            }
             _pendingClip = null;
         }
 
@@ -140,8 +143,22 @@ public class BuffBurstView : MonoBehaviour
 
     public void Release()
     {
+        if (!Busy)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
         _pendingClip = null;
+        _sound = null;
         _item = null;
         gameObject.SetActive(false);
+        _icon.sprite = null;
+        _frame.sprite = null;
+        _energy.sprite = null;
+        _label.text = "";
+        foreach (Image particle in _particles)
+        {
+            particle.enabled = false;
+        }
     }
 }
