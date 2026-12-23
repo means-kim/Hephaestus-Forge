@@ -906,6 +906,41 @@ public class EnhanceStorageTests
         Assert.AreEqual(items[1].InstanceId, _storage.Slots[1].InstanceId);
     }
 
+    [Test]
+    public void ReturningTabCancelsActiveSaleWithoutDismissingUnderlyingMenu()
+    {
+        var runs = CreateWithShop();
+        var time = new PlayTimeManager(new TimeSaves(), runs, _buffs, _status, new PausableClock(() => _nowMs));
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        Restore(50, new EquipmentInstanceDto[5]);
+        var choice = new UniTaskCompletionSource<bool>();
+        int dismissals = 0;
+        bool DismissSale()
+        {
+            dismissals++;
+            return choice.TrySetResult(false);
+        }
+
+        var pause = new PauseRunManager(runs, _status, time, () => false);
+        var actions = new PauseRunUseCase(pause, DismissSale,
+            () => throw new InvalidOperationException(), () => throw new InvalidOperationException());
+        var sale = new SellActiveEquipmentUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
+        var pending = sale.ExecuteAsync(_ => choice.Task);
+        Assert.AreEqual(SaleState.AwaitingConfirmation, _sell.State);
+        pause.SetAway(true);
+        pause.SetAway(true);
+        pause.SetAway(false);
+        Assert.AreEqual(PauseState.Paused, actions.State);
+        Assert.AreEqual(1, dismissals);
+        Assert.IsNull(pending.GetAwaiter().GetResult());
+        Assert.AreEqual(_active, _equipment.Active.InstanceId);
+        Assert.IsFalse(choice.TrySetResult(true));
+        actions.Continue();
+        Assert.IsTrue(_sell.CanSell);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        actions.EndScene();
+    }
+
     [TestCase("swap")]
     [TestCase("sale")]
     [TestCase("drag")]
