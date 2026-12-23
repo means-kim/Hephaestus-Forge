@@ -2629,6 +2629,7 @@ GameObject:
   - component: {fileID: 3482744161430327192}
   - component: {fileID: 5172839406617283941}
   - component: {fileID: 6283940517728394052}
+  - component: {fileID: 5174839260173948216}
   m_Layer: 5
   m_Name: AnalyticsConsent
   m_TagString: Untagged
@@ -2708,3 +2709,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b8ab7ba562dfb6cc3f203e3efd3bf9c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::AnalyticsScreenBinder
+--- !u!114 &5174839260173948216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8863444534528569009}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef13831d6f25c111d1115233e8905108, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::AnalyticsTutorialBinder

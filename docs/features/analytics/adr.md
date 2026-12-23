@@ -129,13 +129,21 @@
 - 창은 열린 시간을 닫을 때 적는다. 참여하기 전에 연 창은 닫을 때도 남기지 않는다. 타이틀은 창으로 세지 않고 `return_title`로 본다.
 - `browser_inactive`와 `browser_active`는 포커스를 잃거나 일시정지된 때를 하나로 묶는다. 이탈을 남긴 뒤에 잔여 전송을 하므로 이 기록도 함께 나간다.
 - `return_title`은 회차에서 나온 모든 경우에 남긴다. 통신 실패와 회차 종료도 포함하고, 이때는 이미 회차 밖이라 `run_id`가 비어 있다.
+- `pause`는 일시정지 상태가 된 때, `resume`은 계속하기로 돌아온 때 남긴다. 멈춘 채 타이틀로 나가면 `resume`이 없고 `return_title`만 있다. 탭을 떠나 멈췄다면 `resume`의 `duration_ms`에 떠나 있던 시간도 들어간다. 저장 실패는 `network_logs`로 본다.
+- `tutorial_step_shown`과 `tutorial_step_completed`의 `content_id`는 T01~T14다. `tutorial_start`는 T01이 나올 때 남기므로, 첫 강화 전에 다시 접속하면 또 남는다. 계정마다 첫 건을 쓴다.
+- `tutorial_completed`는 보내지 않는다. 안내는 여러 회차에 걸쳐 나와 클라이언트가 전체 시간을 알 수 없으므로 T01~T14의 `tutorial_step_completed`에서 파생한다. 일부 단계를 관측하지 못한 계정은 판단하지 않는다.
+- 첫 강화 안내 중에 누른 단축키는 `input_blocked` 대신 `tutorial_invalid_input`으로 남긴다. 안내가 보이지 않을 때 건너뛰면 `tutorial_skip`의 `content_id`는 `none`이다.
+- 엔딩의 각 장면과 회차 결과는 창으로 센다. 이미 회차 밖이라 `run_id`가 비어 있고, 같은 접속의 순서로 앞의 회차와 잇는다. 시간에는 탭을 떠나 있던 동안도 들어간다.
+- 엔딩과 게임 오버는 건너뛸 수 없으므로 `presentation_skip`의 대상은 반복된 버프 획득 연출뿐이다.
 
 | 값 | 쓰는 것 |
 | --- | --- |
+| `pause`의 `reason` | `manual`(버튼, ESC), `inactive`(탭이나 창을 떠남) |
+| `tutorial_invalid_input`의 `reason` | 누른 단축키 |
 | `enhance_blocked`의 `reason` | `insufficient_gold`, `requesting`, `presentation`, `cooldown`, `target_reached`(99강 대기), `unavailable`(판매 등 다른 행동 중이거나 장비 없음) |
 | `input_blocked`의 `reason` | `requesting`, `unavailable` |
 | 단축키 | `sell`(F), `relic`(R) |
-| 화면 | `relic_manage`, `sell_confirm`, `probability_detail`, `target_level` |
+| 화면 | `relic_manage`, `sell_confirm`, `probability_detail`, `target_level`, `ending_birth`, `ending_detail`, `ending_codex`, `ending_story`, `ending_credits`, `run_result` |
 
 #### 클라이언트가 보내는 이벤트
 
@@ -155,7 +163,7 @@ LOG-01 §2~15 중 클라이언트가 맡는 것만 적는다. 나머지는 서�
 | §13 | `tutorial_start`, `tutorial_help_open` | | | `game_events` |
 | §13 | `tutorial_step_shown`, `tutorial_skip` | 단계 | | `game_events` |
 | §13 | `tutorial_step_completed` | 단계 | `duration_ms!` | `game_events` |
-| §13 | `tutorial_completed` | | `duration_ms!` | `game_events` |
+| §13 | `tutorial_completed`(보내지 않고 파생한다) | | `duration_ms!` | `game_events` |
 | §13 | `tutorial_invalid_input` | 단계 | `reason` | `game_events` |
 | §14 | `screen_open`, `screen_close` | 화면 | 닫을 때 `duration_ms!` | `game_events` |
 | §14 | `shortcut_used`, `presentation_skip` | 단축키, 연출 | | `game_events` |

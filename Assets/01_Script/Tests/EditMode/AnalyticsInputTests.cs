@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 public class AnalyticsInputTests
 {
@@ -23,6 +25,9 @@ public class AnalyticsInputTests
     private RecordShortcutUseCase _shortcut;
     private RecordScreenUseCase _screen;
     private FlushAnalyticsUseCase _flush;
+    private RecordTutorialUseCase _tutorialRecord;
+    private TutorialManager _tutorial;
+    private PauseRunManager _pause;
 
     [SetUp]
     public void SetUp()
@@ -53,7 +58,12 @@ public class AnalyticsInputTests
             _analyticsRepository, analyticsRequests, _consent, () => null, () => new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc));
         _enhanceInput = new RecordEnhanceInputUseCase(_events, _runManager, _enhanceManager, () => _nowMs);
         _finalCharge = new RecordFinalChargeUseCase(_events, _enhanceManager, () => _nowMs);
-        _shortcut = new RecordShortcutUseCase(_events, _runManager, _status, sell);
+        _tutorial = new TutorialManager(buffs);
+        _shortcut = new RecordShortcutUseCase(_events, _runManager, _status, sell, _tutorial);
+        _tutorialRecord = new RecordTutorialUseCase(_events, _consent, () => _nowMs);
+        var playTime = new PlayTimeManager(new FakePlayStateRepository(), _runManager, buffs, _status, new PausableClock(() => _nowMs));
+        _pause = new PauseRunManager(_runManager, _status, playTime, () => false);
+        _ = new RecordPauseUseCase(_events, _consent, _runManager, _pause, () => _nowMs);
         _screen = new RecordScreenUseCase(_events, _consent, () => _nowMs);
         _flush = new FlushAnalyticsUseCase(_events);
         SignIn("accepted");
@@ -183,6 +193,156 @@ public class AnalyticsInputTests
         Assert.That(Flush(), Is.EqualTo(new[] { "browser_inactive {}", @"browser_active {""duration_ms"":3000}", "return_title {}" }));
     }
 
+    [Test]
+    public void 안내를_보여_준_것과_끝낼_때까지_걸린_시간을_한_번씩_남긴다()
+    {
+        _tutorialRecord.Show("T01");
+        _nowMs = 900;
+        _tutorialRecord.Show("T01");
+        _tutorialRecord.Complete("T01");
+        _tutorialRecord.Complete("T01");
+        _tutorialRecord.Show("T02");
+        _tutorialRecord.Skip();
+        _tutorialRecord.Show(null);
+        Assert.That(Flush(), Is.EqualTo(new[]
+        {
+            "tutorial_start {}", "tutorial_step_shown:T01 {}", @"tutorial_step_completed:T01 {""duration_ms"":900}",
+            "tutorial_step_shown:T02 {}", "tutorial_skip:T02 {}"
+        }));
+    }
+
+    [Test]
+    public void 참여하기_전에_나온_안내와_일시정지는_끝낼_때도_남기지_않는다()
+    {
+        SignIn("declined");
+        _tutorialRecord.Show("T02");
+        _pause.Pause();
+        SignIn("accepted");
+        _tutorialRecord.Show("T02");
+        _tutorialRecord.Complete("T02");
+        _pause.Continue();
+        Assert.That(_pause.State, Is.EqualTo(PauseState.Playing));
+        Assert.That(Flush(), Is.Empty);
+    }
+
+    [Test]
+    public void 첫_강화_안내_중에_누른_단축키는_튜토리얼의_잘못된_입력이다()
+    {
+        _tutorial.Load(new TutorialHistoryDto());
+        _shortcut.Execute("sell");
+        _tutorial.FirstConfirmed();
+        _shortcut.Execute("sell");
+        Assert.That(Flush(), Is.EqualTo(new[] { @"tutorial_invalid_input:T01 {""reason"":""sell""}", "shortcut_used:sell {}" }));
+    }
+
+    [Test]
+    public void 직접_멈춘_것과_탭을_떠나_멈춘_것을_나누고_멈춘_시간을_남긴다()
+    {
+        _pause.Pause();
+        _nowMs = 2500;
+        _pause.Continue();
+        _pause.SetAway(true);
+        _nowMs = 4000;
+        _pause.SetAway(false);
+        _pause.Continue();
+        Assert.That(Flush(), Is.EqualTo(new[]
+        {
+            @"pause {""reason"":""manual""}", @"resume {""duration_ms"":2500}",
+            @"pause {""reason"":""inactive""}", @"resume {""duration_ms"":1500}"
+        }));
+    }
+
+    [Test]
+    public void 멈춘_채_타이틀로_나가면_이어서_한_것으로_남기지_않는다()
+    {
+        _pause.Pause();
+        _pause.SaveAndLeaveAsync().GetAwaiter().GetResult();
+        Assert.That(_runManager.IsPlaying, Is.False);
+        Assert.That(Flush(), Is.EqualTo(new[] { @"pause {""reason"":""manual""}" }));
+    }
+
+    [Test]
+    public void 안내_화면과_같은_단계를_따라가고_회차에서_나오면_비운다()
+    {
+        GameObject instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = instance.GetComponentInChildren<TutorialView>(true);
+            var actions = new TutorialUseCase(_tutorial, _status);
+            view.Initialize(_status, _ => null, () => string.Empty);
+            actions.Bind((completed, isSkipped) => view.LoadHistory(completed, isSkipped), ids => view.Enqueue(ids), view.FirstSucceeded);
+            var binder = instance.AddComponent<AnalyticsTutorialBinder>();
+            binder.Initialize(_tutorialRecord, actions, view, new LeaveRunUseCase(_runManager));
+            view.Completed += actions.Complete;
+
+            _tutorial.Load(new TutorialHistoryDto());
+            Call(binder, "Update");
+            _tutorial.FirstConfirmed();
+            _tutorial.Observe(TutorialTrigger.Growth, 5);
+            Call(binder, "Update");
+            Call(view, "Next");
+            Call(binder, "Update");
+            view.SkipAll();
+            Call(binder, "Update");
+            Assert.That(Flush().Select(text => text.Split(' ')[0]), Is.EqualTo(new[]
+            {
+                "tutorial_start", "tutorial_step_shown:T01", "tutorial_step_completed:T01", "tutorial_step_shown:T02",
+                "tutorial_step_completed:T02", "tutorial_step_shown:T03", "tutorial_skip:T03"
+            }));
+
+            _analyticsRepository.Sent.Clear();
+            _tutorial.Leave();
+            _tutorial.Load(new TutorialHistoryDto());
+            _tutorial.Leave();
+            _runManager.Leave();
+            Call(binder, "Update");
+            Assert.That(Flush(), Is.Empty);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    [Test]
+    public void 엔딩의_장면과_결과_화면이_열려_있던_시간을_남긴다()
+    {
+        GameObject instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab"));
+        var other = new GameObject();
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var results = new RunResultManager();
+            var binder = other.AddComponent<AnalyticsScreenBinder>();
+            typeof(AnalyticsScreenBinder).GetField("_recordScreenUseCase", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(binder, _screen);
+            binder.AddEnding(view, other.AddComponent<RunResultView>(), new GetRunResultUseCase(results));
+
+            view.Play(new RequestStatusManager(), EndingSequence.Phase.Story, 1, 0, "1분", "100", "장비", true, "", "");
+            Call(binder, "Update");
+            _nowMs = 20000;
+            Call(view, "OnDisable");
+            view.enabled = false;
+            Call(binder, "Update");
+            results.Restore(CreateResult("credits"));
+            Call(binder, "Update");
+            results.Restore(CreateResult("result"));
+            Call(binder, "Update");
+            _nowMs = 23000;
+            results.Acknowledge("one");
+            Call(binder, "Update");
+            Assert.That(Flush(), Is.EqualTo(new[]
+            {
+                "screen_open:ending_story {}", @"screen_close:ending_story {""duration_ms"":20000}",
+                "screen_open:run_result {}", @"screen_close:run_result {""duration_ms"":3000}"
+            }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+            Object.DestroyImmediate(other);
+        }
+    }
+
     [TestCase("pending")]
     [TestCase("declined")]
     public void 참여하지_않으면_입력과_화면을_남기지_않는다(string status)
@@ -193,6 +353,11 @@ public class AnalyticsInputTests
         _finalCharge.Start();
         _finalCharge.Cancel();
         _screen.Open("relic_manage");
+        _tutorialRecord.Show("T01");
+        _tutorialRecord.Complete("T01");
+        _tutorialRecord.Skip();
+        _pause.Pause();
+        _pause.Continue();
         _flush.SetAway(true, 0);
         _flush.SetAway(false, 1);
         _flush.ReturnToTitle();
@@ -204,6 +369,7 @@ public class AnalyticsInputTests
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Analytics/AnalyticsConsent.prefab");
         Assert.That(prefab.GetComponent<AnalyticsScreenBinder>(), Is.Not.Null);
+        Assert.That(prefab.GetComponent<AnalyticsTutorialBinder>(), Is.Not.Null);
         var binder = new SerializedObject(prefab.GetComponent<AnalyticsInputBinder>());
         // 테스트 어셈블리는 Input System을 참조하지 않으므로 에셋 이름으로 확인한다.
         Assert.That(new[] { "_enhanceAction", "_sellAction", "_relicAction" }.Select(field => binder.FindProperty(field).objectReferenceValue.name),
@@ -240,6 +406,18 @@ public class AnalyticsInputTests
         }).ToArray();
     }
 
+    // 편집 모드에서는 유니티가 부르지 않는 함수를 직접 부른다.
+    private static void Call(object target, string method)
+    {
+        target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, null);
+    }
+
+    private static RunResultDto CreateResult(string phase)
+    {
+        return Parse($@"{{""run_id"":""one"",""status"":""cleared"",""ending_phase"":""{phase}"",""elapsed_ms"":1,""statistics"":{{}},
+            ""initial_growth"":{{}},""final_state"":{{""codex_growth"":{{}}}}}}").Deserialize<RunResultDto>();
+    }
+
     private static JsonElement Parse(string json)
     {
         return JsonDocument.Parse(json).RootElement;
@@ -256,6 +434,18 @@ public class AnalyticsInputTests
             Guid equipmentId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
         {
             return new UniTaskCompletionSource<RpcResponseDto<EnhanceResultDto>>().Task;
+        }
+    }
+
+    private class FakePlayStateRepository : PlayStateRepository
+    {
+        public FakePlayStateRepository() : base(null)
+        {
+        }
+
+        public override UniTask<bool> SaveAsync(PlayStateDto state)
+        {
+            return UniTask.FromResult(true);
         }
     }
 
