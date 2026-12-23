@@ -24,6 +24,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     private LeaveRunUseCase _leave;
     private int _stage;
     private float _gain = 1;
+    private float _shopGain = 1;
 
     private void Awake()
     {
@@ -179,13 +180,20 @@ public sealed class ForgeMusicView : MonoBehaviour
         ApplyVolumes();
     }
 
+    // 상점은 음악만 줄인다. 환경음과 게임 오버 페이드는 기존 gain을 유지한다.
+    public void SetShopOpen(bool open)
+    {
+        _shopGain = open ? 0.5f : 1f;
+        ApplyVolumes();
+    }
+
     private void ApplyVolumes()
     {
         for (int i = 0; i < _playing.Length; i++)
         {
             if (_playing[i] != null)
             {
-                _playing[i].volume = _volumes[i] * _mix.Level(i) * _gain;
+                _playing[i].volume = _volumes[i] * _mix.Level(i) * _gain * _shopGain;
             }
         }
     }
@@ -194,6 +202,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     {
         _stage = 0;
         _gain = 1;
+        _shopGain = 1;
         StopLoops();
     }
 
