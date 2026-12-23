@@ -26,6 +26,12 @@ module.exports = async ({ db, query, assert }) => {
     assert.deepEqual(details.map(r => r.target_level), [49,79,99])
     assert.equal(+details[0].mean_seconds, 0)
     assert.equal(details[2].mean_seconds, null)
+    assert.deepEqual([t.attempt_samples,t.gold_samples,t.mean_attempts,t.mean_gold],[0,0,null,null])
+    await db.exec(`update destruction_logs set recovery_details=
+        '{"50":{"attempts":0,"gold":0,"ms":0},"interrupted":true}' where inherited`)
+    const inherited=(await query('24-recovery.sql')).find(r=>r.scope==='detail' && r.inherited && r.pct===50)
+    assert.deepEqual([inherited.attempt_samples,inherited.gold_samples,+inherited.mean_attempts,
+        +inherited.mean_gold,inherited.interrupted],[1,1,0,0,1])
     const period = ['2026-01-01T00:00Z','2026-01-01T10:00Z','2026-01-01T08:30Z']
     const e = await query('24-ending.sql',period)
     // 1번은 2회, 2번은 1회, 3번 미달. 4·5번 누락, 6번 기간 밖.

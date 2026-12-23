@@ -67,6 +67,20 @@ module.exports = async ({ db, query, assert }) => {
     assert.deepEqual([a.first_runs,+a.tutorial_pct,+a.skip_pct,+a.blocked_pct],[2,50,50,50])
     const empty = version(actions,'qa2')
     assert.deepEqual([empty.mean_seconds,empty.conversion_pct,empty.blocked_pct],[null,null,null])
+    // 횟수형 5회 중 2회 소모. 시간형, 다른 회차의 같은 ID, 지급 없는 소모는 수량에서 제외한다.
+    await db.exec(`
+        update game_events set event_data=case event_sequence
+            when 30 then '{"instance_id":"one","granted_uses":5}'::jsonb
+            when 40 then '{"instance_id":"two","duration_ms":3000}'::jsonb
+            when 50 then '{"instance_id":"one","before_uses":5,"after_uses":3}'::jsonb end
+            where event_type in ('buff_acquired','buff_consumed');
+        call event_at(2,51,'buff_consumed');
+        update game_events set event_data='{"instance_id":"one","before_uses":3,"after_uses":2}'
+            where event_type='buff_consumed' and event_sequence=51;
+    `)
+    const units=version(await query('27-actions.sql'))
+    assert.deepEqual([units.measured_buffs,+units.granted_uses,+units.consumed_uses,
+        +units.buff_event_pct,+units.buff_quantity_pct],[1,5,2,100,40])
     const codex = await query('27-codex.sql',['{"qa":{"qa":2}}'])
     const c = version(codex)
     // 2/2와 0/2, 첫 회차 600초 + 다음 회차 첫 완성 50초.
