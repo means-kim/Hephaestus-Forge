@@ -73,12 +73,32 @@ public class GameRequestManager
     public async UniTask<bool> SendBackgroundAsync(string rpcName, object payload)
     {
         string sessionId = _authManager.Player?.SessionId;
+        bool pending = true;
         try
         {
             RpcRequestDto request = CreateRequest(_runVersion.RunId, null, payload);
+            bool CanSend() => pending && IsCurrentSession(request) && request.RunId == _runVersion.RunId;
+
+            // 제한 시간이 끝나도 통신이나 인증 갱신은 뒤늦게 끝날 수 있다.
+            async UniTask<RpcResponseDto<JsonElement>> SendIfCurrentAsync()
+            {
+                if (!CanSend())
+                {
+                    return null;
+                }
+                try
+                {
+                    return await AttemptAsync<JsonElement>(rpcName, request, true);
+                }
+                catch (RequestFailedException exception) when (exception.Failure == RequestFailure.Unauthorized && !CanSend())
+                {
+                    return null;
+                }
+            }
+
             RpcResponseDto<JsonElement> response = await RequestManager.LimitAsync(
-                RequestPolicy.GetLimit(rpcName), () => CallAsync<JsonElement>(rpcName, request, true));
-            if (!IsCurrentSession(request))
+                RequestPolicy.GetLimit(rpcName), () => _authManager.CallWithSessionAsync(SendIfCurrentAsync));
+            if (response == null || !IsCurrentSession(request))
             {
                 return false;
             }
@@ -99,6 +119,10 @@ public class GameRequestManager
                 Interrupt();
             }
             return false;
+        }
+        finally
+        {
+            pending = false;
         }
     }
 
@@ -136,7 +160,7 @@ public class GameRequestManager
         try
         {
             RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(
-                rpcName, () => CallAsync<TResult>(rpcName, request, false));
+                rpcName, () => _authManager.CallWithSessionAsync(() => AttemptAsync<TResult>(rpcName, request, false)));
             if (!IsCurrentSession(request))
             {
                 return null;
@@ -155,11 +179,6 @@ public class GameRequestManager
 
             throw;
         }
-    }
-
-    private UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request, bool isBackground)
-    {
-        return _authManager.CallWithSessionAsync(() => AttemptAsync<TResult>(rpcName, request, isBackground));
     }
 
     private async UniTask<RpcResponseDto<TResult>> AttemptAsync<TResult>(string rpcName, RpcRequestDto request, bool isBackground)

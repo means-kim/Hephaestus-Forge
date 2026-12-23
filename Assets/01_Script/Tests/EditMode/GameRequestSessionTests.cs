@@ -70,6 +70,20 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 주기_저장_제한_뒤_끝난_인증_갱신은_이전_요청을_재전송하지_않는다() => UniTask.ToCoroutine(async () =>
+    {
+        var saving = _requests.SendBackgroundAsync("update_play_state", null);
+        _rpc.Unauthorized();
+        Assert.That(_authRepository.Refreshes, Is.EqualTo(1));
+        Assert.That(await saving, Is.False);
+        var next = _requests.SendBackgroundAsync("update_play_state", null);
+        _rpc.Complete(null);
+        Assert.That(await next, Is.True);
+        _authRepository.RefreshPending.TrySetResult();
+        Assert.That(_rpc.Calls, Is.EqualTo(2));
+    });
+
+    [UnityTest]
     public IEnumerator 주기_저장은_요청한_회차에서만_성공을_알린다([Values] bool replace) => UniTask.ToCoroutine(async () =>
     {
         var saving = _requests.SendBackgroundAsync("update_play_state", null);
@@ -177,6 +191,14 @@ public class GameRequestSessionTests
 
         public int SignOuts { get; private set; }
         public UniTaskCompletionSource SignOutPending { get; set; }
+        public UniTaskCompletionSource RefreshPending { get; } = new();
+        public int Refreshes { get; private set; }
+
+        public override UniTask RefreshSessionAsync()
+        {
+            Refreshes++;
+            return RefreshPending.Task;
+        }
 
         public override DateTime? SessionExpiresAt => null;
 
@@ -191,6 +213,8 @@ public class GameRequestSessionTests
     private class FakeRpcRepository : GameRpcRepository
     {
         private Action<string> _complete;
+        public Action Unauthorized { get; private set; }
+        public int Calls { get; private set; }
 
         public FakeRpcRepository() : base(null)
         {
@@ -204,6 +228,8 @@ public class GameRequestSessionTests
         public override UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
         {
             var source = new UniTaskCompletionSource<RpcResponseDto<TResult>>();
+            Calls++;
+            Unauthorized = () => source.TrySetException(new RequestFailedException(RequestFailure.Unauthorized, null));
             _complete = errorCode => source.TrySetResult(new RpcResponseDto<TResult>
             {
                 Success = errorCode == null,

@@ -52,7 +52,7 @@ public class AuthRepository
         }
     }
 
-    public UniTask RefreshSessionAsync()
+    public virtual UniTask RefreshSessionAsync()
     {
         return CallAsync(() => _client.Auth.RefreshSession());
     }
