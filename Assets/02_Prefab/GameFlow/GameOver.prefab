@@ -539,6 +539,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb4fe28caf5d478fb76f85df46b5b583, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::GameOverView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _blocker: {fileID: 2027137032280312553}
   _music: {fileID: 0}
   _aura: {fileID: 0}

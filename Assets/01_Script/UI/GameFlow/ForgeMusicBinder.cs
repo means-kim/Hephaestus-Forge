@@ -28,6 +28,16 @@ public sealed class ForgeMusicBinder : MonoBehaviour
             _music.SetPaused(paused);
         }
     }
+    // 대장간 음악이 꺼진 최종 도전도 같은 감쇠를 쓴다.
+    public float MusicDuck => _music != null ? _music.MusicDuck : 1;
+
+    public void Duck(AudioDuckCause cause)
+    {
+        if (_music != null)
+        {
+            _music.Duck(cause);
+        }
+    }
     public void Stop()
     {
         if (_music != null)

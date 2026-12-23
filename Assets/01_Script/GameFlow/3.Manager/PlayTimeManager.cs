@@ -95,8 +95,11 @@ public class PlayTimeManager
         try
         {
             int revision = 0;
+            var history = _buffManager.Presentation;
+            int session = history.Session;
             var state = new PlayStateDto
             {
+                Presentation = history.SavableChanges(),
                 Shop = _shop?.UnsavedSeen,
                 PlayTime = Current,
                 BuffTimer = _buffManager.TimerSample,
@@ -114,9 +117,14 @@ public class PlayTimeManager
             string sent = periodic ? JsonSerializer.Serialize(state) : null;
             while (await _repository.SaveAsync(state))
             {
-                if (generation != _generation)
+                if (generation != _generation || session != history.Session)
                 {
                     return false;
+                }
+                if (state.Presentation != null)
+                {
+                    // 전송을 기다리며 완료한 다른 연출은 보류분에 남는다.
+                    history.Confirm(session, state.Presentation);
                 }
                 if (state.Tutorial != null)
                 {
@@ -136,11 +144,13 @@ public class PlayTimeManager
                 // 이미 보낸 시간 표본과 타이틀 이동 기록은 반복하지 않는다.
                 var shop = _shop?.UnsavedSeen;
                 var tutorial = _tutorial?.Changes(out revision);
-                if (shop == null && tutorial == null)
+                var presentation = history.SavableChanges();
+                bool isProgressSaved = shop == null && tutorial == null;
+                if (isProgressSaved && presentation == null)
                 {
                     return true;
                 }
-                state = new PlayStateDto { Shop = shop, Tutorial = tutorial };
+                state = new PlayStateDto { Shop = shop, Tutorial = tutorial, Presentation = presentation };
             }
             return false;
         }

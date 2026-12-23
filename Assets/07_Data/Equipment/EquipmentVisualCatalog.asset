@@ -33,6 +33,7 @@ MonoBehaviour:
     _sprite: {fileID: 21300000, guid: 732900c269c07c247ad2bad0a8f292d2, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
+    _flowOffset: {x: 10, y: -10}
   - _assetKey: equipment_006
     _sprite: {fileID: 21300000, guid: 61b04e00851a2134c9a4439196d99bf2, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
@@ -45,6 +46,7 @@ MonoBehaviour:
     _sprite: {fileID: 21300000, guid: f3df41523ce08dc48ac7cf636fffd6ec, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
+    _flowOffset: {x: 6, y: -6}
   - _assetKey: equipment_009
     _sprite: {fileID: 21300000, guid: a25e102838a6128488a6b6f1415a75ca, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
@@ -89,6 +91,7 @@ MonoBehaviour:
     _sprite: {fileID: 21300000, guid: 37b995a665a06ba499f876e098290514, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
     _particlePrefab: {fileID: 4119294418390102228, guid: 1eb9490befa2fdb4ba957ea7b5fa12ca, type: 3}
+    _flowOffset: {x: 4, y: -4}
   - _assetKey: equipment_020
     _sprite: {fileID: 21300000, guid: 2510f525063aece4aba45b776899ce7b, type: 3}
     _auraPrefab: {fileID: 55473374667030339, guid: 69b5952b7bf439c429f4d4085365a8fb, type: 3}
@@ -109,3 +112,5 @@ MonoBehaviour:
   - _assetKey: frame_transcendent
     _sprite: {fileID: 21300000, guid: 57af1356c55c8794b98a36666bf2bc0e, type: 3}
   _distortionPrefab: {fileID: 2111112814438009862, guid: b17612a1a7496e942b3abd09556a2211, type: 3}
+  _flowMaterial: {fileID: 2100000, guid: 1b1fa2008aa1712436a331da6a958bbc, type: 2}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}

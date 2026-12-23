@@ -6,12 +6,20 @@ using UnityEngine.UI;
 
 public class AudioPreferenceTests
 {
+    internal static void PlayEffect(MonoBehaviour view, AudioClip effect)
+    {
+        var playerType = typeof(AudioChannelView).Assembly.GetType("ContentSoundPlayer", true);
+        var player = System.Activator.CreateInstance(playerType);
+        playerType.GetMethod("Play").Invoke(player, new object[] { view, effect });
+    }
+
     private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly List<Object> _created = new();
 
     [TearDown]
     public void Clean()
     {
+        AudioListener.volume = 1;
         foreach (var item in _created)
         {
             Object.DestroyImmediate(item);
@@ -95,7 +103,9 @@ public class AudioPreferenceTests
             Assert.AreEqual(musicMuted, music.mute);
             Assert.AreEqual(effectMuted, effect.mute);
             Assert.AreEqual(ambienceMuted, ambience.mute);
-            Assert.AreEqual(0.7f, music.volume, 0.001f);
+            // 음악은 시작할 때 묶음 이득 0.45를 한 번만 곱한다.
+            Assert.AreEqual(0.315f, music.volume, 0.001f);
+            Assert.AreEqual(0.8f, AudioListener.volume, 0.001f);
             Assert.AreEqual(0.7f, effect.volume, 0.001f);
             Assert.AreEqual(0.7f, ambience.volume, 0.001f);
         }
@@ -114,9 +124,7 @@ public class AudioPreferenceTests
         var ember = CreateClip("AM02_Ember");
 
         // LateUpdate를 부르지 않고도 첫 재생부터 맞아야 한다.
-        var playerType = typeof(AudioChannelView).Assembly.GetType("ContentSoundPlayer", true);
-        var player = System.Activator.CreateInstance(playerType);
-        playerType.GetMethod("Play").Invoke(player, new object[] { view, effect });
+        PlayEffect(view, effect);
         Assert.AreEqual(off == AudioChannel.Effects, view.GetComponent<AudioSource>().mute);
         var host = Create("Ambience");
         var ambience = new ForgeAmbience();
@@ -150,28 +158,29 @@ public class AudioPreferenceTests
         var loop = view.GetComponents<AudioSource>()[1];
 
         view.SetShopOpen(true);
-        Check(0.4f, 1);
-        // 일시정지 감쇠량은 미정이므로 상점 감쇠만 남아야 한다.
+        Check(0.4f);
+        // 상점 0.5배와 일시정지 0.4배는 곱하지 않고 더 큰 감소만 쓴다.
         view.SetPaused(true);
-        Check(0.4f, 1);
+        Check(0.32f);
         if (shopFirst)
         {
             view.SetShopOpen(false);
-            Check(0.8f, 1);
+            Check(0.32f);
             view.SetPaused(false);
         }
         else
         {
             view.SetPaused(false);
-            Check(0.4f, 1);
+            Check(0.4f);
             view.SetShopOpen(false);
         }
-        Check(0.8f, 1);
+        Check(0.8f);
 
-        void Check(float music, float ambience)
+        void Check(float music)
         {
+            typeof(ForgeMusicView).GetMethod("Advance", Fields).Invoke(view, new object[] { 0.3f });
             Assert.AreEqual(music, track.volume, 0.001f);
-            Assert.AreEqual(ambience, loop.volume, 0.001f);
+            Assert.AreEqual(0.4f, loop.volume, 0.001f);
         }
     }
 

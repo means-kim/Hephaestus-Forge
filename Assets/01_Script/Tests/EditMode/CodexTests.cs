@@ -253,6 +253,35 @@ public class CodexTests
     }
 
     [Test]
+    public void ReplayedAcknowledgementKeepsLatestBookmarkAndAllowsAnotherVisit()
+    {
+        var progress = new CodexProgress();
+        var state = State();
+        progress.Display(state, "relic");
+        var first = progress.Capture();
+        progress.Confirm(first);
+        progress.Display(state, "synergy");
+        progress.Confirm(progress.Capture());
+        progress.Confirm(first);
+
+        var late = State();
+        progress.Overlay(late);
+        Assert.AreEqual("synergy", late.LastCategory);
+        Assert.IsFalse(late.Entries.Any(entry => entry.IsNew));
+        Assert.IsFalse(progress.HasChanges);
+
+        progress.Display(late, "relic");
+        progress.Confirm(first);
+        var revisit = progress.Capture();
+        Assert.AreEqual("relic", revisit.LastCategory);
+        CollectionAssert.IsEmpty(revisit.Seen);
+        progress.Confirm(revisit);
+        progress.Overlay(late);
+        Assert.AreEqual("relic", late.LastCategory);
+        Assert.IsFalse(progress.HasChanges);
+    }
+
+    [Test]
     public void AcknowledgementCannotClearLaterChanges()
     {
         var pending = new CodexProgress();

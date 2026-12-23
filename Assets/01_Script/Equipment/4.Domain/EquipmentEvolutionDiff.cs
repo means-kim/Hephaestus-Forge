@@ -40,6 +40,17 @@ public class EquipmentEvolutionDiff
         return 0;
     }
 
+    // 전설과 신화에 막 들어선 외형에만 마법진을 깐다. 건너뛴 등급의 마법진은 재생하지 않는다.
+    public static string CircleId(int arrival)
+    {
+        return arrival switch
+        {
+            10 => "FX21",
+            15 => "FX22",
+            _ => null
+        };
+    }
+
     // 두 목록은 서버 응답의 first_reached_indices와 special_boundaries다.
     // 재도달과 하락은 연출 없이 외형만 바뀌고, 10단위 특수 연출이 있으면 진화 연출은 생략한다.
     public EquipmentEffect GetEffect(IReadOnlyCollection<int> firstReachedIndices, IReadOnlyCollection<int> specialBoundaries)

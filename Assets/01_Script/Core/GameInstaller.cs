@@ -95,6 +95,23 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private AudioToggleView _titleAudioToggles;
     [SerializeField] private AudioToggleView _pauseAudioToggles;
 
+    private WatchAudioDuckUseCase _audioDuck;
+    private RelicEffectView[] _relicEffects;
+    private SynergyActivationEffectView _synergyEffect;
+
+    private void BindAudioDuck(PlayEnhanceEffectUseCase effects)
+    {
+        _audioDuck = new WatchAudioDuckUseCase(effects);
+        _audioDuck.Requested += _forgeMusicBinder.Duck;
+        _relicEffects = _relicBarView.GetComponentsInChildren<RelicEffectView>(true);
+        foreach (var effect in _relicEffects)
+        {
+            effect.DuckRequested += _forgeMusicBinder.Duck;
+        }
+        _synergyEffect = _relicBarView.GetComponentInChildren<SynergyActivationEffectView>(true);
+        _synergyEffect.DuckRequested += _forgeMusicBinder.Duck;
+    }
+
     private void InitializeAudio()
     {
         var preferences = new AudioPreferenceUseCase(new AudioPreferenceManager(new AudioPreferenceRepository()));
@@ -109,6 +126,19 @@ public class GameInstaller : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_audioDuck != null)
+        {
+            _audioDuck.Requested -= _forgeMusicBinder.Duck;
+            _audioDuck.Dispose();
+            foreach (var effect in _relicEffects)
+            {
+                effect.DuckRequested -= _forgeMusicBinder.Duck;
+            }
+            if (_synergyEffect != null)
+            {
+                _synergyEffect.DuckRequested -= _forgeMusicBinder.Duck;
+            }
+        }
         if (_pauseRunBinder != null && _forgeMusicBinder != null)
         {
             _pauseRunBinder.PausedChanged -= _forgeMusicBinder.SetPaused;
@@ -348,6 +378,7 @@ public class GameInstaller : MonoBehaviour
         if (_forgeMusicBinder != null)
         {
             _forgeMusicBinder.Initialize(getForgeStageUseCase, leaveRunUseCase);
+            BindAudioDuck(playEnhanceEffectUseCase);
             _forgeMusicBinder.gameObject.AddComponent<ForgeCueBinder>().Initialize(
                 new WatchForgeCueUseCase(playEnhanceEffectUseCase, equipmentManager));
         }
