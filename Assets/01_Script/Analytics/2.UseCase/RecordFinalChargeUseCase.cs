@@ -18,6 +18,12 @@ public class RecordFinalChargeUseCase
 
     public void Start()
     {
+        // 이미 누르고 있으면 버튼도 진행 시간을 처음부터 다시 세지 않는다.
+        if (_startedMs.HasValue)
+        {
+            return;
+        }
+
         _startedMs = _getNowMs();
         _eventManager.Record(AnalyticsEventType.FinalChargeStart, null, null, null);
     }

@@ -303,6 +303,44 @@ public class AnalyticsNetworkTests
         Assert.That(sent[4].GetProperty("data").GetProperty("input_block_ms").GetInt64(), Is.EqualTo(12000));
     }
 
+    [TestCase("enhance_final", null)]
+    [TestCase("enhance_final", RpcErrorCode.InvalidGameState)]
+    [TestCase("sell_equipment", null)]
+    [TestCase("sell_equipment", RpcErrorCode.InvalidEquipment)]
+    public void 최종_강화와_단건_판매는_재시도_첫_응답만_반영하고_뒤늦은_중복을_버린다(string rpcName, string error)
+    {
+        var payload = new Dictionary<string, Guid> { { "equipment_id", Guid.NewGuid() } };
+        if (rpcName == "enhance_final")
+        {
+            payload.Add("attempt_id", Guid.NewGuid());
+        }
+
+        RpcRequestDto request = CreateRequest(payload);
+        _status.Begin();
+        Action<string, Exception> first = _network.StartAttempt(rpcName, request, false);
+        _nowMs += RequestPolicy.GetLimit(rpcName).TotalMilliseconds + RequestPolicy.RetryDelays[0].TotalMilliseconds;
+        Action<string, Exception> retry = _network.StartAttempt(rpcName, request, false);
+        first(null, null);
+        _nowMs += 100;
+        retry(error, null);
+        retry(RpcErrorCode.VersionConflict, null);
+        _status.End();
+        retry(null, null);
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request", "network_request" }));
+        Assert.That(sent.Select(item => item.GetProperty("request_id").GetString()), Is.All.EqualTo(request.RequestId));
+        JsonElement[] data = Data(sent);
+        AssertUnanswered(data[0], true, "NETWORK_TIMEOUT");
+        Assert.That(data.Select(item => item.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(data[1].GetProperty("is_success").GetBoolean(), Is.EqualTo(error == null));
+        Assert.That(data[1].GetProperty("latency_ms").GetInt64(), Is.EqualTo(100));
+        if (error != null)
+        {
+            AssertAnswered(data[1], 200, error);
+        }
+    }
+
     [TestCase("swap_equipment")]
     [TestCase("store_equipment")]
     public void 교체와_만석_판매_후_보관의_늦은_성공은_재전송과_이어하기에서_한_번만_센다(string rpcName)
