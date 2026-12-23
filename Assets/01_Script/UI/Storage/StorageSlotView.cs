@@ -49,7 +49,7 @@ public class StorageSlotView : MonoBehaviour
         }
     }
 
-    public async UniTask PlayAsync(float duration)
+    public async UniTask PlayAsync(float duration, float impact = 0, Action onImpact = null)
     {
         StopBounce();
         _scale = transform.localScale;
@@ -59,9 +59,19 @@ public class StorageSlotView : MonoBehaviour
         {
             for (float time = 0; time < duration && version == _version; time += Time.unscaledDeltaTime)
             {
+                if (time >= impact && onImpact != null)
+                {
+                    onImpact();
+                    onImpact = null;
+                }
                 float t = Mathf.Clamp01((time - duration + 0.08f) / 0.08f);
                 transform.localScale = _scale * (1f + 0.12f * Mathf.Sin(Mathf.PI * t));
                 await UniTask.Yield(destroyCancellationToken);
+            }
+            // 마지막 프레임이 도착 시점을 건너뛰어도 시간을 늘리지 않는다.
+            if (version == _version && this != null)
+            {
+                onImpact?.Invoke();
             }
         }
         finally

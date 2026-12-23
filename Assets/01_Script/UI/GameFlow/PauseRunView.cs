@@ -7,6 +7,11 @@ using UnityEngine.UI;
 // 패널을 닫아도 ESC와 일시정지 버튼을 받는 상위 오브젝트에 붙인다.
 public class PauseRunView : MonoBehaviour
 {
+    [SerializeField] private AudioClip _pauseSound;
+    [SerializeField] private AudioClip _settingsSound;
+    [SerializeField] private AudioClip _confirmSound;
+    [SerializeField] private AudioClip _denySound;
+    private readonly ContentSoundPlayer _sounds = new();
     [SerializeField] private InputActionReference _cancel;
     [SerializeField] private GameObject _panel;
     [SerializeField] private TMP_Text _message;
@@ -26,12 +31,12 @@ public class PauseRunView : MonoBehaviour
             throw new System.InvalidOperationException("이미 연결된 일시정지 화면입니다.");
         }
         _actions = actions;
-        _pause.onClick.AddListener(actions.Pause);
+        _pause.onClick.AddListener(Pause);
         _resume.onClick.AddListener(actions.Continue);
         _title.onClick.AddListener(Save);
         _retry.onClick.AddListener(Save);
         _withoutSave.onClick.AddListener(actions.WarnLoss);
-        _acceptLoss.onClick.AddListener(actions.AcceptLoss);
+        _acceptLoss.onClick.AddListener(AcceptLoss);
         _back.onClick.AddListener(actions.CancelLoss);
         if (isActiveAndEnabled)
         {
@@ -54,6 +59,7 @@ public class PauseRunView : MonoBehaviour
 
     private void OnDisable()
     {
+        _sounds.Stop();
         if (_actions == null)
         {
             return;
@@ -69,9 +75,37 @@ public class PauseRunView : MonoBehaviour
     {
         if (isActiveAndEnabled)
         {
+            var before = _actions.State;
             _actions.Escape();
+            if (before == PauseState.Playing && _actions.State == PauseState.Paused)
+            {
+                _sounds.Play(this, _pauseSound);
+            }
         }
     }
+
+    private void Pause()
+    {
+        if (!_actions.Available || _actions.State != PauseState.Playing)
+        {
+            return;
+        }
+        _actions.Pause();
+        // 직접 누른 일시정지 버튼이 다른 입력 잠금에 막힌 경우에만 거절음을 낸다.
+        _sounds.Play(this, _actions.State == PauseState.Paused ? _pauseSound : _denySound);
+    }
+
+    private void AcceptLoss()
+    {
+        if (_actions.Available && _actions.State == PauseState.ConfirmLoss)
+        {
+            _sounds.Play(this, _confirmSound);
+            _actions.AcceptLoss();
+        }
+    }
+
+    // 설정 화면이 실제로 열린 시점에만 호출한다.
+    public void PlaySettingsOpened() => _sounds.Play(this, _settingsSound);
 
     private void Save() => _actions.SaveAndLeaveAsync().Forget();
 
@@ -109,7 +143,7 @@ public class PauseRunView : MonoBehaviour
         _actions.EndScene();
         if (_pause != null)
         {
-            _pause.onClick.RemoveListener(_actions.Pause);
+            _pause.onClick.RemoveListener(Pause);
         }
         if (_resume != null)
         {
@@ -129,7 +163,7 @@ public class PauseRunView : MonoBehaviour
         }
         if (_acceptLoss != null)
         {
-            _acceptLoss.onClick.RemoveListener(_actions.AcceptLoss);
+            _acceptLoss.onClick.RemoveListener(AcceptLoss);
         }
         if (_back != null)
         {

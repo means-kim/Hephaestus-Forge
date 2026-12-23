@@ -9,6 +9,12 @@ using UnityEngine.UI;
 
 public class StorageSlotBarView : MonoBehaviour
 {
+    [SerializeField] private AudioClip _panelOpenSound;
+    [SerializeField] private AudioClip _chestCloseSound;
+    [SerializeField] private AudioClip _storeSound;
+    [SerializeField] private AudioClip _returnSound;
+    [SerializeField] private AudioClip _glintSound;
+    private readonly ContentSoundPlayer _sounds = new();
     [SerializeField] private StorageEffectView _effects;
     [SerializeField] private StorageSlotView[] _slots;
     [SerializeField] private Button _storeButton;
@@ -260,6 +266,7 @@ public class StorageSlotBarView : MonoBehaviour
 
         _pause = _input.Pause();
         _detail.gameObject.SetActive(true);
+        _sounds.Play(this, _panelOpenSound);
         Opened?.Invoke();
         Render();
     }
@@ -400,6 +407,15 @@ public class StorageSlotBarView : MonoBehaviour
         }
     }
 
+    public static float ImpactTime(string action, float duration)
+    {
+        if (action == "move")
+        {
+            return duration;
+        }
+        return Math.Min(duration, action == "swap" ? 0.20f : 0.15f);
+    }
+
     private UniTask PlayAsync(StorageResponseDto result)
     {
         if (this == null || !isActiveAndEnabled)
@@ -413,9 +429,12 @@ public class StorageSlotBarView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
-        if (_effects == null || result.Action == "move")
+        bool move = result.Action == "move";
+        var sound = move ? _glintSound : swap ? _returnSound : _storeSound;
+        float impact = ImpactTime(result.Action, duration);
+        if (_effects == null || move)
         {
-            return slot.PlayAsync(duration);
+            return slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound));
         }
         var view = _input.View;
         var item = view.Items[result.SlotIndex];
@@ -424,7 +443,7 @@ public class StorageSlotBarView : MonoBehaviour
             return UniTask.CompletedTask;
         }
         var active = swap && view.Active != null ? _sprite(view.Active.AssetKey) : null;
-        return UniTask.WhenAll(slot.PlayAsync(duration),
+        return UniTask.WhenAll(slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound)),
             _effects.PlayAsync(slot, _sprite(item.AssetKey), active, swap, duration));
     }
 
@@ -462,6 +481,10 @@ public class StorageSlotBarView : MonoBehaviour
             return;
         }
 
+        if (_detail != null && _detail.gameObject.activeSelf)
+        {
+            _sounds.Play(this, _chestCloseSound);
+        }
         ResetView();
     }
 
@@ -599,6 +622,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void OnDisable()
     {
+        _sounds.Stop();
         if (_input != null)
         {
             Bind(false);
