@@ -139,6 +139,10 @@ public class CodexView : MonoBehaviour
         }
 
         EndSession();
+        if (_effects != null)
+        {
+            _effects.PlayBook(true);
+        }
     }
 
     private void EndSession()
@@ -148,12 +152,17 @@ public class CodexView : MonoBehaviour
         _selected = null;
         _showingCover = false;
         _open.Close();
+        ResetEffects();
+        _cover.SetActive(false);
+        _book.SetActive(false);
+    }
+
+    internal void ResetEffects()
+    {
         if (_effects != null)
         {
             _effects.Stop();
         }
-        _cover.SetActive(false);
-        _book.SetActive(false);
     }
 
     public void Bookmark(int index)
@@ -208,6 +217,10 @@ public class CodexView : MonoBehaviour
             _showingCover = false;
         }
 
+        if (_effects != null)
+        {
+            _effects.PlayBook(false);
+        }
         await DisplayAsync(_open.LastCategory);
     }
 
@@ -230,10 +243,16 @@ public class CodexView : MonoBehaviour
                 _effects.SetComplete(_get.Growth.IsComplete);
             }
 
-            _goldCover.SetActive(_get.Growth.IsComplete);
-            for (int i = 0; i < _seals.Length; i++)
+            if (_goldCover != null)
             {
-                _seals[i].SetActive(_get.Growth.CompletedCategories.Contains(Categories[i]));
+                _goldCover.SetActive(_get.Growth.IsComplete);
+            }
+            for (int i = 0; i < Math.Min(_seals.Length, Categories.Length); i++)
+            {
+                if (_seals[i] != null)
+                {
+                    _seals[i].SetActive(_get.Growth.CompletedCategories?.Contains(Categories[i]) == true);
+                }
             }
         }
 
@@ -253,6 +272,10 @@ public class CodexView : MonoBehaviour
         if (_page == null || page.Category != _page.Category || page.Index != _page.Index)
         {
             _selected = null;
+            if (_effects != null)
+            {
+                _effects.ClearReveals();
+            }
         }
         if (_previous != null)
         {
@@ -266,7 +289,14 @@ public class CodexView : MonoBehaviour
         {
             int category = Array.IndexOf(Categories, page.Category);
             int offset = category - Array.IndexOf(Categories, _page.Category);
-            _effects.Turn(offset == 0 ? page.Index - _page.Index : offset, category);
+            if (offset == 0)
+            {
+                _effects.Turn(page.Index - _page.Index, category);
+            }
+            else
+            {
+                _effects.TurnTab(offset, category);
+            }
         }
 
         _page = page;
@@ -303,9 +333,13 @@ public class CodexView : MonoBehaviour
             if (visible)
             {
                 var card = _page.Cards[i];
-                if (i < _art.Length)
+                if (i < _art.Length && _art[i] != null)
                 {
                     DrawIcon(_art[i], card);
+                    if (_effects != null && card.ShowArtwork && _art[i].enabled && _get.TakeReveal(card.ContentId))
+                    {
+                        _effects.Reveal(_art[i]);
+                    }
                 }
                 _cards[i].GetComponentInChildren<TMP_Text>().text = $"{card.Number}  {card.Name}" + (card.IsNew ? " NEW" : "");
             }

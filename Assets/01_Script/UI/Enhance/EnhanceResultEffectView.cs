@@ -21,6 +21,12 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     [SerializeField] private TMP_Text _comboText;
     [SerializeField] private Image _comboAura;
+    [SerializeField] private GameObject[] _hammerAccents;
+    [SerializeField] private GameObject _forgePulse;
+    [SerializeField] private GameObject _platinumPulse;
+    [SerializeField] private GameObject _comboFragments;
+    [SerializeField] private GameObject _comboSmoke;
+    [SerializeField] private GameObject _laurelFade;
 
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private Vector2 _textOrigin;
@@ -111,13 +117,22 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         // 재생 중에 다음 결과가 나오면 앞의 연출은 멈춘다.
         int playId = ++_playCount;
-        float power = 1 + (ComboGain * plan.ComboEffectTier);
+        float power = 1 + (ComboGain * Mathf.Min(4, plan.ComboEffectTier));
+        float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : effect.Seconds;
+        Hide();
         Prepare(plan, effect, power);
-        for (float elapsed = 0; elapsed < effect.Seconds; elapsed += Time.unscaledDeltaTime)
+        for (float elapsed = 0; elapsed < Mathf.Max(effect.Seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
         {
-            float progress = elapsed / effect.Seconds;
-            Pose(effect, power, progress);
-            PoseCombo(plan.ComboEffectTier, progress);
+            if (elapsed < effect.Seconds)
+            {
+                Pose(effect, power, elapsed / effect.Seconds);
+            }
+            else
+            {
+                HideResult();
+            }
+
+            PoseCombo(plan, Mathf.Clamp01(elapsed / comboSeconds));
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
@@ -143,22 +158,48 @@ public class EnhanceResultEffectView : MonoBehaviour
 
         if (_comboText != null)
         {
-            _comboText.text = plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(plan.Result.NewCombo) : "";
+            int combo = plan.BreakCombo ? plan.Result.PreviousCombo : plan.Result.NewCombo;
+            _comboText.color = EnhanceText.ComboColor(plan.BreakCombo ? plan.PreviousTier : plan.ComboTier);
+            _comboText.text = plan.BreakCombo || plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(combo) : "";
+        }
+
+        SetAccent(_forgePulse, plan.EntryTier > 0);
+        SetAccent(_platinumPulse, plan.EntryTier == ComboTier.Platinum);
+        SetAccent(_comboFragments, plan.BreakCombo && plan.PreviousTier >= 4);
+        SetAccent(_comboSmoke, plan.BreakCombo && plan.PreviousTier >= 5);
+        SetAccent(_laurelFade, plan.BreakCombo && plan.PreviousTier == ComboTier.Platinum);
+        SetHammer(plan.ComboEffectTier);
+    }
+
+    private static void SetAccent(GameObject accent, bool active)
+    {
+        if (accent != null)
+        {
+            accent.SetActive(active);
         }
     }
 
-    private void PoseCombo(int tier, float progress)
+    private void SetHammer(int tier)
+    {
+        for (int i = 0; i < (_hammerAccents?.Length ?? 0); i++)
+        {
+            SetAccent(_hammerAccents[i], tier == i + 1);
+        }
+    }
+
+    private void PoseCombo(EnhancePresentationPlan plan, float progress)
     {
         float pulse = Mathf.Sin(progress * Mathf.PI);
         if (_comboText != null)
         {
             _comboText.alpha = 1 - progress * progress;
-            _comboText.rectTransform.localScale = Vector3.one * (1 + tier * 0.12f * pulse);
+            _comboText.rectTransform.localScale = Vector3.one * (plan.BreakCombo
+                ? 1 - progress : 1 + plan.ComboEffectTier * 0.12f * pulse);
         }
 
         if (_comboAura != null)
         {
-            _comboAura.enabled = tier >= 4;
+            _comboAura.enabled = plan.EntryTier > 0;
             Color color = _comboAura.color;
             color.a = 0.8f * pulse;
             _comboAura.color = color;
@@ -209,6 +250,17 @@ public class EnhanceResultEffectView : MonoBehaviour
             _comboAura.enabled = false;
         }
 
+        SetHammer(0);
+        SetAccent(_forgePulse, false);
+        SetAccent(_platinumPulse, false);
+        SetAccent(_comboFragments, false);
+        SetAccent(_comboSmoke, false);
+        SetAccent(_laurelFade, false);
+        HideResult();
+    }
+
+    private void HideResult()
+    {
         _burst.enabled = false;
         _resultText.text = "";
         _shakeRoot.localPosition = _shakeOrigin;

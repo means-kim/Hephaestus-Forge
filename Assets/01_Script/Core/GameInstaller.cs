@@ -67,6 +67,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
     [SerializeField] private FinalImpactView _finalImpactView;
     [SerializeField] private SaveScreenView _saveScreenView;
+    [SerializeField] private GameFeelView _gameFeelView;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -258,6 +259,13 @@ public class GameInstaller : MonoBehaviour
                 playEnhanceEffectUseCase, leaveRunUseCase, requestStatusManager, buffUseCase);
         }
 
+        if (_gameFeelView != null)
+        {
+            var gameFeelUseCase = new GameFeelUseCase(new GameFeelManager());
+            new WatchGameFeelUseCase(gameFeelUseCase, playEnhanceEffectUseCase, runManager, runStateManager);
+            _gameFeelView.Initialize(gameFeelUseCase);
+        }
+
         _recoveryBinder.Initialize(
             getRecoveryUseCase, abandonRunUseCase, requestStatusManager, getRelicInfoUseCase, showCurrencyChangesUseCase);
         _gameOverBinder.Initialize(playGameOverUseCase, requestStatusManager);
@@ -333,7 +341,6 @@ public class GameInstaller : MonoBehaviour
 
         if (_storageBinder != null)
         {
-            // 칸끼리 옮기는 요청은 서버 함수가 정해지기 전이라 MoveStorageSlotUseCase.Requested를 연결하지 않는다.
             _storageBinder.Initialize(
                 new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager),
                 new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),

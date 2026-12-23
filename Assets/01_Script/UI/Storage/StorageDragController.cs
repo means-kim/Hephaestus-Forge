@@ -14,6 +14,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     private float _originalAlpha;
     private bool _originalRaycasts;
     private bool _dragging;
+    private bool _ending;
     private bool _canStart;
     private int _generation;
     private int _pointer;
@@ -67,10 +68,15 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     public void OnEndDrag(PointerEventData data)
     {
-        if (!_dragging || data.pointerId != _pointer)
+        if (!_dragging || _ending)
         {
             return;
         }
+        if (data.pointerId != _pointer)
+        {
+            return;
+        }
+        _ending = true;
 
         var hit = data.pointerCurrentRaycast.gameObject;
         var target = hit == null ? null : hit.GetComponentInParent<StorageDragController>();
@@ -78,11 +84,23 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         {
             target = null;
         }
-        bool accepted = _bar.Drop(_point, _slot, target == null ? DragPoint.Invalid : target._point,
-            target == null ? -1 : target._slot);
-        if (_dragging)
+        DropAsync(target == null ? DragPoint.Invalid : target._point, target == null ? -1 : target._slot).Forget();
+    }
+
+    private async UniTask DropAsync(DragPoint end, int to)
+    {
+        int generation = _generation;
+        bool accepted = false;
+        try
         {
-            ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration).Forget();
+            accepted = await _bar.DropAsync(_point, _slot, end, to);
+        }
+        finally
+        {
+            if (this != null && generation == _generation)
+            {
+                await ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration);
+            }
         }
     }
 
@@ -116,6 +134,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     {
         _generation++;
         _dragging = false;
+        _ending = false;
         _image.transform.position = _origin;
         _image.alpha = _originalAlpha;
         _image.blocksRaycasts = _originalRaycasts;

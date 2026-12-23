@@ -8,6 +8,33 @@ using NUnit.Framework;
 
 public class StorageTests
 {
+    [Test]
+    public void CapacityWarningTracksLastSlotAndMissingArtDoesNotStartMotion()
+    {
+        var root = new UnityEngine.GameObject("Storage effects");
+        try
+        {
+            var warning = new UnityEngine.GameObject("Capacity");
+            warning.transform.SetParent(root.transform);
+            var effects = root.AddComponent<StorageEffectView>();
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(StorageEffectView).GetField("_fullWarning", Fields).SetValue(effects, warning);
+            effects.ShowCapacity(1);
+            Assert.IsFalse(warning.activeSelf);
+            effects.ShowCapacity(0);
+            Assert.IsTrue(warning.activeSelf);
+            effects.PlayAsync(null, null, null, true, 0.3f).GetAwaiter().GetResult();
+            effects.Stop();
+            Assert.IsTrue(warning.activeSelf);
+            effects.ShowCapacity(1);
+            Assert.IsFalse(warning.activeSelf);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     private sealed class DelayedSwapRepository : StorageRepository
     {
         public DelayedSwapRepository() : base(null) { }

@@ -9,6 +9,7 @@ public class CodexBinder : MonoBehaviour
     private OpenCodexUseCase _open;
     private EnterCodexCategoryUseCase _enter;
     private TutorialUseCase _tutorial;
+    private GetCodexViewUseCase _get;
 
     public void Initialize(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get,
         NavigateCodexLinkUseCase navigate, TutorialUseCase tutorial, Func<string, Sprite> icon)
@@ -25,6 +26,8 @@ public class CodexBinder : MonoBehaviour
         _book.SharedCancel = true;
         _book.Bind(open, enter, get, navigate);
         _book.Opened += Opened;
+        _get = get;
+        _get.Resumed += ResetEffects;
     }
 
     public UniTask ShowAsync(CodexPresentation item) => _presentation.ShowAsync(item);
@@ -45,8 +48,24 @@ public class CodexBinder : MonoBehaviour
 
     private void Opened() => _tutorial.Notify(TutorialTrigger.Codex);
 
+    private void ResetEffects()
+    {
+        if (_book != null)
+        {
+            _book.ResetEffects();
+        }
+        if (_presentation != null && _presentation.isActiveAndEnabled)
+        {
+            _presentation.Stop();
+        }
+    }
+
     private void OnDestroy()
     {
+        if (_get != null)
+        {
+            _get.Resumed -= ResetEffects;
+        }
         if (_book != null)
         {
             _book.Opened -= Opened;

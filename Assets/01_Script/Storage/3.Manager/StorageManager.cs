@@ -72,6 +72,78 @@ public class StorageManager
 
     public SaleSummary Summary(SellResponseDto sale) => _sell.CreateSummary(sale);
 
+    public async UniTask<RpcResponseDto<StorageResponseDto>> MoveAsync(int from, int to, Func<StorageResponseDto, UniTask> play)
+    {
+        if (!Ready || !Available)
+        {
+            return null;
+        }
+        var slots = Slots;
+        if (DragDropResolver.Resolve(slots, DragPoint.StorageSlot, from, DragPoint.StorageSlot, to) != StorageAction.MoveSlot)
+        {
+            return null;
+        }
+
+        var original = _equipment.Storage;
+        using var pause = Pause();
+        using var input = _status.LockInput();
+        Busy = true;
+        try
+        {
+            var response = await _repository.MoveAsync(from, to, slots[from].InstanceId, slots[to]?.InstanceId);
+            // 복원된 회차에는 이전 이동 결과나 거절 안내를 덮지 않는다.
+            if (original != _equipment.Storage || slots.Active != _equipment.Active)
+            {
+                return null;
+            }
+            if (response?.Success != true)
+            {
+                return response;
+            }
+
+            // 이동 응답에는 강화·재화·버프 변경이 없다. 장비 스냅샷만 적용한다.
+            _equipment.ApplySnapshot(ReadMove(response, slots, from, to));
+            await play(response.Result);
+            return response;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private static EquipmentSnapshotDto ReadMove(RpcResponseDto<StorageResponseDto> response, StorageSlots slots, int from, int to)
+    {
+        var result = response.Result;
+        if (result?.Action != "move" || result.IsComboReset)
+        {
+            throw new JsonException("보관함 이동 결과가 올바르지 않습니다.");
+        }
+        if (result.SlotIndex != to || result.StoredEquipmentId != slots[from].InstanceId)
+        {
+            throw new JsonException("보관함 이동 대상이 일치하지 않습니다.");
+        }
+        var snapshot = response.StateChanges.Deserialize<EquipmentSnapshotDto>();
+        if (snapshot?.Storage?.Count != 5 || snapshot.ActiveEquipment?.InstanceId != slots.Active?.InstanceId)
+        {
+            throw new JsonException("보관함 이동 응답의 장비 구성이 올바르지 않습니다.");
+        }
+        for (int i = 0; i < snapshot.Storage.Count; i++)
+        {
+            var before = slots[i == from ? to : i == to ? from : i];
+            var after = snapshot.Storage[i];
+            if (before?.InstanceId != after?.InstanceId || before?.StoredOrder != after?.StoredOrder)
+            {
+                throw new JsonException("보관함 이동 응답의 장비나 보관 순서가 올바르지 않습니다.");
+            }
+            if (after != null && after.SlotIndex != i)
+            {
+                throw new JsonException("보관함 이동 응답의 장비 위치가 올바르지 않습니다.");
+            }
+        }
+        return snapshot;
+    }
+
     public UniTask<RpcResponseDto<StorageResponseDto>> StoreAsync(int index, Func<StorageResponseDto, UniTask> play)
     {
         return RunAsync(index, StorageAction.Store, null, play);

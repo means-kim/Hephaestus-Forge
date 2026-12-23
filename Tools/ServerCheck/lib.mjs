@@ -19,6 +19,8 @@ export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // 응답이 느린 요청. 클라이언트의 강화 제한 시간은 5초다.
 const durations = [];
+// 정상 저장이 손상으로 판정된 응답. 시험은 저장을 손상시키지 않으므로 하나도 없어야 한다.
+const recoveries = [];
 const counts = { 통과: 0, 실패: 0, 미확인: 0 };
 
 function print(verdict, name, detail) {
@@ -48,6 +50,9 @@ export function skip(name, reason) {
 }
 
 export function finish() {
+    if (recoveries.length > 0) {
+        print('실패', '저장이 손상으로 판정됐다', recoveries.join(', '));
+    }
     durations.sort((x, y) => x.ms - y.ms);
     const middle = durations[Math.floor(durations.length / 2)].ms;
     const slow = durations.filter(item => item.ms >= 2000);
@@ -135,6 +140,9 @@ export class Player {
         const { status, body } = await rpc(this.token, name, request);
         if (status !== 200) {
             return { success: false, http: status, error_code: `HTTP_${status}_${body?.code}`, message: body?.message };
+        }
+        if (body?.result?.save_recovered || body?.state_changes?.save_recovery) {
+            recoveries.push(`${name} ${body.state_changes.save_recovery ?? '복구됨'}`);
         }
         return body;
     }
