@@ -6834,7 +6834,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 190, y: 150}
+  m_AnchoredPosition: {x: 210, y: 150}
   m_SizeDelta: {x: 340, y: 96}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!225 &8634636146565039265
@@ -6865,7 +6865,31 @@ MonoBehaviour:
   _group: {fileID: 8634636146565039265}
   _motion: {fileID: 2574592466853292800}
   _motionLayer: {fileID: 0}
-  _accents: []
+  _accents:
+  - Id: S01
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 4e7a91380c68c00439d4af734e89264f, type: 3}
+  - Id: S02
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+  - Id: S03
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
+    - {fileID: 21300000, guid: f84f3f36fd5148a49a43ffa5c2c820b9, type: 3}
+  - Id: S04
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 697100c95d3a8684d9d01e561d83ec0d, type: 3}
+  - Id: S06
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: a8b4183772149944a9ba4d11a2658b57, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
 --- !u!1 &4549669781008826108
 GameObject:
   m_ObjectHideFlags: 0
@@ -9891,7 +9915,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -190, y: 150}
+  m_AnchoredPosition: {x: -210, y: 150}
   m_SizeDelta: {x: 340, y: 96}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!225 &7152891207846416935
@@ -9922,7 +9946,31 @@ MonoBehaviour:
   _group: {fileID: 7152891207846416935}
   _motion: {fileID: 3834998420789868697}
   _motionLayer: {fileID: 0}
-  _accents: []
+  _accents:
+  - Id: S01
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 4e7a91380c68c00439d4af734e89264f, type: 3}
+  - Id: S02
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+  - Id: S03
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
+    - {fileID: 21300000, guid: f84f3f36fd5148a49a43ffa5c2c820b9, type: 3}
+  - Id: S04
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 697100c95d3a8684d9d01e561d83ec0d, type: 3}
+  - Id: S06
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: a8b4183772149944a9ba4d11a2658b57, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
 --- !u!1 &6160664253386234819
 GameObject:
   m_ObjectHideFlags: 0
