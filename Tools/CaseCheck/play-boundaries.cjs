@@ -1,6 +1,6 @@
 // f99e700d의 공개 관찰값과 비교한다. 실제 Editor의 행이나 요청 시각은 읽지 않는다.
 module.exports=async({run,exec,one,save,request,periodic,id,assert})=>{
-    await run('decline, first hit, title and resume',async()=>{
+    await run('decline, resume, locks, sale, store, swap and hits',async()=>{
         const preference=()=>one('select jsonb_build_array(participation_status,last_sequence) from analytics_preferences')
         assert.deepEqual(await preference(),['pending',0])
         const choice=await request('update_analytics_participation',
@@ -29,16 +29,11 @@ module.exports=async({run,exec,one,save,request,periodic,id,assert})=>{
             current.current_gold,current.current_ether],[after.run_id,equipment_id,1,1,1000,0])
         assert.equal(await one('select resume_count from game_runs'),1)
         assert.equal(await one("select (_enhance_plan(auth.uid(),true)->>'cost')::int"),11)
-        // 복귀 화면의 표시 가격을 별도 거래에서 확인하고 원래 상태로 되돌린다.
-        await exec('savepoint price')
-        const sale=await request('sell_equipment',{equipment_id})
-        assert.equal(sale.result.total_gold,11)
-        await exec('rollback to price; release price')
-        assert.deepEqual(await save(),current)
         assert.deepEqual(await one(`select jsonb_build_array(s.total_attempts,r.run_statistics->'attempt_count',
             (select count(*) from processed_requests where request_type='enhance_equipment'),
             (select count(*) from processed_requests where request_type='reset_game_data'))
             from game_runs r join player_statistics s using(player_id)`),[1,1,1,0])
+        await require('./play-trades.cjs')({one,save,request,assert,equipment_id})
         assert.deepEqual(await preference(),['declined',1])
         for(const table of ['game_events','enhancement_logs','sale_logs','currency_logs','destruction_logs',
             'network_logs','error_logs']) assert.equal(await one('select count(*) from '+table),0,table)
