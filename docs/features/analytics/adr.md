@@ -111,6 +111,24 @@
 - `connection_lost`는 자동 재시도까지 모두 응답을 받지 못했을 때 한 번만 남긴다. 한 번의 시간 초과는 `network_logs`에만 있다. 그 뒤 처음으로 응답을 받으면 `connection_restored`를 남기고, `duration_ms`는 두 이벤트 사이의 시간이다.
 - `state_resynchronized`는 어긋난 화면을 `load_game`의 `sync`로 다시 맞춘 것이다. 이어하기는 넣지 않는다. `save_version_conflict`는 `VERSION_CONFLICT` 거절이다.
 
+#### 입력과 화면 기록
+
+다른 기능의 화면을 고치지 않고 `UI/Analytics/`의 컴포넌트가 입력 액션과 공개된 상태를 지켜본다. 회차 밖의 입력은 남기지 않는다.
+
+- **강화 입력은 막힌 것도 `mouse_enhance`나 `keyboard_enhance`로 남기고, 막혔으면 `enhance_blocked`를 하나 더 남긴다.** 차단률은 `enhance_blocked` ÷ 두 입력의 합이다. UI 위의 클릭과 다른 창이 강화 입력을 끈 동안의 입력은 세지 않는다. `interval_ms`는 수단과 관계없이 직전 강화 입력과의 간격이고, 회차에 들어온 뒤 첫 입력은 비운다.
+- `final_charge_cancel`은 1.5초를 채우기 전에 떼거나 벗어나거나 버튼이 사라졌을 때 홀드마다 한 번 남긴다.
+- `shortcut_used`와 `input_blocked`는 단축키만 대상으로 하고, 버튼 클릭은 남기지 않는다. 막힌 입력에도 `content_id`에 단축키를 적는다.
+- 창은 열린 시간을 닫을 때 적는다. 참여하기 전에 연 창은 닫을 때도 남기지 않는다. 타이틀은 창으로 세지 않고 `return_title`로 본다.
+- `browser_inactive`와 `browser_active`는 포커스를 잃거나 일시정지된 때를 하나로 묶는다. 이탈을 남긴 뒤에 잔여 전송을 하므로 이 기록도 함께 나간다.
+- `return_title`은 회차에서 나온 모든 경우에 남긴다. 통신 실패와 회차 종료도 포함하고, 이때는 이미 회차 밖이라 `run_id`가 비어 있다.
+
+| 값 | 쓰는 것 |
+| --- | --- |
+| `enhance_blocked`의 `reason` | `insufficient_gold`, `requesting`, `presentation`, `cooldown`, `target_reached`(99강 대기), `unavailable`(판매 등 다른 행동 중이거나 장비 없음) |
+| `input_blocked`의 `reason` | `requesting`, `unavailable` |
+| 단축키 | `sell`(F), `relic`(R) |
+| 화면 | `relic_manage`, `sell_confirm`, `probability_detail`, `target_level` |
+
 #### 클라이언트가 보내는 이벤트
 
 LOG-01 §2~15 중 클라이언트가 맡는 것만 적는다. 나머지는 서버가 기록한다(ANA-06~13). `!`는 필수 값이고, `content_id`는 표시한 이벤트에서만 필수다.
