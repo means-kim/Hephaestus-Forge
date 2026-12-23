@@ -1,7 +1,6 @@
 // 거절 → 참여 → 철회 → 재참여. 게임 저장의 전체 횟수와 선택 로그의 관측 횟수를 분리한다.
-const {sql}=require('../KpiCheck/check.cjs')
-module.exports=async({run,one,rows,save,request,prepare,id,assert,guarded})=>{
-    const report=sql('21-samples.sql')
+module.exports=async({run,one,rows,save,request,prepare,id,assert,guarded,report:readReport,revised})=>{
+    const report=readReport('21-samples.sql')
     const omit=report.replace('from public.game_events',
         "from public.game_events where not (run_id is not distinct from $1 and event_type='run_end')")
     assert.notEqual(report,omit)
@@ -67,7 +66,7 @@ module.exports=async({run,one,rows,save,request,prepare,id,assert,guarded})=>{
             assert.deepEqual(actual,expected)
         }else{
             assert.deepEqual(ends,[{attempts:total}])
-            assert.deepEqual(actual,['partial',false])
+            assert.deepEqual(actual,['partial',revised && mode==='silent'])
             console.log('GAP mixed run_end',mode)
         }
     }

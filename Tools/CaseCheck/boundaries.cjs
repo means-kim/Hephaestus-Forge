@@ -82,13 +82,23 @@ async function main(){
         buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
         activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs'),
         window:require('./return-window.cjs'),consent:require('./consent-window.cjs'),
-        rotation:require('./consent-rotation.cjs')}
+        rotation:require('./consent-rotation.cjs'),endings:require('./consent-endings.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
     const guarded=extra.includes('--guarded')
-    assert(!guarded || group==='rotation','--guarded requires rotation')
-    const bookmarks=await apply(extra.filter(arg=>arg!=='--guarded'))
+    assert(!guarded || ['rotation','endings'].includes(group),'--guarded requires rotation or endings')
+    const reports=extra.find(arg=>arg.startsWith('--reports='))
+    if(reports) assert.match(reports,/^--reports=[a-f0-9]{7,40}$/)
+    const bookmarks=await apply(extra.filter(arg=>arg!=='--guarded' && arg!==reports))
+    const report=file=>{
+        if(!reports) return require('../KpiCheck/check.cjs').sql(file)
+        assert(['21-samples.sql','24-ending.sql'].includes(file))
+        const files=file==='21-samples.sql'?['sample.sql',file]:['sample.sql','period.sql',file]
+        return files.map(f=>execFileSync('git',['show',reports.slice(10)+':docs/qa/sql/'+f],
+            {cwd:root,encoding:'utf8'})).join('\n')
+    }
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert,bookmarks,guarded})
+        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,
+            periodic,id,assert,bookmarks,guarded,report,revised:Boolean(reports)})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')
