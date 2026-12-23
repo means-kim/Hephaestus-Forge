@@ -110,6 +110,8 @@ public class ShopPopupView : MonoBehaviour
 
     private void Cancel(InputAction.CallbackContext context) => TryDismiss();
 
+    internal void CancelWarning() => _choice?.TrySetResult(false);
+
     internal bool TryDismiss()
     {
         if (!_popup.activeSelf)
@@ -136,7 +138,7 @@ public class ShopPopupView : MonoBehaviour
     {
         if (_choice != null)
         {
-            _choice.TrySetResult(false);
+            CancelWarning();
             return;
         }
 
@@ -211,7 +213,7 @@ public class ShopPopupView : MonoBehaviour
         {
             _effects.CancelPurchase();
         }
-        _choice?.TrySetResult(false);
+        CancelWarning();
         if (!_popupOpen)
         {
             return;

@@ -36,6 +36,14 @@ public class ShopBinder : MonoBehaviour
 
     public bool TryDismiss() => _displayed != null && _popup.TryDismiss();
 
+    internal void CancelPendingInput()
+    {
+        if (_displayed != null && _popup != null)
+        {
+            _popup.CancelWarning();
+        }
+    }
+
     private void OnDestroy()
     {
         if (_displayed == null || _popup == null)

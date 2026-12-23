@@ -523,6 +523,53 @@ public class EnhanceStorageTests
         }
     }
 
+    [Test]
+    public void FullBookReplayKeepsLockedOfferAndReturnsToShopOnce()
+    {
+        ResumeWithShop();
+        var server = new PurchaseServer();
+        var relics = new RelicManager(_master, null, _status);
+        var book = new CodexManager(_master, null, _buffs, _status, null, relics);
+        var shop = new ShopManager(server, _master, _status, _currency, relics,
+            new SynergyManager(_master, relics), _buffs, book);
+        var snapshot = _shop.Snapshot;
+        snapshot.Slots[1].IsLocked = true;
+        shop.Restore(snapshot);
+        Assert.IsTrue(shop.SetOpen(true));
+        var stages = new List<string>();
+        var finish = new UniTaskCompletionSource();
+        var codex = new PlayCodexEventsUseCase(book, presentation =>
+        {
+            stages.Add("codex");
+            Assert.AreEqual(5f, presentation.Seconds);
+            return finish.Task;
+        });
+        UniTask Record(string stage)
+        {
+            stages.Add(stage);
+            return UniTask.CompletedTask;
+        }
+        var playback = new ShopPurchasePlayback();
+        var purchase = shop.PurchaseAsync(1, snapshot.Slots[0], null, result =>
+            playback.PlayAsync(result, _ => Record("relic"), _ => Record("synergy"), codex.ExecuteAsync));
+        var reply = ChainReply(snapshot, true);
+        server.Reply.TrySetResult(reply);
+        var replay = codex.ExecuteAsync(reply.Result.CodexEvents);
+        Assert.IsFalse(shop.SetOpen(false));
+        Assert.IsTrue(book.Completing);
+        Assert.IsNull(shop.PurchaseAsync(1, snapshot.Slots[0], null, null).GetAwaiter().GetResult());
+        finish.TrySetResult();
+        Assert.IsTrue(purchase.GetAwaiter().GetResult().Success);
+        replay.GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "relic", "synergy", "codex" }, stages);
+        Assert.AreEqual(1, server.Calls);
+        Assert.IsTrue(shop.CanInteract);
+        Assert.IsTrue(shop.Snapshot.Slots[1].IsLocked);
+        Assert.AreEqual(snapshot.Slots[1].RelicId, shop.Snapshot.Slots[1].RelicId);
+        Assert.IsTrue(shop.SetOpen(false));
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     private static RpcResponseDto<ShopResponseDto> ChainReply(ShopStateDto snapshot, bool complete)
     {
         var slots = snapshot.Slots.ToArray();
