@@ -425,6 +425,25 @@ public class StorageSlotBarView : MonoBehaviour
         return Math.Min(duration, action == "swap" ? 0.20f : 0.15f);
     }
 
+    // 목표 도달로 자동 보관된 장비도 수동 보관과 같은 연출로 슬롯에 넣는다. 장비 상태를 반영한 뒤 부른다.
+    internal UniTask PlayAutoStoredAsync(EnhanceAutoActionDto action)
+    {
+        if (!Ready || action?.Type != "stored")
+        {
+            return UniTask.CompletedTask;
+        }
+        if (action.SlotIndex is not (>= 0 and < 5) || !action.StoredEquipmentId.HasValue)
+        {
+            return UniTask.CompletedTask;
+        }
+        return PlayAsync(new StorageResponseDto
+        {
+            Action = "store",
+            SlotIndex = action.SlotIndex.Value,
+            StoredEquipmentId = action.StoredEquipmentId.Value
+        });
+    }
+
     private UniTask PlayAsync(StorageResponseDto result)
     {
         if (this == null || !isActiveAndEnabled)
@@ -451,10 +470,9 @@ public class StorageSlotBarView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
-        var active = swap && view.Active != null ? _sprite(view.Active.AssetKey) : null;
         ColorUtility.TryParseHtmlString(item.GradeColorHex, out Color grade);
         return UniTask.WhenAll(slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound), bounce: !swap, glow: !swap),
-            _effects.PlayAsync(slot, _sprite(item.AssetKey), active, swap, duration, grade));
+            _effects.PlayAsync(slot, _sprite(item.AssetKey), swap, duration, grade));
     }
 
     private async UniTask<bool> ConfirmSaleAsync(SalePreview preview)

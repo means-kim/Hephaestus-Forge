@@ -60,7 +60,7 @@ public class StorageSlotView : MonoBehaviour
         }
     }
 
-    // 보관은 도착할 때 슬롯이 튀며 테두리가 빛난다. 교체는 모루 쪽 연출만 하므로 슬롯을 움직이지 않는다.
+    // 보관은 도착할 때 슬롯이 튀며 테두리가 빛난다. 교체는 모루 쪽 반동만 있으므로 슬롯을 움직이지 않는다.
     public async UniTask PlayAsync(float duration, float impact = 0, Action onImpact = null,
         bool bounce = true, bool glow = false)
     {

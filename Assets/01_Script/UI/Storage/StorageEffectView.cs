@@ -5,14 +5,11 @@ using UnityEngine.UI;
 // 응답 반영 후의 슬롯과 활성 장비를 사용한다. 원본 장비의 위치와 배율은 바꾸지 않는다.
 public class StorageEffectView : MonoBehaviour
 {
-    // 화면 위에서 떨어지는 높이(이미지 높이의 배수)와 입자가 퍼지는 거리
-    private const float DropHeight = 6;
+    // 입자가 퍼지는 거리(이미지 높이의 배수)
     private const float BurstRadius = 0.7f;
-    private static readonly Color SparkColor = new(1, 0.7f, 0.25f);
 
     [SerializeField] private RectTransform _anvil;
     [SerializeField] private Image _outgoing;
-    [SerializeField] private Image _incoming;
     [SerializeField] private Image[] _burst = System.Array.Empty<Image>();
     [SerializeField] private GameObject _openChest;
     [SerializeField] private GameObject _swapArrows;
@@ -20,17 +17,12 @@ public class StorageEffectView : MonoBehaviour
     private int _generation;
     private StorageSlotView _target;
     private (Vector3 Position, Vector3 Scale) _outOrigin;
-    private (Vector3 Position, Vector3 Scale) _inOrigin;
 
     private void Awake()
     {
         if (_outgoing != null)
         {
             _outOrigin = (_outgoing.transform.localPosition, _outgoing.transform.localScale);
-        }
-        if (_incoming != null)
-        {
-            _inOrigin = (_incoming.transform.localPosition, _incoming.transform.localScale);
         }
         Stop();
     }
@@ -43,8 +35,7 @@ public class StorageEffectView : MonoBehaviour
         }
     }
 
-    public async UniTask PlayAsync(StorageSlotView slot, Sprite stored, Sprite active, bool swap, float seconds,
-        Color grade = default)
+    public async UniTask PlayAsync(StorageSlotView slot, Sprite stored, bool swap, float seconds, Color grade)
     {
         Stop();
         if (!isActiveAndEnabled || _anvil == null || _outgoing == null || stored == null)
@@ -67,10 +58,6 @@ public class StorageEffectView : MonoBehaviour
                 _swapArrows.SetActive(swap);
             }
             Prepare(_outgoing, stored);
-            if (swap && _incoming != null)
-            {
-                Prepare(_incoming, active);
-            }
             double begin = Time.unscaledTimeAsDouble;
             while (generation == _generation && seconds > 0)
             {
@@ -88,13 +75,10 @@ public class StorageEffectView : MonoBehaviour
                     _outgoing.enabled = false;
                     slot.SetArriving(false);
                 }
-                if (swap && _incoming != null)
+                if (!swap)
                 {
-                    float height = _incoming.rectTransform.rect.height * _incoming.transform.lossyScale.y * DropHeight;
-                    _incoming.enabled = _incoming.sprite != null && time >= StorageMotion.DropStart;
-                    _incoming.transform.position = start + Vector3.up * (height * StorageMotion.IncomingHeight(time));
+                    Burst(_outgoing.transform.position, StorageMotion.Burst(time), grade);
                 }
-                Burst(swap ? start : _outgoing.transform.position, StorageMotion.Burst(time, swap), swap ? SparkColor : grade);
                 await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
             }
         }
@@ -152,7 +136,6 @@ public class StorageEffectView : MonoBehaviour
             _target = null;
         }
         Hide(_outgoing, _outOrigin);
-        Hide(_incoming, _inOrigin);
         foreach (var spark in _burst)
         {
             if (spark != null)
