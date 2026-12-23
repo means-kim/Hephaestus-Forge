@@ -214,6 +214,39 @@ public class SellTests
         Assert.IsTrue(_sellManager.CanSell);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 계정_전환_뒤_이전_판매_확인과_응답을_버린다(bool duringConfirmation)
+    {
+        _buffManager.Presentation.BeginAccount();
+        var choice = new UniTaskCompletionSource<bool>();
+        _repository.Delay = new UniTaskCompletionSource<RpcResponseDto<SellResponseDto>>();
+        int animations = 0;
+        var pending = _sellManager.SellBatchAsync(new[] { Equipment(50, 50, 2) }, _ => choice.Task, _ =>
+        {
+            animations++;
+            return UniTask.CompletedTask;
+        });
+        Assert.AreEqual(SaleState.AwaitingConfirmation, _sellManager.State);
+        if (!duringConfirmation)
+        {
+            choice.TrySetResult(true);
+            Assert.AreEqual(SaleState.Requesting, _sellManager.State);
+        }
+        _buffManager.Presentation.BeginAccount();
+        if (duringConfirmation)
+        {
+            choice.TrySetResult(true);
+        }
+        _repository.Delay.TrySetResult(new RpcResponseDto<SellResponseDto> { Success = true });
+        Assert.IsNull(pending.GetAwaiter().GetResult());
+        Assert.AreEqual(duringConfirmation ? 0 : 1, _repository.Calls);
+        Assert.AreEqual(0, animations);
+        Assert.IsTrue(_sellManager.CanSell);
+        Assert.IsFalse(_buffManager.IsTimerPaused);
+        Assert.IsFalse(_status.IsInputLocked);
+    }
+
     private sealed class BatchRepository : SellRepository
     {
         public BatchRepository() : base(null)
@@ -221,10 +254,15 @@ public class SellTests
         }
 
         public int Calls { get; private set; }
+        public UniTaskCompletionSource<RpcResponseDto<SellResponseDto>> Delay { get; set; }
 
         public override UniTask<RpcResponseDto<SellResponseDto>> SellBatchAsync(IReadOnlyList<Guid> equipmentIds)
         {
             Calls++;
+            if (Delay != null)
+            {
+                return Delay.Task;
+            }
             return UniTask.FromResult(new RpcResponseDto<SellResponseDto>
             {
                 Success = true,
