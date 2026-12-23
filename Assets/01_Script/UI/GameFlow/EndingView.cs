@@ -32,6 +32,7 @@ public class EndingView : MonoBehaviour
     private Phase? _shownPhase;
     private bool _clicked;
     private bool _paused;
+    private bool _creditsPaused;
     private bool _focused = true;
     private bool Hidden => _paused || !_focused;
 
@@ -59,11 +60,21 @@ public class EndingView : MonoBehaviour
         }
         if (_sequence.Current == Phase.Credits)
         {
-            EndingBirthView.SetPaused(_creditsMusic, Hidden);
+            RefreshCreditsAudio(!Hidden);
         }
         else if (_birth != null)
         {
             _birth.SetAudioPaused(Hidden);
+        }
+    }
+
+    private void RefreshCreditsAudio(bool visible)
+    {
+        bool pause = !visible || !_credits.HasViewport;
+        if (_creditsPaused != pause)
+        {
+            _creditsPaused = pause;
+            EndingBirthView.SetPaused(_creditsMusic, pause);
         }
     }
 
@@ -124,18 +135,27 @@ public class EndingView : MonoBehaviour
 
     private void Click() => _clicked = true;
 
-    private void Update()
+    private void Update() => Advance(Time.unscaledDeltaTime, Application.isFocused);
+
+    private void Advance(float delta, bool focused)
     {
         if (_sequence == null)
         {
             return;
         }
         Phase before = _sequence.Current;
-        if (before == Phase.Credits && !_credits.HasViewport)
+        bool visible = focused && !Hidden;
+        if (before == Phase.Credits)
         {
-            return;
+            RefreshCreditsAudio(visible);
+            if (_creditsPaused)
+            {
+                return;
+            }
+            // 마지막 프레임에 창 크기가 바뀌어도 새 이동 거리로 종료를 판정한다.
+            _credits.Prepare(_sequence);
         }
-        if (!_sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !Hidden))
+        if (!_sequence.TickPresentation(delta, visible))
         {
             // 숨겨진 상세 화면의 클릭을 복귀 후 계속하기로 소비하지 않는다.
             _clicked = false;
@@ -228,6 +248,7 @@ public class EndingView : MonoBehaviour
         _shownPhase = phase;
         if (phase == Phase.Done)
         {
+            _credits.Draw(1);
             Stop();
             Finished?.Invoke();
             return;
@@ -252,11 +273,13 @@ public class EndingView : MonoBehaviour
                 break;
             case Phase.Credits:
                 _birth.StopAudio();
+                _creditsPaused = false;
                 if (_creditsMusic != null)
                 {
                     _creditsMusic.Play();
                 }
                 _credits.Begin(_sequence);
+                RefreshCreditsAudio(!Hidden);
                 break;
         }
         // 도감 완료나 복구 응답으로 숨겨진 탭에서 새 음악이 시작될 수도 있다.
@@ -309,7 +332,7 @@ public class EndingView : MonoBehaviour
                 DrawStory(t);
                 break;
             case Phase.Credits:
-                _credits.Draw(_sequence);
+                _credits.Draw(t / _sequence.CreditSeconds);
                 break;
         }
     }

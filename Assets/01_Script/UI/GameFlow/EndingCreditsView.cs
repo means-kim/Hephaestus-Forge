@@ -20,10 +20,10 @@ public class EndingCreditsView : MonoBehaviour
         _body.text = EndingCreditText.Compose(_developer, _additionalCredits);
         Canvas.ForceUpdateCanvases();
         _size = Vector2.zero;
-        Draw(sequence);
+        Prepare(sequence);
     }
 
-    public void Draw(EndingSequence sequence)
+    public void Prepare(EndingSequence sequence)
     {
         if (!HasViewport)
         {
@@ -33,8 +33,10 @@ public class EndingCreditsView : MonoBehaviour
         {
             Measure(sequence);
         }
-        _body.rectTransform.anchoredPosition = Vector2.up * Mathf.Lerp(0, _distance, sequence.Age / sequence.CreditSeconds);
     }
+
+    public void Draw(float progress) =>
+        _body.rectTransform.anchoredPosition = Vector2.up * Mathf.Lerp(0, _distance, progress);
 
     private void Measure(EndingSequence sequence)
     {
