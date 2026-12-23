@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,7 +23,7 @@ public class BuffEffectBinder : MonoBehaviour
     // 끝까지 본 연출만 건너뛸 수 있다. 서버에 저장하기 전까지는 이 실행 동안만 기억한다.
     private bool _hasSeenNormal;
     private bool _hasSeenSpecial;
-    private bool _hasWatched;
+    private EnhancePresentationPlan _finalPlan;
 
     // 최종 타격 화면은 프리팹을 배치하기 전에는 없을 수 있다.
     public void Initialize(
@@ -38,6 +37,7 @@ public class BuffEffectBinder : MonoBehaviour
         _finalImpactView = finalImpactView;
         _playEnhanceEffectUseCase.BuffRequested += PlayAsync;
         _buffEffectView.Watched += Remember;
+        _buffEffectView.SpecialSkipped += EndFinalImpact;
         _accountView.SignedOut += Forget;
         _buffEffectView.Initialize(buffUseCase, requestStatusManager);
         _brokenEquipment.enabled = false;
@@ -52,6 +52,7 @@ public class BuffEffectBinder : MonoBehaviour
 
         _playEnhanceEffectUseCase.BuffRequested -= PlayAsync;
         _buffEffectView.Watched -= Remember;
+        _buffEffectView.SpecialSkipped -= EndFinalImpact;
         _accountView.SignedOut -= Forget;
     }
 
@@ -73,9 +74,7 @@ public class BuffEffectBinder : MonoBehaviour
                 return;
             }
 
-            _hasWatched = false;
             await PlayEventsAsync(result, _catalog.GetEquipment(_getActiveEquipmentDisplayUseCase.Execute().AssetKey)?.Sprite);
-            NotifySkip(plan);
         }
         finally
         {
@@ -89,6 +88,7 @@ public class BuffEffectBinder : MonoBehaviour
     {
         _brokenEquipment.sprite = _catalog.GetEquipment(_playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys().BeforeKey)?.Sprite;
         _brokenEquipment.enabled = true;
+        _finalPlan = plan;
         if (_finalImpactView != null && !await _finalImpactView.WaitForStrikeAsync(plan))
         {
             return false;
@@ -98,14 +98,12 @@ public class BuffEffectBinder : MonoBehaviour
         return true;
     }
 
-    // 축복이 있는데 끝까지 보지 않았다면 건너뛴 것이므로 최종 타격 화면도 함께 끝낸다.
-    private void NotifySkip(EnhancePresentationPlan plan)
+    // 축복을 건너뛰면 최종 타격 화면도 함께 끝낸다.
+    private void EndFinalImpact()
     {
-        bool hasBlessing = (plan.Result.BuffEvents ?? Array.Empty<BuffEventDto>()).Any(item => item.Type == "acquire");
-        bool isSkipped = hasBlessing && !_hasWatched;
-        if (_finalImpactView != null && isSkipped)
+        if (_finalImpactView != null)
         {
-            _finalImpactView.OnBlessingSkipped(plan);
+            _finalImpactView.OnBlessingSkipped(_finalPlan);
         }
     }
 
@@ -126,7 +124,6 @@ public class BuffEffectBinder : MonoBehaviour
 
     private void Remember(bool isSpecial)
     {
-        _hasWatched = true;
         _hasSeenNormal |= !isSpecial;
         _hasSeenSpecial |= isSpecial;
     }
