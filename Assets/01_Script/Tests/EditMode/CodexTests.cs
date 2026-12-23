@@ -508,6 +508,87 @@ public class CodexTests
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
+    [TestCase("finish")]
+    [TestCase("cancel")]
+    [TestCase("failure")]
+    [TestCase("resume")]
+    [TestCase("inactive")]
+    [TestCase("ordinary")]
+    [TestCase("empty")]
+    public void FinalRegistrationWaitsOnlyAfterDetailWithoutTakingInput(string outcome)
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        manager.Resume(State());
+        var end = new UniTaskCompletionSource();
+        int shows = 0;
+        var play = new PlayCodexEventsUseCase(manager, item =>
+        {
+            shows++;
+            Assert.IsFalse(item.Blocking);
+            Assert.AreEqual(1f, item.Seconds);
+            CollectionAssert.AreEqual(new[] { "EQ-021" }, item.RegisteredIds);
+            return outcome == "inactive" ? UniTask.CompletedTask : end.Task;
+        });
+        play.AfterEnhanceAsync("final", new EnhanceResultDto
+        {
+            IsCleared = outcome != "ordinary",
+            CodexEvents = new[] { new CodexEventDto
+            {
+                RegisteredIds = outcome == "empty" ? Array.Empty<string>() : new[] { "EQ-021" }
+            } }
+        }).GetAwaiter().GetResult();
+        Assert.AreEqual(outcome == "ordinary" ? 1 : 0, shows);
+        var pending = play.AfterDetailAsync("final");
+        Assert.IsFalse(manager.Completing);
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(buffs.IsTimerPaused);
+        if (outcome == "inactive" || outcome == "ordinary" || outcome == "empty")
+        {
+            Assert.AreEqual(UniTaskStatus.Succeeded, pending.Status);
+            end.TrySetResult();
+        }
+        else
+        {
+            Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+            var duplicate = play.AfterDetailAsync("final");
+            Assert.AreEqual(UniTaskStatus.Pending, duplicate.Status);
+            if (outcome == "resume")
+            {
+                manager.Resume(State());
+                Assert.AreEqual(UniTaskStatus.Succeeded, pending.Status);
+            }
+            if (outcome == "cancel")
+            {
+                end.TrySetCanceled();
+            }
+            else if (outcome == "failure")
+            {
+                end.TrySetException(new InvalidOperationException());
+            }
+            else
+            {
+                end.TrySetResult();
+            }
+            duplicate.GetAwaiter().GetResult();
+        }
+        if (outcome == "failure")
+        {
+            Assert.Throws<InvalidOperationException>(() => pending.GetAwaiter().GetResult());
+        }
+        else if (outcome == "cancel")
+        {
+            Assert.Throws<OperationCanceledException>(() => pending.GetAwaiter().GetResult());
+        }
+        else
+        {
+            pending.GetAwaiter().GetResult();
+        }
+        play.AfterDetailAsync("final").GetAwaiter().GetResult();
+        Assert.AreEqual(outcome == "empty" ? 0 : 1, shows);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void CompletionReturnsOnceAfterDetailOrDestruction(bool clear)
