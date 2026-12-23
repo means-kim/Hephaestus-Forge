@@ -42,6 +42,24 @@ public class TutorialVisualTests
         Assert.IsNotEmpty(TutorialCopy.Get("T02").Hint);
     }
 
+    // 이전 회차에서 저장된 T14는 +0에서 숨고, 다른 안내를 막지 않으며, +99에서 다시 보인다.
+    [Test]
+    public void StoredFinalGuideWaitsForFinalEquipment()
+    {
+        var queue = new TutorialDisplayQueue();
+        queue.Load(new[] { "T01" }, false);
+        queue.Enqueue(new[] { "T14" });
+        queue.SetFinalReady(false);
+        Assert.IsNull(queue.Current);
+        queue.Enqueue(new[] { "T11" });
+        Assert.AreEqual("T11", queue.Close(false));
+        Assert.IsNull(queue.Close(false));
+        Assert.IsTrue(queue.HasFinal);
+        queue.SetFinalReady(true);
+        Assert.AreEqual("T14", queue.Close(false));
+        Assert.IsFalse(queue.HasFinal);
+    }
+
     [Test]
     public void HasDialogueAndInstructionForEachStep()
     {
@@ -253,7 +271,12 @@ public class TutorialVisualTests
             StringAssert.EndsWith("\n성공 7%", hint.text);
             rates = "";
             update.Invoke(view, null);
-            Assert.AreEqual(TutorialCopy.Get("T14").Hint, hint.text);
+            Assert.IsNull(view.Current);
+            Assert.IsFalse(Panel(view).activeSelf);
+            rates = "성공 9%";
+            view.Refresh();
+            Assert.AreEqual("T14", view.Current);
+            StringAssert.EndsWith("\n성공 9%", hint.text);
         }
         finally
         {

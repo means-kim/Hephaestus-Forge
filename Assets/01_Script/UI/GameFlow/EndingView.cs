@@ -33,6 +33,7 @@ public class EndingView : MonoBehaviour
     private bool _clicked;
     private bool _paused;
     private bool _creditsPaused;
+    private bool _storyMusicPending;
     private bool _focused = true;
     private bool Hidden => _paused || !_focused;
 
@@ -65,6 +66,11 @@ public class EndingView : MonoBehaviour
         else if (_birth != null)
         {
             _birth.SetAudioPaused(Hidden);
+            if (!Hidden && _storyMusicPending)
+            {
+                _storyMusicPending = false;
+                _birth.PlayMusic();
+            }
         }
     }
 
@@ -255,10 +261,8 @@ public class EndingView : MonoBehaviour
         }
         // 부모를 먼저 켜면 프리팹 기본값이나 중단 직전의 다른 화면도 잠깐 활성화된다.
         SelectPanels(phase);
-        if (phase != Phase.Codex)
-        {
-            _overlay.SetActive(true);
-        }
+        // 도감은 엔딩보다 위에 표시된다. 기다리는 동안에도 검은 배경과 음악은 유지한다.
+        _overlay.SetActive(true);
         switch (phase)
         {
             case Phase.Birth:
@@ -268,7 +272,12 @@ public class EndingView : MonoBehaviour
                 WaitForCodexAsync(_sequence).Forget();
                 return;
             case Phase.Story:
-                _birth.PlayMusic();
+                // 일시 정지된 음원도 isPlaying이 false다. 복귀 때 먼저 이어서 재생한다.
+                _storyMusicPending = Hidden;
+                if (!_storyMusicPending)
+                {
+                    _birth.PlayMusic();
+                }
                 _subtitle.richText = true;
                 _subtitle.maxVisibleCharacters = int.MaxValue;
                 _shown = -2;
@@ -302,8 +311,6 @@ public class EndingView : MonoBehaviour
             var pending = complete(_runId);
             if (pending.Status == UniTaskStatus.Pending && _sequence == current)
             {
-                // 도감 연출이 없으면 Overlay 아래의 엔딩 음악을 끊지 않는다.
-                _overlay.SetActive(false);
                 Entered?.Invoke(Phase.Codex);
             }
             await pending;
@@ -311,6 +318,10 @@ public class EndingView : MonoBehaviour
         catch (OperationCanceledException)
         {
             // 닫힌 도감의 취소는 새 엔딩으로 전달하지 않는다.
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"초심 도감 표시 실패. 엔딩을 계속합니다. ({exception.GetType().Name})");
         }
         finally
         {
@@ -374,6 +385,7 @@ public class EndingView : MonoBehaviour
             return;
         }
         _sequence = null;
+        _storyMusicPending = false;
         _shownPhase = null;
         _input.Dispose();
         _input = null;
