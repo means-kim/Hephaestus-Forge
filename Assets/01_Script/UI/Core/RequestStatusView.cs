@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// 서버 요청 중 화면 전체의 입력을 막고 지연과 실패를 안내한다. 한글 폰트가 없어 영어로 표시한다.
+// 서버 요청 중 화면 전체의 입력을 막고 지연과 실패를 안내한다.
 public class RequestStatusView : MonoBehaviour
 {
     [SerializeField] private GameObject _panel;
@@ -46,17 +46,17 @@ public class RequestStatusView : MonoBehaviour
         }
 
         _panel.SetActive(status == RequestStatus.Delayed);
-        ShowMessage("Connection is slow. Please wait...", false, false);
+        ShowMessage("서버 응답이 늦어지고 있습니다.\n잠시만 기다려 주세요.", false, false);
     }
 
     private void ShowFailure()
     {
-        ShowMessage("Could not reach the server.\nThe game is paused.", true, false);
+        ShowMessage("서버에 연결할 수 없습니다.\n게임을 일시정지했습니다.", true, false);
     }
 
     private void ShowLeaveWarning()
     {
-        ShowMessage("Progress that was not saved will be lost.\nReturn to title?", false, true);
+        ShowMessage("저장하지 않은 진행 상황은 사라집니다.\n타이틀로 돌아가시겠습니까?", false, true);
     }
 
     private void ShowMessage(string message, bool isFailure, bool isLeaving)
