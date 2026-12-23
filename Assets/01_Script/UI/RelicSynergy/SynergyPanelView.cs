@@ -77,15 +77,18 @@ public class SynergyPanelView : MonoBehaviour
             bool hidden = item.Discovery == SynergyDiscoveryState.Undiscovered;
             string details = SynergyDisplay.Details(item, rule, owned, _relicName, _hint(item.SynergyId));
             _rows[row++].Show(_catalog, rule, hidden, details);
-            if (item.IsActive)
+            if (item.IsActive && item.Discovery == SynergyDiscoveryState.Completed)
             {
-                _hud[active++].Show(_catalog, rule, false);
+                var badge = _hud[active++];
+                badge.Show(_catalog, rule, false);
+                badge.BindRelated(GetComponentInParent<RelicBarView>(), rule, details);
             }
         }
 
         _activeCount.text = active == 2 ? "활성 시너지 2개 · 이중 시너지" : $"활성 시너지 {active}개";
         for (; active < _hud.Length; active++)
         {
+            _hud[active].ClearRelated();
             _hud[active].gameObject.SetActive(false);
         }
 

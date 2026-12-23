@@ -16,7 +16,8 @@ public static class SynergyDisplay
         string progress = $"{state}   {status.OwnedCount} / {rule.RequiredRelicIds.Length}";
         if (status.Discovery == SynergyDiscoveryState.Revealed)
         {
-            return $"{progress}\n{status.Hint ?? hint}\n{status.EffectText}".TrimEnd();
+            // 재사용된 상태에 이전 효과가 남더라도 등록 전에는 힌트까지만 공개한다.
+            return $"{progress}\n{status.Hint ?? hint}".TrimEnd();
         }
 
         var relics = rule.RequiredRelicIds.Select(id => owned.Contains(id) ? relicName(id) : $"{relicName(id)} (미보유)");

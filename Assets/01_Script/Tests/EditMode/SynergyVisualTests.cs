@@ -77,6 +77,9 @@ public class SynergyVisualTests
         var owned = new HashSet<string> { "R01" };
         string Row() => SynergyDisplay.Details(status, rule, owned, id => id, "힌트");
         StringAssert.DoesNotContain(rule.EffectText, Row());
+        status.EffectText = "이전 회차 효과";
+        StringAssert.DoesNotContain(status.EffectText, Row());
+        status.EffectText = null;
         status.Discovery = SynergyDiscoveryState.Completed;
         status.IsActive = true;
         status.OwnedCount = 1;
