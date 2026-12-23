@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 public class BuffEffectPlan
 {
@@ -150,6 +151,14 @@ public class BuffEffectPlan
         }
 
         return null;
+    }
+
+    // 동시에 나오는 축복은 도착할 칸 순서로 늘어놓아 날아가는 길이 엇갈리지 않게 한다.
+    public static void OrderBySlot(List<BuffEventDto> awards, IReadOnlyList<BuffStateDto> slots)
+    {
+        var ordered = awards.OrderBy(award => (uint)FindSlot(slots, award)).ToList();
+        awards.Clear();
+        awards.AddRange(ordered);
     }
 
     public static int FindSlot(IReadOnlyList<BuffStateDto> items, BuffEventDto item)
