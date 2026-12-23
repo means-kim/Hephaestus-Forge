@@ -161,6 +161,22 @@ public class GameSceneWiringTests
     }
 
     [Test]
+    public void 응답_대기_중_장비를_누르면_응답_뒤에도_클릭으로_처리하지_않는다()
+    {
+        var view = Find<EquipmentClickView>();
+        bool ready = false;
+        view.Initialize(null, null, () => ready);
+        var press = new UnityEngine.EventSystems.PointerEventData(null) { eligibleForClick = true };
+        view.OnPointerDown(press);
+        ready = true;
+        Assert.That(press.eligibleForClick, Is.False);
+
+        var next = new UnityEngine.EventSystems.PointerEventData(null) { eligibleForClick = true };
+        view.OnPointerDown(next);
+        Assert.That(next.eligibleForClick, Is.True);
+    }
+
+    [Test]
     public void 강화_입력은_버프_연출과_연결되어_있다()
     {
         var input = new SerializedObject(Find<EnhanceInputView>());

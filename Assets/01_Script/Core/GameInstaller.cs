@@ -463,7 +463,8 @@ public class GameInstaller : MonoBehaviour
             recordFinalChargeUseCase, _finalEnhancePanel);
         if (_equipmentClickView != null)
         {
-            _equipmentClickView.Initialize(enhanceUseCase, recordEnhanceInputUseCase);
+            _equipmentClickView.Initialize(
+                enhanceUseCase, recordEnhanceInputUseCase, () => enhanceManager.Judge(false) != EnhanceBlock.Unavailable);
         }
 
         _analyticsScreenBinder.Initialize(
