@@ -119,7 +119,7 @@ public class GameInstaller : MonoBehaviour
         runManager.Left += tutorialManager.Leave;
         playTimeManager = new PlayTimeManager(
             playStateRepository, runManager, buffManager, requestStatusManager,
-            new PausableClock(getNowMs), tutorialManager);
+            new PausableClock(getNowMs), tutorialManager, shopManager);
         // 타이틀로 나가면 회차가 없어 저장할 수 없으므로 책을 덮을 때 읽은 항목을 보낸다.
         codexManager.OpenChanged += isOpen =>
         {
@@ -308,11 +308,10 @@ public class GameInstaller : MonoBehaviour
 
         if (_shopBinder != null)
         {
-            // 새 상품을 확인한 기록은 서버 요청이 정해지기 전까지 보내지 않는다.
             _shopBinder.Initialize(
                 openShopUseCase, getShopViewUseCase, refreshShopUseCase, purchaseRelicUseCase, toggleShopLockUseCase,
                 leaveRunUseCase, checkLastChanceUseCase, new PlayCodexEventsUseCase(codexManager, showCodex),
-                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, _ => { },
+                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, openShopUseCase.MarkSeen,
                 _relicBarView.AcquireAsync, _synergyBinder.CompleteAsync);
             watchRunContextUseCase.Changed += _shopBinder.UpdateContext;
         }
