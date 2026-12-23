@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 
 public class FinalChallengeSequenceTests
@@ -203,9 +204,11 @@ public class FinalChallengeSequenceTests
         Assert.IsFalse(sequence.Active);
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void FinalStrikeStartsOnNextFrameRegardlessOfResponseOrder(bool beforeUpdate)
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    public void FinalStrikeStartsOnNextFrameRegardlessOfResponseOrder(bool beforeUpdate, bool interrupted)
     {
         var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/02_Prefab/GameFlow/FinalChallenge.prefab");
         var root = UnityEngine.Object.Instantiate(prefab);
@@ -234,12 +237,15 @@ public class FinalChallengeSequenceTests
             var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 99, 100);
             var plan = new EnhancePresentationPlan(result, diff, 0);
             int start = UnityEngine.Time.frameCount;
-            Call(impact, "Begin", plan);
+            var effects = new PlayEnhanceEffectUseCase(null, null, null, null, null, null);
+            effects.StrikeRequested += request => Call(impact, "Begin", request);
+            effects.WaitForFinalStrikeAsync = impact.WaitForStrikeAsync;
+            var strike = effects.StrikeAsync(plan);
             Call(feel, "Play", new GameFeelPlan(EnhanceFeelInput.Create(plan, "run", "hit", 99)));
             var clock = (FinalImpactClock)typeof(GameFeelView).GetField("_finalClock", Flags).GetValue(feel);
             // 편집기 포커스와 무관하게 시작 프레임의 순서만 비교한다.
             clock.Advance(0, true);
-            for (int i = 0; i <= 10; i++)
+            for (int i = 0; i < 10; i++)
             {
                 if (i > 0 || beforeUpdate)
                 {
@@ -247,9 +253,32 @@ public class FinalChallengeSequenceTests
                 }
                 Call(impact, "AdvanceFrame", start + i, 0.1f, true);
                 Assert.AreEqual(i * 0.1f, clock.Age, 0.0001f);
-                Assert.AreEqual(i < 10, impact.IsStriking);
-                Assert.AreEqual(i < 10, requests.IsInputLocked);
+                Assert.IsTrue(impact.IsStriking);
+                Assert.IsTrue(requests.IsInputLocked);
+                Assert.AreEqual(UniTaskStatus.Pending, strike.Status);
             }
+
+            // +99 표시가 남아야 하는 마지막 0.1초를 탭 이탈이나 복귀 프레임으로 채우지 않는다.
+            int frame = start + 10;
+            if (interrupted)
+            {
+                Call(impact, "OnApplicationFocus", false);
+                Call(impact, "AdvanceFrame", frame++, 5f, false);
+                Call(impact, "OnApplicationFocus", true);
+                Call(impact, "AdvanceFrame", frame++, 5f, true);
+                Assert.AreEqual(UniTaskStatus.Pending, strike.Status);
+                Assert.IsTrue(requests.IsInputLocked);
+            }
+            else
+            {
+                Call(feel, "AdvanceFrame", frame, 0.1f, true);
+                Assert.AreEqual(1, clock.Age, 0.0001f);
+            }
+            Call(impact, "AdvanceFrame", frame, 0.1f, true);
+            Assert.AreEqual(UniTaskStatus.Succeeded, strike.Status);
+            strike.GetAwaiter().GetResult();
+            Assert.IsFalse(impact.IsStriking);
+            Assert.IsFalse(requests.IsInputLocked);
         }
         finally
         {
