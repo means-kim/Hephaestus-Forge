@@ -18,6 +18,28 @@ public class EquipmentEvolutionDiff
 
     public bool IsGradeChanged { get; }
 
+    // 건너뛴 구간은 재생하지 않는다. 도착한 외형의 최초 진입만 강조한다.
+    public static float AccentSeconds(int arrival, IReadOnlyCollection<int> firstReached)
+    {
+        foreach (int index in firstReached)
+        {
+            if (index == arrival)
+            {
+                return index switch
+                {
+                    1 => 0.4f,
+                    3 => 0.5f,
+                    6 => 0.7f,
+                    10 => 1f,
+                    15 => 1.5f,
+                    _ => 0.3f
+                };
+            }
+        }
+
+        return 0;
+    }
+
     // 두 목록은 서버 응답의 first_reached_indices와 special_boundaries다.
     // 재도달과 하락은 연출 없이 외형만 바뀌고, 10단위 특수 연출이 있으면 진화 연출은 생략한다.
     public EquipmentEffect GetEffect(IReadOnlyCollection<int> firstReachedIndices, IReadOnlyCollection<int> specialBoundaries)

@@ -27,6 +27,8 @@ public class EnhancePresentationPlan
 
     public EnhanceResultDto Result { get; }
 
+    public EnhanceImpact Impact => EnhanceImpactSelector.Select(ResultType, Result);
+
     public EnhanceResultType ResultType { get; }
 
     public ProtectionKind Protection { get; }
