@@ -20,6 +20,7 @@ public class ShopPopupView : MonoBehaviour
     [SerializeField] private AudioSource _music;
     [SerializeField] private InputActionReference _cancel;
     private OpenShopUseCase _open;
+    private LeaveRunUseCase _leave;
     private GetShopViewUseCase _view;
     private RefreshShopUseCase _redraw;
     private PurchaseRelicUseCase _buy;
@@ -32,9 +33,9 @@ public class ShopPopupView : MonoBehaviour
     public event Action<long> Displayed;
 
     public void Bind(OpenShopUseCase open, GetShopViewUseCase view, RefreshShopUseCase redraw,
-        PurchaseRelicUseCase buy, ToggleShopLockUseCase toggle)
+        PurchaseRelicUseCase buy, ToggleShopLockUseCase toggle, LeaveRunUseCase leave)
     {
-        _open = open;
+        BindLifetime(open, leave);
         _view = view;
         _redraw = redraw;
         _buy = buy;
@@ -50,6 +51,13 @@ public class ShopPopupView : MonoBehaviour
 
         _popup.SetActive(false);
         _replace.gameObject.SetActive(false);
+    }
+
+    private void BindLifetime(OpenShopUseCase open, LeaveRunUseCase leave)
+    {
+        _open = open;
+        _leave = leave;
+        _leave.Left += ResetPopup;
     }
 
     public void UpdateContext(int highest, int combo)
@@ -86,9 +94,7 @@ public class ShopPopupView : MonoBehaviour
             return;
         }
 
-        _volume = _music.volume;
-        _music.volume *= 0.5f;
-        _popup.SetActive(true);
+        ShowPopup();
         _error.text = "";
         await DrawAsync();
         if (_data.HasNew)
@@ -112,10 +118,57 @@ public class ShopPopupView : MonoBehaviour
 
         if (await _open.ExecuteAsync(false))
         {
-            _popup.SetActive(false);
-            _music.volume = _volume.Value;
-            _volume = null;
+            HidePopup();
         }
+    }
+
+    private void ShowPopup()
+    {
+        _volume = _music.volume;
+        _music.volume *= 0.5f;
+        _popup.SetActive(true);
+    }
+
+    private void HidePopup()
+    {
+        if (!_volume.HasValue)
+        {
+            return;
+        }
+
+        float original = _volume.Value;
+        _volume = null;
+        if (_music != null)
+        {
+            _music.volume = original;
+        }
+
+        if (_replace != null)
+        {
+            _replace.gameObject.SetActive(false);
+        }
+
+        if (_popup != null)
+        {
+            _popup.SetActive(false);
+        }
+    }
+
+    // 타이틀 복귀는 요청 중에도 발생한다. 일반 닫기의 입력 차단과 교체창 단계를 거치지 않는다.
+    private void ResetPopup()
+    {
+        if (!_volume.HasValue)
+        {
+            return;
+        }
+
+        HidePopup();
+        _open.DetachView();
+    }
+
+    private void OnDisable()
+    {
+        ResetPopup();
     }
 
     private void Redraw()
@@ -189,18 +242,16 @@ public class ShopPopupView : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_leave != null)
+        {
+            _leave.Left -= ResetPopup;
+        }
+
+        ResetPopup();
         if (_view != null)
         {
             _view.Changed -= Redraw;
             _cancel.action.performed -= Cancel;
-            if (_volume.HasValue)
-            {
-                _open.DetachView();
-                if (_music != null)
-                {
-                    _music.volume = _volume.Value;
-                }
-            }
         }
     }
 }
