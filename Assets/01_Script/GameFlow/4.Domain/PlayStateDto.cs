@@ -20,4 +20,10 @@ public class PlayStateDto
     [Preserve]
     [JsonPropertyName("codex")]
     public CodexProgressDto Codex { get; set; }
+
+    // 타이틀 이동을 위한 저장에만 보낸다.
+    [Preserve]
+    [JsonPropertyName("suspend")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Suspend { get; set; }
 }
