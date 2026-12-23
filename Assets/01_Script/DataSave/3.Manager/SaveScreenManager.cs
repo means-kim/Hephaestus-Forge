@@ -184,7 +184,17 @@ public class SaveScreenManager
                 _ => SaveScreenState.Unknown
             };
         }
-        catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException or OperationCanceledException)
+        catch (AuthFailureException)
+        {
+            // 초기화가 확정된 뒤 응답을 잃으면 재시도에서 인증이 먼저 풀릴 수 있다.
+            // 이 안내를 확인할 때도 로그아웃 상태일 때만 로그인 화면으로 보낸다.
+            if (generation == _generation && _session() == null)
+            {
+                _owner = null;
+            }
+            result = SaveScreenState.Unknown;
+        }
+        catch (Exception exception) when (exception is RequestAbandonedException or OperationCanceledException)
         {
             // 응답 유실 시 새 요청으로 초기화를 반복하지 않는다.
             result = SaveScreenState.Unknown;

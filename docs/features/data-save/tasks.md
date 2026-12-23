@@ -52,6 +52,8 @@
 ## P1. 저장 순서와 장애 대응
 
 - [ ] SAV-19 CORE-07에서 지연 1초 안내와 요청별 5·10·15초 제한을 적용한다. API-01 §8 오류별로 재인증·동기화·회생 안내·거절·재시도를 구분한다. 일시 장애만 최초 요청과 동일한 ID·본문으로 1·2·4초 후 최대 세 번 재시도하고 최종 실패 시 수동 재시도와 손실 경고 후 타이틀 복귀를 제공한다. 복귀만으로 포기·결과 확인을 기록하지 않고 재연결 후 이미 확정한 거래를 복원한다.
+  - **초기화 재시도** [SaveRequestLifecycleTests](../../../Assets/01_Script/Tests/EditMode/SaveRequestLifecycleTests.cs)에서 수동 재시도 후 AUTH_REQUIRED·SESSION_REPLACED를 받으면 AuthManager가 세션을 지운다. 종전에는 확인창이 닫히며 로그인 요청도 사라졌다. 초기화 결과 미확인 안내를 유지하고 확인할 때까지 로그아웃 상태인 경우만 한 번 로그인을 요청하도록 수정했다. 새 세션 진입 여부를 나눈 4건이 수정 전 실패, 수정 후 통과했다.
+  - **제한 전후** #248 병합본 ced719f의 요청 코드와 임시 .NET 대역에서 판매·초기화·불러오기 제한 5·10·15초의 250ms 전후로 성공·취소를 주입했다. 12개 조합에서 0.75초에 안내 숨김, 1.25초에 안내 표시, 제한 전 완료 시 잠금 해제, 제한 후 늦은 결과 무시를 확인했다. 다음 시도에 수동 선택 오류를 주입한 뒤 손실 경고 취소 → 재시도 또는 타이틀 확인 시 안내·잠금이 해제됐다. 신규 5건과 기존 SaveScreenTests·SaveRaceTests를 합한 27건 통과. 시간 제한은 Task.WaitAsync, 버튼·시계는 대역이므로 통합 EditMode와 실제 화면은 미확인이다.
   - **로컬 확인** 통합 담당의 `22395af`에서 이전 회차 거절 검사를 확인했다. 해당 GameRequestManager와 GameRequestSessionTests를 아래 임시 .NET 환경에 적용해 기존 98건과 신규 3건이 통과했다. 이전 회차 VERSION_CONFLICT·SAVE_FAILED는 재조회 0회, 현재 회차 VERSION_CONFLICT는 1회다. 통합 담당은 이후 `5faa254`에서 nullable 버전 단언을 분리했다.
   - **남은 확인** 임시 .NET에서 판매 요청 4회에 일시 오류를 주입했다. 지연 알림 약 1초, 전송 간격 1.017·2.005·4.009초, 수동 재시도까지 같은 요청 객체 유지와 성공 후 잠금 해제를 확인했다. 타이틀 선택은 4회에서 멈추고 중단 1회였다. 버튼 대역에서 손실 경고 → 취소 시 대기 유지 → 재선택·확인 시 복귀 결정을 확인했다. Unity 시계·실통신·장기 장애 후 타이틀 재접속은 미확인이다.
 
@@ -68,6 +70,7 @@
 
 기준 `3620f8e` · Windows · .NET 10.0.400 / NUnitLite 3.14 / UniTask 2.5.10 · Node 24.21 / PGlite 0.6.4 메모리 DB · 마이그레이션 63개 · 게임 0.1.0 / 밸런스 0.1.1 / 스키마 1. 임시 .NET 프로젝트에서는 Unity 코루틴·시간 대기를 .NET 대기로 변환하고 네트워크 저장소를 대역으로 교체했다. Unity 컴파일·EditMode·실제 탭 입력·실서버는 미확인이다.
 
+- **SAV-19 / 늦은 401** 통합 담당의 447e275 결과에서 7792067의 SaveRequestLifecycleTests 5건 통과. 후속 LateUnauthorizedCannotResendOlderBookmark는 equipment 저장 10초 만료 → relic 성공 → 첫 요청 401 → 갱신 완료 순이다. 임시 .NET에서 ced719f는 equipment를 다시 보냈고 e7e2d72는 두 요청만 전송했다. CodexManager 대기열을 거친 대역도 같은 결과였다. #257의 서버 직접 재전송과 실제 탭 입력은 별도다.
 - **SAV-19 / CORE-11** [GameRequestSessionTests](../../../Assets/01_Script/Tests/EditMode/GameRequestSessionTests.cs)는 계정 전환, [SaveScreenTests](../../../Assets/01_Script/Tests/EditMode/SaveScreenTests.cs)는 연결 종료·복구 안내·초기화 3초 홀드를 다룬다. [SaveRaceTests](../../../Assets/01_Script/Tests/EditMode/SaveRaceTests.cs)에서 같은 세션 A v7의 판매 실패 → 탭 이탈용 시간 저장 → 수동 재시도 → 판매 응답 → 시간 저장 응답 순으로 완료했다. 재시도 ID·본문은 동일했다. A 유지 시 150G·교체 장비·v8로 한 번 반영, 응답 전 B v1 시작 시 70G·B 장비·v1 유지, 종료 통지 0회였다. 실제 탭 전환과 타이틀 저장 대기는 PlayTimeTests의 ReturningTabWaitsForRequestAndAnimationThenRequiresContinue, QueuedTitleSaveCannotSuspendResumedRun 등과 함께 재검증한다.
 - **integration 변경 요청** 기존 GameRequestSessionTests의 SetUp 직후 `var pending = SendAsync(); _version.Start("run-new", 1); _rpc.Complete(RpcErrorCode.VersionConflict);` 순서로 실행한다. 임시 시험에서 `(await pending, _reloaded)`는 기대 (false, 0), 실제 (true, 1)이었다. 같은 세션의 이전 회차 거절이 새 회차를 재조회한다. GameRequestManager에서 거절 응답을 돌려주거나 ReloadState를 부르기 전에 회차를 검사하고 공용 시험에 추가하도록 통합 담당에게 요청했다. 실제 잔액 손실은 관찰하지 않았다.
 - **SAV-19 / 복구 안내** A v7에서 복구 안내를 열고 확인 전에 타이틀 저장을 B v1 또는 A v9로 바꾼다. 두 경우 모두 기존 Normal을 Stop으로 수정했다. 비교 대상은 RunManager.Saved이며 안내 이전에 도착한 응답의 소유권은 Core가 판단한다. 기존 94건과 신규 4건이 임시 .NET 환경에서 통과했다.
