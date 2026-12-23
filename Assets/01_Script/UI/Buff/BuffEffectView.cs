@@ -43,6 +43,7 @@ public class BuffEffectView : MonoBehaviour
     private bool _skipped;
     private bool _debrisOnly;
     private int _session;
+    private Guid? _expiredId;
 
     private readonly BuffEffectClock _clock = new();
 
@@ -140,6 +141,7 @@ public class BuffEffectView : MonoBehaviour
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
         _finished = new UniTaskCompletionSource();
+        _bar.HoldArrivals(_awards);
         _spawned = 0;
         _time = 0;
         _skipPending = false;
@@ -156,6 +158,10 @@ public class BuffEffectView : MonoBehaviour
         {
             return;
         }
+        if (IsAlreadyExpired(item))
+        {
+            return;
+        }
         var slot = _bar.EffectTarget(item);
         bool trigger = item.Type == "consume";
         float delay = trigger ? 0 : BuffEffectPlan.EndDelay(item, events);
@@ -167,6 +173,26 @@ public class BuffEffectView : MonoBehaviour
                 _rest = _shakeWrapper.anchoredPosition;
             }
             _shake = 0.24f;
+        }
+    }
+
+    // 화면에서 이미 끝낸 B02의 종료를 다음 강화 응답이 다시 알려도 반복하지 않는다.
+    private bool IsAlreadyExpired(BuffEventDto item)
+    {
+        return item.Type == "end" && _expiredId.HasValue && item.InstanceId == _expiredId;
+    }
+
+    private void PlayTimerEnd(BuffEventDto item)
+    {
+        PlayInstant(item, Array.Empty<BuffEventDto>());
+        _expiredId = item.InstanceId;
+    }
+
+    private void ShowArrivals()
+    {
+        if (_bar != null)
+        {
+            _bar.HoldArrivals(null);
         }
     }
 
@@ -215,7 +241,14 @@ public class BuffEffectView : MonoBehaviour
 
     private void OnApplicationPause(bool paused) => _clock.SetPaused(paused);
 
-    private void OnEnable() => _clock.SetFocus(Application.isFocused);
+    private void OnEnable()
+    {
+        _clock.SetFocus(Application.isFocused);
+        if (_bar != null)
+        {
+            _bar.TimerEnded += PlayTimerEnd;
+        }
+    }
 
     private void Update()
     {
@@ -338,6 +371,7 @@ public class BuffEffectView : MonoBehaviour
                 }
             }
             _destruction.HideBlessing();
+            ShowArrivals();
         }
     }
 
@@ -346,6 +380,7 @@ public class BuffEffectView : MonoBehaviour
         var done = _finished;
         _finished = null;
         _skipPending = false;
+        ShowArrivals();
         _skip.gameObject.SetActive(false);
         if (_destruction.gameObject.activeSelf)
         {
@@ -462,7 +497,14 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
-    private void OnDisable() => CancelPlayback();
+    private void OnDisable()
+    {
+        if (_bar != null)
+        {
+            _bar.TimerEnded -= PlayTimerEnd;
+        }
+        CancelPlayback();
+    }
 
     private void CancelPlayback()
     {
@@ -471,6 +513,7 @@ public class BuffEffectView : MonoBehaviour
         var done = _finished;
         _finished = null;
         _skipPending = false;
+        ShowArrivals();
         _awards.Clear();
         if (_skip != null)
         {

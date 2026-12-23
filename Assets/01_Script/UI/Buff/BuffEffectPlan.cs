@@ -129,6 +129,29 @@ public class BuffEffectPlan
         return 0;
     }
 
+    // 시간이 다 된 버프는 서버 응답 없이 사라진다. 사라진 시간형 버프를 종료 이벤트로 바꾼다.
+    public static BuffEventDto TimerEnd(IReadOnlyList<BuffStateDto> before, IReadOnlyList<BuffStateDto> after)
+    {
+        foreach (BuffStateDto item in before)
+        {
+            if (!item.DurationMs.HasValue)
+            {
+                continue;
+            }
+
+            var ending = new BuffEventDto
+            {
+                Type = "end",
+                BuffId = item.SourceId,
+                InstanceId = item.InstanceId,
+                Level = item.Level ?? 1
+            };
+            return FindSlot(after, ending) < 0 ? ending : null;
+        }
+
+        return null;
+    }
+
     public static int FindSlot(IReadOnlyList<BuffStateDto> items, BuffEventDto item)
     {
         if (items == null)
