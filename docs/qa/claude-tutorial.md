@@ -128,3 +128,15 @@ codex-visual의 격리 Play(`f99e700d`, 19:22~23 KST)는 첫 강화를 마친 �
 ### 이번 시험
 
 lint 통과, 전체 컴파일 오류 0. TutorialTests·TutorialVisualTests·PauseRunTests 52건 중 37건 통과, 15건은 Unity 엔진 호출이 필요해 실행하지 못했다. 단언 실패는 0이다. 실행하지 못한 것은 `TutorialVisualTests` 14건과 `PauseRunTests.TabReturnWaitsForSentRequestBeforeContinue`다. 도움말 동작과 이 탭 복귀 순서는 엔진 호출을 뺀 임시 시험으로 같은 단계를 통과했다. T14 문구 갱신은 Unity에서 처음 확인해야 한다.
+
+### 첫 강화 안내 중 일시정지의 Play 결과
+
+codex-visual이 `7ced9867`의 GameScene을 격리 Play로 확인했다(1920×1080, 19:52 KST). 기록과 캡처(`codex-visual/Logs/visual-play/qa2-*`)를 대조했다.
+
+| 경로 | 결과 |
+| --- | --- |
+| ESC → 계속하기 | 계속하기(캔버스 22)가 첫 강화 버튼(10)보다 먼저 클릭을 받고 +0 안내로 돌아온다. |
+| 포커스 이탈 → 복귀 → 계속하기 | 위와 같다. |
+| 일시정지 버튼 → 계속하기 | 버튼 자리의 클릭이 첫 강화로 바뀌지 않고 일시정지 창이 열린다. 이후는 위와 같다. |
+
+세 경로가 끝날 때까지 강화 요청은 0건이었고, 이어서 Space로 +1과 1 COMBO가 됐다. Editor에서 키 입력과 클릭 이벤트를 넣어 확인한 결과다. 위 Play 확인 1·3은 이것으로 확인했고, 2는 복귀 뒤 **클릭** 강화가 한 번만 되는지가 남았다. 실제 브라우저의 탭 전환과 ESC도 남았다.
