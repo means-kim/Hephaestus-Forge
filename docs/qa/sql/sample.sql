@@ -39,6 +39,9 @@ with raw_events as (
            count(distinct analytics_player_id) as identities,
            min(analytics_player_id::text)::uuid as aid,
            count(*) filter (where analytics_player_id is null) as unidentified,
+           -- 같은 시각의 회차는 서버 순번으로 정렬한다. 시작이 빠진 부분 관측은 남은 서버 기록을 쓴다.
+           coalesce(min(event_sequence) filter (where event_source='server' and event_type='run_start'),
+                    min(event_sequence) filter (where event_source='server')) as start_seq,
            count(*) filter (where event_source = 'server' and event_type = 'run_start') as starts,
            count(*) filter (where event_source = 'server' and event_type = 'run_end') as ends,
            count(*) filter (where event_source = 'server' and event_type = 'run_resume') as resumes,
@@ -79,7 +82,7 @@ with raw_events as (
     -- 부분 관측도 참여 이력이다. 버전이 바뀌어도 최초가 되지 않는다.
     select *, case when sample in ('partial','observed') then
         count(*) filter (where sample in ('partial','observed'))
-        over (partition by aid order by started_at, run_id) = 1 end as is_first
+        over (partition by aid order by started_at, start_seq, run_id) = 1 end as is_first
     from classified
 ), eligible as (
     select * from ranked where sample = 'observed'

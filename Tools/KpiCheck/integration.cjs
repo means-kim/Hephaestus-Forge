@@ -55,7 +55,7 @@ async function hit(level, destroy=false) {
     assert.deepEqual(await rpc(name,payload,id,state),response)
     return id
 }
-async function client(run_id,request,saveId) {
+async function client(run_id,request,saveId,participation_sequence=0) {
     // 전송과 입력은 가상 표본이다. 같은 묶음을 재전송한다.
     const t=ms=>new Date(Date.UTC(2026,11,23)+ms).toISOString()
     const events=[]
@@ -72,7 +72,15 @@ async function client(run_id,request,saveId) {
     send(request,'enhance_equipment',1,0,null)
     send(request,'enhance_equipment',2,1900,2000)
     send(saveId,'update_play_state',1,3000,3100)
-    for(let i=0;i<2;i++) await rpc('submit_events',{participation_sequence:0,events})
+    for(const status of ['saved','duplicate']) {
+        const {result}=await rpc('submit_events',{participation_sequence,events})
+        assert.deepEqual(result.events.map(e=>e.status),events.map(()=>status))
+    }
+}
+async function gameOver() {
+    await db.exec(`update game_saves set current_gold=0,current_ether=0,current_level=0,
+        equipment_state=equipment_state||'{"current_level":0}'`)
+    await rpc('load_game',{execution_id,mode:'sync'})
 }
 async function reconnect(period) {
     const next=randomUUID()
@@ -108,9 +116,7 @@ async function play() {
     const saveId=randomUUID()
     await save(a,600,300,saveId)
     await client(a.run_id,req,saveId)
-    await db.exec(`update game_saves set current_gold=0,current_ether=0,current_level=0,
-        equipment_state=equipment_state||'{"current_level":0}'`)
-    await rpc('load_game',{execution_id,mode:'sync'})
+    await gameOver()
     assert.equal((await first('select status from game_runs')).status,'game_over')
     // 한 거래 안에서 두 회차를 재현하므로 첫 회차의 종료 시각을 앞당긴다.
     await rows("update game_runs set ended_at=now()-interval '30 minutes' where run_id=$1",[a.run_id])
@@ -219,8 +225,12 @@ async function main() {
     const files=readdirSync(dir).filter(f=>f.endsWith('.sql')).sort()
     for(const file of files) await db.exec(read(dir+file))
     await db.exec(read('Tools/CaseCheck/player.sql'))
-    await db.exec(`update player_progress set tutorial_state='{"completed":["T01"]}';
-        update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'`)
+    await db.exec(`update player_progress set tutorial_state='{"completed":["T01"]}'`)
+    await db.exec('begin')
+    await require('./participation.cjs')({db,first,rows,rpc,callRpc,start,hit,save,client,gameOver,report})
+    await db.exec('rollback')
+    console.log('participation RPC OK')
+    await db.exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
     await db.exec('begin')
     await play()
     await db.exec('rollback')

@@ -1,7 +1,7 @@
 -- $1은 게임 버전, 밸런스 버전 순서로 지정한 수집 대상 콘텐츠 총수다.
 , cumulative as (
     select cohort,aid,run_id,
-           coalesce(sum(elapsed_ms) over (partition by cohort,aid order by started_at,run_id
+           coalesce(sum(elapsed_ms) over (partition by cohort,aid order by started_at,start_seq,run_id
                rows between unbounded preceding and 1 preceding),0) as prior_ms
     from eligible
 ), contents as (
