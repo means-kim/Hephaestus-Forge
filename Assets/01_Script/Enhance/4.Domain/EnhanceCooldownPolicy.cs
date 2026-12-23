@@ -5,6 +5,8 @@ public static class EnhanceCooldownPolicy
 {
     public static double GetRemainingMs(double acceptedMs, float inputCooldown, double nowMs)
     {
-        return Math.Max(0, acceptedMs + (inputCooldown * 1000d) - nowMs);
+        // 초 단위 float를 먼저 밀리초로 바꿔 0.2초가 200ms를 미세하게 넘지 않게 한다.
+        float intervalMs = inputCooldown * 1000f;
+        return Math.Max(0, acceptedMs + intervalMs - nowMs);
     }
 }

@@ -19,42 +19,95 @@ public class EnhanceResultEffectView : MonoBehaviour
     [SerializeField] private Transform _shakeRoot;
     [SerializeField] private AudioSource _audioSource;
 
+    [SerializeField] private TMP_Text _comboText;
+    [SerializeField] private Image _comboAura;
+
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private Vector2 _textOrigin;
     private Vector3 _shakeOrigin;
     private int _playCount;
+    private readonly EnhanceSoundPlayback _sounds = new();
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
+        if (_playEnhanceEffectUseCase != null)
+        {
+            Cancel();
+            Unsubscribe();
+        }
+
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.ResultRequested += Play;
+        _playEnhanceEffectUseCase.StrikeRequested += BeginSwing;
         _textOrigin = _resultText.rectTransform.anchoredPosition;
         _shakeOrigin = _shakeRoot.localPosition;
         Hide();
     }
 
-    private void OnDestroy()
+    private void OnDisable()
+    {
+        if (_playEnhanceEffectUseCase != null)
+        {
+            Cancel();
+        }
+    }
+
+    private void Cancel()
+    {
+        _sounds.Cancel();
+        _playCount++;
+        StopSound();
+        Hide();
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEnhanceEffectUseCase != null)
         {
             _playEnhanceEffectUseCase.ResultRequested -= Play;
+            _playEnhanceEffectUseCase.StrikeRequested -= BeginSwing;
+        }
+    }
+
+    private void BeginSwing(EnhancePresentationPlan plan)
+    {
+        if (isActiveAndEnabled)
+        {
+            _sounds.BeginSwing(plan, _catalog, StopSound, PlaySound);
+        }
+    }
+
+    private void StopSound() => _audioSource?.Stop();
+
+    private void PlaySound(AudioClip clip)
+    {
+        if (clip != null && _audioSource != null)
+        {
+            _audioSource.PlayOneShot(clip);
         }
     }
 
     private void Play(EnhancePresentationPlan plan)
     {
-        PlayAsync(plan, _catalog.Get(plan)).Forget();
+        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, PlaySound))
+        {
+            PlayAsync(plan, _catalog.Get(plan)).Forget();
+        }
     }
 
     private async UniTaskVoid PlayAsync(EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect)
     {
         // 재생 중에 다음 결과가 나오면 앞의 연출은 멈춘다.
         int playId = ++_playCount;
-        float power = 1 + (ComboGain * plan.ComboTier);
+        float power = 1 + (ComboGain * plan.ComboEffectTier);
         Prepare(plan, effect, power);
         for (float elapsed = 0; elapsed < effect.Seconds; elapsed += Time.unscaledDeltaTime)
         {
-            Pose(effect, power, elapsed / effect.Seconds);
+            float progress = elapsed / effect.Seconds;
+            Pose(effect, power, progress);
+            PoseCombo(plan.ComboEffectTier, progress);
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
@@ -78,9 +131,28 @@ public class EnhanceResultEffectView : MonoBehaviour
             _shards[i].color = effect.Color;
         }
 
-        if (effect.Sound != null)
+        if (_comboText != null)
         {
-            _audioSource.PlayOneShot(effect.Sound);
+            _comboText.text = plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(plan.Result.NewCombo) : "";
+        }
+    }
+
+    private void PoseCombo(int tier, float progress)
+    {
+        float pulse = Mathf.Sin(progress * Mathf.PI);
+        if (_comboText != null)
+        {
+            _comboText.alpha = 1 - progress * progress;
+            _comboText.rectTransform.localScale = Vector3.one * (1 + tier * 0.12f * pulse);
+        }
+
+        if (_comboAura != null)
+        {
+            _comboAura.enabled = tier >= 4;
+            Color color = _comboAura.color;
+            color.a = 0.8f * pulse;
+            _comboAura.color = color;
+            _comboAura.rectTransform.localScale = Vector3.one * (1 + 0.5f * pulse);
         }
     }
 
@@ -90,7 +162,7 @@ public class EnhanceResultEffectView : MonoBehaviour
         Color color = effect.Color;
         color.a *= fade;
         _burst.color = color;
-        _burst.rectTransform.localScale = Vector3.one * Mathf.Lerp(StartScale, effect.Scale, Mathf.Sqrt(progress));
+        _burst.rectTransform.localScale = Vector3.one * Mathf.Lerp(StartScale, effect.Scale * Mathf.Sqrt(power), Mathf.Sqrt(progress));
         _resultText.alpha = fade;
         _resultText.rectTransform.anchoredPosition = _textOrigin + (Vector2.up * (TextRise * progress));
         Vector2 shake = new Vector2(Mathf.Sin(progress * ShakeSpeed), Mathf.Cos(progress * ShakeSpeed * 0.8f));
@@ -117,6 +189,16 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Hide()
     {
+        if (_comboText != null)
+        {
+            _comboText.text = "";
+        }
+
+        if (_comboAura != null)
+        {
+            _comboAura.enabled = false;
+        }
+
         _burst.enabled = false;
         _resultText.text = "";
         _shakeRoot.localPosition = _shakeOrigin;

@@ -34,6 +34,11 @@ public class EnhancePresentationPlan
     // 콤보에 따른 연출 단계(0~4)
     public int ComboTier { get; }
 
+    // 방어로 유지되거나 실패로 일부 남은 콤보에는 성공 강조를 붙이지 않는다.
+    public int ComboEffectTier => Protection == ProtectionKind.None && IsSuccess ? ComboTier : 0;
+
+    private bool IsSuccess => ResultType is EnhanceResultType.Success or EnhanceResultType.GreatSuccess;
+
     public bool HasSpecialBeforeStrike { get; }
 
     public bool HasSpecialOnReveal { get; }
