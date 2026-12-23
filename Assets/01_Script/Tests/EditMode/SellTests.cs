@@ -234,15 +234,17 @@ public class SellTests
         try
         {
             var view = root.AddComponent<SellEffectView>();
-            var serialized = new UnityEditor.SerializedObject(view);
-            var coins = serialized.FindProperty("_coins");
-            coins.arraySize = 1;
-            coins.GetArrayElementAtIndex(0).objectReferenceValue = root.transform;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var pool = new[] { (RectTransform)root.transform };
+            var sale = new SaleSummary(new SellResponseDto { SaleType = "active", TotalGold = 1, TotalEther = 1 },
+                new CurrencyBalance(new CurrencySnapshotDto { Gold = 1, Ether = 1 }));
             var pose = typeof(SellEffectView).GetMethod("Pose",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            pose.Invoke(view, new object[] { Vector3.one, 0.5f });
+            pose.Invoke(view, new object[] { pool, 1, sale, Vector3.one, 0.5f, false });
             Assert.That(root.transform.position, Is.EqualTo(Vector3.zero));
+
+            // 같은 거래의 에테르는 골드 도착점 없이도 떠오른다.
+            pose.Invoke(view, new object[] { pool, 1, sale, Vector3.one, 0.5f, true });
+            Assert.Greater(root.transform.position.y, Vector3.one.y);
         }
         finally
         {

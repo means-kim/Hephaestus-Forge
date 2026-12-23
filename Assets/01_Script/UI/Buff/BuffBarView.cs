@@ -71,6 +71,10 @@ public class BuffBarView : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_overflow != null)
+        {
+            _overflow.onClick.RemoveListener(ToggleOverflow);
+        }
         if (_useCase != null)
         {
             _useCase.Changed -= Refresh;
@@ -165,6 +169,10 @@ public class BuffBarView : MonoBehaviour
 
     private void DrawTip()
     {
+        if (_tip == null || _description == null)
+        {
+            return;
+        }
         _tip.gameObject.SetActive(_expanded || _hover != null);
         _seconds = BuffDisplayText.Seconds(RemainingMs);
         _paused = Paused;

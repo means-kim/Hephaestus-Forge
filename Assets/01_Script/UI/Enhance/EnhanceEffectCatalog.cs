@@ -10,6 +10,43 @@ public class EnhanceEffectCatalog : ScriptableObject
     // 파괴나 하락을 막았을 때는 결과 대신 이 연출을 쓴다.
     [SerializeField] private EnhanceEffect _protection;
 
+    [SerializeField] private AudioClip _guaranteedSound;
+    [SerializeField] private AudioClip _finalStrike;
+
+    public AudioClip FinalStrike => _finalStrike;
+
+    public AudioClip NextStrike(AudioClip last)
+    {
+        AudioClip selected = SelectedStrikeSound;
+        if (last == null && selected != null)
+        {
+            return selected;
+        }
+
+        AudioClip choice = null;
+        int available = 0;
+        void Consider(AudioClip clip)
+        {
+            if (clip == null || clip == last)
+            {
+                return;
+            }
+
+            if (UnityEngine.Random.Range(0, ++available) == 0)
+            {
+                choice = clip;
+            }
+        }
+
+        Consider(_strikeSound);
+        foreach (AudioClip variant in _strikeVariants ?? Array.Empty<AudioClip>())
+        {
+            Consider(variant);
+        }
+
+        return choice != null ? choice : selected;
+    }
+
     private enum HammerClip
     {
         Hammer01,
@@ -60,9 +97,18 @@ public class EnhanceEffectCatalog : ScriptableObject
 
     public EnhanceEffect Get(EnhancePresentationPlan plan)
     {
-        return plan.Protection == ProtectionKind.None
-            ? _results.First(effect => effect.Type == plan.ResultType)
-            : _protection;
+        if (plan.Impact == EnhanceImpact.Protection)
+        {
+            return _protection;
+        }
+
+        var result = _results.First(effect => effect.Type == plan.ResultType);
+        return plan.Impact switch
+        {
+            EnhanceImpact.GreatSuccess => result.WithPlayback(0.5f, result.Sound),
+            EnhanceImpact.Guaranteed when _guaranteedSound != null => result.WithPlayback(result.Seconds, _guaranteedSound),
+            _ => result
+        };
     }
 
 #if UNITY_EDITOR
@@ -125,10 +171,20 @@ public class EnhanceEffectCatalog : ScriptableObject
         public Color Color = Color.white;
         public float Scale = 1;
         public float Seconds = 0.3f;
+
         // 장비가 흔들리는 거리(월드 단위)
         public float Shake;
         public int ParticleCount;
         // 음향 에셋이 없으면 비워 둔다.
         public AudioClip Sound;
+
+        // 일반 성공과 확정 성공이 같은 행을 공유하므로 원본은 바꾸지 않는다.
+        public EnhanceEffect WithPlayback(float seconds, AudioClip clip)
+        {
+            var copy = (EnhanceEffect)MemberwiseClone();
+            copy.Seconds = seconds;
+            copy.Sound = clip;
+            return copy;
+        }
     }
 }

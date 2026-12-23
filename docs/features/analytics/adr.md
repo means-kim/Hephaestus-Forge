@@ -121,6 +121,18 @@
 - `connection_lost`는 자동 재시도까지 모두 응답을 받지 못했을 때 한 번만 남긴다. 한 번의 시간 초과는 `network_logs`에만 있다. 그 뒤 처음으로 응답을 받으면 `connection_restored`를 남기고, `duration_ms`는 두 이벤트 사이의 시간이다.
 - `state_resynchronized`는 어긋난 화면을 `load_game`의 `sync`로 다시 맞춘 것이다. 이어하기는 넣지 않는다. `save_version_conflict`는 `VERSION_CONFLICT` 거절이다.
 
+#### 오류 기록
+
+`RecordErrorUseCase`가 맡는다. `AnalyticsErrorBinder`가 유니티의 예외 로그를 받아 처리하지 못한 예외를 `game_error`로 남긴다. UniTask의 `Forget`에서 난 예외도 이 로그로 온다.
+
+- **예외 문구와 호출 스택은 보내지 않는다.** 로그인 ID, 토큰, 요청 본문이 섞일 수 있다. 기기 안에서 읽어 아래 값만 꺼내고 버린다.
+- `error_type`은 예외 형식 이름이다. 다시 던진 예외는 맨 처음 원인을 쓴다. 이름으로 읽을 수 없으면 `unknown`이다.
+- `error_system`은 호출 스택에서 예외가 난 곳에 가장 가까운 기능이다. 공통 코드에서만 났으면 `other`, 빌드가 호출 스택을 주지 않으면 `unknown`이다.
+- `game_state`는 `playing`과 `outside_run`(타이틀, 결과 화면)이다. `network_state`는 게임 요청의 상태 `idle`, `waiting`, `delayed`, `failed`다. `previous_action`은 직전에 남긴 클라이언트 행동 이벤트의 이름이고 통신 기록은 뺀다. `build_type`은 `editor`, `development`, `release`다. `response_code`는 통신 기록에 있으므로 비운다.
+- 같은 회차, 기능, 형식의 오류가 10초 넘게 끊기지 않고 되풀이되면 한 건이다. 매 프레임 나는 오류가 대기열을 채우지 않게 한다.
+- 플레이어가 타이틀로 돌아가기를 고른 것(`RequestAbandonedException`)과 세션이 끝난 것(`AuthFailureException`)은 오류로 세지 않는다. 분석이 낸 오류도 되풀이를 막으려고 남기지 않는다.
+- WebGL은 지금 설정(`webGLExceptionSupport: 1`)에서 코드가 직접 던진 예외만 알린다. null 참조나 배열 범위 오류는 남지 않을 수 있으므로 0건을 오류가 없었다는 뜻으로 읽지 않는다.
+
 #### 입력과 화면 기록
 
 다른 기능의 화면을 고치지 않고 `UI/Analytics/`의 컴포넌트가 입력 액션과 공개된 상태를 지켜본다. 회차 밖의 입력은 남기지 않는다.

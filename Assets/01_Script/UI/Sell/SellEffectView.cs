@@ -15,6 +15,11 @@ public class SellEffectView : MonoBehaviour
     [SerializeField] private Transform _equipment;
     [SerializeField] private RectTransform _goldIcon;
     [SerializeField] private AudioSource _sound;
+    [SerializeField] private RectTransform[] _ether;
+    [SerializeField] private RectTransform[] _storageHighlights;
+    [SerializeField] private RectTransform _soldSilhouette;
+
+    private SaleSummary _last;
 
     private PlaySaleEffectUseCase _playSaleEffectUseCase;
 
@@ -30,7 +35,7 @@ public class SellEffectView : MonoBehaviour
 
         _playSaleEffectUseCase = playSaleEffectUseCase;
         _playSaleEffectUseCase.Requested += PlayAsync;
-        ShowCoins(false);
+        Clear();
     }
 
     private void OnDisable()
@@ -44,8 +49,11 @@ public class SellEffectView : MonoBehaviour
     private void StopPlayback()
     {
         _playCount++;
-        _sound.Stop();
-        ShowCoins(false);
+        if (_sound != null)
+        {
+            _sound.Stop();
+        }
+        Clear();
     }
 
     private void OnDestroy() => Unsubscribe();
@@ -60,21 +68,59 @@ public class SellEffectView : MonoBehaviour
 
     private async UniTask PlayAsync(SaleSummary summary)
     {
-        // 무상 판매에는 금화가 없다.
-        if (!isActiveAndEnabled || summary.Gold <= 0)
+        if (!isActiveAndEnabled || _last == summary)
         {
             return;
         }
 
-        int playId = ++_playCount;
+        _last = summary;
+        StopPlayback();
+        int playId = _playCount;
+        var limits = summary.ParticleLimits();
+        if (limits == (0, 0))
+        {
+            return;
+        }
+
         float seconds = _playSaleEffectUseCase.Duration;
-        Vector3 start = Camera.main.WorldToScreenPoint(_equipment.position);
-        // 도착점이 연결되지 않아도 확정된 판매의 소리와 입력 대기는 유지한다.
-        ShowCoins(_goldIcon != null);
-        _sound.Play();
+        Vector3 origin = Vector3.zero;
+        if (!summary.IsStorage && _equipment != null)
+        {
+            Camera camera = Camera.main;
+            if (camera == null)
+            {
+                return;
+            }
+            origin = camera.WorldToScreenPoint(_equipment.position);
+        }
+        if (_sound != null)
+        {
+            _sound.Play();
+        }
+        int count = summary.IsStorage ? summary.SoldSlots.Length : 1;
+        int shown = -1;
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
         {
-            Pose(start, Mathf.InverseLerp(MoveStart, MoveEnd, elapsed / seconds));
+            float progress = elapsed / seconds;
+            int index = Mathf.FloorToInt(progress * count);
+            // 프레임이 느려도 건너뛴 슬롯을 다른 장비로 대체하지 않는다.
+            while (shown < index && shown + 1 < count)
+            {
+                shown++;
+                RectTransform highlight = summary.IsStorage ? Slot(summary.SoldSlots[shown]) : _soldSilhouette;
+                if (highlight != null)
+                {
+                    highlight.gameObject.SetActive(true);
+                    if (!summary.IsStorage)
+                    {
+                        highlight.position = origin;
+                    }
+                }
+            }
+
+            float move = Mathf.InverseLerp(MoveStart, MoveEnd, progress);
+            Pose(_coins, limits.Coins, summary, origin, move, false);
+            Pose(_ether, limits.Gems, summary, origin, move, true);
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
@@ -82,31 +128,87 @@ public class SellEffectView : MonoBehaviour
             }
         }
 
-        ShowCoins(false);
+        Clear();
     }
 
-    private void Pose(Vector3 start, float progress)
+    private RectTransform Slot(int index)
     {
-        if (_goldIcon == null)
+        return index >= 0 && index < (_storageHighlights?.Length ?? 0) ? _storageHighlights[index] : null;
+    }
+
+    private void Pose(RectTransform[] pool, int limit, SaleSummary summary, Vector3 origin, float p, bool ether)
+    {
+        if (!ether && _goldIcon == null)
         {
             return;
         }
 
-        for (int i = 0; i < _coins.Length; i++)
+        int count = Mathf.Min(limit, pool?.Length ?? 0);
+        for (int i = 0; i < count; i++)
         {
-            float delay = Stagger * i / _coins.Length;
-            float move = Mathf.Clamp01((progress - delay) / (1 - Stagger));
-            float angle = 2 * Mathf.PI * i / _coins.Length;
-            Vector3 scatter = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle)) * (Spread * transform.lossyScale.x);
-            _coins[i].position = Vector3.Lerp(start + scatter, _goldIcon.position, move * move);
+            RectTransform particle = pool[i];
+            if (particle == null)
+            {
+                continue;
+            }
+
+            float delay = Stagger * i / count;
+            if (summary.IsStorage)
+            {
+                int slots = summary.SoldSlots.Length;
+                if (slots == 0)
+                {
+                    return;
+                }
+                int index = i % slots;
+                RectTransform slot = Slot(summary.SoldSlots[index]);
+                if (slot == null || !slot.gameObject.activeSelf)
+                {
+                    continue;
+                }
+                origin = slot.position;
+                delay = (float)index / slots;
+            }
+            if (p < delay)
+            {
+                continue;
+            }
+
+            float t = Mathf.Clamp01((p - delay) / (1 - delay));
+            float angle = 2 * Mathf.PI * i / count;
+            Vector3 direction = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle));
+            float distance = Spread * transform.lossyScale.x;
+            particle.gameObject.SetActive(t < 1);
+            if (ether)
+            {
+                particle.position = origin + (Vector3.up * t + direction * (0.2f * t)) * distance;
+                continue;
+            }
+
+            Vector3 scatter = origin + direction * (distance * Mathf.Sin(t * Mathf.PI));
+            particle.position = Vector3.Lerp(scatter, _goldIcon.position, t * t);
         }
     }
 
-    private void ShowCoins(bool isShown)
+    private void Clear()
     {
-        foreach (RectTransform coin in _coins)
+        Hide(_coins);
+        Hide(_ether);
+        Hide(_storageHighlights);
+        if (_soldSilhouette != null)
         {
-            coin.gameObject.SetActive(isShown);
+            _soldSilhouette.gameObject.SetActive(false);
+        }
+    }
+
+    private static void Hide(RectTransform[] pool)
+    {
+        foreach (RectTransform item in pool ?? System.Array.Empty<RectTransform>())
+        {
+            if (item != null)
+            {
+                item.gameObject.SetActive(false);
+            }
         }
     }
 }

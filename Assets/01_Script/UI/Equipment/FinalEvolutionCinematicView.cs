@@ -47,7 +47,10 @@ public class FinalEvolutionCinematicView : MonoBehaviour
         _playing = false;
         _playCount++;
         AudioListener.volume = _originalVolume;
-        _strikeSound.Stop();
+        if (_strikeSound != null)
+        {
+            _strikeSound.Stop();
+        }
     }
 
     private void OnDestroy() => Unsubscribe();

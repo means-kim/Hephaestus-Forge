@@ -19,6 +19,14 @@ public class SellInputView : MonoBehaviour
         _button.onClick.AddListener(Sell);
     }
 
+    private void OnDestroy()
+    {
+        if (_button != null)
+        {
+            _button.onClick.RemoveListener(Sell);
+        }
+    }
+
     private void OnEnable()
     {
         _sellAction.action.performed += OnSellPerformed;
@@ -27,8 +35,11 @@ public class SellInputView : MonoBehaviour
 
     private void OnDisable()
     {
-        _sellAction.action.performed -= OnSellPerformed;
-        _sellAction.action.Disable();
+        if (_sellAction != null && _sellAction.action != null)
+        {
+            _sellAction.action.performed -= OnSellPerformed;
+            _sellAction.action.Disable();
+        }
     }
 
     private void OnSellPerformed(InputAction.CallbackContext context)

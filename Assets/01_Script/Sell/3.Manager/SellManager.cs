@@ -111,6 +111,8 @@ public class SellManager
             return null;
         }
 
+        var selected = equipments.Where(item => item.SlotIndex.HasValue)
+            .Select(item => (item.InstanceId, item.SlotIndex.Value)).ToArray();
         SalePreview preview = Preview(equipments);
         if (preview.ConfirmLevel == SaleConfirmLevel.Blocked)
         {
@@ -137,7 +139,7 @@ public class SellManager
             {
                 _runStateManager.Apply(response.StateChanges);
                 SetState(SaleState.Animating);
-                await play(CreateSummary(response.Result));
+                await play(new SaleSummary(response.Result, _currencyManager.Balance, selected));
             }
 
             return response;
