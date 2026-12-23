@@ -508,6 +508,17 @@ public class CodexTests
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
+    [Test]
+    public void FinalBadgeUsesEquipmentNameWithoutChangingRegistrationId()
+    {
+        var manager = new CodexManager(EquipmentTestData.CreateMasterData(), null, null, null, null);
+        var get = new GetCodexViewUseCase(manager);
+        var item = new CodexPresentation { RegisteredIds = new[] { "EQ-021", "R17" } };
+        Assert.AreEqual("Equipment 20", get.BadgeName(item.RegisteredIds[0]));
+        Assert.AreEqual("R17", get.BadgeName(item.RegisteredIds[1]));
+        Assert.AreEqual("EQ-021", item.RegisteredIds[0]);
+    }
+
     [TestCase("finish")]
     [TestCase("cancel")]
     [TestCase("failure")]

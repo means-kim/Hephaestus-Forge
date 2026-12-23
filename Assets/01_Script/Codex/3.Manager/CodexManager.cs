@@ -381,6 +381,16 @@ public class CodexManager
         Changed?.Invoke();
     }
 
+    public string BadgeName(string id)
+    {
+        if (id == "EQ-021" && Definitions("equipment").TryGetValue(id, out var source)
+            && source.TryGetProperty("name", out var name) && !string.IsNullOrWhiteSpace(name.GetString()))
+        {
+            return name.GetString();
+        }
+        return id;
+    }
+
     public CodexPage Page(string category, int page)
     {
         var items = Items(category).ToArray();
