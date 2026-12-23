@@ -255,8 +255,10 @@ public class EndingView : MonoBehaviour
         }
         // 부모를 먼저 켜면 프리팹 기본값이나 중단 직전의 다른 화면도 잠깐 활성화된다.
         SelectPanels(phase);
-        // 도감이 표시되는 동안 엔딩의 검은 배경과 입력 차단막이 위에 남지 않게 한다.
-        _overlay.SetActive(phase != Phase.Codex);
+        if (phase != Phase.Codex)
+        {
+            _overlay.SetActive(true);
+        }
         switch (phase)
         {
             case Phase.Birth:
@@ -300,6 +302,8 @@ public class EndingView : MonoBehaviour
             var pending = complete(_runId);
             if (pending.Status == UniTaskStatus.Pending && _sequence == current)
             {
+                // 도감 연출이 없으면 Overlay 아래의 엔딩 음악을 끊지 않는다.
+                _overlay.SetActive(false);
                 Entered?.Invoke(Phase.Codex);
             }
             await pending;

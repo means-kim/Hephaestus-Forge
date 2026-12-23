@@ -26,6 +26,8 @@ public sealed class GameFeelView : MonoBehaviour
     private bool _sounded;
     private bool _burst;
     private bool _paused;
+    private bool _focused = true;
+    private bool Hidden => _paused || !_focused;
     private bool _connected;
 
     public void Initialize(GameFeelUseCase feel)
@@ -70,7 +72,7 @@ public sealed class GameFeelView : MonoBehaviour
         if (plan.Focus == GameFeelFocus.Final)
         {
             _finalClock = new FinalImpactClock();
-            if (_paused || !Application.isFocused)
+            if (Hidden || !Application.isFocused)
             {
                 _finalClock.Suspend();
             }
@@ -92,38 +94,52 @@ public sealed class GameFeelView : MonoBehaviour
         _paused = paused;
         if (paused)
         {
-            _finalClock?.Suspend();
+            SuspendStrike();
         }
     }
 
     private void OnApplicationFocus(bool focused)
     {
+        _focused = focused;
         if (!focused)
         {
-            _finalClock?.Suspend();
+            SuspendStrike();
         }
     }
 
-    private void Update()
+    private void SuspendStrike()
     {
-        if (_plan == null || _paused)
+        if (_finalClock == null)
         {
             return;
         }
-        if (!Application.isFocused)
+        // 최종 타격의 시간과 이미 재생한 효과는 유지하고 확대와 정지만 풀어 둔다.
+        _finalClock.Suspend();
+        RestorePose();
+    }
+
+    private void Update() => Advance(Time.unscaledDeltaTime, Application.isFocused);
+
+    private void Advance(float delta, bool focused)
+    {
+        if (_plan == null || Hidden)
         {
-            _finalClock?.Suspend();
+            return;
+        }
+        if (!focused)
+        {
+            SuspendStrike();
             return;
         }
         bool final = _finalClock != null;
         if (final)
         {
-            _finalClock.Advance(Time.unscaledDeltaTime, true);
+            _finalClock.Advance(delta, true);
             _age = _finalClock.Age;
         }
         else
         {
-            _age += Mathf.Min(0.1f, Time.unscaledDeltaTime);
+            _age += Mathf.Min(0.1f, delta);
         }
         float contact = final ? 0.9f : 0.14f;
         float elapsed = _age - contact;
@@ -193,9 +209,14 @@ public sealed class GameFeelView : MonoBehaviour
         {
             return;
         }
-        _focusLines.Hide();
+        RestorePose();
         _plan = null;
         _finalClock = null;
+    }
+
+    private void RestorePose()
+    {
+        _focusLines.Hide();
         if (_frame != null)
         {
             _frame.anchoredPosition = _position;

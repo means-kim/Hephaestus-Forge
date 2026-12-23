@@ -7,6 +7,64 @@ using Phase = EndingSequence.Phase;
 
 public class EndingPanelTests
 {
+    [Test]
+    public void ImmediateCodexKeepsMusicParentActiveAndRepeatedClicksCannotSkip()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var music = instance.transform.Find("Overlay/Music");
+            var viewport = (RectTransform)instance.transform.Find("Overlay/Credits");
+            viewport.anchorMin = viewport.anchorMax = Vector2.zero;
+            viewport.sizeDelta = new Vector2(1920, 1080);
+            var requests = new RequestStatusManager();
+            var phases = new System.Collections.Generic.List<Phase>();
+            view.Entered += phases.Add;
+            int finished = 0;
+            view.Finished += () => finished++;
+            int calls = 0;
+            bool musicActive = false;
+            view.Play(requests, Phase.Birth, 1, 0, "1분", "100", "", "", "run", id =>
+            {
+                calls++;
+                musicActive = music.gameObject.activeInHierarchy;
+                return UniTask.CompletedTask;
+            });
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
+            void Frame() => typeof(EndingView).GetMethod("Advance", Flags).Invoke(view, new object[] { 0.1f, true });
+            void Click() => typeof(EndingView).GetMethod("Click", Flags).Invoke(view, null);
+            sequence.Tick(6.95f);
+            Frame();
+            sequence.ReadInput(false, false);
+            sequence.ReadInput(false, true);
+            typeof(EndingView).GetMethod("ShowPhase", Flags).Invoke(view, null);
+            Assert.AreEqual(1, calls);
+            Assert.IsTrue(musicActive);
+            Assert.IsTrue(music.gameObject.activeInHierarchy);
+            foreach (Phase phase in new[] { Phase.Story, Phase.Credits })
+            {
+                Click();
+                Click();
+                Frame();
+                Assert.AreEqual(phase, sequence.Current);
+                Assert.IsTrue(requests.IsInputLocked);
+                float duration = phase == Phase.Story ? 20 : sequence.CreditSeconds;
+                sequence.Tick(duration - sequence.Age - 0.05f);
+                Frame();
+            }
+            CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Story, Phase.Credits }, phases);
+            Assert.AreEqual(1, finished);
+            Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [TestCase(1920)]
     [TestCase(1440)]
     public void CreditsRemeasureBeforeFinishingAfterLayoutLoss(int width)
