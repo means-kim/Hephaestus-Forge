@@ -39,7 +39,10 @@ export function auditEnhance(before, response) {
     // R19가 파괴를 하락으로 바꾸면 실제로 떨어지므로 콤보도 끊긴다.
     const isKept = result.protection !== null && result.protection.type !== 'replace_drop';
     const gain = { great_success: 2, success: 1 }[result.initial_result];
-    const kept = isKept ? before.enhance.combo : 0;
+    // S06은 일반 실패에서 콤보의 절반을 남긴다.
+    const isHalved = result.initial_result === 'failure' && before.synergy?.active_ids.includes('S06');
+    const rest = isHalved ? Math.floor(before.enhance.combo / 2) : 0;
+    const kept = isKept ? before.enhance.combo : rest;
     const combo = gain ? before.enhance.combo + gain : kept;
     const [low, high] = DeltaRange[result.initial_result];
     const hasNoEffect = before.relics.length === 0;

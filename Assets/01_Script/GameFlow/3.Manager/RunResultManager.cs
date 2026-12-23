@@ -19,6 +19,11 @@ public class RunResultManager
         }
 
         Validate(report);
+        // 로그아웃 때 닫은 회차라도 최신 조회에서 미확인 결과로 돌아오면 이어서 저장할 수 있다.
+        if (_acknowledged == report.RunId)
+        {
+            _acknowledged = null;
+        }
         Current = new RunResultSummary(report);
         Changed?.Invoke();
     }
