@@ -4,6 +4,7 @@ using System.Collections.Generic;
 // 발생 조건과 저장은 외부에서 처리한다. 이력 수신 전 들어온 안내도 보관한다.
 public class TutorialDisplayQueue
 {
+    private const string Final = "T14";
     private readonly SortedSet<string> _pending = new(StringComparer.Ordinal);
     private readonly HashSet<string> _seen = new();
     private bool _loaded;
@@ -14,6 +15,10 @@ public class TutorialDisplayQueue
     public string Current => _loaded ? _active : null;
     public bool Mandatory => Current == "T01";
     public bool CanSkip => _loaded && !Blocked;
+
+    // 최종 강화 안내는 +99 장비를 강화할 수 있을 때만 보인다. 그동안 이력은 대기열에 남긴다.
+    public bool FinalReady { get; private set; } = true;
+    public bool HasFinal => _active == Final || _pending.Contains(Final);
 
     private bool Blocked => _skipped || Mandatory;
 
@@ -48,6 +53,17 @@ public class TutorialDisplayQueue
             {
                 _pending.Add(id);
             }
+        }
+        Advance();
+    }
+
+    public void SetFinalReady(bool ready)
+    {
+        FinalReady = ready;
+        if (!ready && _active == Final)
+        {
+            _active = null;
+            _pending.Add(Final);
         }
         Advance();
     }
@@ -88,10 +104,12 @@ public class TutorialDisplayQueue
         {
             return;
         }
-        if (_pending.Count > 0)
+        string next = _pending.Min;
+        if (next == null || (next == Final && !FinalReady))
         {
-            _active = _pending.Min;
-            _pending.Remove(_active);
+            return;
         }
+        _active = next;
+        _pending.Remove(next);
     }
 }
