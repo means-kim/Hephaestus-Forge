@@ -170,3 +170,8 @@ dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn --inclu
 - FLW-42 → [CORE-09a](../currency/tasks.md)
 - FLW-48 → [CORE-10](../currency/tasks.md)
 - FLW-65 → [ANA-07](../analytics/tasks.md)
+
+### FLW-34·50 안내 이력
+
+- [x] FLW-34·50 조건 판정과 안내 대기열 연결용 UseCase, FLW-12 안내 저장 변경분과 롤백 시험 작성
+- [ ] FLW-12·34·50 강화 RPC의 T01 키 대조, SQL 적용, 씬 입력과 도움말 연결, 최종 확률 표시와 Unity 확인

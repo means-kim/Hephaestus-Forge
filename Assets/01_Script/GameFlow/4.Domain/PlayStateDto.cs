@@ -6,6 +6,10 @@ using UnityEngine.Scripting;
 public class PlayStateDto
 {
     [Preserve]
+    [JsonPropertyName("tutorial")]
+    public TutorialHistoryDto Tutorial { get; set; }
+
+    [Preserve]
     [JsonPropertyName("play_time")]
     public PlayTimeDto PlayTime { get; set; }
 
