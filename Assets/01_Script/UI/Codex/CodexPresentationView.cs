@@ -125,7 +125,8 @@ public class CodexPresentationView : MonoBehaviour
                 _title.text += $" · {item.RegisteredIds.Length}종";
             }
             var g = item.Growth;
-            _reward.text = $"누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
+            string completion = item.CompletionText.Length > 0 ? $"{item.CompletionText}\n" : "";
+            _reward.text = $"{completion}누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
                 + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
             _book.enabled = true;
             _book.Play(item.Complete ? "Complete" : item.Blocking ? "Category" : "Registration", 0, 0);
