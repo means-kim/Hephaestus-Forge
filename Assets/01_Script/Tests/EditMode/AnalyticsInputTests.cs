@@ -23,6 +23,7 @@ public class AnalyticsInputTests
     private RecordEnhanceInputUseCase _enhanceInput;
     private RecordFinalChargeUseCase _finalCharge;
     private RecordShortcutUseCase _shortcut;
+    private SellManager _sellManager;
     private RecordScreenUseCase _screen;
     private FlushAnalyticsUseCase _flush;
     private RecordTutorialUseCase _tutorialRecord;
@@ -42,11 +43,11 @@ public class AnalyticsInputTests
         var synergy = new SynergyManager(masterData, relics);
         var shop = new ShopManager(null, masterData, _status, currency, relics, synergy, buffs);
         var runState = new RunStateManager(currency, equipments, relics, synergy, buffs, shop);
-        var sell = new SellManager(null, masterData, _status, currency, equipments, relics, buffs, shop, runState);
+        _sellManager = new SellManager(null, masterData, _status, currency, equipments, relics, buffs, shop, runState);
         var requests = new GameRequestManager(null, null, null, new RunVersion());
         _enhanceRepository = new FakeEnhanceRepository();
         _enhanceManager = new EnhanceManager(
-            _enhanceRepository, masterData, requests, _status, currency, equipments, buffs, sell, runState, () => _nowMs);
+            _enhanceRepository, masterData, requests, _status, currency, equipments, buffs, _sellManager, runState, () => _nowMs);
         _runManager = new RunManager(
             new FakeRunRepository(masterData.Rules.VersionId), new RunVersion(), masterData, requests, _status, buffs,
             _enhanceManager, runState);
@@ -59,7 +60,7 @@ public class AnalyticsInputTests
         _enhanceInput = new RecordEnhanceInputUseCase(_events, _runManager, _enhanceManager, () => _nowMs);
         _finalCharge = new RecordFinalChargeUseCase(_events, _enhanceManager, () => _nowMs);
         _tutorial = new TutorialManager(buffs);
-        _shortcut = new RecordShortcutUseCase(_events, _runManager, _status, sell, _tutorial);
+        _shortcut = new RecordShortcutUseCase(_events, _runManager, _status, _sellManager, _tutorial);
         _tutorialRecord = new RecordTutorialUseCase(_events, _consent, () => _nowMs);
         var playTime = new PlayTimeManager(new FakePlayStateRepository(), _runManager, buffs, _status, new PausableClock(() => _nowMs));
         _pause = new PauseRunManager(_runManager, _status, playTime, () => false);
@@ -263,6 +264,29 @@ public class AnalyticsInputTests
 
         _finalCharge.Cancel();
         Assert.That(Flush(), Is.EqualTo(new[] { "final_charge_start {}" }));
+    }
+
+    [Test]
+    public void 유물_관리_단축키는_판매와_별도로_누른_순간의_허용_상태를_따른다()
+    {
+        bool canToggle = false;
+        var shortcut = new RecordShortcutUseCase(_events, _runManager, _status, _sellManager, _tutorial, () => canToggle);
+        Assert.That(_sellManager.CanSell, Is.True);
+        shortcut.Execute("relic");
+        shortcut.Execute("sell");
+        canToggle = true;
+        shortcut.Execute("relic");
+        canToggle = false;
+        _status.Begin();
+        shortcut.Execute("relic");
+        _status.End();
+        _tutorial.Load(new TutorialHistoryDto());
+        shortcut.Execute("relic");
+        Assert.That(Flush(), Is.EqualTo(new[]
+        {
+            @"input_blocked:relic {""reason"":""unavailable""}", "shortcut_used:sell {}", "shortcut_used:relic {}",
+            @"input_blocked:relic {""reason"":""requesting""}", @"tutorial_invalid_input:T01 {""reason"":""relic""}"
+        }));
     }
 
     [Test]
