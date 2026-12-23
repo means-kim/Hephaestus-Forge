@@ -35,16 +35,21 @@ public class GameFlowManager
     // 회차 밖이거나 아직 받지 못했으면 null이다.
     public RecoveryDto Recovery { get; private set; }
 
-    // 유물 구매나 상점 갱신으로 강화할 방법이 모두 사라질 수 있는지 확인한다.
-    public async UniTask<bool> IsLastChanceAsync(RecoveryActionDto action)
+    // 유물 구매나 상점 갱신으로 강화할 방법이 모두 사라질 수 있는지 확인한다. 확인하지 못하면 null이다.
+    public async UniTask<bool?> IsLastChanceAsync(RecoveryActionDto action)
     {
-        if (_requestStatusManager.IsInputLocked || IsSafe(action))
+        if (_requestStatusManager.IsInputLocked)
+        {
+            return null;
+        }
+
+        if (IsSafe(action))
         {
             return false;
         }
 
         RpcResponseDto<RecoveryCheckDto> response = await _repository.CheckRecoveryAsync(action);
-        return response?.Result?.IsLastChance == true;
+        return response?.Success == true ? response.Result?.IsLastChance : null;
     }
 
     // 결과 화면이 생기기 전까지는 포기한 뒤 타이틀로 나간다.
