@@ -72,7 +72,10 @@ public class EvolutionEffectView : MonoBehaviour
         if (_owner.HasValue)
         {
             _owner = null;
-            _equipment.localScale = _rest;
+            if (_equipment != null)
+            {
+                _equipment.localScale = _rest;
+            }
             if (_flash != null)
             {
                 _flash.color = Color.clear;

@@ -29,18 +29,42 @@ public class TargetLevelPanel : MonoBehaviour
         _getEnhanceDisplayUseCase.Changed += Refresh;
         _openButton.onClick.AddListener(Toggle);
         _closeButton.onClick.AddListener(Close);
-        _enableButton.onClick.AddListener(() => ApplyAsync(() => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget());
-        _disableButton.onClick.AddListener(() => ApplyAsync(_setEnhanceTargetUseCase.DisableAsync).Forget());
+        _enableButton.onClick.AddListener(EnableTarget);
+        _disableButton.onClick.AddListener(DisableTarget);
         foreach (StepButton step in _stepButtons)
         {
-            step.Button.onClick.AddListener(() => Select(_level + step.Amount));
+            step.Click = () => Select(_level + step.Amount);
+            step.Button.onClick.AddListener(step.Click);
         }
 
         Close();
     }
 
+    private void EnableTarget() => ApplyAsync(() => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget();
+
+    private void DisableTarget() => ApplyAsync(_setEnhanceTargetUseCase.DisableAsync).Forget();
+
+    private static void Remove(Button button, UnityEngine.Events.UnityAction action)
+    {
+        if (button != null && action != null)
+        {
+            button.onClick.RemoveListener(action);
+        }
+    }
+
     private void OnDestroy()
     {
+        Remove(_openButton, Toggle);
+        Remove(_closeButton, Close);
+        Remove(_enableButton, EnableTarget);
+        Remove(_disableButton, DisableTarget);
+        foreach (StepButton step in _stepButtons ?? Array.Empty<StepButton>())
+        {
+            if (step != null)
+            {
+                Remove(step.Button, step.Click);
+            }
+        }
         if (_getEnhanceDisplayUseCase != null)
         {
             _getEnhanceDisplayUseCase.Changed -= Refresh;
@@ -94,7 +118,7 @@ public class TargetLevelPanel : MonoBehaviour
     {
         try
         {
-            if (await apply())
+            if (await apply() && this != null)
             {
                 Close();
             }
@@ -111,5 +135,6 @@ public class TargetLevelPanel : MonoBehaviour
     {
         public Button Button;
         public int Amount;
+        [NonSerialized] public UnityEngine.Events.UnityAction Click;
     }
 }

@@ -309,7 +309,7 @@ public class EnhanceResultEffectView : MonoBehaviour
         {
             bool absorb = _impact == EnhanceImpact.Protection && _sourceSlot != null;
             _shieldLight.gameObject.SetActive(absorb && p < 0.5f);
-            if (absorb)
+            if (absorb && p < 0.5f)
             {
                 _shieldLight.position = Vector3.Lerp(_sourceSlot.position, _burst.transform.position, p * 2);
             }
@@ -379,14 +379,27 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void HideResult()
     {
-        _burst.enabled = false;
-        _resultText.text = "";
-        _resultText.rectTransform.localScale = _textScale;
-        PoseLayers(1);
-        _shakeRoot.localPosition = _shakeOrigin;
-        foreach (Image shard in _shards)
+        // 씬 종료 시 외부 장비와 UI가 먼저 파괴될 수 있다. 남아 있는 대상은 각각 복원한다.
+        if (_burst != null)
         {
-            shard.gameObject.SetActive(false);
+            _burst.enabled = false;
+        }
+        if (_resultText != null)
+        {
+            _resultText.text = "";
+            _resultText.rectTransform.localScale = _textScale;
+        }
+        PoseLayers(1);
+        if (_shakeRoot != null)
+        {
+            _shakeRoot.localPosition = _shakeOrigin;
+        }
+        foreach (Image shard in _shards ?? System.Array.Empty<Image>())
+        {
+            if (shard != null)
+            {
+                shard.gameObject.SetActive(false);
+            }
         }
     }
 }

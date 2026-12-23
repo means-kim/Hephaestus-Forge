@@ -27,8 +27,11 @@ public class EquipmentView : MonoBehaviour
 
     private void OnDisable()
     {
-        _body.transform.localPosition = _origin;
-        _body.color = Color.white;
+        if (_body != null)
+        {
+            _body.transform.localPosition = _origin;
+            _body.color = Color.white;
+        }
     }
 
     private void Update()
