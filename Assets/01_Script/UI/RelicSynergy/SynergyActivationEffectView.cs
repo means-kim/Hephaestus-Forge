@@ -268,12 +268,12 @@ public class SynergyActivationEffectView : MonoBehaviour
             }
         }
         _overlay.alpha = frame.Overlay;
+        float seal = Mathf.InverseLerp(0.3f, 0.42f, time) * (1f - Mathf.InverseLerp(0.75f, 0.9f, time));
         float scale = Mathf.SmoothStep(0f, 1f, frame.Title);
         _heading.transform.localScale = _headingRest * (first ? scale : 0f);
-        float seal = Mathf.InverseLerp(0.3f, 0.42f, time) * (1f - Mathf.InverseLerp(0.75f, 0.9f, time));
-        for (int i = 0; i < rules.Length; i++)
+        for (int i = 0; i < _badges.Length; i++)
         {
-            bool activated = Array.IndexOf(accentIds, rules[i].SynergyId) >= 0;
+            bool activated = i < rules.Length && Array.IndexOf(accentIds, rules[i].SynergyId) >= 0;
             float pulse = activated ? frame.SealPulse * (first ? 0.2f : 0.1f) : 0f;
             _badges[i].transform.localScale = _badgeRest[i] * (seal * (1f + pulse));
         }
