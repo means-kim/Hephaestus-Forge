@@ -98,6 +98,28 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void 같은_단계의_다른_검으로_교체하면_이전_검의_승급을_무시한다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        var display = new GetActiveEquipmentDisplayUseCase(_manager);
+        var owners = new List<System.Guid>();
+        play.Growth += (owner, _) => owners.Add(owner);
+        string sword = Active.Replace("\"current_level\":17", "\"current_level\":75");
+        Apply(sword);
+        var first = display.Execute();
+        Apply("null");
+        Assert.IsNull(display.Execute());
+        play.ShowGrowth(first.InstanceId, 75, new[] { 15 });
+        Apply(sword.Replace("0b8f5ad2", "2b8f5ad2"));
+        var next = display.Execute();
+        Assert.AreEqual(first.AssetKey, next.AssetKey);
+        Assert.AreNotEqual(first.InstanceId, next.InstanceId);
+        play.ShowGrowth(first.InstanceId, 75, new[] { 15 });
+        play.ShowGrowth(next.InstanceId, 75, new[] { 15 });
+        CollectionAssert.AreEqual(new[] { next.InstanceId }, owners);
+    }
+
+    [Test]
     public void 하락한_같은_장비에_늦은_승급을_다시_표시하지_않는다()
     {
         var play = new PlayEquipmentEffectUseCase(_manager);
@@ -253,7 +275,18 @@ public class EquipmentManagerTests
             {
                 Assert.AreSame(before, body.sprite);
                 Assert.AreEqual(1, effects.childCount);
-                StringAssert.StartsWith(catalog.DistortionPrefab.name, effects.GetChild(0).name);
+                var ring = effects.GetChild(0);
+                StringAssert.StartsWith(catalog.DistortionPrefab.name, ring.name);
+                Apply("null");
+                Assert.IsFalse(root.activeSelf);
+                Show(0);
+                Assert.IsTrue(root.activeSelf);
+                Assert.AreSame(before, body.sprite);
+                Assert.IsFalse(ring.gameObject.activeSelf);
+                Show(100);
+                Assert.AreEqual(1, effects.childCount);
+                Assert.AreSame(ring, effects.GetChild(0));
+                Assert.IsTrue(ring.gameObject.activeSelf);
                 return;
             }
 
