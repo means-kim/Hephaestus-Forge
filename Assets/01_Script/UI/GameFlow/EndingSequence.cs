@@ -19,7 +19,13 @@ public class EndingSequence
     public void MeasureCredits(float height, float viewport)
     {
         // 긴 명단은 한 화면을 통과할 시간을 최소 6초 보장한다.
+        float progress = Age / CreditSeconds;
         CreditSeconds = Mathf.Max(20, 6 * (1 + (height / Mathf.Max(1, viewport))));
+        if (Current == Phase.Credits)
+        {
+            // 창 크기가 바뀌어도 읽던 지점에서 이어 간다.
+            Age = progress * CreditSeconds;
+        }
     }
 
     public void Tick(float delta)
