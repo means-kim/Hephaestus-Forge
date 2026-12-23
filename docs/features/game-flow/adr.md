@@ -104,6 +104,15 @@
 - 진행 중이 아닌 회차의 저장은 `INVALID_GAME_STATE`로 거절한다.
 - 튜토리얼과 시청 기록(FLW-12)은 아직 받지 않는다.
 
+### 구현 계약 (첫 강화 T01)
+
+`supabase/migrations/20261223130000_first_enhance.sql`에 있다. 시험은 [verify-first-enhance.sql](./verify-first-enhance.sql)이다.
+
+- 완료는 `player_progress.tutorial_state`의 `{"completed": ["T01"]}`에 저장한다. `T01`은 강화 거래만 더한다. 다른 안내의 완료를 저장하는 함수는 같은 배열에 ID를 더하되, 클라이언트가 보낸 `T01`은 거절하고 저장된 `T01`은 지우지 않는다. `tutorial_state`의 다른 키는 자유롭게 쓸 수 있다.
+- 완료 전의 강화는 미리보기와 판정 모두 0G 일반 성공이다. 거절된 입력은 기회를 쓰지 않는다. 0G 강화이므로 회차의 `free_attempt_count`에도 1회로 센다.
+- 완료 전에는 골드와 관계없이 회생 판정이 `ready`다.
+- 이 규칙을 적용하기 전에 강화한 적이 있는 계정은 T01을 마친 것으로 처리했다.
+
 클라이언트는 `GameFlow/3.Manager/PlayTimeManager`가 맡는다. 실제 시간은 B02와 정지 사유가 같으므로 `BuffManager.ActiveMs`를 쓴다. 새 화면은 `BuffManager.PauseTimer()`만 부르면 두 시간이 함께 멈춘다. 전체 시간은 회차 밖, 1초를 넘긴 응답 대기, 탭·창 이탈에서만 멈춘다. 주기 저장은 진행을 막지 않으므로 응답 대기로 세지 않고 B02도 멈추지 않는다. 저장에 실패하면 다음 누계가 대신하고, 세션이 끝났으면 회차에서 나온다. 타이틀로 나가기 전에는 `PlayTimeManager.SaveAsync()`의 결과를 기다린다.
 
 ### 구현 계약 (종료와 결과 확인)
