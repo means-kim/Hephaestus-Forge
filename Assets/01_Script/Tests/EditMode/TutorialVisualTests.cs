@@ -1,4 +1,7 @@
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -70,6 +73,24 @@ public class TutorialVisualTests
             Assert.IsNotEmpty(copy.Hint);
         }
         Assert.IsNull(TutorialCopy.Get("T15").Line);
+    }
+
+    // 문구에 적은 키는 실제 입력 설정과 같아야 한다. 보관은 Tab 상세 창에서 할 수 없다.
+    [TestCase("T01", "Enhance", "<Keyboard>/space", "Space를 눌러")]
+    [TestCase("T02", "Sell", "<Keyboard>/f", "F 키를 눌러")]
+    [TestCase("T05", "StorageSlot1", "<Keyboard>/1", "숫자키 1~5로 장비를 보관")]
+    [TestCase("T05", "StorageSlot5", "<Keyboard>/5", "숫자키 1~5로 장비를 보관")]
+    [TestCase("T05", "OpenStorage", "<Keyboard>/tab", "Tab 키로 상세 창을 열어 교체하거나 판매")]
+    public void InstructionMatchesShortcut(string id, string action, string path, string text)
+    {
+        string json = File.ReadAllText("Assets/Settings/InputSystem_Actions.inputactions");
+        using var document = JsonDocument.Parse(json);
+        bool bound = document.RootElement.GetProperty("maps").EnumerateArray()
+            .SelectMany(map => map.GetProperty("bindings").EnumerateArray())
+            .Where(binding => binding.GetProperty("action").GetString() == action)
+            .Any(binding => binding.GetProperty("path").GetString() == path);
+        Assert.IsTrue(bound);
+        StringAssert.Contains(text, TutorialCopy.Get(id).Hint);
     }
 
     [Test]
