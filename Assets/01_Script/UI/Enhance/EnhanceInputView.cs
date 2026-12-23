@@ -9,9 +9,12 @@ public class EnhanceInputView : MonoBehaviour
 {
     [SerializeField] private InputActionReference _enhanceAction;
 
+    [SerializeField] private BuffEffectView _buffEffect;
+
     private EnhanceUseCase _enhanceUseCase;
     private bool _isKeyPressed;
     private bool _isPointerPressed;
+    private bool _pressedDuringEffect;
 
     public void Initialize(EnhanceUseCase enhanceUseCase)
     {
@@ -36,8 +39,13 @@ public class EnhanceInputView : MonoBehaviour
     {
         bool isPointerValid = _isPointerPressed && !EventSystem.current.IsPointerOverGameObject();
         bool isPressed = _isKeyPressed || isPointerValid;
+        bool duringEffect = _pressedDuringEffect;
         ClearInput();
-        if (isPressed)
+        if (!isPressed || _buffEffect?.ConsumeEnhanceInput() == true)
+        {
+            return;
+        }
+        if (!duringEffect)
         {
             EnhanceAsync().Forget();
         }
@@ -45,6 +53,8 @@ public class EnhanceInputView : MonoBehaviour
 
     private void OnPerformed(InputAction.CallbackContext context)
     {
+        // 연출의 마지막 Update가 먼저 실행되더라도 이 입력은 강화하지 않는다.
+        _pressedDuringEffect |= _buffEffect != null && _buffEffect.IsPlaying;
         if (context.control.device is Pointer)
         {
             _isPointerPressed = true;
@@ -59,6 +69,7 @@ public class EnhanceInputView : MonoBehaviour
     {
         _isKeyPressed = false;
         _isPointerPressed = false;
+        _pressedDuringEffect = false;
     }
 
     private async UniTaskVoid EnhanceAsync()

@@ -40,8 +40,11 @@ public class BuffEffectView : MonoBehaviour
     private float _shake;
     private Vector2 _rest;
     private bool _skipPending;
+    private int _session;
 
     public event Action<bool> Watched;
+
+    public bool IsPlaying => _finished != null;
 
     public void Initialize(BuffUseCase buffs, RequestStatusManager requests)
     {
@@ -99,6 +102,8 @@ public class BuffEffectView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
+        _session = _buffs.PresentationSession;
+        _buffs.ReadPresentation(ref seenNormal, ref seenSpecial);
         _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial);
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
@@ -206,6 +211,17 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
+    // 최초 시청과 획득 없는 파괴도 입력을 소비해 강화로 넘어가지 않게 한다.
+    public bool ConsumeEnhanceInput()
+    {
+        if (_finished == null)
+        {
+            return false;
+        }
+        Skip();
+        return true;
+    }
+
     public void Skip()
     {
         if (_finished != null && _plan.CanSkip)
@@ -260,7 +276,11 @@ public class BuffEffectView : MonoBehaviour
         {
             if (completed && _plan.Count > 0)
             {
-                Watched?.Invoke(_plan.Special);
+                if (_session == _buffs.PresentationSession)
+                {
+                    _buffs.CompletePresentation(_session, _plan.Special);
+                    Watched?.Invoke(_plan.Special);
+                }
             }
         }
         finally

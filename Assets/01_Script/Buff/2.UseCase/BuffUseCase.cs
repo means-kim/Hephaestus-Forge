@@ -20,6 +20,23 @@ public class BuffUseCase
 
     public bool IsTimerPaused => _buffManager.IsTimerPaused;
 
+    public int PresentationSession => _buffManager.Presentation.Session;
+
+    public void ReadPresentation(ref bool normal, ref bool special)
+    {
+        var history = _buffManager.Presentation;
+        if (history.Session != 0)
+        {
+            normal = history.Normal;
+            special = history.Special;
+        }
+    }
+
+    public void CompletePresentation(int session, bool special)
+    {
+        _buffManager.Presentation.Complete(session, special);
+    }
+
     public IDisposable PauseTimer()
     {
         return _buffManager.PauseTimer();
