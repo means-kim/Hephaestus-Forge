@@ -9,6 +9,8 @@ public class PauseRunBinder : MonoBehaviour
     [SerializeField] private CodexBinder _codex;
     private PauseRunUseCase _actions;
 
+    public event Action<bool> PausedChanged;
+
     public RectTransform PauseButton => _view.PauseButton;
 
     public void Initialize(PauseRunUseCase actions)
@@ -20,11 +22,12 @@ public class PauseRunBinder : MonoBehaviour
         _view.Initialize(actions);
         _actions = actions;
         _actions.CancelPendingInput += CancelPendingInput;
-        _actions.Changed += SyncBook;
+        _actions.Changed += SyncPause;
     }
 
-    private void SyncBook()
+    private void SyncPause()
     {
+        PausedChanged?.Invoke(_actions.State != PauseState.Playing);
         if (_codex != null)
         {
             _codex.SyncPause(_actions.State != PauseState.Playing, _actions.Available);
@@ -48,7 +51,7 @@ public class PauseRunBinder : MonoBehaviour
         if (_actions != null)
         {
             _actions.CancelPendingInput -= CancelPendingInput;
-            _actions.Changed -= SyncBook;
+            _actions.Changed -= SyncPause;
         }
     }
 

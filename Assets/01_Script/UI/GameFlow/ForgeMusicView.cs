@@ -15,7 +15,11 @@ public sealed class ForgeMusicView : MonoBehaviour
     [SerializeField] private AudioClip _quench;
     [SerializeField] private AudioClip _upgrade;
 
+    // 상점의 승인값. 일시정지도 같은 값을 쓴다.
+    private const float DuckedGain = 0.5f;
+
     private readonly ForgeAmbience _ambience = new();
+    private readonly ContentSoundPlayer _growth = new();
     private readonly ForgeMusicMix _mix = new();
     private readonly AudioSource[] _playing = new AudioSource[ForgeMusicMix.LayerCount];
     private readonly AudioClip[] _clips = new AudioClip[ForgeMusicMix.LayerCount];
@@ -24,7 +28,12 @@ public sealed class ForgeMusicView : MonoBehaviour
     private LeaveRunUseCase _leave;
     private int _stage;
     private float _gain = 1;
-    private float _shopGain = 1;
+    private bool _shopOpen;
+    private bool _paused;
+
+    // 겹친 감쇠는 곱하지 않고 가장 큰 감소 하나만 쓴다. 하나가 끝나면 남은 상태로 다시 계산한다.
+    private float MusicGain => _gain * (_shopOpen || _paused ? DuckedGain : 1);
+    private float AmbienceGain => _gain * (_paused ? DuckedGain : 1);
 
     private void Awake()
     {
@@ -82,7 +91,7 @@ public sealed class ForgeMusicView : MonoBehaviour
         ShowAmbience(animate);
         if (grew && stage < 8)
         {
-            PlayCue(_upgrade);
+            PlayGrowth();
             if (stage == 2)
             {
                 PlayEmber();
@@ -101,7 +110,7 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void ShowAmbience(bool animate)
     {
-        _ambience.Show(gameObject, _stage, animate, _gain, _fireLoop, _lavaLoop, _sanctumLoop);
+        _ambience.Show(gameObject, _stage, animate, AmbienceGain, _fireLoop, _lavaLoop, _sanctumLoop);
     }
 
     // 실제 동작을 시작한 화면에서 한 번만 호출한다.
@@ -111,11 +120,20 @@ public sealed class ForgeMusicView : MonoBehaviour
     public void PlayChain() => PlayCue(_chain);
     public void PlayQuench() => PlayCue(_quench);
 
+    // 성장음은 효과음 설정을 따르므로 환경음 소스와 나눈다.
+    private void PlayGrowth()
+    {
+        if (_gain > 0)
+        {
+            _growth.Play(this, _upgrade);
+        }
+    }
+
     private void PlayCue(AudioClip clip)
     {
         if (_stage > 0 && _stage < 8 && isActiveAndEnabled)
         {
-            _ambience.Play(gameObject, clip, _gain);
+            _ambience.Play(gameObject, clip, AmbienceGain);
         }
     }
 
@@ -148,7 +166,7 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void Update()
     {
-        _ambience.Advance(Time.unscaledDeltaTime, _gain);
+        _ambience.Advance(Time.unscaledDeltaTime, AmbienceGain);
         if (!_mix.IsFading)
         {
             return;
@@ -175,7 +193,7 @@ public sealed class ForgeMusicView : MonoBehaviour
         }
         else
         {
-            _ambience.Advance(0, _gain);
+            _ambience.Advance(0, AmbienceGain);
         }
         ApplyVolumes();
     }
@@ -183,7 +201,15 @@ public sealed class ForgeMusicView : MonoBehaviour
     // 상점은 음악만 줄인다. 환경음과 게임 오버 페이드는 기존 gain을 유지한다.
     public void SetShopOpen(bool open)
     {
-        _shopGain = open ? 0.5f : 1f;
+        _shopOpen = open;
+        ApplyVolumes();
+    }
+
+    // 일시정지는 음악과 환경음을 함께 줄인다.
+    public void SetPaused(bool paused)
+    {
+        _paused = paused;
+        _ambience.Advance(0, AmbienceGain);
         ApplyVolumes();
     }
 
@@ -193,7 +219,7 @@ public sealed class ForgeMusicView : MonoBehaviour
         {
             if (_playing[i] != null)
             {
-                _playing[i].volume = _volumes[i] * _mix.Level(i) * _gain * _shopGain;
+                _playing[i].volume = _volumes[i] * _mix.Level(i) * MusicGain;
             }
         }
     }
@@ -202,7 +228,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     {
         _stage = 0;
         _gain = 1;
-        _shopGain = 1;
+        _shopOpen = false;
         StopLoops();
     }
 
@@ -211,6 +237,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     private void StopLoops()
     {
         _ambience.Stop();
+        _growth.Stop();
         _mix.Stop();
         for (int i = 0; i < _playing.Length; i++)
         {
