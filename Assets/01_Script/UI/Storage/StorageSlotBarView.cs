@@ -572,7 +572,7 @@ public class StorageSlotBarView : MonoBehaviour
         {
             bool highlight = _selected == i || (_dragSnapshot != null && (_dragSource == DragPoint.ActiveEquipment || _dragIndex == i));
             highlight |= _selecting && view.Items[i] == null;
-            _slots[i].Render(i, view.Items[i], highlight, _sprite);
+            _slots[i].Render(i, view.Items[i], highlight, _sprite, compact: true);
         }
 
         if (_full.gameObject.activeSelf)
