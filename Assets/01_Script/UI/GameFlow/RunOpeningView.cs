@@ -1,0 +1,130 @@
+using System;
+using UnityEngine;
+
+public class RunOpeningView : MonoBehaviour
+{
+    [SerializeField] private GameObject _blocker;
+    [SerializeField] private CanvasGroup _dark;
+    [SerializeField] private CanvasGroup _forge;
+    [SerializeField] private RectTransform _sword;
+    [SerializeField] private GameObject _line;
+    [SerializeField] private CanvasGroup[] _panels;
+    [SerializeField] private ParticleSystem _sparks;
+    [SerializeField] private AudioSource _impact;
+
+    [SerializeField] private RectTransform _frame;
+
+    private IDisposable _input;
+    private float[] _panelAlpha;
+    private float _forgeAlpha;
+    private Vector2 _frameRest;
+    private Vector2 _rest;
+    private bool _retry;
+    private bool _paused;
+    private float _age;
+
+    public event Action Finished;
+
+    public void Play(RequestStatusManager requests, bool retry)
+    {
+        if (!isActiveAndEnabled || _input != null)
+        {
+            return;
+        }
+        _panelAlpha = Array.ConvertAll(_panels, panel => panel.alpha);
+        _forgeAlpha = _forge.alpha;
+        if (_frame != null)
+        {
+            _frameRest = _frame.anchoredPosition;
+        }
+        _input = requests.LockInput();
+        _retry = retry;
+        _rest = _sword.anchoredPosition;
+        _age = 0;
+        _blocker.SetActive(true);
+        Draw();
+    }
+
+    private void OnApplicationPause(bool paused) => _paused = paused;
+
+    // 탭 복귀 직후 긴 프레임으로 낙하와 타격을 건너뛰지 않는다.
+    public static float FrameSeconds(float delta, bool visible) => visible ? Mathf.Clamp(delta, 0, 0.1f) : 0;
+
+    private void Update()
+    {
+        if (_input == null)
+        {
+            return;
+        }
+        float before = _age;
+        _age += FrameSeconds(Time.unscaledDeltaTime, Application.isFocused && !_paused);
+        if (CrossedImpact(before) && !_retry)
+        {
+            _impact?.Play();
+            _sparks?.Play();
+        }
+        Draw();
+        if (_age >= Duration(_retry))
+        {
+            Restore();
+            Finished?.Invoke();
+        }
+    }
+
+    private bool CrossedImpact(float before) => before < 2 && _age >= 2;
+
+    public static float Duration(bool retry) => retry ? 1 : 5;
+
+    public static float Heat(bool retry, float age) =>
+        retry ? Mathf.InverseLerp(0, 0.8f, age) : Mathf.InverseLerp(0.5f, 1.5f, age);
+
+    private void Draw()
+    {
+        float heat = Heat(_retry, _age);
+        _forge.alpha = _forgeAlpha * heat;
+        _dark.alpha = 1 - heat;
+        float fall = _retry ? 1 : Mathf.InverseLerp(1.5f, 2, _age);
+        float shake = Mathf.InverseLerp(2, 2.5f, _age);
+        Vector2 recoil = Vector2.up * (Mathf.Sin(shake * 36) * (1 - shake) * 14);
+        _sword.anchoredPosition = _rest + Vector2.up * (900 * (1 - fall * fall));
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _frameRest + recoil;
+        }
+        else
+        {
+            _sword.anchoredPosition += recoil;
+        }
+        _line.SetActive(!_retry && _age is >= 2.5f and < 4);
+        for (int i = 0; i < _panels.Length; i++)
+        {
+            float start = Duration(_retry) - 1 + 0.6f * i / _panels.Length;
+            _panels[i].alpha = _panelAlpha[i] * Mathf.InverseLerp(start, start + 0.4f, _age);
+        }
+    }
+
+    private void OnDisable() => Restore();
+
+    private void Restore()
+    {
+        if (_input == null)
+        {
+            return;
+        }
+        _input.Dispose();
+        _input = null;
+        _sword.anchoredPosition = _rest;
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _frameRest;
+        }
+        _forge.alpha = _forgeAlpha;
+        _dark.alpha = 0;
+        _line.SetActive(false);
+        for (int i = 0; i < _panels.Length; i++)
+        {
+            _panels[i].alpha = _panelAlpha[i];
+        }
+        _blocker.SetActive(false);
+    }
+}
