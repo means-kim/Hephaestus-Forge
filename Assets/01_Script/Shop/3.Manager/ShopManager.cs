@@ -37,6 +37,7 @@ public class ShopManager
     public event Action<ShopState> StateChanged;
     public ShopState State { get; private set; }
     public ShopStateDto Snapshot { get; private set; }
+    internal int CurrentEther => _currency.Balance.Ether;
 
     // 서버에 아직 저장하지 못한 확인. 주기 저장이 가져간다.
     public ShopSeenDto UnsavedSeen { get; private set; }
