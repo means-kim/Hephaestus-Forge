@@ -4,8 +4,10 @@ public class EndingSequence
 {
     public enum Phase { Birth, Detail, Codex, Story, Credits, Done }
 
+    private double _elapsed;
+
     public Phase Current { get; private set; }
-    public float Age { get; private set; }
+    public float Age => (float)_elapsed;
     public bool Released { get; private set; }
     public float CodexSeconds { get; }
     public float CreditSeconds { get; private set; } = 20;
@@ -19,12 +21,12 @@ public class EndingSequence
     public void MeasureCredits(float height, float viewport)
     {
         // 긴 명단은 한 화면을 통과할 시간을 최소 6초 보장한다.
-        float progress = Age / CreditSeconds;
+        double progress = _elapsed / CreditSeconds;
         CreditSeconds = Mathf.Max(20, 6 * (1 + (height / Mathf.Max(1, viewport))));
         if (Current == Phase.Credits)
         {
             // 창 크기가 바뀌어도 읽던 지점에서 이어 간다.
-            Age = progress * CreditSeconds;
+            _elapsed = progress * CreditSeconds;
         }
     }
 
@@ -41,7 +43,7 @@ public class EndingSequence
 
     public void Tick(float delta)
     {
-        Age += delta;
+        _elapsed += delta;
         switch (Current)
         {
             case Phase.Birth when Age >= 7:
@@ -87,6 +89,6 @@ public class EndingSequence
     private void Enter(Phase next)
     {
         Current = next;
-        Age = 0;
+        _elapsed = 0;
     }
 }

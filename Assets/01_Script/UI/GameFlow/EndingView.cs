@@ -61,7 +61,6 @@ public class EndingView : MonoBehaviour
         _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
         _clicked = false;
         _continue.onClick.AddListener(Click);
-        _overlay.SetActive(true);
         ShowPhase();
     }
 
@@ -127,6 +126,16 @@ public class EndingView : MonoBehaviour
         }
     }
 
+    private void SelectPanels(Phase phase)
+    {
+        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
+        _detail.SetActive(phase == Phase.Detail);
+        _continue.interactable = false;
+        _completion.gameObject.SetActive(phase == Phase.Codex);
+        _story.SetActive(phase == Phase.Story);
+        _credits.gameObject.SetActive(phase == Phase.Credits);
+    }
+
     private void ShowPhase()
     {
         Phase phase = _sequence.Current;
@@ -136,12 +145,9 @@ public class EndingView : MonoBehaviour
             Finished?.Invoke();
             return;
         }
-        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
-        _detail.SetActive(phase == Phase.Detail);
-        _continue.interactable = false;
-        _completion.gameObject.SetActive(phase == Phase.Codex);
-        _story.SetActive(phase == Phase.Story);
-        _credits.gameObject.SetActive(phase == Phase.Credits);
+        // 부모를 먼저 켜면 프리팹 기본값이나 중단 직전의 다른 화면도 잠깐 활성화된다.
+        SelectPanels(phase);
+        _overlay.SetActive(true);
         switch (phase)
         {
             case Phase.Birth:
@@ -215,5 +221,6 @@ public class EndingView : MonoBehaviour
         _birth.StopAudio();
         _continue.onClick.RemoveListener(Click);
         _overlay.SetActive(false);
+        SelectPanels(Phase.Done);
     }
 }

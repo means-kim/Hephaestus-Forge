@@ -3,6 +3,36 @@ using Phase = EndingSequence.Phase;
 
 public class EndingVisualTests
 {
+    [TestCase(20, 3)]
+    [TestCase(30, 3)]
+    [TestCase(30, 5)]
+    [TestCase(60, 3)]
+    [TestCase(60, 5)]
+    public void CombinedCompletionEndsOnBoundaryAndIgnoresSecondPress(int fps, int seconds)
+    {
+        var sequence = new EndingSequence(Phase.Birth, true, seconds == 5);
+        sequence.Tick(7);
+        sequence.ReadInput(true, true);
+        sequence.ReadInput(true, false);
+        sequence.ReadInput(false, true);
+        Assert.IsFalse(sequence.Released);
+        sequence.ReadInput(false, false);
+        Assert.AreEqual(Phase.Detail, sequence.Current);
+        sequence.ReadInput(true, true);
+        sequence.ReadInput(true, true);
+        for (int i = 1; i < fps * seconds; i++)
+        {
+            sequence.TickPresentation(1f / fps, true);
+        }
+        Assert.AreEqual(Phase.Codex, sequence.Current);
+        sequence.TickPresentation(1f / fps, true);
+        Assert.AreEqual(Phase.Story, sequence.Current);
+        Assert.AreEqual(0, sequence.Age);
+        sequence.Tick(1);
+        sequence.ReadInput(false, true);
+        Assert.AreEqual(1, sequence.Age);
+    }
+
     [TestCase(false, false, 0)]
     [TestCase(true, false, 3)]
     [TestCase(true, true, 5)]
