@@ -25,22 +25,25 @@ public class EnhanceStorageTests
     private MasterDataManager _master;
     private GameRequestManager _requests;
     private RunVersion _version;
+    private double _nowMs;
 
     [SetUp]
     public void SetUp()
     {
+        _nowMs = 0;
         var master = EquipmentTestData.CreateMasterData();
         string[] keys = { EquipmentConfigDto.ContentId, EquipmentDefinitionDto.ContentId, EquipmentGradeDto.ContentId };
         var rules = keys.SelectMany(key => master.Rules.GetAll("equipment", key)).ToList();
         rules.Add(Rule("equipment", "storage_config", new { slot_count = 5 }));
         rules.Add(Rule("shop", "shop_config", new { slot_count = 3, max_locked_count = 1 }));
+        rules.Add(Rule("codex", "codex_config", new { category_seconds = 3, complete_seconds = 5 }));
         rules.Add(Rule("enhancement", "enhance_config", new { min_target_level = 1, max_target_level = 99 }));
         rules.Add(Rule("enhancement", "enhance_combo_tiers", new { min_combo = 0, tier = 0 }));
         typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).SetValue(master, new BalanceRuleSet("test", rules));
 
         _status = new RequestStatusManager();
         _equipment = new EquipmentManager(master);
-        _buffs = new BuffManager(_status, new BuffTimer(() => 0));
+        _buffs = new BuffManager(_status, new BuffTimer(() => _nowMs));
         var currency = new CurrencyManager(master);
         var relics = new RelicManager(master, null, _status);
         var synergy = new SynergyManager(master, relics);
@@ -151,6 +154,72 @@ public class EnhanceStorageTests
         Swap(_active, 99, Item(lower, 15, 2));
         AssertFinal();
         Assert.AreEqual(15, _enhance.TargetLevel);
+    }
+
+    [Test]
+    public void ShopCompletionAndReadingPauseOnlyActiveTimeAndBlockOtherActions()
+    {
+        var changes = Changes(_active, 15, new EquipmentInstanceDto[5]);
+        changes["buffs"] = new[]
+        {
+            new { source_id = "B02", instance_id = Guid.NewGuid(), duration_ms = 30000, remaining_ms = 25000 }
+        };
+        changes["shop"] = new ShopStateDto
+        {
+            ShopVersion = 1,
+            Slots = Enumerable.Range(0, 3).Select(i => new ShopSlotDto { SlotIndex = i, RelicId = $"R0{i + 1}" }).ToArray()
+        };
+        var source = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(changes) };
+        var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        var saves = new TimeSaves();
+        var time = new PlayTimeManager(saves, runs, _buffs, _status, new PausableClock(() => _nowMs));
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        var book = new CodexManager(_master, null, _buffs, _status, null);
+        book.Resume(new CodexStateDto
+        {
+            Entries = Array.Empty<CodexEntryDto>(),
+            Growth = new CodexGrowthDto { Target = 55 }
+        });
+
+        Assert.IsTrue(_shop.SetOpen(true));
+        var animation = new UniTaskCompletionSource();
+        var events = new[] { new CodexEventDto { CompletedCategories = new[] { "relic" } } };
+        var playing = book.PlayAsync(events, presentation =>
+        {
+            Assert.AreEqual(3f, presentation.Seconds);
+            return animation.Task;
+        });
+        Assert.IsFalse(_shop.CanInteract);
+        Assert.IsFalse(_shop.SetOpen(false));
+        _nowMs += 3000;
+        animation.TrySetResult();
+        playing.GetAwaiter().GetResult();
+        Assert.IsTrue(_shop.CanInteract);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        _nowMs += 2000;
+        time.SaveIfDue();
+        Assert.AreEqual(5000, saves.Sent.Single().PlayTime.ElapsedMs);
+        Assert.AreEqual(0, saves.Sent.Single().PlayTime.ActiveMs);
+        Assert.AreEqual(5000, saves.Sent.Single().BuffTimer.ElapsedMs);
+        Assert.IsTrue(_shop.SetOpen(false));
+
+        _nowMs += 1000;
+        Assert.IsTrue(book.Open());
+        AssertBlocked();
+        Assert.IsFalse(_storage.Available);
+        Assert.IsFalse(_shop.SetOpen(true));
+        _nowMs += 2000;
+        time.SetAway(true);
+        _nowMs += 10000;
+        book.Close();
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        time.SetAway(false);
+        _nowMs += 1000;
+        Assert.AreEqual(9000, time.Current.ElapsedMs);
+        Assert.AreEqual(2000, time.Current.ActiveMs);
+        Assert.AreEqual(7000, _buffs.TimerSample.ElapsedMs);
+        Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(false));
+        Assert.IsTrue(_storage.Available);
     }
 
     [Test]
@@ -491,6 +560,21 @@ public class EnhanceStorageTests
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(Guid equipmentId, BuffTimerSampleDto buffTimer)
         {
             return UniTask.FromResult(Response);
+        }
+    }
+
+    private class TimeSaves : PlayStateRepository
+    {
+        public TimeSaves() : base(null)
+        {
+        }
+
+        public List<PlayStateDto> Sent { get; } = new();
+
+        public override UniTask<bool> SaveAsync(PlayStateDto state)
+        {
+            Sent.Add(state);
+            return UniTask.FromResult(true);
         }
     }
 
