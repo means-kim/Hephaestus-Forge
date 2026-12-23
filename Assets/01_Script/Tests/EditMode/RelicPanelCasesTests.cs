@@ -126,7 +126,7 @@ public class RelicPanelCasesTests
         var second = Active("S03");
         Refresh(second, first);
         var hud = Field<SynergyBadgeView[]>(_panel, "_hud");
-        Assert.AreEqual("활성 시너지 2개", Text(_panel, "_activeCount"));
+        Assert.AreEqual("활성 시너지 2개 · 이중 시너지", Text(_panel, "_activeCount"));
         Assert.AreEqual("이름 S01", Text(hud[0], "_name"));
         Assert.AreEqual("이름 S03", Text(hud[1], "_name"));
         Assert.AreEqual(new Color32(255, 242, 194, 255), Tint(hud[1], "_name"));

@@ -93,9 +93,9 @@ public class BuffBurstView : MonoBehaviour
         _icon.transform.localScale = Vector3.one * scale;
         _frame.transform.localScale = Vector3.one * scale;
         _icon.color = new Color(1, 1, 1, alpha);
+        // 테두리 그림은 레벨별 색을 이미 가진다. 버프 고유색은 에너지와 입자에만 입힌다.
+        _frame.color = _icon.color;
         Color tint = _color;
-        tint.a = alpha;
-        _frame.color = tint;
         _label.alpha = alpha;
         if (trigger && !_decremented)
         {

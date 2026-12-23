@@ -2,11 +2,12 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// 게임 화면의 창이 열리고 닫힌 것을 분석에 알린다. 창마다 여는 방법이 달라 프레임마다 상태를 본다.
+// 게임 화면의 창이 열리고 닫힌 것을 분석에 알린다. 알림이 없는 창은 프레임마다 상태를 본다.
 public class AnalyticsScreenBinder : MonoBehaviour
 {
     private readonly List<Screen> _screens = new();
     private RecordScreenUseCase _recordScreenUseCase;
+    private RelicBarView _relicBarView;
     private EndingView _endingView;
     private EndingSequence.Phase _endingPhase = EndingSequence.Phase.Done;
     private RecordContentUseCase _recordContentUseCase;
@@ -19,7 +20,9 @@ public class AnalyticsScreenBinder : MonoBehaviour
         ProbabilityDetailPopup probabilityDetailPopup, TargetLevelPanel targetLevelPanel)
     {
         _recordScreenUseCase = recordScreenUseCase;
-        Add("relic_manage", () => relicBarView.IsOpen);
+        // 닫기와 단축키로 다시 열기가 한 프레임에 겹쳐도 두 방문을 구분한다.
+        _relicBarView = relicBarView;
+        _relicBarView.PopupChanged += OnRelicPopupChanged;
         Add("sell_confirm", () => sellConfirmPopup.gameObject.activeInHierarchy);
         Add("probability_detail", () => probabilityDetailPopup.gameObject.activeInHierarchy);
         Add("target_level", () => targetLevelPanel.gameObject.activeInHierarchy);
@@ -77,12 +80,17 @@ public class AnalyticsScreenBinder : MonoBehaviour
             }
 
             screen.IsOpen = isOpen;
-            Notify(screen);
+            Notify(screen.Id, isOpen);
         }
     }
 
     private void OnDestroy()
     {
+        if (_relicBarView != null)
+        {
+            _relicBarView.PopupChanged -= OnRelicPopupChanged;
+        }
+
         if (_storageBarView != null)
         {
             _storageBarView.Opened -= OpenStorage;
@@ -98,6 +106,11 @@ public class AnalyticsScreenBinder : MonoBehaviour
             _endingView.Entered -= SetEndingPhase;
             _endingView.Finished -= FinishEnding;
         }
+    }
+
+    private void OnRelicPopupChanged(bool isOpen)
+    {
+        Notify("relic_manage", isOpen);
     }
 
     private void OpenStorage()
@@ -132,15 +145,15 @@ public class AnalyticsScreenBinder : MonoBehaviour
         _screens.Add(new Screen { Id = id, GetIsOpen = getIsOpen });
     }
 
-    private void Notify(Screen screen)
+    private void Notify(string id, bool isOpen)
     {
-        if (screen.IsOpen)
+        if (isOpen)
         {
-            _recordScreenUseCase.Open(screen.Id);
+            _recordScreenUseCase.Open(id);
         }
         else
         {
-            _recordScreenUseCase.Close(screen.Id);
+            _recordScreenUseCase.Close(id);
         }
     }
 

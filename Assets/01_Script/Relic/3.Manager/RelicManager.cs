@@ -88,4 +88,15 @@ public class RelicManager
     {
         return Array.ConvertAll(_items, item => item.RelicId);
     }
+
+    // 강화로 사용 횟수가 늘거나 유물이 사라지면 교체 반환액이 달라질 수 있다.
+    internal (int Count, int Consumed) GetUsage()
+    {
+        int consumed = 0;
+        foreach (var item in _items)
+        {
+            consumed += item.ConsumedUses;
+        }
+        return (_items.Length, consumed);
+    }
 }

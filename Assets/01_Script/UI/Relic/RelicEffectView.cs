@@ -191,12 +191,18 @@ public class RelicEffectView : MonoBehaviour
             float bounce = Pulse(t, 0.8f, 0.95f);
             Vector3 position = Vector3.Lerp(_center.position, _slot.position, move);
             Pose(position, appear * (2f - move) + bounce * 0.25f, 1f - move + bounce);
+            if (t >= 0.5f)
+            {
+                // 이동 중에는 복제 아이콘 대신 실제 도착할 슬롯을 밝힌다.
+                _glow.transform.position = _slot.position;
+                Show(_glow, _color, move * (1f - Ease(t, 0.8f, 0.95f)) + bounce);
+            }
             float age = legendary ? Mathf.InverseLerp(0.25f, 0.6f, t) : Mathf.InverseLerp(0, 0.8f, t);
             _burst.Draw(_center.position, age, _color, grade.Grade, false, accent);
             if (!fired && t >= (legendary ? 0.25f : 0f))
             {
                 fired = true;
-                Accent(catalog, key, clip);
+                Sound(clip);
             }
         });
         if (version != _version)
@@ -221,9 +227,10 @@ public class RelicEffectView : MonoBehaviour
         if (cue.Message != null)
         {
             var accent = catalog != null ? catalog.GetAccent(key) : null;
-            if (audible)
+            if (audible && !cue.Depleted)
             {
-                Accent(catalog, key, cue.Absorbs ? _protect : _trigger);
+                var trigger = _trigger != null || catalog == null ? _trigger : catalog.GetSound(key);
+                Sound(cue.Absorbs ? _protect : trigger);
             }
             string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
             float seconds = cue.IsProtection ? _protectSeconds : 0.35f;
@@ -277,9 +284,9 @@ public class RelicEffectView : MonoBehaviour
                 }
                 _energy.transform.position = Vector3.Lerp(source, target, travel);
                 Show(_energy, cue.Absorbs ? new Color32(98, 207, 255, 255) : _color, pulse);
-                if (_counter != null && cue.Charging)
+                if (_counter != null && (cue.Charging || cue.Absorbs))
                 {
-                    _counter.localScale = _counterRest * (1f + 0.25f * Pulse(t, 0.5f, 1f));
+                    _counter.localScale = _counterRest * (1f + 0.25f * Pulse(t, cue.Absorbs ? 0.8f : 0.5f, 1f));
                 }
             }
 
@@ -350,7 +357,7 @@ public class RelicEffectView : MonoBehaviour
 
         if (cue.Depleted)
         {
-            if (audible && cue.Message == null)
+            if (audible)
             {
                 Sound(_deplete);
             }
@@ -359,6 +366,7 @@ public class RelicEffectView : MonoBehaviour
                 float shake = Mathf.Sin(t * 40f) * (1f - t);
                 Pose(_slot.position, 1f - Ease(t, 0.45f, 0.7f), Pulse(t, 0f, 0.6f) * Mathf.Abs(Mathf.Sin(t * 18f)));
                 _copy.rectTransform.anchoredPosition += Vector2.right * (shake * 7f);
+                _glow.transform.position = _copy.transform.position;
                 _crack.transform.position = _copy.transform.position;
                 Show(_crack, Color.white, Pulse(t, 0f, 0.65f));
                 _burst.Draw(_slot.position, Mathf.InverseLerp(0.45f, 1, t), _color, grade.Grade, true);
@@ -463,12 +471,6 @@ public class RelicEffectView : MonoBehaviour
         Show(_glow, _color, glow);
     }
 
-    private void Accent(RelicAssetCatalog catalog, string key, AudioClip fallback)
-    {
-        AudioClip sound = catalog != null ? catalog.GetSound(key) : null;
-        Sound(sound != null ? sound : fallback);
-    }
-
     private void Sound(AudioClip clip)
     {
         if (_audio != null && clip != null)
@@ -519,11 +521,12 @@ public class RelicEffectView : MonoBehaviour
     {
         if (version == _version)
         {
-            ResetLayer();
+            // 일반 획득음(0.25초)은 아이콘 복귀(0.2초) 후에도 끝까지 재생한다.
+            ResetLayer(stopAudio: false);
         }
     }
 
-    private void ResetLayer()
+    private void ResetLayer(bool stopAudio = true)
     {
         // 참조가 사라져도 이전 연출의 잠금이 다음 입력까지 남지 않게 한다.
         ReleaseProtection();
@@ -539,7 +542,7 @@ public class RelicEffectView : MonoBehaviour
         _depleting = false;
         HideGraphics();
         _burst.Clear();
-        if (_audio != null)
+        if (stopAudio && _audio != null)
         {
             _audio.Stop();
         }

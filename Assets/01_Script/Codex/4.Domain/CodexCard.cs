@@ -63,7 +63,7 @@ public class CodexCard
 
         if (item.Category == "relic")
         {
-            card.Detail = $"{Text(source, "grade")} · {source.GetProperty("price").GetInt32()} 에테르\n{Text(source, "effect_text")}";
+            card.Detail = $"{GradeName(Text(source, "grade"))} · {source.GetProperty("price").GetInt32()} 에테르\n{Text(source, "effect_text")}";
         }
 
         if (!card.Registered)
@@ -147,6 +147,17 @@ public class CodexCard
             int count = required.Count(owned.Contains);
             Loadout = $"구성 유물 {count}/{required.Length} · " + (count == required.Length ? "활성" : "비활성");
         }
+    }
+
+    private static string GradeName(string grade)
+    {
+        return grade switch
+        {
+            "common" => "일반",
+            "rare" => "희귀",
+            "legendary" => "전설",
+            _ => "등급 미확인"
+        };
     }
 
     private static string SynergyHint(string type)
