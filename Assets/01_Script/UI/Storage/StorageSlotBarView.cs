@@ -452,8 +452,9 @@ public class StorageSlotBarView : MonoBehaviour
             return UniTask.CompletedTask;
         }
         var active = swap && view.Active != null ? _sprite(view.Active.AssetKey) : null;
-        return UniTask.WhenAll(slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound)),
-            _effects.PlayAsync(slot, _sprite(item.AssetKey), active, swap, duration));
+        ColorUtility.TryParseHtmlString(item.GradeColorHex, out Color grade);
+        return UniTask.WhenAll(slot.PlayAsync(duration, impact, () => _sounds.Play(this, sound), bounce: !swap, glow: !swap),
+            _effects.PlayAsync(slot, _sprite(item.AssetKey), active, swap, duration, grade));
     }
 
     private async UniTask<bool> ConfirmSaleAsync(SalePreview preview)

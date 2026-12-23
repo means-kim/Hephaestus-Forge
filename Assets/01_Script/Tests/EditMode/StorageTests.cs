@@ -475,6 +475,20 @@ public class StorageTests
         Assert.IsFalse(sale.MatchesEffects(buffs.Buffs, Bound(0)));
     }
 
+    [TestCase(0f, 0f, 1f, 0f, 0f)]
+    [TestCase(0.05f, 0.259f, 1f, 0f, 0f)]
+    [TestCase(0.15f, 1f, 0.556f, 1f, 0f)]
+    [TestCase(0.2f, 1f, 0f, 1f, 0f)]
+    [TestCase(0.225f, 1f, 0.05f, 1f, 0.25f)]
+    [TestCase(0.3f, 1f, 0f, 1f, 1f)]
+    public void MotionFollowsStoreAndSwapTimeline(float time, float outgoing, float height, float store, float swap)
+    {
+        Assert.AreEqual(outgoing, StorageMotion.Outgoing(time), 0.001f);
+        Assert.AreEqual(height, StorageMotion.IncomingHeight(time), 0.001f);
+        Assert.AreEqual(store, StorageMotion.Burst(time, false), 0.001f);
+        Assert.AreEqual(swap, StorageMotion.Burst(time, true), 0.001f);
+    }
+
     [Test]
     public void CombinedResultKeepsSaleAndSlot()
     {
