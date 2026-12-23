@@ -24,6 +24,8 @@ public class TitleExitTests
             var message = card.Find("Warning").GetComponent<TMP_Text>();
             var cancel = (RectTransform)card.Find("Cancel");
             var confirm = card.Find("Confirm").gameObject;
+            var cancelButton = cancel.GetComponent<UnityEngine.UI.Button>();
+            var navigation = cancelButton.navigation;
             string before = message.text;
             Vector2 position = cancel.anchoredPosition;
             const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -37,6 +39,10 @@ public class TitleExitTests
             Assert.That(message.text, Does.Contain("탭"));
             Assert.AreEqual("타이틀로", cancel.GetComponentInChildren<TMP_Text>(true).text);
             Assert.IsFalse(confirm.activeSelf);
+            Assert.IsNull(cancelButton.navigation.selectOnLeft);
+            Assert.IsNull(cancelButton.navigation.selectOnRight);
+            Assert.IsNull(cancelButton.navigation.selectOnUp);
+            Assert.IsNull(cancelButton.navigation.selectOnDown);
             Assert.AreEqual(0, replacements);
             Assert.AreEqual(0, exits);
 
@@ -45,6 +51,7 @@ public class TitleExitTests
             Assert.AreEqual(position, cancel.anchoredPosition);
             Assert.AreEqual(before, message.text);
             Assert.IsTrue(confirm.activeSelf);
+            Assert.AreEqual(navigation, cancelButton.navigation);
             Exit(RuntimePlatform.WindowsPlayer);
             Assert.AreEqual(1, exits);
 

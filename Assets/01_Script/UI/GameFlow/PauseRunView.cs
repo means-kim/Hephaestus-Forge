@@ -25,6 +25,9 @@ public class PauseRunView : MonoBehaviour
     [SerializeField] private Button _back;
     private PauseRunUseCase _actions;
     private int? _panelOrder;
+    private readonly MenuSelection _selection = new();
+    private PauseState? _selectedState;
+    private AudioToggleView _audioSettings;
 
     // 안내 화면(10)보다 위, 저장 안내(25)와 통신 상태(30)보다 아래다.
     private const int PanelOrder = 22;
@@ -38,6 +41,7 @@ public class PauseRunView : MonoBehaviour
             throw new System.InvalidOperationException("이미 연결된 일시정지 화면입니다.");
         }
         _actions = actions;
+        _audioSettings = _panel.GetComponentInChildren<AudioToggleView>(true);
         _pause.onClick.AddListener(Pause);
         _resume.onClick.AddListener(actions.Continue);
         _title.onClick.AddListener(Save);
@@ -66,6 +70,8 @@ public class PauseRunView : MonoBehaviour
 
     private void OnDisable()
     {
+        _selectedState = null;
+        _selection.Change(transform, null);
         _sounds.Stop();
         if (_actions == null)
         {
@@ -121,6 +127,27 @@ public class PauseRunView : MonoBehaviour
 
     private void Save() => _actions.SaveAndLeaveAsync().Forget();
 
+    private void LateUpdate() => _selection.Apply();
+
+    private void SelectMenu(PauseState state)
+    {
+        if (_selectedState == state)
+        {
+            return;
+        }
+        // 저장 없이 나가기에서 취소하면 그 안내를 열었던 버튼으로 돌아간다.
+        Button target = state switch
+        {
+            PauseState.Paused => _resume,
+            PauseState.Failed when _selectedState == PauseState.ConfirmLoss => _withoutSave,
+            PauseState.Failed => _retry,
+            PauseState.ConfirmLoss => _back,
+            _ => null
+        };
+        _selectedState = state;
+        _selection.Change(transform, target);
+    }
+
     private void Draw()
     {
         if (_panel == null || _message == null)
@@ -133,10 +160,17 @@ public class PauseRunView : MonoBehaviour
         bool paused = state == PauseState.Paused && _actions.Available;
         _resume.gameObject.SetActive(paused);
         _title.gameObject.SetActive(paused);
-        _retry.gameObject.SetActive(state == PauseState.Failed);
-        _withoutSave.gameObject.SetActive(state == PauseState.Failed);
-        _acceptLoss.gameObject.SetActive(state == PauseState.ConfirmLoss);
-        _back.gameObject.SetActive(state == PauseState.ConfirmLoss);
+        if (_audioSettings != null)
+        {
+            _audioSettings.gameObject.SetActive(paused);
+        }
+        bool failed = state == PauseState.Failed && _actions.Available;
+        bool confirming = state == PauseState.ConfirmLoss && _actions.Available;
+        _retry.gameObject.SetActive(failed);
+        _withoutSave.gameObject.SetActive(failed);
+        _acceptLoss.gameObject.SetActive(confirming);
+        _back.gameObject.SetActive(confirming);
+        SelectMenu(_actions.Available ? state : PauseState.Playing);
         _message.text = state switch
         {
             PauseState.Waiting => "진행 중인 결과를 확인하고 있습니다.",
