@@ -703,6 +703,34 @@ public class ShopTests
         Assert.AreEqual(ShopPurchaseState.Purchased, card.State);
     }
 
+    [TestCase(0, false)]
+    [TestCase(1, true)]
+    public void RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards(int free, bool expectedFree)
+    {
+        LoadCatalog();
+        var server = new DelayedShopRepository();
+        _snapshot.FreeRefreshRemaining = free;
+        _snapshot.Slots[1].IsLocked = true;
+        var shop = OpenShop(server);
+        var slots = new[]
+        {
+            new ShopSlotDto { SlotIndex = 0, RelicId = "R17", IsNewSlot = true },
+            new ShopSlotDto { SlotIndex = 1, RelicId = "R02", IsLocked = true, IsNewSlot = true },
+            new ShopSlotDto { SlotIndex = 2, RelicId = "R04", IsNewSlot = true }
+        };
+        var result = new ShopResponseDto();
+        server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
+        {
+            Success = true,
+            Result = result,
+            StateChanges = JsonSerializer.SerializeToElement(new { shop = new ShopStateDto { ShopVersion = 8, Slots = slots } })
+        });
+        shop.RefreshAsync(7, _ => UniTask.CompletedTask).GetAwaiter().GetResult();
+        Assert.AreEqual(expectedFree, result.FreeRefresh);
+        CollectionAssert.AreEqual(new[] { 2, 0 }, result.RefreshOrder);
+        Assert.AreEqual(1, result.NewLegendaryCount);
+    }
+
     [TestCase("R01", "R02", true, 0, "Refresh", 0.3f)]
     [TestCase("R01", "R18", true, 1, "Legendary", 0.7f)]
     [TestCase("R19", "R18", true, 2, "Legendary", 0.7f)]

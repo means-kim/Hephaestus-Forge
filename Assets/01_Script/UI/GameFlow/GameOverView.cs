@@ -16,6 +16,13 @@ public class GameOverView : MonoBehaviour
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _line;
 
+    [SerializeField] private CanvasGroup _hud;
+    [SerializeField] private CanvasGroup _monochrome;
+    [SerializeField] private ParticleSystem _ash;
+    [SerializeField] private AudioSource _extinguish;
+
+    private float _hudAlpha;
+    private float _monoAlpha;
     private IDisposable _input;
     private float _age;
     private bool _paused;
@@ -42,6 +49,8 @@ public class GameOverView : MonoBehaviour
         }
         _input = requests.LockInput();
         _age = 0;
+        _hudAlpha = _hud == null ? 0 : _hud.alpha;
+        _monoAlpha = _monochrome == null ? 0 : _monochrome.alpha;
         _volume = _music == null ? 0 : _music.volume;
         _speed = _lava == null ? 0 : _lava.speed;
         _auraAlpha = _aura == null ? 0 : _aura.alpha;
@@ -50,6 +59,10 @@ public class GameOverView : MonoBehaviour
         _title.text = "불꽃이 꺼졌다";
         _line.text = RecoveryText.Farewell(bestLevel);
         _blocker.SetActive(true);
+        if (_extinguish != null)
+        {
+            _extinguish.Play();
+        }
         Draw();
     }
 
@@ -76,7 +89,15 @@ public class GameOverView : MonoBehaviour
         {
             return;
         }
-        _age += Time.unscaledDeltaTime;
+        float before = _age;
+        _age += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+        if (before < 1.8f && _age >= 1.8f)
+        {
+            if (_ash != null)
+            {
+                _ash.Play();
+            }
+        }
         if (_forgeMusic != null)
         {
             _forgeMusic.SetGain(1 - Mathf.InverseLerp(0, 0.3f, _age));
@@ -90,8 +111,14 @@ public class GameOverView : MonoBehaviour
 
     public const float Duration = 3;
 
-    public static float LavaSpeed(float age) => 1 - Mathf.InverseLerp(0.8f, 1.3f, age);
-    public static float CaptionAlpha(float age) => Mathf.InverseLerp(2.5f, Duration, age);
+    public static float LavaSpeed(float age) => 1 - Mathf.InverseLerp(0.5f, 1.2f, age);
+    public static float CaptionAlpha(float age) => Mathf.InverseLerp(2.7f, Duration, age);
+
+    public static float EmberPulse(float age)
+    {
+        float t = Mathf.InverseLerp(1.8f, 2.3f, age);
+        return age < 1.8f ? 1 : 0.5f * (1 - Mathf.Cos(t * 4 * Mathf.PI));
+    }
 
     private void Draw()
     {
@@ -99,14 +126,16 @@ public class GameOverView : MonoBehaviour
         {
             _music.volume = _volume * (1 - Mathf.InverseLerp(0, 0.3f, _age));
         }
-        SetAlpha(_aura, _auraAlpha * (1 - Mathf.InverseLerp(0.3f, 0.8f, _age)));
+        SetAlpha(_hud, _hudAlpha * (1 - Mathf.InverseLerp(0, 0.5f, _age)));
+        SetAlpha(_aura, _auraAlpha * (1 - Mathf.InverseLerp(1.2f, 1.8f, _age)));
+        SetAlpha(_monochrome, Mathf.InverseLerp(1.8f, 2.3f, _age));
         if (_lava != null)
         {
             _lava.speed = _speed * LavaSpeed(_age);
         }
-        SetAlpha(_fire, _fireAlpha * (1 - Mathf.InverseLerp(1.3f, 1.8f, _age)));
-        SetAlpha(_ember, _emberAlpha * (1 - Mathf.InverseLerp(1.8f, 2.1f, _age)));
-        _black.alpha = Mathf.InverseLerp(2.1f, 2.5f, _age);
+        SetAlpha(_fire, _fireAlpha * LavaSpeed(_age));
+        SetAlpha(_ember, _emberAlpha * EmberPulse(_age));
+        _black.alpha = Mathf.InverseLerp(2.3f, 2.7f, _age);
         _caption.alpha = CaptionAlpha(_age);
     }
 
@@ -140,6 +169,16 @@ public class GameOverView : MonoBehaviour
         {
             _lava.speed = _speed;
         }
+        if (_ash != null)
+        {
+            _ash.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        if (_extinguish != null)
+        {
+            _extinguish.Stop();
+        }
+        SetAlpha(_hud, _hudAlpha);
+        SetAlpha(_monochrome, _monoAlpha);
         SetAlpha(_aura, _auraAlpha);
         SetAlpha(_fire, _fireAlpha);
         SetAlpha(_ember, _emberAlpha);

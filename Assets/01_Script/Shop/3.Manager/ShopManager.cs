@@ -211,12 +211,14 @@ public class ShopManager
 
     public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version, Func<ShopResponseDto, UniTask> play)
     {
+        bool free = Snapshot?.FreeRefreshRemaining > 0;
         UniTask PlayRefresh(ShopResponseDto result)
         {
             if (result != null)
             {
                 var catalog = _master.Rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>);
                 ShopRefreshSummary.CountFresh(result, Snapshot.Slots, catalog);
+                result.FreeRefresh = free;
             }
 
             return play(result);

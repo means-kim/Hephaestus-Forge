@@ -12,6 +12,7 @@ module.exports=async ({db,first,rows,rpc,callRpc,start,hit,save,client,gameOver,
         assert.deepEqual([response.success,response.error_code],[false,'ACCESS_DENIED'])
     }
     await consent('accepted',1)
+    const {balance_version_id:initial} = await first('select balance_version_id from balance_versions where is_active')
     const a=await start(0)
     const request=await hit(0)
     const saveId=randomUUID()
@@ -49,8 +50,8 @@ module.exports=async ({db,first,rows,rpc,callRpc,start,hit,save,client,gameOver,
     // RPC가 끝난 뒤 집계용 가상 버전 이름만 분리한다. 활성 규칙표는 그대로 둔다.
     await db.exec("insert into balance_versions(balance_version_id,change_reason) values ('qa-return','fixture')")
     // 다음 회차 시작 시 직전 저장의 장비와 유물 참조를 검사할 수 있도록 원래 규칙을 유지한다.
-    await db.exec(`insert into balance_rules(balance_version_id,system_type,content_id,rule_level,rule_data)
-        select 'qa-return',system_type,content_id,rule_level,rule_data from balance_rules where balance_version_id='0.1.0'`)
+    await rows(`insert into balance_rules(balance_version_id,system_type,content_id,rule_level,rule_data)
+        select 'qa-return',system_type,content_id,rule_level,rule_data from balance_rules where balance_version_id=$1`,[initial])
     await rows("update game_runs set balance_version_id='qa-return' where run_id in ($1,$2)",[partial.run_id,d.run_id])
     const samples=await report('21-samples.sql')
     const summary=samples.filter(r=>r.scope==='total')
@@ -58,26 +59,26 @@ module.exports=async ({db,first,rows,rpc,callRpc,start,hit,save,client,gameOver,
     assert.equal(summary.find(r=>r.sample==='observed').runs,2)
     assert.equal(summary.find(r=>r.sample==='partial').runs,1)
     assert.equal(samples.find(r=>r.status && r.sample==='partial').cohort.balance,'qa-return')
-    assert.equal(samples.find(r=>r.is_first).cohort.balance,'0.1.0')
+    assert.equal(samples.find(r=>r.is_first).cohort.balance,initial)
     assert.deepEqual(await first(`select count(*) as runs,count(distinct started_at) as starts,
         count(distinct player_id) as people from game_runs`),{runs:4,starts:1,people:1})
 
     const byVersion=async file=>{
         const result=await report(file)
         assert.equal(result.length,2)
-        return ['0.1.0','qa-return'].map(v=>result.find(r=>r.cohort.balance===v))
+        return [initial,'qa-return'].map(v=>result.find(r=>r.cohort.balance===v))
     }
     // 네 번의 확정 강화 중 A와 D만 관측했다. 모의 전송은 A의 요청 1건·발송 2건이다.
     const attempts=(await report('26-probability.sql')).filter(r=>r.result==='success')
     assert.equal(attempts.length,2)
-    const linked=attempts.find(r=>r.cohort.balance==='0.1.0')
+    const linked=attempts.find(r=>r.cohort.balance===initial)
     const unlinked=attempts.find(r=>r.cohort.balance==='qa-return')
     assert.deepEqual([linked.attempts,linked.linked_requests,+linked.sends],[1,1,2])
     assert.deepEqual([unlinked.attempts,unlinked.linked_requests,unlinked.sends],[1,0,null])
     const net=await report('26-network.sql')
     assert.equal(net.length,1)
     assert.deepEqual([net[0].cohort.balance,net[0].requests,+net[0].sends,+net[0].mean_ms],
-        ['0.1.0',1,2,2000])
+        [initial,1,2,2000])
     const money=await byVersion('27-economy.sql')
     assert.deepEqual(money.map(r=>[r.people,r.runs,+r.spent]),[[1,1,10],[1,1,10]])
     const [before,after]=await byVersion('27-stability.sql')

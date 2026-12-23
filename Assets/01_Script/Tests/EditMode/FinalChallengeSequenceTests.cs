@@ -2,6 +2,16 @@ using NUnit.Framework;
 
 public class FinalChallengeSequenceTests
 {
+    [TestCase(0.35f, 0)]
+    [TestCase(0.6f, 0)]
+    [TestCase(0.7f, 0.5f)]
+    [TestCase(0.8f, 1)]
+    [TestCase(0.9f, 1)]
+    public void FinalHammerStopsBeforeNeutralShock(float age, float descent)
+    {
+        Assert.AreEqual(descent, FinalImpactView.Descent(age), 0.0001f);
+    }
+
     [TestCase(false, 60)]
     [TestCase(true, 20)]
     public void EntryFinishesOnBoundaryFrame(bool seen, int frames)

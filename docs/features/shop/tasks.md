@@ -35,7 +35,7 @@
 - SHP-14·22에서 회차 종료 알림과 화면 비활성화의 두 순서를 EditMode로 검사했다. 임시 화면의 상점·교체창을 닫고 AudioSource 볼륨을 0.8 → 0.4 → 0.8로 복구했다. 타이틀에서 B02 정지를 유지하고 이어하기 후 정지와 입력 잠금을 풀어 판매·보관함·상점 사용이 가능한지 확인했다.
 - 실제 씬에서 `ShopPopupView.Bind`의 마지막 인수로 `LeaveRunUseCase`를 전달해야 한다. 실제 로그인·서버 왕복, 화면 조작과 음향 재생, 획득·시너지·도감 연출 순서, 상점 NEW 해제 요청과 분석 참여 상태별 검사는 남아 있다.
 
-- SHP-07의 NEW 확인 요청을 `update_play_state`의 변경분으로 만들었다. PGlite에서 [시험 SQL](./verify-seen.sql)이 `SHOP_SEEN_OK rollback`으로 끝났다. EditMode `ShopSeenTests`에서 저장 실패 뒤 재전송, 보내는 동안 바뀐 상품, 늦은 응답, 회차 이동을 검사했다. 실제 서버 적용, `GameInstaller` 연결, 화면에서 열고 재접속하는 확인이 남아 SHP-07은 체크하지 않는다.
+- SHP-07의 NEW 확인 요청을 `update_play_state`의 변경분으로 만들었다. PGlite에서 [시험 SQL](./verify-seen.sql)이 `SHOP_SEEN_OK rollback`으로 끝났다. EditMode `ShopSeenTests`에서 저장 실패 뒤 재전송, 보내는 동안 바뀐 상품, 늦은 응답, 회차 이동을 검사했다. 실제 서버에 적용했고 그곳에서도 시험 SQL이 통과했다([적용 결과](https://github.com/means-kim/Hephaestus-Forge/pull/144)). `GameInstaller` 연결과 화면에서 열고 재접속하는 확인이 남아 SHP-07은 체크하지 않는다.
 
 ## 상품 생성과 저장
 
@@ -89,4 +89,4 @@ SHP-02는 저장 검증과 스냅샷을 확인했고 실제 이어하기가 남�
 
 ## 게임필 연동 · 상품 갱신과 전설 구매
 
-- [ ] [GF-14](../game-feel/tasks.md) SHP-16·17에서 잠금 유지, 무료·유료 갱신, 신규 전설 3개와 전설 구매를 구분한다. 동시 시너지·도감 완성 뒤 상점 복귀를 확인한다.
+SHP-16·17은 상품 갱신과 구매 후 유물·시너지 획득을 진행하고 CDX-29에 도감 이벤트를 넘긴다. 카드부터 상점 복귀까지의 연출은 [GF-14](../game-feel/tasks.md#gf-14)에서 관리한다.

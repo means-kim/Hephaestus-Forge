@@ -621,6 +621,48 @@ public class CodexTests
     }
 
     [Test]
+    public void DiscoveryRespectsArtworkAndResumeNeverReplays()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        manager.Resume(State());
+        var next = State();
+        var relic = new CodexEntryDto { Category = "relic", ContentId = "R02", Status = "discovered" };
+        var synergy = new CodexEntryDto { Category = "synergy", ContentId = "S02", Status = "discovered" };
+        next.Entries = next.Entries.Append(relic).Append(synergy).ToArray();
+        manager.Restore(next);
+        var get = new GetCodexViewUseCase(manager);
+        Assert.IsFalse(get.TakeReveal("S02"));
+        Assert.IsTrue(manager.Open());
+        Assert.IsFalse(get.TakeReveal("R02"));
+        Assert.IsFalse(get.TakeReveal("S01"));
+        Assert.IsTrue(get.TakeReveal("S02"));
+        relic.Status = "registered";
+        synergy.Status = "registered";
+        manager.Restore(next);
+        Assert.IsFalse(get.TakeReveal("S02"));
+        Assert.IsTrue(get.TakeReveal("R02"));
+        manager.Restore(next);
+        Assert.IsFalse(get.TakeReveal("R02"));
+        manager.Close();
+        manager.Resume(next);
+        Assert.IsTrue(manager.Open());
+        Assert.IsFalse(get.TakeReveal("R02"));
+        Assert.IsFalse(get.TakeReveal("S02"));
+        manager.Close();
+    }
+
+    [TestCase(0f, 0, 7)]
+    [TestCase(0.25f, 4, 3)]
+    [TestCase(0.4375f, 7, 0)]
+    [TestCase(0.5f, 7, 0)]
+    public void BookStopsOnLastFrameInBothDirections(float t, int opening, int closing)
+    {
+        Assert.AreEqual(opening, CodexPageEffectsView.BookFrame(t, false));
+        Assert.AreEqual(closing, CodexPageEffectsView.BookFrame(t, true));
+    }
+
+    [Test]
     public void RepeatedTurnsReusePageAndRestoreOriginalPose()
     {
         var root = new GameObject("Codex test");

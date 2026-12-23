@@ -22,6 +22,24 @@
 | 13~15 | `refresh_shop`, `toggle_shop_lock`, `update_target_level` | 상품 버전과 슬롯, 목표 단계를 검사한다. |
 | 16~18 | `check_recovery`, `finish_run`, `update_play_state` | 서버에서 회생과 종료 조건을 검증한다. 시간·진행 정보 저장으로 재화·장비를 덮어쓰지 않는다. |
 | 19~20 | `submit_events`, `reset_game_data` | 분석 참여 상태와 초기화 확인값을 각 요청에서 검사한다. |
+| 추가 STO-06 | `move_storage_slot` | 보관함 안에서 빈 슬롯으로 이동하거나 두 장비의 위치를 맞바꾼다. |
+
+### 보관함 내부 이동과 교환
+
+본인 진행 회차의 공통 요청에 다음 네 필드만 담은 payload를 보낸다. 예시는 3번 칸에서 빈 1번 칸으로 이동한다.
+
+```json
+{
+  "from_slot": 3,
+  "to_slot": 1,
+  "source_equipment_id": "00000000-0000-4000-8000-000000000001",
+  "target_equipment_id": null
+}
+```
+
+두 슬롯은 서로 다른 0~4 정수다. UUID는 장비 인스턴스의 값이며 도착지가 비어도 키를 생략하지 않고 JSON null을 보낸다. 교환 시에는 확인한 도착 장비 UUID를 보낸다. 슬롯 오류는 `INVALID_REQUEST`, 빈 출발지와 장비 불일치는 `INVALID_EQUIPMENT`로 거절한다.
+
+성공 시 result에 `action="move"`, `stored_equipment_id`, 도착 `slot_index`, `is_combo_reset=false`를 돌려준다. 클라이언트는 state_changes의 활성 장비와 보관함 5칸을 함께 반영한다. 재전송은 같은 요청 ID와 같은 내용을 사용한다.
 
 ## 3. 장애 대응
 

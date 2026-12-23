@@ -17,6 +17,13 @@ public class GetCodexViewUseCase
     }
 
     public int Unread => _manager.Unread;
+    public event Action Resumed
+    {
+        add => _manager.Resumed += value;
+        remove => _manager.Resumed -= value;
+    }
+
+    public bool TakeReveal(string id) => _manager.TakeReveal(id);
     public CodexConfigDto Config => _manager.Config;
     public CodexGrowthDto Growth => _manager.Growth;
 
