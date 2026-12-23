@@ -141,6 +141,10 @@ public class BuffEffectView : MonoBehaviour
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
         _finished = new UniTaskCompletionSource();
+        if (_plan.Special)
+        {
+            _bar.OrderBySlot(_awards);
+        }
         _bar.HoldArrivals(_awards);
         _spawned = 0;
         _time = 0;

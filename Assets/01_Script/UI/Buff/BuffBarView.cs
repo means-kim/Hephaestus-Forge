@@ -128,6 +128,8 @@ public class BuffBarView : MonoBehaviour
         }
     }
 
+    public void OrderBySlot(List<BuffEventDto> awards) => BuffEffectPlan.OrderBySlot(awards, _items);
+
     // null이면 숨긴 칸을 모두 보인다.
     public void HoldArrivals(IReadOnlyList<BuffEventDto> awards)
     {
