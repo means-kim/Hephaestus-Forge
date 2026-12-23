@@ -51,6 +51,28 @@ public class GameRequestManager
         return response;
     }
 
+    // 입력을 막지 않고 한 번만 보낸다. 저장 버전을 바꾸지 않고, 못 보내면 다음 저장이 대신하는 요청에만 쓴다.
+    public async UniTask<bool> SendBackgroundAsync(string rpcName, object payload)
+    {
+        try
+        {
+            RpcRequestDto request = CreateRequest(_runVersion.RunId, null, payload);
+            RpcResponseDto<JsonElement> response = await RequestManager.LimitAsync(
+                RequestPolicy.GetLimit(rpcName), () => CallAsync<JsonElement>(rpcName, request));
+            await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
+            return response.Success;
+        }
+        catch (RequestFailedException)
+        {
+            return false;
+        }
+        catch (AuthFailureException)
+        {
+            Interrupt();
+            return false;
+        }
+    }
+
     // 회차를 시작하거나 불러오는 요청. 응답의 회차와 버전은 RunManager가 정한다.
     public UniTask<RpcResponseDto<TResult>> EnterAsync<TResult>(string rpcName, string runId, long? saveVersion, object payload)
     {
@@ -76,18 +98,28 @@ public class GameRequestManager
     {
         try
         {
-            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(rpcName, () => _authManager.CallWithSessionAsync(
-                () => _gameRpcRepository.CallAsync<TResult>(rpcName, request)));
+            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(
+                rpcName, () => CallAsync<TResult>(rpcName, request));
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
             return response;
         }
         catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
         {
             // 서버에서 처리됐는지 알 수 없으므로 회차에 다시 들어갈 때 새로 불러온다.
-            _runVersion.Clear();
-            Interrupted?.Invoke();
+            Interrupt();
             throw;
         }
+    }
+
+    private UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+    {
+        return _authManager.CallWithSessionAsync(() => _gameRpcRepository.CallAsync<TResult>(rpcName, request));
+    }
+
+    private void Interrupt()
+    {
+        _runVersion.Clear();
+        Interrupted?.Invoke();
     }
 
     private async UniTask ReloadIfNeededAsync(string rpcName, string errorCode)

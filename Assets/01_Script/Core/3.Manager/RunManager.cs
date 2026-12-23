@@ -42,6 +42,9 @@ public class RunManager
 
     public bool IsPlaying => _inputLock == null;
 
+    // 마지막으로 불러온 회차의 요약
+    public RunSummaryDto Run { get; private set; }
+
     // 타이틀 메뉴에 필요한 정보만 받는다. 저장 상태는 바뀌지 않는다.
     public async UniTask<RunEntryDto> CheckAsync()
     {
@@ -103,6 +106,7 @@ public class RunManager
         // 상태를 해석하려면 그 회차의 규칙이 먼저 있어야 한다.
         await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
         SetVersion(response);
+        Run = response.Result.Run;
         _enhanceManager.ApplyStateChanges(response.StateChanges);
         _runStateManager.Restore(response.StateChanges);
     }

@@ -89,9 +89,23 @@
 - 조회도 `_run_request`를 거치므로 저장 버전은 1 오른다. 게임 상태는 바뀌지 않는다.
 - `_run_finish(p_user, 'replaced')`는 교체 마감만 한다. 게임 오버·포기·클리어와 종료 횟수는 FLW-10에서 더한다.
 - `game_runs.initial_state`에는 시작할 때의 `statistics`와 `codex_growth`를, `final_state`에는 종료할 때의 재화·단계·유물·시너지·`codex_growth`를 남긴다.
-- 시간 저장(`update_play_state`), 회생 재검사, 미확인 결과 복원은 아직 없다.
+- `result.run`에는 저장한 `elapsed_ms`와 `active_ms`도 들어간다. 회생 재검사와 미확인 결과 복원은 아직 없다.
 
 클라이언트는 `RunManager`가 회차 출입을 맡는다. 회차 밖에서는 `RequestStatusManager.LockInput()`으로 게임 입력을, `BuffManager.PauseTimer()`로 B02를 멈춘다. 통신에 끝내 실패하거나 세션이 끝나면 `GameRequestManager.Interrupted`로 회차에서 나온다. 응답이 어긋나면 `ReloadState`가 `sync`로 다시 맞춘다. 화면 연결은 `UI/Core/TitleBinder`가 맡는다. 대장간 단계는 `RunStateManager.ForgeStageChanged(단계, 연출 여부)`로 알린다.
+
+### 구현 계약 (시간과 진행 저장)
+
+`supabase/migrations/20261223000000_play_state.sql`에 있다. 시험은 [verify-play-state.sql](./verify-play-state.sql)이다.
+
+`update_play_state`의 payload는 `{"play_time": {"elapsed_ms","active_ms"}, "buff_timer": {"instance_id","elapsed_ms"}, "codex": {"seen","last_category","cover_seen"}}`이고 세 항목은 모두 생략할 수 있다. 응답의 `result`와 `state_changes`는 비어 있다.
+
+- **저장 버전을 비교하거나 올리지 않는다.** 5초마다 강화 입력을 막거나 동시에 보낸 강화가 `VERSION_CONFLICT`로 거절되지 않게 하기 위해서다. 재화·장비처럼 버전으로 지키는 값은 바꾸지 않고, 순서는 계정 행 잠금으로 정한다.
+- **시간은 회차 누계를 보내고 서버는 커질 때만 받는다.** 세션별 순번을 따로 두지 않는다. 재전송과 늦은 도착이 시간을 다시 더하지 않으므로 `processed_requests`에도 남기지 않는다. 회차 시작 뒤 실제로 흐른 시간과 전체 시간을 각각 상한으로 쓴다. 늘어난 만큼만 `player_statistics.total_play_ms`에 더한다.
+- B02 표본도 커질 때만 받고 다른 인스턴스면 무시한다. 다 쓴 B02는 1ms를 남겨 두고 다음 강화가 지운다. 여기서 지우면 이미 보낸 강화의 표본이 거절된다.
+- 진행 중이 아닌 회차의 저장은 `INVALID_GAME_STATE`로 거절한다.
+- 튜토리얼과 시청 기록(FLW-12)은 아직 받지 않는다.
+
+클라이언트는 `GameFlow/3.Manager/PlayTimeManager`가 맡는다. 실제 시간은 B02와 정지 사유가 같으므로 `BuffManager.ActiveMs`를 쓴다. 새 화면은 `BuffManager.PauseTimer()`만 부르면 두 시간이 함께 멈춘다. 전체 시간은 회차 밖, 1초를 넘긴 응답 대기, 탭·창 이탈에서만 멈춘다. 주기 저장은 진행을 막지 않으므로 응답 대기로 세지 않고 B02도 멈추지 않는다. 저장에 실패하면 다음 누계가 대신하고, 세션이 끝났으면 회차에서 나온다. 타이틀로 나가기 전에는 `PlayTimeManager.SaveAsync()`의 결과를 기다린다.
 
 ## 4. 회생 판정
 

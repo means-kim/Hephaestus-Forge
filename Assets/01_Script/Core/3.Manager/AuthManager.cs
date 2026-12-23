@@ -13,6 +13,7 @@ public class AuthManager
 
     // 제한 시간이 지나 화면은 풀렸지만 아직 끝나지 않은 로그인도 포함한다.
     private bool _isAuthenticating;
+    private UniTask _refreshing;
 
     public AuthManager(AuthRepository authRepository, PlayerRepository playerRepository, RequestManager requestManager)
     {
@@ -95,7 +96,18 @@ public class AuthManager
         throw new AuthFailureException(failure.Value);
     }
 
-    private async UniTask RefreshSessionAsync()
+    private UniTask RefreshSessionAsync()
+    {
+        // 주기 저장과 행동 요청이 겹쳐도 갱신은 한 번만 한다.
+        if (_refreshing.Status != UniTaskStatus.Pending)
+        {
+            _refreshing = RefreshOnceAsync().Preserve();
+        }
+
+        return _refreshing;
+    }
+
+    private async UniTask RefreshOnceAsync()
     {
         try
         {

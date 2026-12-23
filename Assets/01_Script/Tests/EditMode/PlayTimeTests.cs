@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+
+public class PlayTimeTests
+{
+    private double _nowMs;
+    private RequestStatusManager _status;
+    private BuffManager _buffs;
+    private RunManager _runManager;
+    private FakeRunRepository _runs;
+    private FakePlayStateRepository _saves;
+    private PlayTimeManager _playTime;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _nowMs = 1000;
+        MasterDataManager masterData = EquipmentTestData.CreateMasterData();
+        _status = new RequestStatusManager();
+        _buffs = new BuffManager(_status, new BuffTimer(() => _nowMs));
+        var equipment = new EquipmentManager(masterData);
+        var currency = new CurrencyManager(masterData);
+        var relics = new RelicManager(masterData, null, _status);
+        var synergy = new SynergyManager(masterData, relics);
+        var shop = new ShopManager(null, masterData, _status, currency, relics, synergy, _buffs);
+        var runState = new RunStateManager(currency, equipment, relics, synergy, _buffs, shop);
+        var sell = new SellManager(null, masterData, _status, currency, equipment, relics, _buffs, shop, runState);
+        var runVersion = new RunVersion();
+        var requests = new GameRequestManager(null, null, null, runVersion);
+        var enhance = new EnhanceManager(
+            null, masterData, requests, _status, currency, equipment, _buffs, sell, runState, () => _nowMs);
+        _runs = new FakeRunRepository { BalanceVersionId = masterData.Rules.VersionId };
+        _runManager = new RunManager(_runs, runVersion, masterData, requests, _status, _buffs, enhance, runState);
+        _saves = new FakePlayStateRepository();
+        _playTime = new PlayTimeManager(_saves, _runManager, _buffs, _status, new PausableClock(() => _nowMs));
+    }
+
+    [Test]
+    public void 저장된_시간에서_이어_재고_회차_밖의_시간은_빼며_다시_들어가면_새_저장값을_쓴다()
+    {
+        _nowMs += 9000;
+        Enter(20000, 8000);
+        _nowMs += 3000;
+        AssertTime(23000, 11000);
+
+        _runManager.Leave();
+        _nowMs += 60000;
+        Enter(23000, 11000);
+        _nowMs += 1000;
+        AssertTime(24000, 12000);
+    }
+
+    [Test]
+    public void 메뉴와_연출은_전체_시간에만_더한다()
+    {
+        Enter(0, 0);
+        _nowMs += 10000;
+        using (_buffs.PauseTimer())
+        {
+            _nowMs += 3000;
+            using (_buffs.PauseTimer())
+            {
+                _nowMs += 2000;
+            }
+
+            _nowMs += 1000;
+        }
+
+        _nowMs += 500;
+        AssertTime(16500, 10500);
+    }
+
+    // 확정본 §8: 응답 대기 2초, 골드 부족 안내 3초, 확인 팝업 1초는 전체 5초다.
+    [Test]
+    public void 응답_대기는_최초_1초까지만_전체_시간에_더한다()
+    {
+        Enter(0, 0);
+        _status.Begin();
+        _nowMs += 1000;
+        NotifyStatus(RequestStatus.Delayed);
+        _nowMs += 1000;
+        _status.End();
+        using (_buffs.PauseTimer())
+        {
+            _nowMs += 4000;
+        }
+
+        AssertTime(5000, 0);
+    }
+
+    [Test]
+    public void 자리를_비우면_모두_멈추고_한_번_저장하며_메뉴의_정지는_남긴다()
+    {
+        Enter(0, 0);
+        _nowMs += 2000;
+        using IDisposable menu = _buffs.PauseTimer();
+        _playTime.SetAway(true);
+        _playTime.SetAway(true);
+        _nowMs += 30000;
+        _playTime.SaveIfDue();
+        _playTime.SetAway(false);
+        _nowMs += 1000;
+
+        AssertTime(3000, 2000);
+        Assert.That(_buffs.IsTimerPaused, Is.True);
+        Assert.That(_saves.Sent.Count, Is.EqualTo(1));
+        Assert.That(_saves.Sent[0].PlayTime.ElapsedMs, Is.EqualTo(2000));
+    }
+
+    [Test]
+    public void 오초마다_한_번만_누계를_보내고_실패해도_다음_누계로_대신한다()
+    {
+        _nowMs += 9000;
+        _playTime.SaveIfDue();
+        Enter(1000, 0);
+        _nowMs += 4999;
+        _playTime.SaveIfDue();
+        Assert.That(_saves.Sent, Is.Empty);
+
+        _saves.IsSaved = false;
+        _nowMs += 1;
+        _playTime.SaveIfDue();
+        _playTime.SaveIfDue();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+
+        Assert.That(_saves.Sent.Count, Is.EqualTo(2));
+        Assert.That(_saves.Sent[1].PlayTime.ElapsedMs, Is.EqualTo(11000));
+        Assert.That(_saves.Sent[1].BuffTimer, Is.Null);
+    }
+
+    [Test]
+    public void 보내는_동안에는_겹쳐_보내지_않고_직접_저장하면_끝난_뒤_최신_값을_보낸다()
+    {
+        Enter(0, 0);
+        _saves.Pending = new UniTaskCompletionSource<bool>();
+        UniTaskCompletionSource<bool> first = _saves.Pending;
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        UniTask<bool> last = _playTime.SaveAsync();
+        Assert.That(_saves.Sent.Count, Is.EqualTo(1));
+
+        _saves.Pending = null;
+        first.TrySetResult(true);
+        Assert.That(last.GetAwaiter().GetResult(), Is.True);
+        Assert.That(_saves.Sent.Count, Is.EqualTo(2));
+        Assert.That(_saves.Sent[1].PlayTime.ElapsedMs, Is.EqualTo(10000));
+    }
+
+    private void Enter(long elapsedMs, long activeMs)
+    {
+        _runs.ElapsedMs = elapsedMs;
+        _runs.ActiveMs = activeMs;
+        _runManager.ResumeAsync().GetAwaiter().GetResult();
+    }
+
+    // 실제로는 1초 뒤에 비동기로 바뀌는 상태를 바로 만든다.
+    private void NotifyStatus(RequestStatus status)
+    {
+        typeof(RequestStatusManager)
+            .GetMethod("Set", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .Invoke(_status, new object[] { status });
+    }
+
+    private void AssertTime(long elapsedMs, long activeMs)
+    {
+        PlayTimeDto current = _playTime.Current;
+        Assert.That(current.ElapsedMs, Is.EqualTo(elapsedMs));
+        Assert.That(current.ActiveMs, Is.EqualTo(activeMs));
+    }
+
+    private class FakePlayStateRepository : PlayStateRepository
+    {
+        public FakePlayStateRepository() : base(null)
+        {
+        }
+
+        public List<PlayStateDto> Sent { get; } = new();
+        public bool IsSaved { get; set; } = true;
+        public UniTaskCompletionSource<bool> Pending { get; set; }
+
+        public override UniTask<bool> SaveAsync(PlayStateDto state)
+        {
+            Sent.Add(state);
+            return Pending?.Task ?? UniTask.FromResult(IsSaved);
+        }
+    }
+
+    private class FakeRunRepository : RunRepository
+    {
+        public FakeRunRepository() : base(null)
+        {
+        }
+
+        public string BalanceVersionId { get; set; }
+        public long ElapsedMs { get; set; }
+        public long ActiveMs { get; set; }
+
+        public override UniTask<RpcResponseDto<RunEntryDto>> LoadAsync(string mode, string executionId)
+        {
+            using var state = System.Text.Json.JsonDocument.Parse($@"{{""storage"":[null,null,null,null,null],
+                ""active_equipment"":{{""instance_id"":""{Guid.NewGuid()}"",""current_level"":3}},
+                ""buffs"":[],""run"":{{""forge_stage"":3}}}}");
+            return UniTask.FromResult(new RpcResponseDto<RunEntryDto>
+            {
+                Success = true,
+                SaveVersion = 5,
+                Result = new RunEntryDto
+                {
+                    Run = new RunSummaryDto
+                    {
+                        RunId = "run",
+                        Status = "in_progress",
+                        BalanceVersionId = BalanceVersionId,
+                        ElapsedMs = ElapsedMs,
+                        ActiveMs = ActiveMs
+                    }
+                },
+                StateChanges = state.RootElement.Clone()
+            });
+        }
+    }
+}

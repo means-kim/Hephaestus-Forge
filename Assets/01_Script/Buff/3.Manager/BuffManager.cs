@@ -30,6 +30,9 @@ public class BuffManager
 
     public bool IsTimerPaused => _timer.IsPaused;
 
+    // 메뉴, 연출, 응답 대기를 뺀 실제 플레이 시간의 누계. 회차와 관계없이 커지므로 차이만 쓴다.
+    public double ActiveMs => _timer.RunningMs;
+
     // B02가 끝났지만 서버가 아직 지우지 않았다.
     public bool IsTimerExpired => _timer.IsExpired;
 

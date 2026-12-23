@@ -3,20 +3,23 @@ using System;
 // B02의 유효 플레이 경과 시간을 잰다. 정지 토큰이 하나라도 남아 있으면 멈춘다.
 public class BuffTimer
 {
-    private readonly Func<double> _getNowMs;
+    private readonly PausableClock _clock;
     private Guid? _instanceId;
     private double _durationMs;
-    private double _elapsedMs;
-    private double _resumedAtMs;
-    private int _pauseCount;
+
+    // B02의 경과가 0이던 시점. 시계의 누계로 적는다.
+    private double _startedAtMs;
 
     // getNowMs는 뒤로 가지 않는 시계여야 한다.
     public BuffTimer(Func<double> getNowMs)
     {
-        _getNowMs = getNowMs;
+        _clock = new PausableClock(getNowMs);
     }
 
-    public bool IsPaused => _pauseCount > 0;
+    public bool IsPaused => _clock.IsPaused;
+
+    // B02가 없어도 흐르는 누계. 실제 플레이 시간은 B02와 정지 사유가 같다.
+    public double RunningMs => _clock.RunningMs;
 
     public double RemainingMs => Math.Max(0, _durationMs - GetElapsedMs());
 
@@ -35,52 +38,25 @@ public class BuffTimer
     public void Sync(Guid instanceId, double durationMs, double serverElapsedMs)
     {
         bool isSame = _instanceId == instanceId;
-        _elapsedMs = isSame ? Math.Max(GetElapsedMs(), serverElapsedMs) : serverElapsedMs;
+        double elapsedMs = isSame ? Math.Max(GetElapsedMs(), serverElapsedMs) : serverElapsedMs;
+        _startedAtMs = _clock.RunningMs - elapsedMs;
         _instanceId = instanceId;
         _durationMs = durationMs;
-        _resumedAtMs = _getNowMs();
     }
 
     public void Clear()
     {
         _instanceId = null;
         _durationMs = 0;
-        _elapsedMs = 0;
     }
 
-    // 정지 사유마다 따로 부르고, 사유가 끝나면 받은 토큰을 Dispose한다.
     public IDisposable Pause()
     {
-        _elapsedMs = GetElapsedMs();
-        _pauseCount++;
-        return new PauseToken(this);
+        return _clock.Pause();
     }
 
     private double GetElapsedMs()
     {
-        return IsPaused ? _elapsedMs : _elapsedMs + _getNowMs() - _resumedAtMs;
-    }
-
-    private void Resume()
-    {
-        _pauseCount--;
-        _resumedAtMs = _getNowMs();
-    }
-
-    private class PauseToken : IDisposable
-    {
-        private BuffTimer _timer;
-
-        public PauseToken(BuffTimer timer)
-        {
-            _timer = timer;
-        }
-
-        // 두 번 반환해도 다른 사유의 정지를 풀지 않는다.
-        public void Dispose()
-        {
-            _timer?.Resume();
-            _timer = null;
-        }
+        return _clock.RunningMs - _startedAtMs;
     }
 }
