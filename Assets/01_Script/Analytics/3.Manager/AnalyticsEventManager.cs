@@ -163,8 +163,14 @@ public class AnalyticsEventManager
         return new RpcRequestDto(Guid.NewGuid().ToString(), null, _consentManager.SessionId, null, payload);
     }
 
-    private static HashSet<string> GetRetryIds(AnalyticsReceiptDto receipt)
+    // 처리 결과가 비어 있으면 해석할 수 없는 응답이다. 다시 보내도 같으므로 그 묶음을 끝낸다.
+    private static ICollection<string> GetRetryIds(AnalyticsReceiptDto receipt)
     {
+        if (receipt?.Events == null)
+        {
+            return Array.Empty<string>();
+        }
+
         return receipt.Events.Where(received => received.NeedsRetry).Select(received => received.EventId).ToHashSet();
     }
 
