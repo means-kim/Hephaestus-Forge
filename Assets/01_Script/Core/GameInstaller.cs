@@ -66,6 +66,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private CodexView _codexView;
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
     [SerializeField] private FinalImpactView _finalImpactView;
+    [SerializeField] private SaveScreenView _saveScreenView;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -119,7 +120,7 @@ public class GameInstaller : MonoBehaviour
         runManager.Left += tutorialManager.Leave;
         playTimeManager = new PlayTimeManager(
             playStateRepository, runManager, buffManager, requestStatusManager,
-            new PausableClock(getNowMs), tutorialManager);
+            new PausableClock(getNowMs), tutorialManager, shopManager);
         // 타이틀로 나가면 회차가 없어 저장할 수 없으므로 책을 덮을 때 읽은 항목을 보낸다.
         codexManager.OpenChanged += isOpen =>
         {
@@ -294,6 +295,20 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
             watchRunUseCase, _endingBinder);
+        if (_saveScreenView != null)
+        {
+            var saveScreenManager = new SaveScreenManager(
+                new SaveResetRepository(gameRequestManager.EnterAsync<SaveResetDto>), requestStatusManager, runManager.Saved,
+                () => authManager.Player?.SessionId, () => _titleBinder.IsMenuReady, () => Time.realtimeSinceStartupAsDouble);
+            var saveScreenUseCase = new SaveScreenUseCase(saveScreenManager);
+            runManager.ConfirmRecovery = async response =>
+                await saveScreenManager.HandleAsync(response, response.Result?.SaveRecovered == true) == SaveRecoveryDecision.Normal;
+            // 초기화하면 서버가 세션을 끝내므로 다시 로그인하게 한다.
+            saveScreenManager.RequireLogin += () => _accountView.SignOut(string.Empty);
+            _accountView.SignedOut += saveScreenUseCase.Disconnect;
+            _saveScreenView.Initialize(saveScreenUseCase);
+        }
+
         Func<CodexPresentation, UniTask> showCodex = _ => UniTask.CompletedTask;
         if (_codexBinder != null)
         {
@@ -308,11 +323,10 @@ public class GameInstaller : MonoBehaviour
 
         if (_shopBinder != null)
         {
-            // 새 상품을 확인한 기록은 서버 요청이 정해지기 전까지 보내지 않는다.
             _shopBinder.Initialize(
                 openShopUseCase, getShopViewUseCase, refreshShopUseCase, purchaseRelicUseCase, toggleShopLockUseCase,
                 leaveRunUseCase, checkLastChanceUseCase, new PlayCodexEventsUseCase(codexManager, showCodex),
-                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, _ => { },
+                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, openShopUseCase.MarkSeen,
                 _relicBarView.AcquireAsync, _synergyBinder.CompleteAsync);
             watchRunContextUseCase.Changed += _shopBinder.UpdateContext;
         }

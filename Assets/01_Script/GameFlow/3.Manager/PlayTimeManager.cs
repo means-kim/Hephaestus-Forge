@@ -11,6 +11,7 @@ public class PlayTimeManager
     private readonly BuffManager _buffManager;
     private readonly PausableClock _clock;
     private readonly TutorialManager _tutorial;
+    private readonly ShopManager _shop;
     private RunSummaryDto _run;
     private IDisposable _outsidePause;
     private IDisposable _waitPause;
@@ -26,9 +27,11 @@ public class PlayTimeManager
 
     public PlayTimeManager(
         PlayStateRepository repository, RunManager runManager, BuffManager buffManager,
-        RequestStatusManager requestStatusManager, PausableClock clock, TutorialManager tutorial = null)
+        RequestStatusManager requestStatusManager, PausableClock clock, TutorialManager tutorial = null,
+        ShopManager shop = null)
     {
         _tutorial = tutorial;
+        _shop = shop;
         _repository = repository;
         _runManager = runManager;
         _buffManager = buffManager;
@@ -88,6 +91,7 @@ public class PlayTimeManager
             int revision = 0;
             var state = new PlayStateDto
             {
+                Shop = _shop?.UnsavedSeen,
                 PlayTime = Current,
                 BuffTimer = _buffManager.TimerSample,
                 Suspend = suspend,
@@ -101,6 +105,10 @@ public class PlayTimeManager
             if (saved && state.Tutorial != null)
             {
                 _tutorial.Saved(revision);
+            }
+            if (saved && state.Shop != null)
+            {
+                _shop.ConfirmSeen(state.Shop);
             }
             return saved;
         }
@@ -139,6 +147,7 @@ public class PlayTimeManager
     private void Enter()
     {
         _run = _runManager.Run;
+        _shop?.ForgetSeen();
         _enteredElapsedMs = _clock.RunningMs;
         _enteredActiveMs = _buffManager.ActiveMs;
         _lastSaveMs = _clock.RunningMs;
@@ -148,6 +157,7 @@ public class PlayTimeManager
 
     private void Leave()
     {
+        _shop?.ForgetSeen();
         _outsidePause ??= _clock.Pause();
         // 같은 회차로 다시 들어와도 이전 탭 이탈·타이틀 저장을 새 접속에서 보내지 않는다.
         _generation++;

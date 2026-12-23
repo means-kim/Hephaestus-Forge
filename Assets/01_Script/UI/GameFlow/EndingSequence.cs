@@ -35,6 +35,7 @@ public class EndingSequence
         // 탭 복귀 직후의 긴 프레임으로 독백이나 감사 문구가 사라지지 않게 한다.
         if (!visible)
         {
+            SuspendInput();
             return false;
         }
         Tick(Mathf.Clamp(delta, 0, 0.1f));
@@ -60,6 +61,9 @@ public class EndingSequence
                 break;
         }
     }
+
+    // 복귀에 사용한 입력을 초심 상세 확인으로 처리하지 않는다.
+    public void SuspendInput() => Released = false;
 
     public void ReadInput(bool held, bool pressed)
     {

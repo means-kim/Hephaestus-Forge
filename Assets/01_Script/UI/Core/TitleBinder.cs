@@ -17,6 +17,9 @@ public class TitleBinder : MonoBehaviour
     private EndingBinder _endingBinder;
     private bool _isBusy;
 
+    // 메뉴가 열려 있고 처리 중인 선택이 없다.
+    public bool IsMenuReady => _menu.blocksRaycasts && !_isBusy;
+
     public void Initialize(
         CheckRunUseCase checkRunUseCase, StartRunUseCase startRunUseCase, ContinueRunUseCase continueRunUseCase,
         LeaveRunUseCase leaveRunUseCase, WatchRunUseCase watchRunUseCase, EndingBinder endingBinder)

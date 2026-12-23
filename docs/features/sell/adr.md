@@ -446,3 +446,9 @@ SQL은 `supabase/migrations/20261222200000_sale_rules.sql`과 `20261222200100_se
 - 판매 연출은 `PlaySaleEffectUseCase`를 거친다. 강화의 자동 판매도 `SellManager.CreateSummary`의 결과를 이 UseCase에 넘긴다.
 - 표시 가격은 장비나 재화가 바뀔 때 다시 계산한다. 유물 이동만으로 배율이 바뀌면 유물 화면 쪽에서 갱신을 알려야 한다.
 - 회생 판정, 도감 발견, `sale_logs`는 해당 기능을 만들 때 `_sell_core`에 더한다.
+
+## 게임필 연동 · 판매와 무료 교체
+
+SellEffectView가 판매 성공 응답의 총액과 실제 수령액을 구분하고 재화 UI와 같은 증가분을 사용한다. 판매 후 0.2초는 거래 전체 기준이며 슬롯 수만큼 입력 제한을 늘리지 않는다. 자동 판매는 강화 응답에서만 시작한다.
+
+공통 재생과 회수는 [ADR-014](../game-feel/adr.md)를 따른다.

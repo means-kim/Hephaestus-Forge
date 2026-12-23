@@ -29,7 +29,33 @@ public class EndingView : MonoBehaviour
     private bool _clicked;
     private bool _paused;
 
-    private void OnApplicationPause(bool paused) => _paused = paused;
+    private void OnApplicationPause(bool paused)
+    {
+        _paused = paused;
+        if (paused)
+        {
+            SuspendInput();
+        }
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+        {
+            SuspendInput();
+        }
+    }
+
+    private void SuspendInput()
+    {
+        // 브라우저가 Update를 멈춰도 직전 프레임의 클릭과 버튼 활성 상태를 남기지 않는다.
+        _clicked = false;
+        if (_sequence?.Current == Phase.Detail)
+        {
+            _sequence.SuspendInput();
+            _continue.interactable = false;
+        }
+    }
 
     public event Action<Phase> Entered;
     public event Action Finished;
