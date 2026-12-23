@@ -34,9 +34,15 @@ public sealed class GameFeelUseCase
     {
         var previous = _scope;
         _scope = new CancellationTokenSource();
-        previous.Cancel();
-        previous.Dispose();
-        Cancelled?.Invoke();
+        try
+        {
+            previous.Cancel();
+        }
+        finally
+        {
+            previous.Dispose();
+            Cancelled?.Invoke();
+        }
     }
 
     public async UniTask<bool> PlayAsync(GameFeelInput input)
@@ -47,7 +53,15 @@ public sealed class GameFeelUseCase
             return false;
         }
         var token = _scope.Token;
-        Requested?.Invoke(plan);
+        var requested = Requested;
+        if (requested != null)
+        {
+            foreach (Action<GameFeelPlan> show in requested.GetInvocationList())
+            {
+                token.ThrowIfCancellationRequested();
+                show(plan);
+            }
+        }
         var required = Required;
         if (required != null)
         {
