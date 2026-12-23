@@ -336,6 +336,37 @@ public class ForgeTeardownTests
     }
 
     [Test]
+    public void DisablingAfterLandingClearsSparksWithoutResettingNextPose()
+    {
+        var view = _root.AddComponent<NewEquipmentEffectView>();
+        var spark = _external.AddComponent<ParticleSystem>();
+        Set(view, "_equipment", _external.transform);
+        Set(view, "_spark", spark);
+        typeof(NewEquipmentEffectView).GetMethod("Land", Fields).Invoke(view, null);
+        spark.Emit(1);
+        Assert.Greater(spark.particleCount, 0);
+
+        var nextPose = Vector3.one * 2;
+        _external.transform.localScale = nextPose;
+        Disable(view);
+        Assert.AreEqual(0, spark.particleCount);
+        Assert.AreEqual(nextPose, _external.transform.localScale);
+    }
+
+    [Test]
+    public void EvolutionLosingEquipmentClearsRemainingFlash()
+    {
+        var view = _root.AddComponent<EvolutionEffectView>();
+        var flash = _external.AddComponent<SpriteRenderer>();
+        flash.color = Color.white;
+        Set(view, "_flash", flash);
+        Set(view, "_owner", Guid.NewGuid());
+        typeof(EvolutionEffectView).GetMethod("Update", Fields).Invoke(view, null);
+        Assert.AreEqual(Color.clear, flash.color);
+        Assert.IsNull(typeof(EvolutionEffectView).GetField("_owner", Fields).GetValue(view));
+    }
+
+    [Test]
     public void LostLandingAndSaleTargetsDoNotBlockCleanup()
     {
         var landing = _root.AddComponent<NewEquipmentEffectView>();
