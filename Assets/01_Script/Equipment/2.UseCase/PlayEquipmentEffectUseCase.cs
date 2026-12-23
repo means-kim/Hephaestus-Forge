@@ -21,10 +21,15 @@ public class PlayEquipmentEffectUseCase
     public event Action<Guid, float> Growth;
 
     public Guid? ActiveId => _equipmentManager.Active?.InstanceId;
+    public int? ActiveLevel => _equipmentManager.Active?.CurrentLevel;
 
     public void ShowGrowth(Guid equipmentId, int level, int[] firstReached)
     {
-        if (ActiveId != equipmentId || firstReached.Length == 0)
+        if (ActiveId != equipmentId || ActiveLevel != level)
+        {
+            return;
+        }
+        if (firstReached.Length == 0)
         {
             return;
         }

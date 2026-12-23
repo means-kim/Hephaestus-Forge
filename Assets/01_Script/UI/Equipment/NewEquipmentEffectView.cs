@@ -75,6 +75,7 @@ public class NewEquipmentEffectView : MonoBehaviour
         CancelPlayback();
         _playing = true;
         int playId = ++_playCount;
+        var owner = _playEquipmentEffectUseCase.ActiveId;
         float seconds = _playEquipmentEffectUseCase.GetNewEquipmentSeconds(effect);
         bool isLanded = false;
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
@@ -90,6 +91,11 @@ public class NewEquipmentEffectView : MonoBehaviour
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
+                return;
+            }
+            if (owner != _playEquipmentEffectUseCase.ActiveId)
+            {
+                CancelPlayback();
                 return;
             }
         }
