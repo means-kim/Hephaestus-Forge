@@ -98,6 +98,55 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void NameplateClearsAndRestoresWithStoredGrade()
+    {
+        var root = new UnityEngine.GameObject("Nameplate", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var view = root.AddComponent<EquipmentNameplateView>();
+            var frame = root.AddComponent<UnityEngine.UI.Image>();
+            var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(
+                "Assets/07_Data/Equipment/EquipmentVisualCatalog.asset");
+            void Bind(string field, object value) => typeof(EquipmentNameplateView).GetField(field,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(view, value);
+            TMPro.TMP_Text Label(string field)
+            {
+                var node = new UnityEngine.GameObject(field, typeof(UnityEngine.RectTransform));
+                node.transform.SetParent(root.transform, false);
+                var label = node.AddComponent<TMPro.TextMeshProUGUI>();
+                Bind(field, label);
+                return label;
+            }
+            var name = Label("_nameText");
+            var level = Label("_levelText");
+            var grade = Label("_gradeText");
+            Bind("_frame", frame);
+            Bind("_catalog", catalog);
+            var stored = new GetStoredEquipmentDisplayUseCase(_manager);
+            view.Initialize(new GetActiveEquipmentDisplayUseCase(_manager));
+            Apply(Active);
+            Assert.AreEqual("rare", grade.text);
+            Apply("null");
+            Assert.IsFalse(root.activeSelf);
+            Assert.IsEmpty(name.text);
+            Assert.IsEmpty(level.text);
+            Assert.IsEmpty(grade.text);
+            Assert.IsNull(frame.sprite);
+            Apply(Active.Replace("\"current_level\":17", "\"current_level\":14"));
+            Assert.IsTrue(root.activeSelf);
+            Assert.AreEqual("Equipment 2", name.text);
+            Assert.AreEqual("+14", level.text);
+            Assert.AreEqual("uncommon", grade.text);
+            Assert.AreSame(catalog.GetFrame("frame_uncommon"), frame.sprite);
+            Assert.AreEqual("rare", stored.Execute()[1].GradeName);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 같은_단계의_다른_검으로_교체하면_이전_검의_승급을_무시한다()
     {
         var play = new PlayEquipmentEffectUseCase(_manager);
