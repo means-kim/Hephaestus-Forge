@@ -48,6 +48,8 @@ public class EnhanceTests
     public void 접수_후_200ms와_응답_중_늦은_시점에_다음_입력을_받는다()
     {
         Assert.That(EnhanceCooldownPolicy.GetRemainingMs(1000, 0.2f, 1100), Is.EqualTo(100).Within(0.01));
+        Assert.That(EnhanceCooldownPolicy.GetRemainingMs(1000, 0.2f, 1199), Is.EqualTo(1));
+        Assert.That(EnhanceCooldownPolicy.GetRemainingMs(1000, 0.2f, 1200), Is.Zero);
         Assert.That(EnhanceCooldownPolicy.GetRemainingMs(1000, 0.2f, 1300), Is.Zero);
     }
 
