@@ -1427,8 +1427,24 @@ public class EnhanceStorageTests
             var pointerType = move.GetParameters()[0].ParameterType;
             var pointer = Activator.CreateInstance(pointerType, new object[] { null });
             pointerType.GetProperty("position").SetValue(pointer, new UnityEngine.Vector2(30, 40));
-            typeof(StorageDragController).GetMethod("OnInitializePotentialDrag").Invoke(drag, new[] { pointer });
+            var press = typeof(StorageDragController).GetMethod("OnInitializePotentialDrag");
+            using (input.LockDragInput())
+            {
+                press.Invoke(drag, new[] { pointer });
+            }
             move.Invoke(drag, new[] { pointer });
+            Assert.IsFalse(bar.BlocksGameplay, "잠금 중 누른 입력은 해제 후 재생하지 않는다.");
+
+            press.Invoke(drag, new[] { pointer });
+            Restore(15, new EquipmentInstanceDto[5]);
+            move.Invoke(drag, new[] { pointer });
+            Assert.IsFalse(bar.BlocksGameplay, "복원 전 누른 입력으로 새 장비를 끌 수 없다.");
+
+            press.Invoke(drag, new[] { pointer });
+            move.Invoke(drag, new[] { pointer });
+            Assert.IsTrue(bar.BlocksGameplay);
+            typeof(StorageSlotBarView).GetMethod("ClickSlot", Fields).Invoke(bar, new object[] { 0 });
+            typeof(StorageSlotBarView).GetMethod("Toggle", Fields).Invoke(bar, null);
             Assert.IsTrue(bar.BlocksGameplay);
             AssertBlocked();
             Assert.IsFalse(image.blocksRaycasts);

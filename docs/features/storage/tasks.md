@@ -33,6 +33,7 @@
   - **확인 근거** StorageTests의 빈칸·중복·선택과 #166의 EditMode 기록, StorageManager의 스냅샷 적용을 확인했다.
 - [x] STO-08 `ResolveStorageInputUseCase`와 `StoreButtonPolicy`로 빈칸이 0개면 관리 화면, 1개면 즉시 보관, 2개 이상이면 슬롯 선택으로 분기한다.
 - [ ] STO-09 슬롯 바와 Tab 상세 팝업을 연결한다. 숫자키 1~5는 서버 슬롯 0~4로 변환하고 빈 슬롯은 보관, 점유 슬롯은 교체 확인, 자격 미달은 안내로 처리한다.
+- [x] STO-09 일부. 잠금 중 누르거나 복원 전에 누른 드래그와 시작 거절 후 재입력을 차단했다. 빈 단축키 참조를 건너뛴다. 기존 잠금·슬롯 확인·탭 복귀 시험 6건은 독립 .NET에서 통과했다. `RestoreCancelsDragWithoutWaitingForPointerUp`에 잠금 해제·복원 후 이동, 드래그 중 숫자키 처리와 Tab 충돌을 추가했다. Unity 실행과 실제 포인터·키 입력은 미확인이다.
   - **남은 확인** 씬 배치 후 숫자키 1~5와 Tab으로 빈칸·점유칸 동작을 확인한다.
 - [ ] STO-10 `StorageDragController`와 `DragDropResolver`에 원본 §9.1의 출발·도착 조합을 적용한다. 유효하지 않은 드롭은 원위치로 복귀하고 RPC를 보내지 않는다.
   - **남은 확인** 실제 드래그 출발·도착 조합과 탭 이탈 취소를 확인한다.
