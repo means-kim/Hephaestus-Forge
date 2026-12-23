@@ -62,7 +62,7 @@ public class TitleView : MonoBehaviour
         _start.onClick.AddListener(() => StartRequested?.Invoke());
         _resume.onClick.AddListener(() => ResumeRequested?.Invoke());
         _newGame.onClick.AddListener(() => ConfirmReplacement(true));
-        _cancel.onClick.AddListener(() => ConfirmReplacement(false));
+        _cancel.onClick.AddListener(CloseDialog);
         _confirm.onClick.AddListener(Replace);
         _exit.onClick.AddListener(() => RequestExit(Application.platform));
     }
@@ -122,11 +122,22 @@ public class TitleView : MonoBehaviour
         _restoreExitNotice = null;
         if (_menu != null)
         {
-            _menu.interactable = !show;
+            // 로그인 배경으로만 열린 타이틀은 키보드 제출도 받지 않는다.
+            _menu.interactable = !show && _menu.blocksRaycasts;
         }
         if (_confirmation != null)
         {
             _confirmation.SetActive(show);
+        }
+    }
+
+    private void CloseDialog()
+    {
+        bool exitNotice = _restoreExitNotice != null;
+        ConfirmReplacement(false);
+        if (exitNotice && _menu.interactable)
+        {
+            _exit.Select();
         }
     }
 
@@ -177,11 +188,12 @@ public class TitleView : MonoBehaviour
         };
         heading.text = "게임 종료";
         warning.text = "게임을 종료하려면 브라우저에서 이 탭을 닫아 주세요.";
-        label.text = "돌아가기";
+        label.text = "타이틀로";
         button.anchoredPosition = new Vector2(0, position.y);
         _confirm.gameObject.SetActive(false);
         _menu.interactable = false;
         _confirmation.SetActive(true);
+        _cancel.Select();
     }
 
     private void Replace()
