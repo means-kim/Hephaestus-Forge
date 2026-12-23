@@ -4,12 +4,17 @@ using Cysharp.Threading.Tasks;
 public class PauseRunUseCase
 {
     private readonly PauseRunManager _pause;
-    private readonly Func<bool>[] _dismiss;
+    private readonly Func<bool> _confirmation;
+    private readonly Func<bool> _detail;
+    private readonly Func<bool> _menu;
 
     public PauseRunUseCase(PauseRunManager pause, Func<bool> confirmation, Func<bool> detail, Func<bool> menu)
     {
         _pause = pause;
-        _dismiss = new[] { confirmation, detail, menu };
+        _confirmation = confirmation;
+        _detail = detail;
+        _menu = menu;
+        _pause.CancelPendingInput += CancelConfirmation;
     }
 
     public event Action Changed
@@ -28,7 +33,15 @@ public class PauseRunUseCase
     public bool Available => _pause.Available;
     public void Pause() => _pause.Pause();
     public void Continue() => _pause.Continue();
-    public void EndScene() => _pause.EndScene();
+    public void EndScene()
+    {
+        _pause.CancelPendingInput -= CancelConfirmation;
+        _pause.EndScene();
+    }
+
+    // 활성 장비 판매도 공용 확인창을 쓴다. 탭 이탈은 상세와 메뉴까지 닫지 않는다.
+    private void CancelConfirmation() => _confirmation?.Invoke();
+
     public UniTask SaveAndLeaveAsync() => _pause.SaveAndLeaveAsync();
     public void WarnLoss() => _pause.WarnLoss();
     public void CancelLoss() => _pause.CancelLoss();
@@ -51,12 +64,13 @@ public class PauseRunUseCase
             return;
         }
 
-        foreach (var dismiss in _dismiss)
+        if (_confirmation?.Invoke() == true || _detail?.Invoke() == true)
         {
-            if (dismiss())
-            {
-                return;
-            }
+            return;
+        }
+        if (_menu?.Invoke() == true)
+        {
+            return;
         }
         _pause.Pause(true);
     }
