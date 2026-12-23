@@ -23,6 +23,9 @@ public class ShopEffectView : MonoBehaviour
     private double _ringStart;
     private bool _ringActive;
     private int _refresh;
+    private Transform _popup;
+    private TMPro.TMP_FontAsset _font;
+    private ShopBlessingView _blessing;
     private readonly ShopPurchasePlayback _purchases = new();
 
     public Func<ShopResponseDto, UniTask> Acquire { get; set; }
@@ -37,8 +40,10 @@ public class ShopEffectView : MonoBehaviour
         }
     }
 
-    internal void BindCards(ShopCardView[] cards)
+    internal void BindCards(ShopCardView[] cards, Transform popup, TMPro.TMP_FontAsset font)
     {
+        _popup = popup;
+        _font = font;
         if (_flip != null)
         {
             return;
@@ -78,6 +83,7 @@ public class ShopEffectView : MonoBehaviour
     public async UniTask RefreshAsync(ShopConfigDto config, ShopResponseDto result)
     {
         int version = ++_refresh;
+        StopRefresh();
         int played = 0;
         _sounds.Play(this, _refreshSound);
         if (_animator != null)
@@ -88,6 +94,14 @@ public class ShopEffectView : MonoBehaviour
         double start = Time.unscaledTimeAsDouble;
         try
         {
+            if (result.IsTripleLegendary && _popup != null)
+            {
+                if (_blessing == null)
+                {
+                    _blessing = ShopBlessingView.Create(_popup, _font);
+                }
+                _blessing.gameObject.SetActive(true);
+            }
             if (_flip != null)
             {
                 _flip.Begin(result.RefreshOrder, result.FreeRefresh);
@@ -95,23 +109,28 @@ public class ShopEffectView : MonoBehaviour
             while (version == _refresh && isActiveAndEnabled)
             {
                 float elapsed = (float)(Time.unscaledTimeAsDouble - start);
-                PlayReveals(result, duration > 0 ? elapsed / duration : 1, ref played);
+                float progress = duration > 0 ? elapsed / duration : 1;
+                PlayReveals(result, progress, ref played);
+                if (result.IsTripleLegendary && _blessing != null)
+                {
+                    _blessing.Draw(progress);
+                }
                 if (elapsed >= duration)
                 {
                     break;
                 }
                 if (_flip != null)
                 {
-                    _flip.Draw(elapsed / duration);
+                    _flip.Draw(progress);
                 }
                 await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
             }
         }
         finally
         {
-            if (this != null && version == _refresh && _flip != null)
+            if (this != null && version == _refresh)
             {
-                _flip.Stop();
+                StopRefresh();
             }
         }
     }
@@ -167,14 +186,23 @@ public class ShopEffectView : MonoBehaviour
         _ringActive = false;
     }
 
-    public void CancelPurchase()
+    private void StopRefresh()
     {
-        _sounds.Stop();
-        ++_refresh;
+        if (_blessing != null)
+        {
+            _blessing.gameObject.SetActive(false);
+        }
         if (_flip != null)
         {
             _flip.Stop();
         }
+    }
+
+    public void CancelPurchase()
+    {
+        _sounds.Stop();
+        ++_refresh;
+        StopRefresh();
         StopRing();
         _purchases.Cancel();
     }
