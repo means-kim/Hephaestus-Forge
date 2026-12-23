@@ -53,11 +53,15 @@ public class CodexManager
     public bool Completing => _completion != null;
     public bool IsOpen => _buffPause != null;
     public bool ReadingSuspended => IsOpen && _readingLock == null;
-    public bool CoverSeen => _state.CoverSeen;
-    public string LastCategory => _state.LastCategory ?? "equipment";
-    public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
-    public bool TakeReveal(string id) => IsOpen && _pendingArt.Remove(id);
-    public CodexGrowthDto Growth => _state?.Growth;
+    // 로그인 직후 도감이 없는 응답이 먼저 와도 지난 계정의 책갈피와 읽음은 노출하지 않는다.
+    private bool SameAccount => RequestContext == null
+        || (_owner?.SessionId != null && _owner?.SessionId == RequestContext().SessionId);
+    private CodexStateDto CurrentBook => SameAccount ? _state : null;
+    public bool CoverSeen => CurrentBook?.CoverSeen == true;
+    public string LastCategory => CurrentBook?.LastCategory ?? "equipment";
+    public int Unread => CurrentBook?.Entries.Count(e => e.IsNew) ?? 0;
+    public bool TakeReveal(string id) => SameAccount && IsOpen && _pendingArt.Remove(id);
+    public CodexGrowthDto Growth => CurrentBook?.Growth;
     public CodexConfigDto Config => _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
 
     // 이어하기에서만 사용한다. 행동 응답은 Restore 이후 해당 행동 연출 순서에 맞춰 PlayAsync를 부른다.
@@ -246,6 +250,15 @@ public class CodexManager
 
     public void Restore(CodexStateDto snapshot)
     {
+        if (!SameAccount)
+        {
+            // 첫 전체 상태가 행동 응답에 실린 경우에도 이전 계정의 변경분을 합치지 않는다.
+            if (RequestContext().SessionId != null)
+            {
+                Resume(snapshot);
+            }
+            return;
+        }
         ApplySnapshot(snapshot);
         Changed?.Invoke();
     }
@@ -302,7 +315,7 @@ public class CodexManager
 
     public bool Open()
     {
-        if (IsOpen || _state == null)
+        if (IsOpen || CurrentBook == null)
         {
             return false;
         }
@@ -474,7 +487,7 @@ public class CodexManager
 
     public async UniTask<bool> SaveBeforeLeavingAsync()
     {
-        if (!_progress.HasChanges)
+        if (!SameAccount || !_progress.HasChanges)
         {
             return true;
         }
