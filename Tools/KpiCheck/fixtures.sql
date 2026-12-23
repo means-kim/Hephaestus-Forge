@@ -28,3 +28,16 @@ begin
             'run_end','run',minutes*60000,active*60000);
     end if;
 end $$;
+
+create procedure hit(n int, idx int, before_lv int, after_lv int, ms int)
+language sql as $$
+    insert into enhancement_logs(event_id,run_id,analytics_player_id,event_source,event_sequence,
+        occurred_at,elapsed_ms,active_ms,request_id,attempt_number,equipment_instance_id,equipment_id,
+        initial_level,level_before,level_after,level_delta,gold_before,gold_after,base_cost,actual_cost,
+        is_free,combo_before,combo_after,initial_result,final_result,highest_level,
+        base_probabilities,final_probabilities)
+    select gen_random_uuid(),run_id,analytics_player_id,'server',idx+1,occurred_at+ms*interval '1 ms',
+        ms,0,gen_random_uuid(),idx,gen_random_uuid(),'qa',0,before_lv,after_lv,after_lv-before_lv,
+        100,90,10,10,false,0,0,'success','success',after_lv,'{}','{}'
+    from game_events where run_id=md5('run' || n)::uuid and event_type='run_start';
+$$;
