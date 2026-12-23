@@ -194,6 +194,53 @@ public class AnalyticsContentTests
         }
     }
 
+    [Test]
+    public void 보관함_재진입과_판매_취소_뒤_다시_연_확인창을_프레임_사이에도_구분한다()
+    {
+        var root = new GameObject();
+        root.SetActive(false);
+        try
+        {
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var binder = root.AddComponent<AnalyticsScreenBinder>();
+            binder.Initialize(_screen, root.AddComponent<RelicBarView>(), root.AddComponent<SellConfirmPopup>(),
+                root.AddComponent<ProbabilityDetailPopup>(), root.AddComponent<TargetLevelPanel>());
+            binder.AddContent(_content, bar);
+            var opened = (Action)typeof(StorageSlotBarView).GetField("Opened", Fields).GetValue(bar);
+            var recorder = root.GetComponent<AnalyticsSaleRecorder>();
+            void ShowSale(bool show) =>
+                typeof(AnalyticsSaleRecorder).GetMethod(show ? "OnEnable" : "OnDisable", Fields).Invoke(recorder, null);
+
+            using var pause = new Pause();
+            SetField(bar, "_pause", pause);
+            opened();
+            _nowMs = 100;
+            ShowSale(true);
+            _nowMs = 300;
+            ShowSale(false);
+            ShowSale(true);
+            _nowMs = 800;
+            ShowSale(false);
+            SetField(bar, "_pause", null);
+            SetField(bar, "_pause", pause);
+            opened();
+            _nowMs = 850;
+            SetField(bar, "_pause", null);
+            Update(binder);
+
+            Assert.That(Flush(), Is.EqualTo(new[]
+            {
+                "inventory_open {}", "screen_open {}", @"screen_close {""duration_ms"":200}",
+                "screen_open {}", @"screen_close {""duration_ms"":500}", @"inventory_close {""duration_ms"":800}",
+                "inventory_open {}", @"inventory_close {""duration_ms"":50}"
+            }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     // 드래그와 바로 보관도 조작을 막지만 보관함을 연 것은 아니다.
     [Test]
     public void 보관함은_관리_화면을_연_동안만_센다()
