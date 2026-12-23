@@ -30,6 +30,19 @@ node Tools/CaseCheck/run.cjs storage
 - 각 경로는 별도 트랜잭션에서 시작한다. 메모리 DB에서만 회차·장비·상품·도감 상태를 준비하고, 추첨 시드를 선택한 뒤 공개 RPC로 판정한다. 회생 탐색 한도 도달과 분석 쓰기 실패를 구분하는 표식은 해당 시험에서만 넣고 되돌린다.
 - 원본 사례에서 서버 재접속은 같은 모의 계정에 새 세션을 만들고 `initialize_player`와 새 실행 ID의 `load_game`을 호출한다. 강제 종료·실제 인증·화면 확인이 필요한 사례는 미확인으로 유지한다. CUR-EX-37은 정상 CHECK 거절을 먼저 확인한 뒤 손상 행을 만들기 위해 메모리 DB에서만 각 제약을 잠시 해제한다.
 
+## 격리 플레이와 보류 SQL 영향 비교
+
+기존 모의 사용자로 로그인 이후의 관찰값(`play`), 도감 저장과 중단 추정(`activity`), 최초 파괴 후 30초 집계(`window`)를 비교한다. 각 명령은 독립 실행할 수 있다. 두 번째 명령은 해당 커밋이 로컬에 있을 때만 사용한다.
+
+```powershell
+foreach ($case in 'play','activity','window') {
+    node Tools/CaseCheck/boundaries.cjs $case
+    if ($LASTEXITCODE) { throw $case }
+    node Tools/CaseCheck/boundaries.cjs $case 8427c641:20261223233000_save_rule_guard.sql 46813f5b:20261223233100_codex_bookmark_replay.sql d277f24f:20261223233200_buff_presentation.sql
+    if ($LASTEXITCODE) { throw $case }
+}
+```
+
 ## SAV-TC-11 시간 누계
 
 `node Tools/CaseCheck/play-time-boundary.cjs`는 기본 브랜치에서 단독 실행한다. 메모리 DB에 회차와 통계의 시간 계산용 열만 만들고 기존 SQL의 _play_read_ms와 _play_save_time을 실행한다. 계정·로그인·Unity가 필요 없다. 같은 시각의 주기 저장과 이탈, 서로 다른 시각, 늦은 표본을 비교한다. 실제 전송과 공개 RPC 수신 여부는 판정하지 않는다.
