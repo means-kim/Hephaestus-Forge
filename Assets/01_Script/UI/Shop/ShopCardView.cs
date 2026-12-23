@@ -10,7 +10,6 @@ public class ShopCardView : MonoBehaviour
     [SerializeField] private TMP_Text _lockLabel;
     [SerializeField] private Button _purchase;
     [SerializeField] private Button _toggle;
-    [SerializeField] private TMP_Text _mini;
 
     public void Bind(Action purchase, Action toggle)
     {
@@ -20,9 +19,7 @@ public class ShopCardView : MonoBehaviour
 
     public void Show(ShopCard card)
     {
-        var relic = card.Relic;
         _description.text = card.Description();
-        _mini.text = card.Slot.IsPurchased ? "구매 완료" : (card.Slot.IsLocked ? "잠금 " : "") + relic.Name;
         _purchaseLabel.text = card.State switch
         {
             ShopPurchaseState.Available => "구매",
