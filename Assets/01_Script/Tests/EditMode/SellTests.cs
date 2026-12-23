@@ -24,20 +24,21 @@ public class SellTests
     private BuffManager _buffManager;
     private RelicManager _relicManager;
     private SellManager _sellManager;
+    private RequestStatusManager _status;
 
     [SetUp]
     public void SetUp()
     {
         MasterDataManager masterData = CreateMasterData();
-        var status = new RequestStatusManager();
+        _status = new RequestStatusManager();
         var currency = new CurrencyManager(masterData);
         _equipmentManager = new EquipmentManager(masterData);
-        _relicManager = new RelicManager(masterData, null, status);
+        _relicManager = new RelicManager(masterData, null, _status);
         var synergy = new SynergyManager(masterData, _relicManager);
-        _buffManager = new BuffManager(status, new BuffTimer(() => 0));
-        var shop = new ShopManager(null, masterData, status, currency, _relicManager, synergy, _buffManager);
+        _buffManager = new BuffManager(_status, new BuffTimer(() => 0));
+        var shop = new ShopManager(null, masterData, _status, currency, _relicManager, synergy, _buffManager);
         _sellManager = new SellManager(
-            null, masterData, status, currency, _equipmentManager, _relicManager, _buffManager, shop,
+            null, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
             new RunStateManager(currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
     }
 
@@ -135,6 +136,118 @@ public class SellTests
         Assert.That(canSellWhileConfirming, Is.False);
         Assert.That(_buffManager.IsTimerPaused, Is.False);
         Assert.That(states, Is.EqualTo(new[] { SaleState.AwaitingConfirmation, SaleState.Idle }));
+    }
+
+    [Test]
+    public void 판매_확인_도중_새_잠금이_생기면_요청하지_않고_해제_뒤_재입력할_수_있다()
+    {
+        var item = Equipment(50, 0, null);
+        var choice = new UniTaskCompletionSource<bool>();
+        var pending = _sellManager.SellAsync(item, _ => choice.Task, null);
+        using (_status.LockInput())
+        {
+            choice.TrySetResult(true);
+            Assert.That(pending.GetAwaiter().GetResult(), Is.Null);
+            Assert.That(_sellManager.State, Is.EqualTo(SaleState.Idle));
+            Assert.That(_buffManager.IsTimerPaused, Is.False);
+            Assert.That(_status.IsInputLocked, Is.True);
+        }
+
+        int prompts = 0;
+        _sellManager.SellAsync(item, _ =>
+        {
+            prompts++;
+            return UniTask.FromResult(false);
+        }, null).GetAwaiter().GetResult();
+        Assert.That(prompts, Is.EqualTo(1));
+        Assert.That(_sellManager.CanSell, Is.True);
+    }
+
+    [Test]
+    public void 전설과_귀속_효과를_한번에_확인하고_일괄_취소한다()
+    {
+        var items = new[] { Equipment(50, 0, 0), Equipment(40, 40, 1) };
+        _buffManager.ApplyStateChanges(Parse($@"{{""buffs"":[
+            {{""source_id"":""SB04"",""equipment_instance_id"":""{items[1].InstanceId}"",""reason"":""STORED""}},
+            {{""source_id"":""B04"",""equipment_instance_id"":""{items[0].InstanceId}""}}]}}"));
+        int calls = 0;
+        var response = _sellManager.SellBatchAsync(items, preview =>
+        {
+            calls++;
+            Assert.That(_buffManager.IsTimerPaused, Is.True);
+            Assert.That(preview.LostEffectIds, Is.EquivalentTo(new[] { "B04", "SB04" }));
+            Assert.That(preview.Gold, Is.EqualTo(38405));
+            Assert.That(preview.Ether, Is.EqualTo(8));
+            Assert.That(SaleMessage.GetQuestion(preview.ConfirmLevel, preview.Equipments.Count), Does.Contain("2개"));
+            return UniTask.FromResult(false);
+        }, null).GetAwaiter().GetResult();
+
+        Assert.That(calls, Is.EqualTo(1));
+        Assert.That(response, Is.Null);
+        Assert.That(_buffManager.IsTimerPaused, Is.False);
+        Assert.That(_sellManager.Preview(items).LostEffectIds.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void 일괄_요청에서_중복과_활성_장비와_99강을_거절한다()
+    {
+        EquipmentInstance item = Equipment(15, 0, 0);
+        foreach (EquipmentInstance invalid in new[] { item, Equipment(10, 0, null), Equipment(99, 0, 1) })
+        {
+            var response = _sellManager.SellBatchAsync(new[] { item, invalid }, null, null);
+            Assert.That(response.GetAwaiter().GetResult(), Is.Null);
+        }
+    }
+
+    [Test]
+    public void 판매_연출_재초기화는_이전_구독을_제거한다()
+    {
+        var root = new GameObject();
+        try
+        {
+            var view = root.AddComponent<SellEffectView>();
+            var source = root.AddComponent<AudioSource>();
+            var serialized = new UnityEditor.SerializedObject(view);
+            serialized.FindProperty("_sound").objectReferenceValue = source;
+            serialized.FindProperty("_coins").arraySize = 0;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var play = new PlaySaleEffectUseCase(_sellManager, null, null);
+            view.Initialize(play);
+            view.Initialize(play);
+            var field = typeof(PlaySaleEffectUseCase).GetField(nameof(play.Requested),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var handlers = ((Delegate)field.GetValue(play)).GetInvocationList();
+            Assert.That(handlers.Length, Is.EqualTo(1));
+            Assert.That(handlers[0].Target, Is.SameAs(view));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void 판매_금화_도착점이_없으면_이동을_생략한다()
+    {
+        var root = new GameObject("판매 연출", typeof(RectTransform));
+        try
+        {
+            var view = root.AddComponent<SellEffectView>();
+            var serialized = new UnityEditor.SerializedObject(view);
+            var coins = serialized.FindProperty("_coins");
+            coins.arraySize = 1;
+            coins.GetArrayElementAtIndex(0).objectReferenceValue = root.transform;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var pose = typeof(SellEffectView).GetMethod("Pose",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            pose.Invoke(view, new object[] { Vector3.one, 0.5f });
+            Assert.That(root.transform.position, Is.EqualTo(Vector3.zero));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     [Test]

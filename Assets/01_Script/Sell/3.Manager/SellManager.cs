@@ -77,6 +77,16 @@ public class SellManager
         IReadOnlyList<EquipmentInstance> equipments, Func<SalePreview, UniTask<bool>> confirm, Func<SaleSummary, UniTask> play)
     {
         List<Guid> ids = equipments.Select(equipment => equipment.InstanceId).ToList();
+        if (ids.Count > Config.MaxBulkSaleCount || ids.Distinct().Count() != ids.Count)
+        {
+            return UniTask.FromResult<RpcResponseDto<SellResponseDto>>(null);
+        }
+
+        if (equipments.Any(item => !BulkSaleSelection.CanSelect(item, Config)))
+        {
+            return UniTask.FromResult<RpcResponseDto<SellResponseDto>>(null);
+        }
+
         return RunAsync(equipments, () => _sellRepository.SellBatchAsync(ids), confirm, play);
     }
 
@@ -114,7 +124,8 @@ public class SellManager
             if (preview.ConfirmLevel != SaleConfirmLevel.None)
             {
                 SetState(SaleState.AwaitingConfirmation);
-                if (!await confirm(preview))
+                // 확인을 기다리는 사이 다른 요청이나 입력 잠금이 시작될 수 있다.
+                if (!await confirm(preview) || IsBlockedByOthers)
                 {
                     return null;
                 }
