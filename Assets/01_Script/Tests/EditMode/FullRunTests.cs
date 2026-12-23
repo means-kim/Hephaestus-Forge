@@ -717,6 +717,35 @@ public sealed class FullRunTests
     [UnityTest]
     public IEnumerator InterruptedGameOverRestoresOnlyResult() => EndRun(false, true);
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ReconnectedResultRejectsOldConfirmationWithoutLosingInput(bool sameRun)
+    {
+        _save.Start();
+        _results.Restore(_save.Report("abandoned", "result"));
+        var reply = new UniTaskCompletionSource<RpcResponseDto<RunEntryDto>>();
+        _save.PendingConfirmation = reply;
+        var failures = new List<string>();
+        _choices.Failed += failures.Add;
+        var pending = _choices.ChooseAsync(_save.Id, false);
+        Assert.IsFalse(_choices.ChooseAsync(_save.Id, true).GetAwaiter().GetResult());
+        Assert.IsEmpty(failures);
+
+        _results.Restore(null);
+        if (!sameRun)
+        {
+            _save.Start();
+        }
+        _results.Restore(_save.Report("abandoned", "result"));
+        Assert.IsFalse(_choices.ChooseAsync(_save.Id, true).GetAwaiter().GetResult());
+        CollectionAssert.AreEqual(new[] { _save.Id }, failures);
+        reply.TrySetException(new RequestAbandonedException(new TimeoutException()));
+        Assert.IsFalse(pending.GetAwaiter().GetResult());
+        Assert.IsNull(_runs.Saved.RunId);
+        Assert.IsTrue(_choices.ChooseAsync(_save.Id, false).GetAwaiter().GetResult());
+        Assert.IsNull(_results.Current);
+    }
+
     [UnityTest]
     public IEnumerator LostAbandonReplyRestoresResultUntilTitleConfirmation() => UniTask.ToCoroutine(async () =>
     {
@@ -935,6 +964,7 @@ public sealed class FullRunTests
         public double Clock;
         public string Recovery;
         public bool LoseAbandonReply;
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> PendingConfirmation;
         public bool CompleteCodexOnClear = true;
         public bool LoseResultReply;
         public int Abandons;
@@ -1280,6 +1310,12 @@ public sealed class FullRunTests
         {
             Assert.AreEqual(_save.Result.RunId, runId);
             Assert.AreEqual("result", _save.Result.EndingPhase);
+            if (_save.PendingConfirmation != null)
+            {
+                var pending = _save.PendingConfirmation;
+                _save.PendingConfirmation = null;
+                return pending.Task;
+            }
             _save.Confirmed = true;
             return _save.Reply(new RunEntryDto
             {

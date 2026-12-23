@@ -548,10 +548,10 @@ public class EnhanceTests
             Assert.IsFalse(playback.TakeOvertaken(next));
             Assert.IsFalse(playback.Reveal(next, catalog, played.Add));
             Assert.IsFalse(Swing(next));
-            Assert.That(stops, Is.EqualTo(3));
+            Assert.That(stops, Is.EqualTo(2));
             Assert.That(played, Is.EqualTo(new[]
             {
-                catalog.SwingSound, catalog.SwingSound, catalog.SwingSound, catalog.SelectedStrikeSound, catalog.Get(next).Sound
+                catalog.SwingSound, catalog.SwingSound, catalog.SelectedStrikeSound, catalog.Get(next).Sound
             }));
         }
         finally

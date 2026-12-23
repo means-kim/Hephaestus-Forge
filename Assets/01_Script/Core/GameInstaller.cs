@@ -195,7 +195,7 @@ public class GameInstaller : MonoBehaviour
             new RunRepository(gameRequestManager), runVersion, masterDataManager, gameRequestManager, requestStatusManager,
             buffManager, enhanceManager, runStateManager);
         // 화면이 없어도 조건을 모아 저장하고, 화면을 배치하면 미뤄 둔 안내부터 보여 준다.
-        var tutorialManager = new TutorialManager(buffManager);
+        var tutorialManager = new TutorialManager(buffManager, masterDataManager);
         runStateManager.Restored += tutorialManager.Restore;
         runManager.Left += tutorialManager.Leave;
         playTimeManager = new PlayTimeManager(
@@ -327,7 +327,9 @@ public class GameInstaller : MonoBehaviour
         _sellEffectView.Initialize(playSaleEffectUseCase);
         // Tab 직후에는 StorageInputBinder.Update가 아직 입력을 잠그지 않았다.
         bool StorageBlocksGameplay() => _storageBinder != null && _storageBinder.BlocksGameplay;
-        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay();
+        bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
+            _targetLevelPanel.gameObject.activeInHierarchy;
+        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay() || HasEnhancePopup();
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
@@ -467,8 +469,6 @@ public class GameInstaller : MonoBehaviour
 
         if (_storageBinder != null)
         {
-            bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
-                _targetLevelPanel.gameObject.activeInHierarchy;
             _storageBinder.IsOtherPopupOpen = () => _relicBarView.IsOpen || HasEnhancePopup();
             _storageBinder.Initialize(
                 new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager, playEquipmentEffectUseCase),

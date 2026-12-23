@@ -49,7 +49,7 @@ public class SellConfirmPopup : MonoBehaviour
         _rewardText.text = SaleMessage.GetReward(preview);
         _lostEffectText.text = SaleMessage.GetLostEffects(preview.LostEffectIds);
         _lostEffectText.gameObject.SetActive(preview.LostEffectIds.Count > 0);
-        _questionText.text = SaleMessage.GetQuestion(preview.ConfirmLevel, preview.Equipments.Count);
+        _questionText.text = SaleMessage.GetQuestion(preview.ConfirmLevel, preview.Equipments.Count) + "\nEsc 취소";
         _choice = new UniTaskCompletionSource<bool>();
         gameObject.SetActive(true);
         // 직전에 누른 판매 버튼이 선택된 채로 키보드 입력을 받지 않게 한다.

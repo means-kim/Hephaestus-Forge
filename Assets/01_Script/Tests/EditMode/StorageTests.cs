@@ -512,6 +512,30 @@ public class StorageTests
     }
 
     [Test]
+    public void GuideExplainsUnavailableActionsAndKeys()
+    {
+        var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
+        StorageViewModel View(StorageSlots slots) => new(slots, equipment.GetDisplay, Array.Empty<BuffStateDto>());
+        StorageViewModel view = View(Sample());
+        SalePreview Preview(long gold, params int[] slots) => new(slots.Select(i => view.Items[i]).ToArray(),
+            gold, 0, SaleConfirmLevel.None, Array.Empty<string>());
+
+        string none = StorageGuide.Detail(view, 0, null);
+        StringAssert.Contains("+99 장비는 일괄 판매할 수 없습니다", none);
+        StringAssert.EndsWith("Tab·Esc 닫기", none);
+        Assert.AreEqual("Tab·Esc 닫기", StorageGuide.Detail(view, 1, Preview(10, 4)));
+        StringAssert.Contains("보상이 없습니다", StorageGuide.Detail(view, 1, Preview(0, 0)));
+        StringAssert.Contains("하나만 선택", StorageGuide.Detail(view, 2, Preview(10, 0, 0)));
+        Assert.AreEqual("1~5 선택 · Esc 취소", StorageGuide.Full(view, Preview(10, 0)));
+        var blocked = new SalePreview(new[] { view.Items[0] }, 10, 0, SaleConfirmLevel.Blocked, Array.Empty<string>());
+        StringAssert.StartsWith("판매 불가", StorageGuide.Full(view, blocked));
+
+        StorageViewModel initial = View(new StorageSlots(Item(null, 3, 3), new EquipmentInstance[5], 5));
+        StringAssert.StartsWith("보관한 장비가 없습니다.", StorageGuide.Detail(initial, 0, null));
+        StringAssert.StartsWith("교체 불가", StorageGuide.Detail(initial, 1, null).Split('\n')[1]);
+    }
+
+    [Test]
     public void CombinedResultKeepsSaleAndSlot()
     {
         var result = JsonSerializer.Deserialize<StorageResponseDto>(

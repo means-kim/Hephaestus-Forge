@@ -8,6 +8,7 @@ using UnityEngine.UI;
 public class TargetLevelPanel : MonoBehaviour
 {
     private const int DefaultLevel = 15;
+    private const string SavingText = "저장 중";
 
     [SerializeField] private Button _openButton;
     [SerializeField] private Button _closeButton;
@@ -20,6 +21,8 @@ public class TargetLevelPanel : MonoBehaviour
     private SetEnhanceTargetUseCase _setEnhanceTargetUseCase;
     private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
     private int _level;
+    private bool _hasTarget;
+    private bool _saving;
 
     public void Initialize(
         SetEnhanceTargetUseCase setEnhanceTargetUseCase, GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
@@ -42,9 +45,30 @@ public class TargetLevelPanel : MonoBehaviour
         Close();
     }
 
-    private void EnableTarget() => ApplyAsync(() => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget();
+    private void EnableTarget() =>
+        ApplyAsync(_enableButton, () => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget();
 
-    private void DisableTarget() => ApplyAsync(_setEnhanceTargetUseCase.DisableAsync).Forget();
+    private void DisableTarget() => ApplyAsync(_disableButton, _setEnhanceTargetUseCase.DisableAsync).Forget();
+
+    // 입력 잠금은 따로 알려 주지 않으므로 창이 열린 동안 확인한다.
+    private void Update()
+    {
+        if (_setEnhanceTargetUseCase != null)
+        {
+            RefreshButtons();
+        }
+    }
+
+    private void RefreshButtons()
+    {
+        bool canSave = !_saving && _setEnhanceTargetUseCase.CanSave;
+        _enableButton.interactable = canSave;
+        _disableButton.interactable = canSave && _hasTarget;
+        foreach (StepButton step in _stepButtons)
+        {
+            step.Button.interactable = !_saving && _setEnhanceTargetUseCase.CanStep(_level, step.Amount);
+        }
+    }
 
     private static void Remove(Button button, UnityEngine.Events.UnityAction action)
     {
@@ -88,7 +112,8 @@ public class TargetLevelPanel : MonoBehaviour
             Close();
             return;
         }
-        _disableButton.interactable = display.TargetLevel.HasValue;
+        _hasTarget = display.TargetLevel.HasValue;
+        RefreshButtons();
         _autoSaleNotice.SetActive(_setEnhanceTargetUseCase.WarnsAutoSale(_level));
     }
 
@@ -101,7 +126,7 @@ public class TargetLevelPanel : MonoBehaviour
         }
 
         gameObject.SetActive(true);
-        _disableButton.interactable = _getEnhanceDisplayUseCase.Execute().TargetLevel.HasValue;
+        _hasTarget = _getEnhanceDisplayUseCase.Execute().TargetLevel.HasValue;
         SelectSaved();
     }
 
@@ -124,12 +149,26 @@ public class TargetLevelPanel : MonoBehaviour
         (int min, int max) = _setEnhanceTargetUseCase.Range;
         _level = Mathf.Clamp(level, min, max);
         _levelText.text = $"+{_level}";
+        RefreshButtons();
         _autoSaleNotice.SetActive(_setEnhanceTargetUseCase.WarnsAutoSale(_level));
     }
 
     // 저장되면 닫는다. 다른 행동 중이라 저장하지 못하면 열어 둔다.
-    private async UniTaskVoid ApplyAsync(Func<UniTask<bool>> apply)
+    private async UniTaskVoid ApplyAsync(Button button, Func<UniTask<bool>> apply)
     {
+        if (_saving)
+        {
+            return;
+        }
+
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        string text = label != null ? label.text : null;
+        _saving = true;
+        RefreshButtons();
+        if (label != null)
+        {
+            label.text = SavingText;
+        }
         try
         {
             if (await apply() && this != null)
@@ -141,6 +180,14 @@ public class TargetLevelPanel : MonoBehaviour
         {
             // 요청 실패 안내와 로그인 화면 이동은 공통 화면이 맡는다.
             Debug.LogWarning(exception);
+        }
+        finally
+        {
+            _saving = false;
+            if (label != null)
+            {
+                label.text = text;
+            }
         }
     }
 

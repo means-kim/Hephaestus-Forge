@@ -91,4 +91,43 @@ module.exports = async ({ db, query, assert }) => {
     assert.deepEqual([s.runs,s.affected,+s.errors,+s.saves,+s.saved,+s.save_pct,s.prelogin_error_pct],
         [3,1,2,2,1,50,null])
     assert.equal(version(stability,'qa2').save_pct,null)
+
+    // 같은 요청의 소모와 발동은 각 한 건이다. 미리보기·제거·비참여 구간을 발동으로 보충하지 않는다.
+    await db.exec(`
+        call event_at(1,101,'buff_acquired','B05');
+        call event_at(1,102,'buff_consumed','B05');
+        call event_at(1,103,'buff_triggered','B05');
+        call event_at(1,104,'buff_triggered','B02');
+        call event_at(1,105,'buff_removed','B02');
+        call event_at(1,106,'buff_triggered','B07');
+        call event_at(1,107,'synergy_triggered','S05');
+        call event_at(1,108,'synergy_triggered','S05');
+        call event_at(1,109,'synergy_triggered','S05');
+        call event_at(1,110,'synergy_triggered','S06');
+        update game_events set event_data=case event_sequence
+            when 101 then '{"instance_id":"gap","granted_uses":5}'::jsonb
+            when 102 then '{"instance_id":"gap","before_uses":3,"after_uses":2}'::jsonb
+            when 107 then '{"granted":"SB04","inherited_level":25}'::jsonb
+            when 108 then '{"consumed":"SB04"}'::jsonb
+            when 109 then '{"rate_delta":{"destroy":-0.01}}'::jsonb
+            when 110 then '{"preserved_combo":2}'::jsonb else event_data end
+            where event_sequence between 101 and 110 and run_id=md5('run1')::uuid;
+        update game_events set request_id=md5('hit')::uuid where event_sequence in (102,103,104);
+        update game_events set event_source='client' where event_sequence=106;
+        insert into game_events overriding user value
+            select * from game_events where event_sequence=103 on conflict (event_id) do nothing;
+        call play(5,5,'game_over');
+        call event_at(5,111,'buff_triggered','B07');
+        call event_at(5,112,'synergy_triggered','S01');
+        delete from game_events where run_id=md5('run5')::uuid and event_type='run_start';
+    `)
+    const usage=version(await query('27-actions.sql'))
+    assert.deepEqual(usage.buff_usage,{
+        B02:{acquired:0,triggered:1,consumed:0},B05:{acquired:1,triggered:1,consumed:1}
+    })
+    assert.deepEqual([usage.measured_buffs,+usage.granted_uses,+usage.consumed_uses],[1,5,2])
+    assert.deepEqual(usage.synergy_contributions,{
+        S05:{granted:1,consumed:1,probability_changes:1,combo_preserved:0,inherited:1},
+        S06:{granted:0,consumed:0,probability_changes:0,combo_preserved:1,inherited:0}
+    })
 }

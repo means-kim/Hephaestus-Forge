@@ -28,9 +28,23 @@ public class HammerView : MonoBehaviour
     private ForgeImpactLightView _impactLight;
     private float _swing = Contact;
     private float _impact = ImpactDuration;
+    private EnhancePresentationPlan _last;
+
+    // 늦은 응답이 몰려도 내려오는 망치는 처음으로 되돌리지 않는다. 같은 요청의 재전송도 다시 치지 않는다.
+    public static bool StartsSwing(EnhancePresentationPlan plan, EnhancePresentationPlan last, float swing)
+    {
+        return !plan.IsSameRequest(last) && (plan.Result.IsFinal || swing >= Contact);
+    }
 
     private void Strike(EnhancePresentationPlan plan)
     {
+        bool starts = StartsSwing(plan, _last, _swing);
+        _last = plan;
+        if (!starts)
+        {
+            return;
+        }
+
         _forgeStageView.Strike();
         if (_gameFeelArt == null || !isActiveAndEnabled)
         {
@@ -101,6 +115,7 @@ public class HammerView : MonoBehaviour
 
     private void ResetImpact()
     {
+        _last = null;
         _swing = Contact;
         _impact = ImpactDuration;
         if (_forgeStageView != null)

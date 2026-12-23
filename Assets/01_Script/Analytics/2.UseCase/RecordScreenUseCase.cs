@@ -15,8 +15,19 @@ public class RecordScreenUseCase
         _consentManager = consentManager;
         _getNowMs = getNowMs;
         // 참여하기 전에 연 창은 닫을 때도 남기지 않는다.
-        _consentManager.Changed += _openedMs.Clear;
+        _consentManager.Changed += Reset;
         _eventManager.ReturningToTitle += CloseAll;
+    }
+
+    public event Action CollectionStarted;
+
+    private void Reset()
+    {
+        _openedMs.Clear();
+        if (_consentManager.IsCollecting)
+        {
+            CollectionStarted?.Invoke();
+        }
     }
 
     public void Open(string screenId)

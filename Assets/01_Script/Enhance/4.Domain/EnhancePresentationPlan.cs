@@ -35,6 +35,12 @@ public class EnhancePresentationPlan
     // 동일 응답의 재전송도 같은 ID로 게임필에 전달한다.
     public string RequestId { get; }
 
+    // 같은 응답을 다시 역직렬화하면 객체는 달라도 요청 ID는 그대로다.
+    public bool IsSameRequest(EnhancePresentationPlan other)
+    {
+        return other == this || (!string.IsNullOrEmpty(RequestId) && other?.RequestId == RequestId);
+    }
+
     public EnhanceResultDto Result { get; }
 
     public EnhanceImpact Impact => EnhanceImpactSelector.Select(ResultType, Result);

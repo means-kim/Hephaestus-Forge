@@ -320,8 +320,10 @@ public class RelicBarView : MonoBehaviour
         }
 
         var info = _definition(item.RelicId);
-        return $"{info.Name}   ·   {_grade(info.Grade).Name}\n{info.EffectText}\n" +
-            $"{RelicText.Current(item)}\n{_synergy?.Invoke(item.RelicId)}";
+        string active = _synergy?.Invoke(item.RelicId);
+        string related = string.IsNullOrEmpty(active) ? "" : $"\n★ 활성 시너지   {active}";
+        return $"{info.Name}   ·   {_grade(info.Grade).Name}   ·   보유\n{info.EffectText}\n" +
+            $"{RelicText.Current(item)}{related}";
     }
 
     private void Toggle()
@@ -347,6 +349,30 @@ public class RelicBarView : MonoBehaviour
         }
 
         ShowManagement(index);
+    }
+
+    internal void ShowRelated(string[] required, string tooltip)
+    {
+        if (required == null || required.Length == 0)
+        {
+            return;
+        }
+        if (!CanInteract || !CanOpenManagement)
+        {
+            return;
+        }
+        // 배지 표시 뒤 교체된 유물의 예전 슬롯으로 이동하지 않는다.
+        var slots = _state.Slots;
+        if (!required.All(id => slots.Any(slot => slot.RelicId == id)))
+        {
+            return;
+        }
+        if (!string.IsNullOrEmpty(tooltip))
+        {
+            ShowTooltip(tooltip);
+            return;
+        }
+        Open(slots.First(slot => slot.RelicId == required[0]).SlotIndex);
     }
 
     private void ShowManagement(int index)
@@ -391,10 +417,8 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
-        if (Item(index) != null)
-        {
-            ShowTooltip(Describe(index));
-        }
+        string action = CanOpenManagement ? "[R] 유물 관리" : "상점·보관함을 닫은 뒤 관리할 수 있습니다.";
+        ShowTooltip($"{Describe(index)}\n{action}");
     }
 
     private async UniTask PreviewAsync(int index)

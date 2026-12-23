@@ -11,10 +11,31 @@ public class ShopReplaceView : MonoBehaviour
     private OpenShopUseCase _open;
     private Action<ShopReplacement> _buy;
     private ShopReplacement _selected;
+    private ShopReplacement[] _choices;
+    private TMP_Text _confirmLabel;
+    private string _confirmText;
 
     private void Awake()
     {
         _confirm.onClick.AddListener(Confirm);
+        _confirmLabel = _confirm.GetComponentInChildren<TMP_Text>(true);
+        if (_confirmLabel != null)
+        {
+            _confirmText = _confirmLabel.text;
+        }
+    }
+
+    internal void SetWorking(bool working)
+    {
+        _confirm.interactable = !working && _selected?.Missing == 0;
+        foreach (var option in _choices)
+        {
+            _slots[option.Move.Removed.SlotIndex].interactable = !working;
+        }
+        if (_confirmLabel != null)
+        {
+            _confirmLabel.text = working ? "처리 중…" : _confirmText;
+        }
     }
 
     private void Confirm()
@@ -31,8 +52,8 @@ public class ShopReplaceView : MonoBehaviour
         _open = open;
         _buy = buy;
         _selected = null;
+        _choices = card.Choices;
         gameObject.SetActive(true);
-        _confirm.interactable = false;
         _detail.text = "교체할 유물을 선택하세요.";
         foreach (var button in _slots)
         {
@@ -43,9 +64,9 @@ public class ShopReplaceView : MonoBehaviour
         foreach (var option in card.Choices)
         {
             var button = _slots[option.Move.Removed.SlotIndex];
-            button.interactable = true;
             button.onClick.AddListener(() => Select(option));
         }
+        SetWorking(false);
     }
 
     private void Select(ShopReplacement option)

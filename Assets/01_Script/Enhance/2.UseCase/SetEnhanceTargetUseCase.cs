@@ -15,6 +15,13 @@ public class SetEnhanceTargetUseCase
 
     public (int Min, int Max) Range => (_enhanceManager.Config.MinTargetLevel, _enhanceManager.Config.MaxTargetLevel);
 
+    public bool CanSave => _enhanceManager.CanSetTarget;
+
+    public bool CanStep(int level, int amount)
+    {
+        return TargetLevelRule.CanStep(_enhanceManager.Config, level, amount);
+    }
+
     // 목표에 닿았을 때 보관함이 가득 차 있으면 자동으로 팔린다는 안내가 필요한지 알려 준다.
     public bool WarnsAutoSale(int level)
     {
