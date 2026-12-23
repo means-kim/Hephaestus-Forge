@@ -64,7 +64,8 @@ public class GameRequestSessionTests
         _rpc.Complete(errorCode);
 
         Assert.That(await request, Is.False);
-        Assert.That((_version.RunId, _version.SaveVersion), Is.EqualTo(("run-new", 1L)));
+        Assert.That(_version.RunId, Is.EqualTo("run-new"));
+        Assert.That(_version.SaveVersion, Is.EqualTo(1L));
         Assert.That((_interrupted, _reloaded, _changed), Is.EqualTo((0, 0, 0)));
     });
 
