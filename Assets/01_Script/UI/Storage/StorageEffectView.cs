@@ -73,6 +73,10 @@ public class StorageEffectView : MonoBehaviour
                     break;
                 }
                 float step = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(swap ? 0 : 0.2f, 1, t));
+                if (_outgoing == null)
+                {
+                    break;
+                }
                 Pose(_outgoing, start, end, step, _outOrigin.Scale * (1 - 0.5f * step));
                 if (swap && _incoming != null)
                 {

@@ -153,8 +153,14 @@ public class CodexView : MonoBehaviour
         _showingCover = false;
         _open.Close();
         ResetEffects();
-        _cover.SetActive(false);
-        _book.SetActive(false);
+        if (_cover != null)
+        {
+            _cover.SetActive(false);
+        }
+        if (_book != null)
+        {
+            _book.SetActive(false);
+        }
     }
 
     internal void ResetEffects()
@@ -208,7 +214,7 @@ public class CodexView : MonoBehaviour
             _open.MarkCover();
             await UniTask.Delay(TimeSpan.FromSeconds(_open.CoverSeconds), ignoreTimeScale: true,
                 cancellationToken: destroyCancellationToken);
-            if (session != _session)
+            if (session != _session || _cover == null)
             {
                 return;
             }
@@ -481,13 +487,22 @@ public class CodexView : MonoBehaviour
         }
 
         _listening = false;
-        _toggle.action.performed -= ToggleKey;
-        if (!SharedCancel)
+        if (_toggle != null && _toggle.action != null)
+        {
+            _toggle.action.performed -= ToggleKey;
+        }
+        if (!SharedCancel && _cancel != null && _cancel.action != null)
         {
             _cancel.action.performed -= Cancel;
         }
-        _navigate.action.performed -= Navigate;
-        _wheel.action.performed -= Wheel;
+        if (_navigate != null && _navigate.action != null)
+        {
+            _navigate.action.performed -= Navigate;
+        }
+        if (_wheel != null && _wheel.action != null)
+        {
+            _wheel.action.performed -= Wheel;
+        }
         _get.Changed -= Redraw;
         EndSession();
         // 타이틀로 나가면 이 화면의 주기 저장도 중단된다.

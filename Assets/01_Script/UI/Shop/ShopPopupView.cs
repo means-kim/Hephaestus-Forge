@@ -35,6 +35,7 @@ public class ShopPopupView : MonoBehaviour
     private ShopMiniView[] _mini;
     private ShopNotice _notice = new();
     private int _drawId;
+    private bool _needsDraw;
     private float? _volume;
     private int _highest;
     private int _combo;
@@ -190,6 +191,7 @@ public class ShopPopupView : MonoBehaviour
     private void Leave()
     {
         _drawId++;
+        _needsDraw = false;
         _data = null;
         _notice = new ShopNotice();
         ResetPopup();
@@ -214,11 +216,25 @@ public class ShopPopupView : MonoBehaviour
 
     private void OnDisable()
     {
+        _drawId++;
         ResetPopup();
+    }
+
+    private void OnEnable()
+    {
+        if (_needsDraw)
+        {
+            Redraw();
+        }
     }
 
     private void Redraw()
     {
+        _needsDraw = !isActiveAndEnabled;
+        if (_needsDraw)
+        {
+            return;
+        }
         DrawAsync().Forget();
     }
 
@@ -226,7 +242,7 @@ public class ShopPopupView : MonoBehaviour
     {
         int draw = ++_drawId;
         var next = await _view.ExecuteAsync(_highest, _combo);
-        if (draw != _drawId || this == null)
+        if (draw != _drawId || this == null || !isActiveAndEnabled)
         {
             return;
         }
@@ -325,7 +341,7 @@ public class ShopPopupView : MonoBehaviour
 
     private void ShowResult(RpcResponseDto<ShopResponseDto> response)
     {
-        if (this != null && response != null)
+        if (this != null && _error != null && response != null)
         {
             _error.text = response.Success ? "" : response.Message;
         }
@@ -342,7 +358,7 @@ public class ShopPopupView : MonoBehaviour
         if (_view != null)
         {
             _view.Changed -= Redraw;
-            if (!SharedCancel)
+            if (!SharedCancel && _cancel != null && _cancel.action != null)
             {
                 _cancel.action.performed -= Cancel;
             }

@@ -23,6 +23,11 @@ public class TutorialView : MonoBehaviour
     private Func<string> _finalRates;
     private string _help;
     private string _id;
+    private Vector3 _framePosition;
+    private Vector2 _frameSize;
+    private Vector2 _arrowPosition;
+    private float _alpha;
+    private bool _highlighted;
 
     public event Action StrikeRequested;
     public event Action<string> Completed;
@@ -31,6 +36,9 @@ public class TutorialView : MonoBehaviour
 
     private void Awake()
     {
+        _firstStrike.onClick.RemoveListener(Strike);
+        _next.onClick.RemoveListener(Next);
+        _skip.onClick.RemoveListener(SkipAll);
         _firstStrike.onClick.AddListener(Strike);
         _next.onClick.AddListener(Next);
         _skip.onClick.AddListener(SkipAll);
@@ -38,9 +46,18 @@ public class TutorialView : MonoBehaviour
 
     private void OnDestroy()
     {
-        _firstStrike.onClick.RemoveListener(Strike);
-        _next.onClick.RemoveListener(Next);
-        _skip.onClick.RemoveListener(SkipAll);
+        if (_firstStrike != null)
+        {
+            _firstStrike.onClick.RemoveListener(Strike);
+        }
+        if (_next != null)
+        {
+            _next.onClick.RemoveListener(Next);
+        }
+        if (_skip != null)
+        {
+            _skip.onClick.RemoveListener(SkipAll);
+        }
     }
 
     public void Initialize(RequestStatusManager requests, Func<string, RectTransform> target, Func<string> finalRates)
@@ -134,7 +151,12 @@ public class TutorialView : MonoBehaviour
 
     public void Refresh()
     {
+        RestoreHighlight();
         _id = _help ?? _queue.Current;
+        if (_panel == null || _frame == null)
+        {
+            return;
+        }
         _panel.SetActive(_id != null);
         _firstStrike.gameObject.SetActive(RequiresFirstStrike);
         _next.gameObject.SetActive(!RequiresFirstStrike);
@@ -149,18 +171,52 @@ public class TutorialView : MonoBehaviour
         _hint.text = _id == "T14" ? $"{copy.Hint}\n{_finalRates()}" : copy.Hint;
     }
 
+    private void OnDisable() => RestoreHighlight();
+
+    private void RestoreHighlight()
+    {
+        if (!_highlighted)
+        {
+            return;
+        }
+        _highlighted = false;
+        if (_frame != null)
+        {
+            _frame.localPosition = _framePosition;
+            _frame.sizeDelta = _frameSize;
+        }
+        if (_arrow != null)
+        {
+            _arrow.anchoredPosition = _arrowPosition;
+        }
+        if (_glow != null)
+        {
+            _glow.alpha = _alpha;
+        }
+    }
+
     private void LateUpdate()
     {
-        if (_id == null)
+        if (_id == null || _frame == null)
         {
             return;
         }
         var target = _target(_id);
         bool visible = target != null && target.gameObject.activeInHierarchy;
+        visible &= _glow != null && _arrow != null;
         _frame.gameObject.SetActive(visible);
         if (!visible)
         {
+            RestoreHighlight();
             return;
+        }
+        if (!_highlighted)
+        {
+            _highlighted = true;
+            _framePosition = _frame.localPosition;
+            _frameSize = _frame.sizeDelta;
+            _arrowPosition = _arrow.anchoredPosition;
+            _alpha = _glow.alpha;
         }
 
         // 같은 Overlay 캔버스의 좌표로 바꿔 레이아웃 변경과 해상도 전환을 따라간다.

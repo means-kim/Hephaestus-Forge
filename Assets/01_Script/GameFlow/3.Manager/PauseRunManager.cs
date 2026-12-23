@@ -156,6 +156,14 @@ public class PauseRunManager
         }
     }
 
+    // 화면을 잠시 숨길 때는 일시정지를 유지하고 씬 종료 때만 소유 잠금을 돌려준다.
+    public void EndScene()
+    {
+        _run.Left -= Reset;
+        _run.Entered -= Enter;
+        Reset();
+    }
+
     private void Reset()
     {
         _generation++;

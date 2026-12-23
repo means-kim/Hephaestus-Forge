@@ -28,7 +28,7 @@ public class CodexPageEffectsView : MonoBehaviour
 
     public void Turn(int direction, int category)
     {
-        if (direction == 0 || !isActiveAndEnabled)
+        if (direction == 0 || !isActiveAndEnabled || _sheet == null)
         {
             return;
         }
@@ -39,7 +39,10 @@ public class CodexPageEffectsView : MonoBehaviour
         _sealScales ??= new Vector3[_seals.Length];
         for (int i = 0; i < _seals.Length; i++)
         {
-            _sealScales[i] = _seals[i].localScale;
+            if (_seals[i] != null)
+            {
+                _sealScales[i] = _seals[i].localScale;
+            }
         }
 
         _elapsed = 0;
@@ -101,6 +104,13 @@ public class CodexPageEffectsView : MonoBehaviour
 
     public void Reveal(Image icon)
     {
+        foreach (var item in _reveals)
+        {
+            if (item.Icon == icon)
+            {
+                return;
+            }
+        }
         _reveals.Add((icon, icon.transform.localScale, icon.color));
         icon.color = Color.black;
         _revealTime = 0;
@@ -194,10 +204,15 @@ public class CodexPageEffectsView : MonoBehaviour
 
     private void Apply(float progress)
     {
+        if (_sheet == null)
+        {
+            RestorePage();
+            return;
+        }
         float remaining = (1 - progress) * (1 - progress);
         _sheet.localRotation = _baseRotation * Quaternion.Euler(0, 55 * remaining * _direction, 0);
         _sheet.localScale = Vector3.Scale(_baseScale, new Vector3(1 - 0.15f * remaining, 1, 1));
-        if (_activeSeal >= 0 && _activeSeal < _seals.Length)
+        if (_activeSeal >= 0 && _activeSeal < _seals.Length && _seals[_activeSeal] != null)
         {
             _seals[_activeSeal].localScale = _sealScales[_activeSeal] * (1 + 0.12f * Mathf.Sin(progress * Mathf.PI));
         }
@@ -211,11 +226,17 @@ public class CodexPageEffectsView : MonoBehaviour
         }
 
         _direction = 0;
-        _sheet.localScale = _baseScale;
-        _sheet.localRotation = _baseRotation;
+        if (_sheet != null)
+        {
+            _sheet.localScale = _baseScale;
+            _sheet.localRotation = _baseRotation;
+        }
         for (int i = 0; i < _seals.Length; i++)
         {
-            _seals[i].localScale = _sealScales[i];
+            if (_seals[i] != null)
+            {
+                _seals[i].localScale = _sealScales[i];
+            }
         }
     }
 
