@@ -63,7 +63,7 @@ public class AudioGainTests
     [Test]
     public void PauseFiltersOnlyMusicAndRestores()
     {
-        var forge = Create("Forge").AddComponent<ForgeMusicView>();
+        var forge = CreateSource("MU01_Forge").gameObject.AddComponent<ForgeMusicView>();
         var final = CreateSource("MU04_Final");
         var effect = CreateSource("SE29_FinalHit");
         var fixedFilter = CreateSource("MU06_Ending").gameObject.AddComponent<AudioLowPassFilter>();

@@ -21,7 +21,10 @@ public sealed class AudioLowPass
     // 필터는 오브젝트 단위로 걸린다. 이미 필터가 있는 오브젝트는 그 설정을 따른다.
     public void Collect(GameObject forge)
     {
-        Add(forge);
+        if (forge.TryGetComponent<AudioSource>(out _))
+        {
+            Add(forge);
+        }
         foreach (var source in Object.FindObjectsByType<AudioSource>(
             FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
@@ -40,6 +43,10 @@ public sealed class AudioLowPass
             return;
         }
         var filter = host.AddComponent<AudioLowPassFilter>();
+        if (filter == null)
+        {
+            return;
+        }
         filter.enabled = false;
         _filters.Add(filter);
     }
