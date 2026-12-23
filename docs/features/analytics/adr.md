@@ -55,6 +55,14 @@
 2. 참여 여부를 확인하고 선택적 쓰기를 별도 예외 처리 범위에 둔다. 분석 쓰기만 실패하면 해당 쓰기를 취소하고 필수 변경과 응답은 커밋한다. 상위 게임 거래가 취소되면 그 결과 로그도 남지 않는다. 필수 저장 오류를 분석 오류로 처리하지 않는다.
 3. 이 방식에서는 분석 일부가 누락될 수 있다. 분석 장애를 필수 기록의 재실행으로 복구하지 않고 보고서에 누락 구간과 표본 제한을 표시한다.
 
+#### ANA-06·07 서버 거래와 회차
+
+- 공통 `_run_request`가 참여자에 한해 행동 직전의 판정 입력과 도감 상태를 임시로 읽는다. 응답 전문이나 임시 값은 분석 테이블에 복사하지 않는다. 필수 저장과 응답 저장이 성공하면 참여를 다시 확인하고 선택 행이 잠긴 경우 수집을 생략한다. 분석만 별도 예외 범위에서 처리한다. 재전송은 이 경로 전에 반환한다.
+- 서버 순번은 전용 시퀀스로 발급한다. 발생 시각은 거래 시각, 전체·실제 시간은 직전 확정 누계다. 게임과 밸런스 버전 및 테스트 조건은 회차에서 조회한다. 보관 정책은 기존 7종 그대로다.
+- 새 회차에는 시작 재화·적용 도감 성장과 함께 run_start를 기록한다. 결과 단계에서 바로 새로 시작할 때만 run_restarted에 직전 회차 ID를 담는다. 교체는 기존 회차의 run_end에 replaced로 남긴다. 포기·게임 오버·클리어는 사유 사건과 별도로 run_end 한 건만 종료로 센다. load_game의 resume만 run_resume을 만든다.
+- **정상 중단**은 타이틀 이동 저장이 성공하고 payload의 suspend가 JSON 불리언 true일 때만 run_suspend로 기록한다. feat/pause 담당자가 update_play_state 성공 직후 같은 거래에서 `perform public._log_suspend(v_player_id,p_run_id,p_request_id,p_payload);`를 호출한다. 누락·false는 주기 저장이다. 실제 연결은 별도 확인한다.
+- **비정상 중단**은 다음 check 또는 resume에서 실행 ID가 달라졌으며 마지막 참여 기록이 시작·재개였을 때 한 번 추정한다. 정상 중단 후에는 추정하지 않는다. run_interrupted의 occurred_at과 last_activity_at은 마지막으로 확정된 게임 요청 시각이다. 단순 조회·가상 검사와 processed_requests에 없는 주기 저장은 제외한다. estimated=true와 detected_at을 남긴다. 최초 파괴 후 30초 내 추정만 있는 사람은 감지 시점부터 estimated30으로 분리해 확정 비율에서 제외한다.
+
 ### Unity 전송
 
 - 참여가 확인된 클라이언트 전용 이벤트만 대기열에 넣는다. 30건 단위로 `submit_events`를 호출하고 탭 비활성화·타이틀 이동·중단·종료 때 잔여분 전송을 시도한다. 게임 저장을 먼저 처리하고 분석 응답이 화면 전환을 막지 않게 한다.
@@ -98,6 +106,36 @@
 - **계정 전환:** 로그아웃하거나 다른 계정으로 로그인하면 대기열을 버린다. 두 계정이 모두 참여 중이어도 같다. 로그아웃할 때 남은 이벤트를 보내려고 기다리지 않는다.
 - **저장하지 못한 철회:** 서버에는 아직 참여로 남아 있다. 실행 중에는 계정별로 기억해 두었다가 그 계정으로 다시 로그인하면 거절 상태로 시작하고 철회를 다시 보낸다. 게임을 완전히 끄면 이 기억도 사라지므로, 실패했을 때 화면에서 다시 시도하도록 알린다.
 - 서버에 저장된 원본은 어느 경우에도 바꾸지 않는다. 만료 시각은 ANA-31에서 정한다.
+
+#### 통신 기록
+
+`AnalyticsNetworkManager`가 맡는다. `GameRequestManager`가 서버로 보낼 때마다 `StartAttempt`를 부르고, 끝나면 돌려받은 함수를 부른다. 참여 중이 아니면 아무것도 만들지 않고, 참여하기 전에 보낸 요청의 결과도 남기지 않는다. 분석 전송은 `GameRequestManager`를 거치지 않으므로 통신 기록을 만들지 않는다. 로그인과 기획 데이터 요청도 거치지 않아 남지 않는다.
+
+- **`attempt_index`는 같은 요청 ID로 서버에 보낸 횟수다.** 1부터 센다. 토큰을 갱신하고 다시 보낸 것도 한 번이다. `retry_count`는 여기서 1을 뺀 값이다.
+- **`is_success`는 서버가 요청을 받아들였을 때만 참이다.** 골드 부족 같은 거절은 거짓이고 `response_code`는 200, `error_type`은 거절 코드다. 그래서 통신 실패는 `response_code`가 비었거나 200이 아닌 것으로 센다.
+- 응답을 받지 못하면 `received_at`, `latency_ms`, `response_code`가 비고 `error_type`이 `NETWORK_TIMEOUT`(제한 시간 초과) 또는 `NETWORK_ERROR`(서버에 닿지 못함)다. 제한 시간이 지난 뒤에 온 응답은 게임이 쓰지 않으므로 시간 초과로 남긴다. 그 밖에 `HTTP_ERROR`, `INVALID_RESPONSE`가 있다.
+- `latency_ms`는 기기 시계와 무관한 시간으로 재고 줄이거나 자르지 않는다. `received_at`은 `sent_at`에 이 값을 더한 것이다.
+- `input_block_ms`는 요청이 입력을 막기 시작해서 풀 때까지다. 재시도 간격과 다시 시도할지 묻는 시간을 포함하고, 그 요청의 마지막 시도에만 적는다. 연출이 막은 시간은 넣지 않는다. 입력을 막지 않는 저장(`update_play_state`)은 비운다.
+- `connection_lost`는 자동 재시도까지 모두 응답을 받지 못했을 때 한 번만 남긴다. 한 번의 시간 초과는 `network_logs`에만 있다. 그 뒤 처음으로 응답을 받으면 `connection_restored`를 남기고, `duration_ms`는 두 이벤트 사이의 시간이다.
+- `state_resynchronized`는 어긋난 화면을 `load_game`의 `sync`로 다시 맞춘 것이다. 이어하기는 넣지 않는다. `save_version_conflict`는 `VERSION_CONFLICT` 거절이다.
+
+#### 입력과 화면 기록
+
+다른 기능의 화면을 고치지 않고 `UI/Analytics/`의 컴포넌트가 입력 액션과 공개된 상태를 지켜본다. 회차 밖의 입력은 남기지 않는다.
+
+- **강화 입력은 막힌 것도 `mouse_enhance`나 `keyboard_enhance`로 남기고, 막혔으면 `enhance_blocked`를 하나 더 남긴다.** 차단률은 `enhance_blocked` ÷ 두 입력의 합이다. UI 위의 클릭과 다른 창이 강화 입력을 끈 동안의 입력은 세지 않는다. `interval_ms`는 수단과 관계없이 직전 강화 입력과의 간격이고, 회차에 들어온 뒤 첫 입력은 비운다.
+- `final_charge_cancel`은 1.5초를 채우기 전에 떼거나 벗어나거나 버튼이 사라졌을 때 홀드마다 한 번 남긴다.
+- `shortcut_used`와 `input_blocked`는 단축키만 대상으로 하고, 버튼 클릭은 남기지 않는다. 막힌 입력에도 `content_id`에 단축키를 적는다.
+- 창은 열린 시간을 닫을 때 적는다. 참여하기 전에 연 창은 닫을 때도 남기지 않는다. 타이틀은 창으로 세지 않고 `return_title`로 본다.
+- `browser_inactive`와 `browser_active`는 포커스를 잃거나 일시정지된 때를 하나로 묶는다. 이탈을 남긴 뒤에 잔여 전송을 하므로 이 기록도 함께 나간다.
+- `return_title`은 회차에서 나온 모든 경우에 남긴다. 통신 실패와 회차 종료도 포함하고, 이때는 이미 회차 밖이라 `run_id`가 비어 있다.
+
+| 값 | 쓰는 것 |
+| --- | --- |
+| `enhance_blocked`의 `reason` | `insufficient_gold`, `requesting`, `presentation`, `cooldown`, `target_reached`(99강 대기), `unavailable`(판매 등 다른 행동 중이거나 장비 없음) |
+| `input_blocked`의 `reason` | `requesting`, `unavailable` |
+| 단축키 | `sell`(F), `relic`(R) |
+| 화면 | `relic_manage`, `sell_confirm`, `probability_detail`, `target_level` |
 
 #### 클라이언트가 보내는 이벤트
 
