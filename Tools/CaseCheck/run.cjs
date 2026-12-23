@@ -8,7 +8,7 @@ const root = path.resolve(__dirname,'../..')
 const read = file => fs.readFileSync(path.join(root,file),'utf8').replaceAll('\r','')
 const name = process.argv[2]
 const write = process.argv.includes('--write')
-const labels = {enhance:'ENH',currency:'CUR',equipment:'EQ',sell:'SEL',relic:'REL','relic-synergy':'SYN',buff:'BUF'}
+const labels = {enhance:'ENH',currency:'CUR',equipment:'EQ',sell:'SEL',relic:'REL','relic-synergy':'SYN',buff:'BUF',shop:'SHP',storage:'STO'}
 const feature = id => 'docs/features/'+id+(id.includes('/')?'':'/')
 const json = value => JSON.stringify(value)
 const pretty = v => typeof v === 'string' ? v : json(v)
@@ -34,7 +34,8 @@ async function main() {
 
     // 번호가 없는 원본은 절 안의 등장 순서를 그대로 쓴다.
     function section(n,kind,pattern,skip=0) {
-        const text=original.split('# '+n+'. ')[1].split('\n# ')[0]
+        const heading=name==='storage'?'## ':'# '
+        const text=original.split(heading+n+'. ')[1].split('\n'+heading)[0]
         text.split('\n').filter(l=>pattern.test(l)).slice(skip).forEach((line,index)=>{
             const num=String(index+1).padStart(2,'0')
             const id=labels[name]+'-'+kind+'-'+num
@@ -45,6 +46,18 @@ async function main() {
     if(name==='relic' || name==='relic-synergy') {
         section(name==='relic'?27:20,'EX',/^\| /,2)
         section(name==='relic'?29:22,'TC',/^- \[ \]/)
+    }
+    if(name==='shop') {
+        section(21,'EX',/^\| /,2)
+        assert.equal(cases.size,27)
+        section(23,'TC',/^- \[ \]/)
+        assert.equal(cases.size,110)
+    }
+    if(name==='storage') {
+        section(18,'EX',/^\| /,2)
+        assert.equal(cases.size,22)
+        section(20,'TC',/^- \[ \]/)
+        assert.equal(cases.size,81)
     }
     if(name==='buff') {
         section(22,'TC',/^- \[ \]/)
