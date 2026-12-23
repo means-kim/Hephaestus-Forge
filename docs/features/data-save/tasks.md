@@ -1,6 +1,6 @@
 # 데이터 저장 시스템 구현 작업
 
-> 12월 23일 저장 후속 검증 · 완료 9 / 13개. [통합 진행표](../../parallel/progress.md)는 이전 집계다. 현재 미결 사항은 각 항목의 **남은 확인**에 적었다.
+> [진행 현황](../../parallel/progress.md) · 고유 ID별로 한 번 집계한다. 확인 기록은 당시의 검증 범위이며, 추가 확인과 보류 조건은 해당 항목을 닫기 전에 대조한다.
 
 2026-12-22 · [ADR-012](./adr.md) · [SYS-12 원문](./spec-original.md)과 [확정본](./spec-fixed.md) · [DB-01](./db-fixed.md) · [API-01](./api-fixed.md) · [분석 작업](../analytics/tasks.md)
 

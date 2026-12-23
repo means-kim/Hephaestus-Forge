@@ -32,7 +32,7 @@
 - integration만 공용 파일과 씬을 저장한다. save는 DataSave·UI/DataSave와 저장 전용 시험, analytics는 Analytics·UI/Analytics와 분석 전용 시험, kpi는 Tools/CaseCheck·ServerCheck·KpiCheck 및 서버 검증 기록을 맡는다. 공용 Core 내부 코드는 통합 담당에게 요청한다.
 - forge는 Enhance·Equipment·Sell·Buff와 해당 UI, flow는 GameFeel·UI/GameFeel·UI/GameFlow(튜토리얼·일시정지 제외), codex-stage2는 Shop·Storage·Codex·Relic·RelicSynergy·GameFlow의 일반 코드와 UI/Shop·Storage·Codex를 맡는다. visual은 UI/Relic·RelicSynergy·Currency와 화면 프리팹을 맡는다. 화면 공통 부분은 integration이 조정한다.
 - game-feel은 전체 회차 전용 시험, QA 기록, progress.md를 맡는다. 기능별 tasks.md는 기능 담당자, CORE 항목은 integration, CUR 항목은 visual이 기록한다. 분석 작업표는 analytics, 저장 작업표는 save가 서버 증거를 받아 갱신한다. 테스트 파일도 한 명만 수정한다.
-- GF-02·03·09·11·16·17은 flow, GF-04·06·07·08·13은 forge, GF-14는 stage2, GF-01·05·10·12·15는 visual이 완료를 기록한다. QA01~15 기록은 game-feel이 모은다. 같은 작업표는 담당 구간만 수정한다. 기능별 GF 링크를 체크박스로 복원하지 않는다.
+- GF-02·03·09·11·16·17은 flow, GF-04·06·07·08·13은 forge, GF-14는 stage2, GF-01·05·10·12·15는 visual이 완료를 기록한다. QA01~15 기록은 game-feel이 모은다. 같은 작업표는 담당 구간만 수정한다. 기능별 GF 링크를 체크박스로 복원하지 않는다. UX-01~03은 visual이 화면과 글꼴을 대조하고 flow가 게임 진행 작업표에 기록한다. AUD-01~03은 flow가 맡고 공통 설정과 씬 변경은 integration에 요청한다. [범위 대조표](task-scope.md)에서 기존 기능과의 경계를 확인한다.
 - 기능별 커밋과 lint 후 완료 커밋·시험 근거·미확인 내용만 통합에 전달한다. 최초 공통 기준점은 로컬 release/codex-integration이다. 아직 공유되지 않은 기준 커밋을 포함하는 기능 PR을 먼저 올리지 않는다. 통합 담당이 기준점을 integration/next에 반영한 뒤 그 브랜치로 PR을 모은다. 강제 푸시, 다른 작업 폴더의 변경 정리, 검증 전 main 병합은 하지 않는다.
 
 ## 남은 시간 운영 · KST

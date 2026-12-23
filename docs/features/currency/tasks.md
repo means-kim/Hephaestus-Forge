@@ -1,6 +1,6 @@
 # 재화 시스템 구현 작업
 
-> [12월 23일 대조 결과](../../parallel/progress.md) · 완료 19 / 27개. 아래의 이전 점검 기록은 당시 기준이며 현재 미결 사항은 각 항목의 **남은 확인**에 적었다.
+> [진행 현황](../../parallel/progress.md) · 고유 ID별로 한 번 집계한다. 확인 기록은 당시의 검증 범위이며, 추가 확인과 보류 조건은 해당 항목을 닫기 전에 대조한다.
 
 > [SYS-12 확정본](../data-save/spec-fixed.md) · [DB-01](../data-save/db-fixed.md) · [API-01](../data-save/api-fixed.md) · [LOG-01](../analytics/spec-fixed.md)
 > 저장·통신·복구·시간 계산과 분석은 위 확정본을 우선한다. 기존 기능 확정본과 원문 QA에서 다른 기대값은 이 문서의 검증 기준으로 대체한다.
