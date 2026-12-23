@@ -32,6 +32,7 @@ public class TitleView : MonoBehaviour
     private Quaternion _rest;
     private float _time;
     private Action _restoreExitNotice;
+    private readonly MenuSelection _selection = new();
 
     public event Action StartRequested;
     public event Action ResumeRequested;
@@ -89,9 +90,18 @@ public class TitleView : MonoBehaviour
         _start.gameObject.SetActive(!hasSave);
         _resume.gameObject.SetActive(hasSave);
         _newGame.gameObject.SetActive(hasSave);
+        var navigation = _exit.navigation;
+        navigation.selectOnLeft = hasSave ? _newGame : _start;
+        _exit.navigation = navigation;
         ((RectTransform)_exit.transform).anchoredPosition = new Vector2(hasSave ? 354f : 177f, 0f);
         ApplyLogo(codexComplete);
+        if (_menu.interactable)
+        {
+            _selection.Change(transform, hasSave ? _resume : _start);
+        }
     }
+
+    private void LateUpdate() => _selection.Apply();
 
     private void ApplyLogo(bool codexComplete)
     {
@@ -129,15 +139,16 @@ public class TitleView : MonoBehaviour
         {
             _confirmation.SetActive(show);
         }
+        _selection.Change(transform, show ? _cancel : null);
     }
 
     private void CloseDialog()
     {
         bool exitNotice = _restoreExitNotice != null;
         ConfirmReplacement(false);
-        if (exitNotice && _menu.interactable)
+        if (_menu.interactable)
         {
-            _exit.Select();
+            _selection.Change(transform, exitNotice ? _exit : _newGame);
         }
     }
 
@@ -163,6 +174,7 @@ public class TitleView : MonoBehaviour
         string message = warning.text;
         string cancel = label.text;
         Vector2 position = button.anchoredPosition;
+        var navigation = _cancel.navigation;
         _restoreExitNotice = () =>
         {
             if (heading != null)
@@ -180,6 +192,7 @@ public class TitleView : MonoBehaviour
             if (button != null)
             {
                 button.anchoredPosition = position;
+                _cancel.navigation = navigation;
             }
             if (_confirm != null)
             {
@@ -191,9 +204,10 @@ public class TitleView : MonoBehaviour
         label.text = "타이틀로";
         button.anchoredPosition = new Vector2(0, position.y);
         _confirm.gameObject.SetActive(false);
+        _cancel.navigation = new Navigation { mode = Navigation.Mode.Explicit };
         _menu.interactable = false;
         _confirmation.SetActive(true);
-        _cancel.Select();
+        _selection.Change(transform, _cancel);
     }
 
     private void Replace()

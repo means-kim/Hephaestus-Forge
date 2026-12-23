@@ -58,6 +58,56 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase("Title", "Start")]
+    [TestCase("Title", "Resume")]
+    [TestCase("PauseRun", "Resume")]
+    public void MenuKeysReachAudioAndReturnInsideMenu(string prefab, string first)
+    {
+        var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02_Prefab/GameFlow/{prefab}.prefab");
+        var root = (GameObject)PrefabUtility.InstantiatePrefab(asset, _scene);
+        try
+        {
+            root.SetActive(true);
+            var audio = root.GetComponentInChildren<AudioToggleView>(true);
+            Transform menu = audio.transform.parent;
+            for (var node = menu; node != null; node = node.parent)
+            {
+                node.gameObject.SetActive(true);
+            }
+            if (prefab == "Title")
+            {
+                var group = menu.GetComponent<CanvasGroup>();
+                group.blocksRaycasts = true;
+                root.GetComponentInChildren<TitleView>(true).Show(first == "Resume", false);
+            }
+            else
+            {
+                foreach (var item in menu.GetComponentsInChildren<UnityEngine.UI.Button>(true))
+                {
+                    item.gameObject.SetActive(item.name == "Resume" || item.name == "Save");
+                }
+            }
+            audio.Initialize(new AudioPreferenceUseCase(new AudioPreferenceManager(new AudioPreferenceRepository())));
+            var entry = menu.GetComponentsInChildren<UnityEngine.UI.Button>().Single(item => item.name == first);
+            var next = prefab == "Title" ? entry.FindSelectableOnUp() : entry.FindSelectableOnDown();
+            foreach (string name in new[] { "Music", "Effects", "Ambience" })
+            {
+                Assert.That(next, Is.EqualTo(audio.transform.Find(name).GetComponent<UnityEngine.UI.Toggle>()));
+                Assert.That(next.IsInteractable(), Is.True);
+                next.GetComponent<AudioToggleNavigation>().OnSelect(null);
+                var back = prefab == "Title" ? next.FindSelectableOnDown() : next.FindSelectableOnUp();
+                Assert.That(back, Is.InstanceOf<UnityEngine.UI.Button>());
+                Assert.That(back.transform.IsChildOf(menu), Is.True);
+                next = next.FindSelectableOnRight();
+            }
+            Assert.That(next, Is.Null);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void FinalStrikeUsesForgePartsAndNewEquipmentHasLandingSound()
     {
