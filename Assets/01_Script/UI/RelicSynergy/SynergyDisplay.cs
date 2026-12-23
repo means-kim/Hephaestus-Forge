@@ -34,6 +34,11 @@ public static class SynergyDisplay
         }).DefaultIfEmpty().Max();
     }
 
+    public static string[] AccentIds(SynergyChangeDto change)
+    {
+        return change.Activated.Select(item => item.SynergyId).Distinct().ToArray();
+    }
+
     public static string[] CelebrationIds(SynergyChangeDto change, SynergyStatus[] snapshot)
     {
         if (change.Activated.Length == 0)
@@ -42,8 +47,8 @@ public static class SynergyDisplay
         }
 
         // 두 번째 시너지만 새로 활성화되어도 기존 아이콘까지 함께 표시한다.
-        var ids = change.IsDual ? snapshot.Where(s => s.IsActive).Select(s => s.SynergyId)
-            : change.Activated.Select(s => s.SynergyId);
-        return ids.Distinct().ToArray();
+        return change.IsDual
+            ? snapshot.Where(s => s.IsActive).Select(s => s.SynergyId).Distinct().ToArray()
+            : AccentIds(change);
     }
 }

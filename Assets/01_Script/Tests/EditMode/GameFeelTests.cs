@@ -4,6 +4,54 @@ using NUnit.Framework;
 
 public class GameFeelTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FinalZoomResumesOnlyAfterBothSignals(bool focusFirst)
+    {
+        var root = new UnityEngine.GameObject("FinalZoom", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var frame = (UnityEngine.RectTransform)root.transform;
+            var scale = UnityEngine.Vector3.one * 2;
+            frame.localScale = scale;
+            var view = root.AddComponent<GameFeelView>();
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(GameFeelView).GetField("_frame", Flags).SetValue(view, frame);
+            void Call(string name, params object[] args) => typeof(GameFeelView).GetMethod(name, Flags).Invoke(view, args);
+            void Frame() => Call("Advance", 0.1f, true);
+            Call("Play", new GameFeelPlan(new GameFeelInput("run", "hit", GameFeelResult.Success, GameFeelEvent.Final)));
+            // 편집 모드의 초기 포커스 상태와 무관하게 0.8초까지 진행한다.
+            var clock = (FinalImpactClock)typeof(GameFeelView).GetField("_finalClock", Flags).GetValue(view);
+            clock.Advance(0, true);
+            for (int i = 0; i < 8; i++)
+            {
+                Frame();
+            }
+            var zoom = frame.localScale;
+            Assert.Greater(zoom.x, scale.x);
+            Call("OnApplicationFocus", false);
+            Call("OnApplicationPause", true);
+            Call(focusFirst ? "OnApplicationFocus" : "OnApplicationPause", focusFirst);
+            Frame();
+            Frame();
+            Assert.AreEqual(scale, frame.localScale);
+            Assert.AreEqual(0.8f, clock.Age, 0.0001f);
+            Call(focusFirst ? "OnApplicationPause" : "OnApplicationFocus", !focusFirst);
+            Frame();
+            Assert.AreEqual(zoom, frame.localScale);
+            Assert.AreEqual(0.8f, clock.Age, 0.0001f);
+            Frame();
+            Frame();
+            Assert.AreEqual(scale, frame.localScale);
+            Assert.AreEqual(1f, clock.Age, 0.0001f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void DisabledPlayerDoesNotCancelNextRunWhenDestroyed()
     {

@@ -16,6 +16,7 @@ public class RecordScreenUseCase
         _getNowMs = getNowMs;
         // 참여하기 전에 연 창은 닫을 때도 남기지 않는다.
         _consentManager.Changed += _openedMs.Clear;
+        _eventManager.ReturningToTitle += CloseAll;
     }
 
     public void Open(string screenId)
@@ -38,5 +39,13 @@ public class RecordScreenUseCase
 
         var data = new AnalyticsEventDataDto { DurationMs = (long)(_getNowMs() - openedMs) };
         _eventManager.Record(AnalyticsEventType.ScreenClose, screenId, data, null);
+    }
+
+    private void CloseAll()
+    {
+        foreach (string screenId in new List<string>(_openedMs.Keys))
+        {
+            Close(screenId);
+        }
     }
 }

@@ -43,6 +43,14 @@ public class AnalyticsEventManager
     public int WaitingCount => _queue.Count;
 
     internal event Action Discarded;
+    internal event Action ReturningToTitle;
+
+    // 다음 프레임 전에 로그아웃해도 화면 체류가 빠지지 않도록 잔여 전송 전에 닫는다.
+    public void ReturnToTitle()
+    {
+        ReturningToTitle?.Invoke();
+        Record(AnalyticsEventType.ReturnTitle, null, null, null);
+    }
 
     // 마지막으로 남긴 플레이어의 행동. 통신과 오류 기록은 행동이 아니다.
     public string LastAction { get; private set; }

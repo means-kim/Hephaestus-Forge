@@ -140,6 +140,34 @@ public class AnalyticsNetworkTests
         Assert.That(sent[1].GetProperty("request_id").GetString(), Is.EqualTo(sent[2].GetProperty("request_id").GetString()));
     }
 
+    [TestCase("start_game", RpcErrorCode.InvalidGameState, false)]
+    [TestCase("update_play_state", RpcErrorCode.RequestConflict, true)]
+    [TestCase("update_play_state", RpcErrorCode.InvalidRequest, true)]
+    public void 규칙과_도감과_시청_저장_거절은_해당_요청의_응답_실패만_남긴다(string rpcName, string errorCode, bool background)
+    {
+        RpcRequestDto request = CreateRequest();
+        if (!background)
+        {
+            _status.Begin();
+        }
+
+        Action<string, Exception> end = _network.StartAttempt(rpcName, request, background);
+        _nowMs += 40;
+        end(errorCode, null);
+        if (!background)
+        {
+            _status.End();
+        }
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request" }));
+        Assert.That(sent.Single().GetProperty("request_id").GetString(), Is.EqualTo(request.RequestId));
+        JsonElement data = Data(sent).Single();
+        AssertAnswered(data, 200, errorCode);
+        Assert.That(data.GetProperty("request_type").GetString(), Is.EqualTo(rpcName));
+        Assert.That(data.TryGetProperty("input_block_ms", out _), Is.EqualTo(!background));
+    }
+
     [TestCase(400)]
     [TestCase(429)]
     [TestCase(503)]

@@ -23,6 +23,10 @@ public class MasterDataManager
     // 회차에 들어갈 때 서버가 알려 준 회차의 버전으로 부른다. 같은 버전은 다시 받지 않는다.
     public async UniTask LoadAsync(string balanceVersionId)
     {
+        if (string.IsNullOrWhiteSpace(balanceVersionId))
+        {
+            throw new InvalidOperationException("회차의 밸런스 버전이 없습니다.");
+        }
         if (Rules?.VersionId == balanceVersionId)
         {
             return;
@@ -32,21 +36,26 @@ public class MasterDataManager
             MasterDataRepository.LoadRulesRpc,
             () => _authManager.CallWithSessionAsync(() => _masterDataRepository.LoadRulesAsync(balanceVersionId)));
         // 최신 버전으로 대신하면 진행 중인 회차의 규칙이 바뀌므로 멈춘다.
-        if (rules.Count == 0)
+        if (rules == null || rules.Count == 0 || rules.Exists(row => row == null))
         {
             throw new InvalidOperationException($"밸런스 {balanceVersionId}을(를) 불러올 수 없습니다.");
         }
 
         var candidate = new BalanceRuleSet(balanceVersionId, rules);
+        candidate.ValidateRequiredLevels();
         // 구버전은 구간 수가 다르다. 0콤보부터 사용할 수 있는 규칙인지 교체 전에 확인한다.
-        var tiers = ComboTier.Read(candidate);
-        for (int i = 0; i < tiers.Length; i++)
+        var tiers = candidate.GetAll(EnhanceConfigDto.SystemType, EnhanceComboTierDto.ContentId);
+        int previous = 0;
+        for (int i = 0; i < tiers.Count; i++)
         {
-            if (tiers[i] == null || tiers[i].Tier != i ||
-                (i == 0 ? tiers[i].MinCombo != 0 : tiers[i].MinCombo <= tiers[i - 1].MinCombo))
+            var data = tiers[i].RuleData;
+            if (!data.TryGetProperty("tier", out var tier) || !tier.TryGetInt32(out int index) || index != i ||
+                !data.TryGetProperty("min_combo", out var minimum) || !minimum.TryGetInt32(out int value) ||
+                (i == 0 ? value != 0 : value <= previous))
             {
                 throw new InvalidOperationException($"밸런스 {balanceVersionId}의 콤보 구간이 올바르지 않습니다.");
             }
+            previous = value;
         }
 
         Rules = candidate;
