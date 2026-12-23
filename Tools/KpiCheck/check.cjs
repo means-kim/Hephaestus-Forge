@@ -66,7 +66,8 @@ async function check() {
     assert(ms < 60000)
 }
 
-if (process.argv[2] === '--sql') console.log(sql(process.argv[3]))
+if (require.main !== module) module.exports = { sql, read, reports }
+else if (process.argv[2] === '--sql') console.log(sql(process.argv[3]))
 else check().catch(e => {
     console.error(e.stack, e.detail ?? '', e.position ?? '')
     process.exitCode = 1

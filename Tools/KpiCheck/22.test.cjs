@@ -24,4 +24,22 @@ module.exports = async ({ db, query, assert }) => {
     assert.equal(row('replaced').runs, 1)
     assert.equal(row('in_progress').suspended_runs, 1)
     assert.equal(row('in_progress').core_pct, null)
+    // 저장의 통신 기록이 없으면 관측하지 못한 구간이 있는지 알 수 없다.
+    assert.deepEqual([t.measured_runs,t.gap_runs,t.gap_minutes,t.observed_mean_minutes], [0,0,null,null])
+
+    // 1회차는 10분을 15초마다, 2회차는 8분부터 11분까지를 빼고 기록했다. 15초 간격은 정상이다.
+    await db.exec(`
+        insert into network_logs(event_id,run_id,analytics_player_id,event_source,event_sequence,occurred_at,
+            request_id,request_type,attempt_index,sent_at,is_success,is_timeout,elapsed_ms,active_ms)
+        select gen_random_uuid(),run_id,analytics_player_id,'client',s,occurred_at,gen_random_uuid(),
+            'update_play_state',1,occurred_at,true,false,s*1000,s*500
+        from game_events cross join generate_series(0,1200,15) s
+        where event_type='run_start' and (run_id=md5('run1')::uuid and s<=600
+            or run_id=md5('run2')::uuid and s not between 481 and 659);
+    `)
+    const split=(await query('22-play.sql')).find(r=>r.reason==='completed' && r.phase==='all')
+    // 관측 10+17=27분, 핵심 5+(13-1.5)=16.5분. 원래 합계는 바뀌지 않는다.
+    assert.deepEqual([split.measured_runs,split.gap_runs,+split.gap_minutes,+split.observed_mean_minutes,
+        +split.mean_minutes], [2,1,3,13.5,15])
+    assert(Math.abs(split.observed_core_pct-1650/27)<1e-8)
 }

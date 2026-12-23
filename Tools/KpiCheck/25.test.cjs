@@ -42,4 +42,17 @@ module.exports = async ({ db, query, assert }) => {
     await db.exec("call event_at(5,39,'run_abandon')")
     const both = a(await report('2026-01-01T05:08Z'))
     assert.deepEqual([both.estimated30,both.stopped30,both.base30],[0,2,2])
+    // 같은 거래 시각의 서버 순번을 비교한다. 파괴 판정의 +99는 재도달이 아니다.
+    await db.exec(`
+        call broken(4,10,99,null,null,null);
+        call hit(4,1,98,99,10000);
+        call hit(4,2,99,99,10000);
+        update enhancement_logs set event_sequence=case attempt_number when 1 then 9 else 11 end,
+            final_result=case attempt_number when 1 then 'success' else 'destroy' end;
+        call event_at(5,10,'run_suspend');
+        update game_events set event_sequence=9 where event_type='run_suspend' and event_sequence=10;
+    `)
+    const live=a(await report('2026-01-01T05:08Z'))
+    assert.deepEqual([live.broken99,live.retries99,live.recovered99],[4,3,1])
+    assert.equal(a(await report('2026-01-01T05:00:20Z')).pending30,1)
 }
