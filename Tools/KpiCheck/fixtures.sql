@@ -1,0 +1,30 @@
+insert into game_versions(version_id, schema_version, description)
+values ('qa', 1, 'fixture'), ('qa2', 1, 'fixture');
+insert into balance_versions(balance_version_id, change_reason) values ('qa', 'fixture');
+insert into auth.users(id) select md5('user' || n)::uuid from generate_series(1,20) n;
+insert into profiles(player_id, login_id, analytics_player_id)
+select md5('user' || n)::uuid, 'user' || n, md5('analysis' || n)::uuid from generate_series(1,20) n;
+
+-- 시험 전용. 한 회차를 만들고 서버의 시작과 종료만 기록한다.
+create procedure play(n int, who int, outcome text, minutes int default 10, active int default 5)
+language plpgsql as $$
+declare
+    t timestamptz := timestamptz '2026-01-01 00:00Z' + n * interval '1 hour';
+    rid uuid := md5('run' || n)::uuid;
+    aid uuid := md5('analysis' || who)::uuid;
+begin
+    insert into game_runs(run_id,player_id,game_version_id,balance_version_id,test_round,test_group,
+        status,started_at,ended_at,elapsed_ms,active_ms,initial_state)
+    values (rid,md5('user' || who)::uuid,'qa','qa',1,'A',outcome,t,
+        case when outcome <> 'in_progress' then t + minutes * interval '1 minute' end,
+        minutes*60000,active*60000,'{}');
+    insert into game_events(event_id,run_id,analytics_player_id,event_source,event_sequence,
+        occurred_at,event_type,system_type,elapsed_ms,active_ms)
+    values (gen_random_uuid(),rid,aid,'server',1,t,'run_start','run',0,0);
+    if outcome <> 'in_progress' then
+        insert into game_events(event_id,run_id,analytics_player_id,event_source,event_sequence,
+            occurred_at,event_type,system_type,elapsed_ms,active_ms)
+        values (gen_random_uuid(),rid,aid,'server',100,t + minutes * interval '1 minute',
+            'run_end','run',minutes*60000,active*60000);
+    end if;
+end $$;
