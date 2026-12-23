@@ -67,6 +67,100 @@ public class AnalyticsWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [Test]
+    public void ShopBlocksManagementUntilClosed()
+    {
+        var bar = Find<RelicBarView>();
+        foreach (ShopState state in Enum.GetValues(typeof(ShopState)))
+        {
+            Set(_shop, "State", state);
+            Assert.That(bar.IsManagementBlocked(), Is.EqualTo(state != ShopState.Closed), state.ToString());
+        }
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    public void MenuEntryRequiresFreshFinalHold(bool relic, bool keyboard)
+    {
+        var button = Find<HoldButtonView>();
+        Set(Find<FinalChallengeBinder>(), "_active", true);
+        for (var parent = button.transform; parent != null; parent = parent.parent)
+        {
+            parent.gameObject.SetActive(true);
+        }
+        var down = typeof(HoldButtonView).GetMethod("OnPointerDown");
+        var pointer = Activator.CreateInstance(down.GetParameters()[0].ParameterType, new object[] { null });
+        void Press()
+        {
+            if (keyboard)
+            {
+                var read = typeof(HoldButtonView).GetMethod("ReadSpace", Members);
+                read.Invoke(button, new object[] { true, false, false });
+                read.Invoke(button, new object[] { true, true, true });
+                return;
+            }
+            down.Invoke(button, new[] { pointer });
+        }
+        void Tick(float seconds) => typeof(HoldButtonView).GetMethod("Advance", Members)
+            .Invoke(button, new object[] { seconds });
+
+        // 실제 요청 대신 도전을 시작하는 완료 신호를 센다. 포인터는 버튼 위에 그대로 둔다.
+        int attempts = 0;
+        Set(button, "Completed", (Action)(() => attempts++));
+        Press();
+        Tick(1.49f);
+        Assert.That((double)Get(button, "_elapsed"), Is.EqualTo(1.49).Within(0.0001));
+        if (relic)
+        {
+            var bar = Find<RelicBarView>();
+            ((GameObject)Get(bar, "_popup")).SetActive(true);
+            ((Action<bool>)Get(bar, "PopupChanged")).Invoke(true);
+            Assert.That(bar.TryDismissManagement(), Is.True);
+        }
+        else
+        {
+            var storage = Find<StorageSlotBarView>();
+            using var pause = new Pause();
+            Set(storage, "_pause", pause);
+            ((Action)Get(storage, "Opened")).Invoke();
+            var sell = (SellActiveEquipmentUseCase)Get(Find<SellInputView>(), "_sellActiveEquipmentUseCase");
+            var blocked = (Func<bool>)sell.GetType().GetProperty("IsStorageBlocked").GetValue(sell);
+            Assert.That(blocked(), Is.True);
+            Set(storage, "_pause", null);
+            Assert.That(blocked(), Is.False);
+        }
+
+        Tick(2f);
+        typeof(HoldButtonView).GetMethod("OnPointerUp").Invoke(button, new[] { pointer });
+        Assert.That(button.HasPendingInput, Is.False);
+        Tick(2f);
+        Assert.That(attempts, Is.Zero);
+        Press();
+        Tick(1.5f);
+        Tick(2f);
+        Assert.That(attempts, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void EscapeClosesStorageBeforeRelicManagement()
+    {
+        var relic = Find<RelicBarView>();
+        ((GameObject)Get(relic, "_popup")).SetActive(true);
+        var storage = Find<StorageSlotBarView>();
+        storage.enabled = false;
+        using var pause = new Pause();
+        Set(storage, "_pause", pause);
+        var actions = (PauseRunUseCase)Get(Find<PauseRunBinder>(), "_actions");
+        actions.Escape();
+        Assert.That(storage.BlocksGameplay, Is.False);
+        Assert.That(relic.IsOpen, Is.True);
+        actions.Escape();
+        Assert.That(relic.IsOpen, Is.False);
+        Assert.That(actions.State, Is.EqualTo(PauseState.Playing));
+    }
+
     [TestCase("_probabilityDetailPopup")]
     [TestCase("_targetLevelPanel")]
     public void EscapeClosesHelpBeforeDetail(string field)

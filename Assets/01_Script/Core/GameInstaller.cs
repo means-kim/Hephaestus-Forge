@@ -269,6 +269,7 @@ public class GameInstaller : MonoBehaviour
         _sellPriceView.Initialize(getSalePreviewUseCase);
         _sellConfirmPopup.Initialize();
         _sellEffectView.Initialize(playSaleEffectUseCase);
+        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed;
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
@@ -410,6 +411,7 @@ public class GameInstaller : MonoBehaviour
                 new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),
                 new SellAndStoreUseCase(storageManager, playSaleEffectUseCase), sellStoredEquipmentUseCase, bulkSellUseCase,
                 tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
+            sellActiveEquipmentUseCase.IsStorageBlocked = () => _storageBinder.BlocksGameplay;
             gameObject.AddComponent<StorageInputBinder>().Initialize(
                 _storageBinder, inputGate, _anvilDropArea, _enhanceInputView, _sellInputView, _relicBarView);
             _equipmentDragView.Initialize(getActiveEquipmentDisplayUseCase, _contentIcons.GetEquipment);
@@ -432,6 +434,32 @@ public class GameInstaller : MonoBehaviour
                 holdButton.CancelHold();
                 recordFinalChargeUseCase.Cancel();
             });
+            // 포인터가 움직이지 않아도 창을 열면 기존 도전 입력은 끝난다.
+            void CancelOnOpen() => holdCancelBinder.Cancel();
+            _relicBarView.PopupChanged += open =>
+            {
+                if (open)
+                {
+                    CancelOnOpen();
+                }
+            };
+            _storageSlotBarView.Opened += CancelOnOpen;
+            _codexView.Opened += CancelOnOpen;
+            _tutorialView.HelpOpened += CancelOnOpen;
+            shopManager.StateChanged += state =>
+            {
+                if (state != ShopState.Closed)
+                {
+                    CancelOnOpen();
+                }
+            };
+            sellManager.StateChanged += state =>
+            {
+                if (state == SaleState.AwaitingConfirmation)
+                {
+                    CancelOnOpen();
+                }
+            };
             pauseRunManager = new PauseRunManager(
                 runManager, requestStatusManager, playTimeManager, holdCancelBinder.Cancel);
             var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
@@ -439,8 +467,8 @@ public class GameInstaller : MonoBehaviour
                 pauseRunManager,
                 () => _recoveryBinder.DismissConfirmation() || popupDismisser.DismissConfirmation(),
                 () => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) ||
-                    _relicBarView.TryDismissManagement() || popupDismisser.DismissDetail(),
-                _pauseRunBinder.TryDismissMenu));
+                    _pauseRunBinder.TryDismissMenu(),
+                () => _relicBarView.TryDismissManagement() || popupDismisser.DismissDetail()));
             new RecordPauseUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, pauseRunManager, getNowMs);
         }
