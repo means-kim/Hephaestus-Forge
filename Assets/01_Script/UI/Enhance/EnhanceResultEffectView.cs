@@ -11,6 +11,8 @@ public class EnhanceResultEffectView : MonoBehaviour
     private const float StartScale = 0.4f;
     private const float TextRise = 60;
     private const float ShakeSpeed = 90;
+    private static readonly Vector2 PillarSize = new(110, 460);
+    private static readonly Color PillarColor = new Color32(255, 242, 188, 110);
 
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private EnhanceInfoView _comboInfo;
@@ -19,6 +21,7 @@ public class EnhanceResultEffectView : MonoBehaviour
     private readonly ForgeArtLayer _comboArt = new();
     private GameFeelArtCatalog.Entry _resultSheet;
     private GameFeelArtCatalog.Entry _comboSheet;
+    private readonly ComboBreakLayer _comboBreak = new();
 
     [SerializeField] private EnhanceEffectCatalog _catalog;
     [SerializeField] private Image _burst;
@@ -56,6 +59,8 @@ public class EnhanceResultEffectView : MonoBehaviour
     private EnhancePresentationPlan _comboEntry;
     private float _comboElapsed;
     private float _comboSeconds;
+    private Sprite _pieceSprite;
+    private int _pieceCount;
     private readonly EnhanceSoundPlayback _sounds = new();
     private System.Action _stop;
     private System.Action<AudioClip> _play;
@@ -71,10 +76,8 @@ public class EnhanceResultEffectView : MonoBehaviour
             Unsubscribe();
         }
 
-        if (_comboInfo != null)
-        {
-            _comboInfo.SetComboArt(_gameFeelArt);
-        }
+        ConnectCombo();
+        BuildAccents();
         _stop = StopSound;
         _play = PlaySound;
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
@@ -84,6 +87,57 @@ public class EnhanceResultEffectView : MonoBehaviour
         _textScale = _resultText.rectTransform.localScale;
         _shakeOrigin = _shakeRoot.localPosition;
         Hide();
+    }
+
+    private void ConnectCombo()
+    {
+        if (_comboInfo == null)
+        {
+            return;
+        }
+
+        _comboInfo.SetComboArt(_gameFeelArt);
+        _comboInfo.ComboClosed -= HideCombo;
+        _comboInfo.ComboClosed += HideCombo;
+        _comboInfo.Restored -= Cancel;
+        _comboInfo.Restored += Cancel;
+        TMP_Text label = _comboInfo.ComboLabel;
+        if (label == null)
+        {
+            return;
+        }
+
+        if (_comboAura == null)
+        {
+            Sprite rays = _gameFeelArt != null ? _gameFeelArt.Find("FX16")?.FrameAt(0) : null;
+            if (rays != null)
+            {
+                _comboAura = EnhanceAccentBuilder.CreateBehind(label.rectTransform, "ComboAura", rays, rays.rect.size);
+            }
+        }
+
+        if (_comboText == null)
+        {
+            _comboText = EnhanceAccentBuilder.CloneLabel(label);
+        }
+    }
+
+    // 씬에 지정한 레이어가 있으면 그대로 쓴다.
+    private void BuildAccents()
+    {
+        if (_pillar == null)
+        {
+            Image pillar = EnhanceAccentBuilder.CreateBehind(_burst.rectTransform, "GuaranteedPillar", null, PillarSize);
+            pillar.color = PillarColor;
+            _pillar = pillar.rectTransform;
+        }
+
+        Sprite shield = _gameFeelArt != null ? _gameFeelArt.Find("SS09")?.FrameAt(0) : null;
+        if (_shieldLight == null && shield != null)
+        {
+            _shieldLight = EnhanceAccentBuilder.CreateBehind(
+                _burst.rectTransform, "ShieldLight", shield, shield.rect.size * 0.5f).rectTransform;
+        }
     }
 
     private void OnDisable()
@@ -110,6 +164,12 @@ public class EnhanceResultEffectView : MonoBehaviour
         {
             _playEnhanceEffectUseCase.ResultRequested -= Play;
             _playEnhanceEffectUseCase.StrikeRequested -= BeginSwing;
+        }
+
+        if (_comboInfo != null)
+        {
+            _comboInfo.ComboClosed -= HideCombo;
+            _comboInfo.Restored -= Cancel;
         }
     }
 
@@ -268,6 +328,13 @@ public class EnhanceResultEffectView : MonoBehaviour
             _comboText.text = plan.BreakCombo || plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(count) : "";
         }
 
+        _pieceSprite = _gameFeelArt?.Find("FX17")?.FrameAt(0);
+        _pieceCount = ComboBreakLayer.GetCount(plan);
+        if (_comboAura != null && _comboEntry != null)
+        {
+            _comboAura.color = EnhanceText.ComboColor(_comboEntry.EntryTier);
+        }
+
         SetAccent(_forgePulse, _comboEntry != null);
         SetAccent(_platinumPulse, _comboEntry?.EntryTier == ComboTier.Platinum);
         SetAccent(_comboFragments, plan.BreakCombo && plan.PreviousTier >= 4);
@@ -316,6 +383,7 @@ public class EnhanceResultEffectView : MonoBehaviour
             _comboText.alpha = 1 - progress * progress;
             _comboText.rectTransform.localScale = Vector3.one * (plan.BreakCombo
                 ? 1 - progress : 1 + plan.ComboEffectTier * 0.12f * pulse);
+            _comboBreak.Draw(_comboText.rectTransform, _pieceSprite, _pieceCount, _comboText.color, progress);
         }
     }
 
@@ -447,6 +515,9 @@ public class EnhanceResultEffectView : MonoBehaviour
     private void HideCombo()
     {
         _comboEntry = null;
+        _comboSheet = null;
+        _pieceCount = 0;
+        _comboBreak.Hide();
         if (_comboText != null)
         {
             _comboText.text = "";
