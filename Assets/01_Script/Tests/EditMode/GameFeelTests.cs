@@ -43,11 +43,26 @@ public class GameFeelTests
             Assert.Zero(hit.speed);
             Call(signal, hidden);
             AssertRestored();
+            // 가려진 동안 다음 화면이 잡은 기준값을 두 번째 이탈 신호가 덮지 않는다.
+            scale = UnityEngine.Vector3.one * 2;
+            frame.localScale = scale;
+            var position = new UnityEngine.Vector2(12, 34);
+            frame.anchoredPosition = position;
+            hit.speed = 0.75f;
+            Call(signal, hidden);
+            Assert.AreEqual(position, frame.anchoredPosition);
+            Assert.AreEqual(scale, frame.localScale);
+            Assert.AreEqual(0.75f, hit.speed);
             Call(signal, !hidden);
-            Call("Advance", 0.01f, true);
+            Call("Advance", 10f, true);
+            Assert.Zero(hit.speed);
             Assert.Greater(flash.alpha, 0.12f);
             Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
+            Call("Advance", 0.05f, true);
+            Assert.AreEqual(0.75f, hit.speed);
+            hit.speed = 1.25f;
             feel.EndRun();
+            Assert.AreEqual(position, frame.anchoredPosition);
             AssertRestored();
         }
         finally

@@ -26,6 +26,9 @@ public sealed class GameFeelView : MonoBehaviour
     private Vector3 _scale;
     private float _alpha;
     private float _speed;
+    private bool _poseApplied;
+    private bool _hitStopped;
+    private bool _suspended;
     private float _age;
     private FinalImpactClock _finalClock;
     private int _strikeFrame;
@@ -92,13 +95,44 @@ public sealed class GameFeelView : MonoBehaviour
         _age = 0;
         _burst = false;
         _sounded = false;
+    }
+
+    private void CapturePose()
+    {
+        // 이탈 중 다른 화면이 변경한 배치를 복귀 후의 기준으로 삼는다.
+        if (_poseApplied)
+        {
+            return;
+        }
+        _poseApplied = true;
         if (_frame != null)
         {
             _position = _frame.anchoredPosition;
             _scale = _frame.localScale;
         }
         _alpha = _flash == null ? 0 : _flash.alpha;
-        _speed = _hit == null ? 0 : _hit.speed;
+    }
+
+    private void SetHitStop(bool stop)
+    {
+        if (stop == _hitStopped)
+        {
+            return;
+        }
+        _hitStopped = stop;
+        if (_hit == null)
+        {
+            return;
+        }
+        if (stop)
+        {
+            _speed = _hit.speed;
+            _hit.speed = 0;
+        }
+        else if (_hit.speed == 0)
+        {
+            _hit.speed = _speed;
+        }
     }
 
     private void OnApplicationPause(bool paused)
@@ -121,6 +155,7 @@ public sealed class GameFeelView : MonoBehaviour
 
     private void SuspendStrike()
     {
+        _suspended = true;
         if (_plan == null)
         {
             return;
@@ -153,7 +188,8 @@ public sealed class GameFeelView : MonoBehaviour
             SuspendStrike();
             return;
         }
-        float step = Mathf.Clamp(delta, 0, 0.1f);
+        float step = _suspended ? 0 : Mathf.Clamp(delta, 0, 0.1f);
+        _suspended = false;
         if (_recordDue.Count > 0)
         {
             _recordTime += step;
@@ -167,6 +203,7 @@ public sealed class GameFeelView : MonoBehaviour
         {
             return;
         }
+        CapturePose();
         bool final = _finalClock != null;
         if (final)
         {
@@ -200,13 +237,9 @@ public sealed class GameFeelView : MonoBehaviour
                 _particles.Emit(false);
             }
         }
-        if (_hit != null)
-        {
-            float stopStart = final ? 0.8f : contact;
-            float stopEnd = final ? contact : contact + 0.045f;
-            bool stop = _age >= stopStart && _age < stopEnd;
-            _hit.speed = stop ? 0 : _speed;
-        }
+        float stopStart = final ? 0.8f : contact;
+        float stopEnd = final ? contact : contact + 0.045f;
+        SetHitStop(_age >= stopStart && _age < stopEnd);
         if (_frame != null)
         {
             float zoom = final
@@ -262,19 +295,21 @@ public sealed class GameFeelView : MonoBehaviour
 
     private void RestorePose()
     {
+        if (!_poseApplied)
+        {
+            return;
+        }
+        _poseApplied = false;
+        SetHitStop(false);
         _focusLines.Hide();
         if (_frame != null)
         {
             _frame.anchoredPosition = _position;
             _frame.localScale = _scale;
         }
-        if (_flash != null)
+        if (_flash != null && _plan.Flash)
         {
             _flash.alpha = _alpha;
-        }
-        if (_hit != null)
-        {
-            _hit.speed = _speed;
         }
     }
 
