@@ -192,3 +192,9 @@ BUF-31~33·35~37은 버프 표시와 획득, 시청 기록과 스킵을 맡는�
 
 - [x] 임시 NUnitLite에서 실제 BuffBurstView와 BuffEffectView를 연결했다. 지연 종료를 획득이 덮어쓴 뒤 비행 0·50·100% 반환과 소비 재사용 3건, 일반 4개 획득 도중 스킵 여부별 최종 4개 재사용 2건 통과. UI·오디오·잠금은 대역이다.
 - [ ] BuffBurstPoolTests에 위치·배율 초기화, ForgeTeardownTests에 스킵 예약 후 Update에서 새 획득 없이 LateUpdate까지 입력 유지 검사를 추가했다. Unity 실행은 미확인이다.
+
+### 12/23 BUF-35 계정별 진행 저장과 조회
+
+- [x] 전용 20261223233200 마이그레이션으로 update_play_state의 presentation_state 안에 buff_normal_seen·buff_special_seen 중 true만 병합한다. 도감 키를 보존하고 잘못된 키·타입은 INVALID_REQUEST로 거절한다. 시작·이어하기·동기화의 state_changes.presentation_state를 BuffManager가 기존 계정별 시청 이력에 반영한다. 로그인 직후에는 시청 이력을 비우고 회차 조회 뒤 복원한다.
+- [x] 로컬 PGlite 0.6.4에 마이그레이션 64개 적용. 인증 함수·세션 테이블 대역으로 일반 단독 저장, 최종 병합, 도감 동시 저장, false·생략·재시도, 잘못된 입력 6종, 다른 계정의 회차·세션, 이전 탭, 재로그인 후 resume·sync, 내부 함수 권한을 확인했다. 임시 NUnitLite에서 BuffPresentationTests 신규 조회 2건 통과(요청 상태 대역). 기존 UI의 정상 완료·획득 개수·세션 검사를 재사용한다.
+- [ ] 통합 담당의 PlayTimeManager·PlayStateDto 연결 후 실제 5초 저장과 중단 후 재접속을 확인한다. 서버는 인증된 계정의 시청 완료 신고를 저장하며 화면 재생 자체는 판별하지 않는다. 실서버·Unity는 미실행이다.
