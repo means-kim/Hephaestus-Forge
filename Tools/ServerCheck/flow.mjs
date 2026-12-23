@@ -1,4 +1,4 @@
-// 회생 판정의 기대값과, 회차가 끝난 뒤의 공통 검사. 유물이 없는 상태만 다룬다.
+// 회생 판정의 기대값과, 회차가 끝난 뒤의 공통 검사. 유물이 없거나, 비용을 올리는 R19와 그것을 증폭하는 R15만 있는 상태를 다룬다.
 import { Player, check, differences, equal, http, same, sleep, uuid } from './lib.mjs';
 import { auditEnhance } from './model.mjs';
 
@@ -9,7 +9,15 @@ export const copies = (action, count = Copies) => Promise.all(Array.from({ lengt
 export function expectFlow(state, rules) {
     const gold = state.currency.gold;
     const active = state.active_equipment;
-    const costOf = level => (level === 99 ? 0 : rules.get('enhance_costs', level).cost);
+    const ids = state.relics.map(relic => relic.relic_id);
+    if (ids.some(id => id !== 'R19' && id !== 'R15')) {
+        return null;
+    }
+    // R19는 비용을 45% 올리고, 바로 옆의 R15가 그 값을 1.75배로 키운다. 반올림이 어긋나지 않게 정수로 곱한다.
+    const slotOf = id => state.relics.find(relic => relic.relic_id === id)?.slot_index;
+    const increase = Math.abs(slotOf('R19') - slotOf('R15')) === 1 ? 7875 : 4500;
+    const rate = 10000 + (ids.includes('R19') ? increase : 0);
+    const costOf = level => (level === 99 ? 0 : Math.round(rules.get('enhance_costs', level).cost * rate / 10000));
     const priceOf = item => (item.current_level > item.initial_level ? rules.sale(item.current_level).gold : 0);
     const cost = costOf(active.current_level);
     const flow = { status: 'ready', gold, cost, shortage: Math.max(0, cost - gold), is_chance: false, first_action: null };
@@ -40,7 +48,7 @@ export function expectFlow(state, rules) {
     if (gold + [active, ...stored].reduce((sum, item) => sum + priceOf(item), 0) >= newCost) {
         return recover(sell(stored.at(-1)));
     }
-    return state.currency.ether > 0 ? null : { ...flow, status: 'exhausted' };
+    return state.currency.ether > 0 || ids.length > 0 ? null : { ...flow, status: 'exhausted' };
 }
 
 const storedItems = state => (state.storage?.slots ?? state.storage ?? []).map((slot, index) =>

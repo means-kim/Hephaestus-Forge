@@ -37,12 +37,20 @@
     ) next_hit
     where d.event_source='server' and d.occurred_at between r.started_at and until_at
 ), first_break as (
-    select cohort,aid,case when exists (
-        select 1 from public.game_events e where e.run_id=b.run_id
-          and e.event_type in ('run_suspend','run_interrupted','run_abandon')
-          and e.occurred_at between b.occurred_at and least(b.occurred_at+interval '30 seconds',until_at)
-    ) then true when until_at>=b.occurred_at+interval '30 seconds' then false end as stopped
-    from breaks b cross join period where seq=1
+    select cohort,aid,case when confirmed then true
+        when not estimated and until_at>=b.occurred_at+interval '30 seconds' then false end as stopped,
+        estimated and not confirmed as estimate_only
+    from breaks b cross join period
+    cross join lateral (
+        select count(*) filter (where not approx)>0 as confirmed, count(*) filter (where approx)>0 as estimated
+        from (
+            select e.event_type='run_interrupted' and e.event_data @> '{"estimated":true}' as approx
+            from public.game_events e where e.run_id=b.run_id
+              and e.event_type in ('run_suspend','run_interrupted','run_abandon')
+              and e.occurred_at between b.occurred_at and least(b.occurred_at+interval '30 seconds',until_at)
+              and (e.event_type<>'run_interrupted' or not (e.event_data @> '{"estimated":true}') or e.created_at<=until_at)
+        ) x
+    ) stop_events where seq=1
 ), final_breaks as (
     select cohort,count(*) as broken99,count(*) filter (where retried) as retries99,
            count(*) filter (where reached) as recovered99
@@ -53,7 +61,8 @@
            count(*) filter (where until_at-last_action >= interval '24 hours') as absent24,
            count(*) filter (where lost) as lost_people,count(*) filter (where after_loss) as restarted,
            count(*) filter (where won) as winners,count(*) filter (where after_clear) as continued,
-           count(f.aid)-count(stopped) as pending30, count(stopped) as base30,
+           count(f.aid) filter (where stopped is null and not estimate_only) as pending30,
+           count(*) filter (where estimate_only) as estimated30, count(stopped) as base30,
            count(*) filter (where stopped) as stopped30
     from players left join first_break f using(cohort,aid) cross join period
     group by cohort

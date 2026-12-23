@@ -103,6 +103,43 @@ public class GameFlowTests
     }
 
     [UnityTest]
+    public IEnumerator 게임_오버는_연출이_끝난_뒤에_한_번만_나간다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            var levels = new List<int>();
+            var effect = new UniTaskCompletionSource();
+            new PlayGameOverUseCase(_flow, _runState).Requested += level =>
+            {
+                levels.Add(level);
+                return effect.Task;
+            };
+            await EnterAsync(Ready(1000));
+            Receive(Exhausted);
+            _runState.Apply(JsonSerializer.Deserialize<JsonElement>(@"{""run"":{""highest_level"":23,""forge_stage"":3}}"));
+            await WaitAsync();
+            Assert.That(levels, Is.EqualTo(new[] { 23 }));
+            Assert.That(_left, Is.Zero);
+
+            effect.TrySetResult();
+            await WaitAsync();
+            Assert.That(_left, Is.EqualTo(1));
+
+            // 연출 중에 통신이 끊겨 먼저 나왔으면 다시 나가지 않는다.
+            effect = new UniTaskCompletionSource();
+            await EnterAsync(Ready(1000));
+            Receive(Exhausted);
+            await WaitAsync();
+            _runManager.Leave();
+            await EnterAsync(Ready(1000));
+            effect.TrySetResult();
+            await WaitAsync();
+            Assert.That(_left, Is.EqualTo(2));
+            Assert.That(_runManager.IsPlaying, Is.True);
+        });
+    }
+
+    [UnityTest]
     public IEnumerator 마지막_기회는_결과가_달라질_수_있을_때만_서버에_묻는다()
     {
         return UniTask.ToCoroutine(async () =>
