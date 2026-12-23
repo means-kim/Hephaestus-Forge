@@ -19,5 +19,10 @@ public class RunEntryDto
     [JsonPropertyName("run_result")]
     public RunResultDto RunResult { get; set; }
 
+    // 손상된 저장을 직전 백업으로 복구했다.
+    [Preserve]
+    [JsonPropertyName("save_recovered")]
+    public bool SaveRecovered { get; set; }
+
     public bool HasRunInProgress => Run?.IsInProgress == true;
 }

@@ -66,6 +66,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private CodexView _codexView;
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
     [SerializeField] private FinalImpactView _finalImpactView;
+    [SerializeField] private SaveScreenView _saveScreenView;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -294,6 +295,20 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
             watchRunUseCase, _endingBinder);
+        if (_saveScreenView != null)
+        {
+            var saveScreenManager = new SaveScreenManager(
+                new SaveResetRepository(gameRequestManager.EnterAsync<SaveResetDto>), requestStatusManager, runManager.Saved,
+                () => authManager.Player?.SessionId, () => _titleBinder.IsMenuReady, () => Time.realtimeSinceStartupAsDouble);
+            var saveScreenUseCase = new SaveScreenUseCase(saveScreenManager);
+            runManager.ConfirmRecovery = async response =>
+                await saveScreenManager.HandleAsync(response, response.Result?.SaveRecovered == true) == SaveRecoveryDecision.Normal;
+            // 초기화하면 서버가 세션을 끝내므로 다시 로그인하게 한다.
+            saveScreenManager.RequireLogin += () => _accountView.SignOut(string.Empty);
+            _accountView.SignedOut += saveScreenUseCase.Disconnect;
+            _saveScreenView.Initialize(saveScreenUseCase);
+        }
+
         Func<CodexPresentation, UniTask> showCodex = _ => UniTask.CompletedTask;
         if (_codexBinder != null)
         {
