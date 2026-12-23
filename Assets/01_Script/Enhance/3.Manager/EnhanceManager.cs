@@ -21,6 +21,7 @@ public class EnhanceManager
     private readonly Func<double> _getNowMs;
     private readonly EnhanceStateMachine _stateMachine = new();
     private EnhanceStateDto _data = new();
+    private Guid? _activeId;
 
     public EnhanceManager(
         EnhanceRepository enhanceRepository, MasterDataManager masterDataManager, GameRequestManager gameRequestManager,
@@ -37,7 +38,12 @@ public class EnhanceManager
         _runStateManager = runStateManager;
         _getNowMs = getNowMs;
         gameRequestManager.StateChangesReceived += ReceiveStateChanges;
-        _runStateManager.Restored += _ => Restored?.Invoke();
+        _runStateManager.Restored += _ =>
+        {
+            Cancelled?.Invoke();
+            Restored?.Invoke();
+        };
+        _equipmentManager.Changed += CancelOnSwap;
         _stateMachine.Changed += Notify;
         _equipmentManager.Changed += Notify;
         _buffManager.Changed += Notify;
@@ -59,6 +65,9 @@ public class EnhanceManager
 
     // 새 게임, 이어하기, 다시 맞추기로 전체 상태를 다시 받았다.
     public event Action Restored;
+
+    // 교체, 보관, 판매나 회차 전환으로 이전 타격의 연출이 화면의 검과 맞지 않게 됐다.
+    public event Action Cancelled;
 
     internal (int Session, Guid? EquipmentId) InputTarget =>
         (_buffManager.Presentation.Session, _equipmentManager.Active?.InstanceId);
@@ -277,6 +286,22 @@ public class EnhanceManager
         if (hasState && State != EnhanceState.Requesting)
         {
             ApplyStateChanges(stateChanges);
+        }
+    }
+
+    private void CancelOnSwap()
+    {
+        Guid? activeId = _equipmentManager.Active?.InstanceId;
+        if (activeId == _activeId)
+        {
+            return;
+        }
+
+        _activeId = activeId;
+        // 파괴와 자동 보관·판매로 받은 새 검은 그 강화의 결과 연출이 이어서 보여 준다.
+        if (State is not (EnhanceState.Animating or EnhanceState.SpecialAnimating))
+        {
+            Cancelled?.Invoke();
         }
     }
 
