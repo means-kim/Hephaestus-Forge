@@ -5574,7 +5574,7 @@ PrefabInstance:
     - target: {fileID: 8140208657382988623, guid: 9b7f86b20e5825744b3091a5c23f7c7a, type: 3}
       propertyPath: _music
       value: 
-      objectReference: {fileID: 946506318}
+      objectReference: {fileID: 946506317}
     - target: {fileID: 8323683806710708904, guid: 9b7f86b20e5825744b3091a5c23f7c7a, type: 3}
       propertyPath: m_AnchorMax.x
       value: 1

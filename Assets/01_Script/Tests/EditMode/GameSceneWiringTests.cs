@@ -169,6 +169,13 @@ public class GameSceneWiringTests
         Assert.That(calls, Does.Contain((typeof(PauseRunBinder), nameof(PauseRunBinder.PlaySettingsOpened))));
     }
 
+    [Test]
+    public void 상점은_음악_전체의_음량을_줄인다()
+    {
+        var music = new SerializedObject(Find<ShopPopupView>()).FindProperty("_music");
+        Assert.That(music.objectReferenceValue, Is.EqualTo(Find<ForgeMusicView>()));
+    }
+
     [TestCase("EQ-001")]
     [TestCase("EQ-020")]
     [TestCase("R20")]
