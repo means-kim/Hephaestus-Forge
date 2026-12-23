@@ -483,6 +483,52 @@ public sealed class FullRunTests
     }
 
     [UnityTest]
+    public IEnumerator LostResultReplyRestoresOnlyResultAfterNormalClear() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Start();
+        _save.Level = _save.Highest = 99;
+        _save.CompleteCodexOnClear = false;
+        string id = _save.Id;
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        var ending = await ClearAsync(id);
+        var playback = ending.Playback();
+        var sequence = new EndingSequence(Phase.Birth, playback.Categories.Length > 0, playback.Full);
+        sequence.Tick(7);
+        sequence.ReadInput(false, false);
+        sequence.ReadInput(true, true);
+        Assert.AreEqual(Phase.Story, sequence.Current);
+        await ending.AdvanceAsync(id, "ending");
+        sequence.Tick(20);
+        Assert.AreEqual(Phase.Credits, sequence.Current);
+        await ending.AdvanceAsync(id, "credits");
+        sequence.Tick(sequence.CreditSeconds);
+        Assert.AreEqual(Phase.Done, sequence.Current);
+
+        // 서버만 결과 단계에 도착했다. 재조회 전에는 결과 선택을 허용하지 않는다.
+        _save.LoseResultReply = true;
+        await ending.AdvanceAsync(id, "result");
+        Assert.AreEqual("credits", ending.Playback().Phase);
+        Assert.IsFalse(await _choices.ChooseAsync(id, false));
+        ending = await RestartAsync(id);
+        Assert.IsNull(ending.Playback());
+        Assert.AreEqual("cleared", _results.Current.Report.Status);
+        Assert.IsFalse(_results.Current.CompletedCodex);
+        Assert.IsTrue(await _choices.ChooseAsync(id, false));
+        await RestartAsync(id);
+        Assert.IsNull(_results.Current);
+        Assert.IsFalse(_runs.IsPlaying);
+        CollectionAssert.AreEqual(new[] { "ending", "credits", "result" }, _save.Phases);
+        Assert.AreEqual(1, _save.Attempts.Count);
+        await _runs.StartAsync();
+        await WaitForReadyAsync();
+        Assert.AreNotEqual(id, _runs.Run.RunId);
+        AssertReady();
+        await HitAsync();
+        Assert.AreEqual(1, _equipment.Active.CurrentLevel);
+    });
+
+    [UnityTest]
     public IEnumerator QuitBeforeStoryReturnsToTitleAfterClear() => UniTask.ToCoroutine(async () =>
     {
         _save.Start();
@@ -889,6 +935,8 @@ public sealed class FullRunTests
         public double Clock;
         public string Recovery;
         public bool LoseAbandonReply;
+        public bool CompleteCodexOnClear = true;
+        public bool LoseResultReply;
         public int Abandons;
         public bool Confirmed;
         public RunResultDto Result;
@@ -917,7 +965,7 @@ public sealed class FullRunTests
                 ""final_state"":{""statistics"":{},""codex_growth"":{""target"":55,""registered"":10}}}");
             Result.RunId = Id;
             Result.Status = status;
-            if (status == "cleared")
+            if (status == "cleared" && CompleteCodexOnClear)
             {
                 Result.FinalState.CodexGrowth.Registered = 55;
                 Result.FinalState.CodexGrowth.IsComplete = true;
@@ -1249,7 +1297,13 @@ public sealed class FullRunTests
         {
             Assert.AreEqual(_save.Id, runId);
             _save.Phases.Add(phase);
-            return _save.Reply(new EndingProgressDto { Report = _save.Report("cleared", phase) });
+            var report = _save.Report("cleared", phase);
+            if (phase == "result" && _save.LoseResultReply)
+            {
+                _save.LoseResultReply = false;
+                throw new RequestAbandonedException(new TimeoutException());
+            }
+            return _save.Reply(new EndingProgressDto { Report = report });
         }
     }
 }
