@@ -1,0 +1,114 @@
+#if !UNITY_EDITOR
+#error Local Play is Editor only.
+#else
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using Supabase;
+using UnityEngine;
+
+public static class SupabaseClientFactory
+{
+    public static Client Create()
+    {
+        SupabaseRpc.Open();
+        return null;
+    }
+}
+
+public class AuthRepository
+{
+    public AuthRepository(Client client) { }
+    public virtual DateTime? SessionExpiresAt => null;
+
+    public UniTask SignInAsync(string authIdentifier, string password)
+    {
+        if (authIdentifier != LoginId.ToAuthIdentifier("case01") || password != "LocalPlay01")
+        {
+            throw new AuthFailureException(AuthFailure.WrongCredentials);
+        }
+
+        return UniTask.CompletedTask;
+    }
+
+    public UniTask SignUpAsync(string authIdentifier, string password, string loginId)
+    {
+        throw new AuthFailureException(AuthFailure.DuplicateLoginId);
+    }
+
+    public virtual UniTask SignOutAsync() => UniTask.CompletedTask;
+    public virtual UniTask RefreshSessionAsync() => UniTask.CompletedTask;
+}
+
+public static class SupabaseRpc
+{
+    private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1);
+    private static Process _process;
+
+    public static void Open()
+    {
+        Close();
+        var start = new ProcessStartInfo(@"__NODE__", "memory.cjs")
+        {
+            WorkingDirectory = Path.GetDirectoryName(Application.dataPath),
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            StandardOutputEncoding = new UTF8Encoding(false),
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.EnvironmentVariables.Clear();
+        start.EnvironmentVariables["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot");
+        start.EnvironmentVariables["NODE_PATH"] = @"__MODULES__";
+        _process = Process.Start(start);
+        Application.quitting += Close;
+        UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Close;
+        UnityEngine.Debug.Log("[LOCAL PLAY] case01 / LocalPlay01   PGlite memory only");
+    }
+
+    private static void Close()
+    {
+        Application.quitting -= Close;
+        UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= Close;
+        var process = _process;
+        _process = null;
+        if (process == null) return;
+        process.StandardInput.Close();
+        process.Dispose();
+    }
+
+    public static UniTask<T> CallAsync<T>(Client client, string name, Dictionary<string, object> parameters)
+    {
+        return CallAsync(client, name, parameters, json => JsonSerializer.Deserialize<T>(json));
+    }
+
+    public static async UniTask<T> CallAsync<T>(
+        Client client, string name, Dictionary<string, object> parameters, Func<string, T> read)
+    {
+        var process = _process;
+        await Gate.WaitAsync();
+        try
+        {
+            if (process == null || process != _process || process.HasExited) throw new IOException();
+            process.StandardInput.WriteLine(JsonSerializer.Serialize(new object[] { name, parameters }));
+            var json = await process.StandardOutput.ReadLineAsync();
+            if (process != _process || json == null || json == "ERROR") throw new IOException();
+            UnityEngine.Debug.Log("[LOCAL PLAY] " + name);
+            return read(json);
+        }
+        catch (Exception error)
+        {
+            throw new RequestFailedException(RequestFailure.Unexpected, error);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+}
+#endif
