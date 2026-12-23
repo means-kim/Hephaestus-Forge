@@ -60,8 +60,8 @@ async function periodic(runId,payload,req=id(),expected=null){
     assert.deepEqual([result.request_id,result.success,result.error_code],[req,expected===null,expected])
     return result
 }
-async function run(name,test,{start=true}={}){
-    await exec('begin')
+async function run(name,test,{start=true,separate=false}={}){
+    if(!separate) await exec('begin')
     try {
         await exec(read('Tools/CaseCheck/player.sql'))
         if(start){
@@ -69,12 +69,15 @@ async function run(name,test,{start=true}={}){
             await request('start_game',{execution_id:id()},{load:true})
         }
         await test()
-        await exec('set constraints all immediate')
+        if(!separate) await exec('set constraints all immediate')
         console.log('PASS',name)
     } catch(e){
         console.error('FAIL',name,e.message.slice(0,500),e.where??'')
         process.exitCode=1
-    } finally {await exec('rollback')}
+    } finally {
+        if(separate) await exec('truncate auth.users,auth.sessions,game_events,enhancement_logs,sale_logs,currency_logs,destruction_logs cascade')
+        else await exec('rollback')
+    }
 }
 async function main(){
     const [group='all',...extra]=process.argv.slice(2)
@@ -84,11 +87,14 @@ async function main(){
         window:require('./return-window.cjs'),consent:require('./consent-window.cjs'),
         rotation:require('./consent-rotation.cjs'),endings:require('./consent-endings.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
+    const independent=['rotation','endings'].includes(group)
     const guarded=extra.includes('--guarded')
-    assert(!guarded || ['rotation','endings'].includes(group),'--guarded requires rotation or endings')
+    assert(!guarded || independent,'--guarded requires rotation or endings')
+    const timed=extra.includes('--timed')
+    assert(!timed || group==='endings' && extra.some(a=>a.startsWith('--reports=')))
     const reports=extra.find(arg=>arg.startsWith('--reports='))
     if(reports) assert.match(reports,/^--reports=[a-f0-9]{7,40}$/)
-    const bookmarks=await apply(extra.filter(arg=>arg!=='--guarded' && arg!==reports))
+    const bookmarks=await apply(extra.filter(arg=>arg!=='--guarded' && arg!=='--timed' && arg!==reports))
     const report=file=>{
         if(!reports) return require('../KpiCheck/check.cjs').sql(file)
         assert(['21-samples.sql','24-ending.sql'].includes(file))
@@ -97,11 +103,11 @@ async function main(){
             {cwd:root,encoding:'utf8'})).join('\n')
     }
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,
-            periodic,id,assert,bookmarks,guarded,report,revised:Boolean(reports)})
+        if(group===name || (group==='all' && !['rotation','endings'].includes(name))) await suite({run,exec,rows,one,save,request,prepare,reconnect,
+            periodic,id,assert,bookmarks,guarded,report,timed,revised:Boolean(reports)})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')
-    console.log('ROLLBACK_OK')
+    console.log(independent?'CLEANUP_OK':'ROLLBACK_OK')
 }
 main().catch(e=>{console.error(e.message,e.where);process.exitCode=1}).finally(()=>db.close())

@@ -1,5 +1,5 @@
 // 종료 사유만 남는 회차와 실제 재개가 있었던 회차를 같은 조건에서 비교한다.
-module.exports=async({run,exec,rows,one,save,request,id,assert,guarded,report,revised})=>{
+module.exports=async({run,exec,rows,one,save,request,id,assert,guarded,report,timed,revised})=>{
     const sample=report('21-samples.sql')
     const ending=report('24-ending.sql')
     const choose=(status,sequence)=>request('update_analytics_participation',
@@ -12,16 +12,12 @@ module.exports=async({run,exec,rows,one,save,request,id,assert,guarded,report,re
         if(started) await choose('accepted',2)
         await request('start_game',{execution_id},{load:true})
         const old=await save()
-        // now()가 같은 거래에서 최초 참여 구간을 재참여보다 앞에 둔다.
-        await exec("update game_runs set started_at=now()-interval '1 minute'")
-        if(started){
-            await exec("update game_events set occurred_at=now()-interval '1 minute' where event_type='run_start'")
-        }else{
-            await choose('accepted',2)
-        }
+        if(!started) await choose('accepted',2)
         await choose('declined',3)
         await request('enhance_equipment',{equipment_id:old.equipment_state.instance_id,buff_timer:null})
         await choose('accepted',4)
+        if(started) assert.equal(await one(`select occurred_at < selected_at from game_events
+            cross join analytics_preferences where event_type='run_start'`),true)
         if(resumed) await request('load_game',{mode:'resume',execution_id},{load:true})
         if(kind==='abandoned'){
             await exec('update game_saves set current_gold=0,current_ether=0')
@@ -31,8 +27,9 @@ module.exports=async({run,exec,rows,one,save,request,id,assert,guarded,report,re
                 equipment_state=equipment_state||'{"current_level":0}'`)
             await request('load_game',{mode:'sync',execution_id},{load:true,replay:true})
         }
-        const events=await rows('select event_type from game_events where run_id=$1 order by event_sequence',[old.run_id])
+        const events=await rows('select event_type,occurred_at=ended_at as terminal from game_events join game_runs using(run_id) where run_id=$1 order by event_sequence',[old.run_id])
         const reason=kind==='abandoned'?'run_abandon':'run_game_over'
+        assert(events.filter(e=>e.event_type===reason || e.event_type==='gold_insufficient').every(e=>e.terminal))
         const names=events.map(e=>e.event_type)
         assert.equal(names.filter(t=>t===reason).length,1)
         assert.equal(names.filter(t=>t==='run_end').length,guarded?0:1)
@@ -64,7 +61,7 @@ module.exports=async({run,exec,rows,one,save,request,id,assert,guarded,report,re
                 return filtered
             })
             assert.deepEqual(without,revised?first:repeat)
-            assert.deepEqual(actual,repeat)
+            assert.deepEqual(actual,timed?first:repeat)
             console.log('POLICY auto detection, without gold_insufficient',without)
         }else{
             assert.deepEqual(actual,revised && mode==='only'?first:repeat)
@@ -72,7 +69,7 @@ module.exports=async({run,exec,rows,one,save,request,id,assert,guarded,report,re
     }
     for(const kind of ['abandoned','game_over']){
         for(const mode of ['only','resume','withdraw']){
-            await run(kind+' '+mode,()=>scenario(kind,mode),{start:false})
+            await run(kind+' '+mode,()=>scenario(kind,mode),{start:false,separate:true})
         }
     }
 }

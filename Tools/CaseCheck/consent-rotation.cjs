@@ -71,6 +71,6 @@ module.exports=async({run,one,rows,save,request,prepare,id,assert,guarded,report
         }
     }
     for(const mode of ['silent','visible','resume','fresh']){
-        await run('rotation '+mode,()=>scenario(mode),{start:false})
+        await run('rotation '+mode,()=>scenario(mode),{start:false,separate:true})
     }
 }
