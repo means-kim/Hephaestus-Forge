@@ -85,8 +85,9 @@ public class ForgeTeardownTests
         Assert.IsFalse(layer.HasBlessingTail);
     }
 
-    [Test]
-    public void 보호된_판정의_획득_이벤트는_축복이나_잠금을_시작하지_않는다()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 보호된_판정의_획득_이벤트는_축복이나_잠금을_시작하지_않는다(bool switchedBeforeUpdate)
     {
         var view = _root.AddComponent<BuffEffectView>();
         var layer = new GameObject("파괴");
@@ -96,10 +97,95 @@ public class ForgeTeardownTests
         Set(view, "_skip", _external.AddComponent(typeof(BuffEffectView).GetField("_skip", Fields).FieldType));
         _root.SetActive(true);
         Assert.IsTrue(view.isActiveAndEnabled);
+        var status = new RequestStatusManager();
+        var manager = new BuffManager(status, new BuffTimer(() => 0));
+        view.Initialize(new BuffUseCase(manager), status);
+        var previous = new UniTaskCompletionSource();
+        if (switchedBeforeUpdate)
+        {
+            Set(view, "_session", manager.Presentation.BeginAccount());
+            Set(view, "_finished", previous);
+            Set(view, "_pause", manager.PauseTimer());
+            Set(view, "_lock", status.LockInput());
+            manager.Presentation.BeginAccount();
+        }
         var events = new[] { new BuffEventDto { Type = "acquire", BuffId = "B01" } };
         var task = view.PlayAsync(events, false, false, true, true, null, null);
         Assert.AreEqual(UniTaskStatus.Succeeded, task.Status);
         Assert.IsFalse(view.IsPlaying);
+        if (switchedBeforeUpdate)
+        {
+            Assert.AreEqual(UniTaskStatus.Succeeded, previous.Task.Status);
+        }
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(manager.IsTimerPaused);
+        Assert.IsNull(manager.Presentation.Changes());
+    }
+
+    [Test]
+    public void 이전_계정의_잔해는_파괴_대기가_끝났어도_정리한다()
+    {
+        var status = new RequestStatusManager();
+        var manager = new BuffManager(status, new BuffTimer(() => 0));
+        var view = _root.AddComponent<BuffEffectView>();
+        view.Initialize(new BuffUseCase(manager), status);
+        Set(view, "_session", manager.Presentation.BeginAccount());
+        Set(view, "_destruction", _external.AddComponent<BuffDestructionView>());
+        Set(view, "_debrisOnly", true);
+        manager.Presentation.BeginAccount();
+        typeof(BuffEffectView).GetMethod("Update", Fields).Invoke(view, null);
+        Assert.IsFalse(_external.activeSelf);
+        Assert.IsFalse(view.IsPlaying);
+        Assert.IsNull(manager.Presentation.Changes());
+    }
+
+    [TestCase(false, 1)]
+    [TestCase(true, 4)]
+    [TestCase(false, 0)]
+    [TestCase(true, 0)]
+    public void 획득_화면_정상_종료만_해당_종류의_저장_변경분을_남긴다(bool special, int count)
+    {
+        var status = new RequestStatusManager();
+        var manager = new BuffManager(status, new BuffTimer(() => 0));
+        var view = _root.AddComponent<BuffEffectView>();
+        view.Initialize(new BuffUseCase(manager), status);
+        var plan = new BuffEffectPlan(count, true, special, false, false);
+        var done = new UniTaskCompletionSource();
+        _external.SetActive(false);
+        Set(view, "_bar", _external.AddComponent<BuffBarView>());
+        Set(view, "_skip", _external.AddComponent(typeof(BuffEffectView).GetField("_skip", Fields).FieldType));
+        Set(view, "_destruction", _root.AddComponent<BuffDestructionView>());
+        Set(view, "_pool", Array.Empty<BuffBurstView>());
+        Set(view, "_session", manager.Presentation.BeginAccount());
+        Set(view, "_pause", manager.PauseTimer());
+        Set(view, "_lock", status.LockInput());
+        Set(view, "_finished", done);
+        Set(view, "_plan", plan);
+        Set(view, "_time", plan.Total);
+        Set(view, "_spawned", count);
+        var awards = (System.Collections.Generic.List<BuffEventDto>)typeof(BuffEffectView)
+            .GetField("_awards", Fields).GetValue(view);
+        for (int i = 0; i < count; i++)
+        {
+            awards.Add(new BuffEventDto { Type = "acquire", BuffId = $"B0{i + 1}" });
+        }
+        int watched = 0;
+        view.Watched += final =>
+        {
+            Assert.AreEqual(special, final);
+            watched++;
+        };
+        view.Skip();
+        typeof(BuffEffectView).GetMethod("Update", Fields).Invoke(view, null);
+        Disable(view);
+        Assert.AreEqual(UniTaskStatus.Succeeded, done.Task.Status);
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(manager.IsTimerPaused);
+        Assert.AreEqual(count == 0 ? 0 : 1, watched);
+        var changes = manager.Presentation.Changes();
+        Assert.AreEqual(count == 0, changes == null);
+        Assert.AreEqual(count > 0 && special, changes?.Special == true);
+        Assert.AreEqual(count > 0 && !special, changes?.Normal == true);
     }
 
     [TestCase(false)]

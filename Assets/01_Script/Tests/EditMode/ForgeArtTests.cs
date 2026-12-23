@@ -38,6 +38,54 @@ public class ForgeArtTests
     }
 
     [Test]
+    public void ComboFrameFollowsTextWidthBehindTheLabel()
+    {
+        var root = new GameObject("Info", typeof(RectTransform));
+        try
+        {
+            var view = root.AddComponent<EnhanceInfoView>();
+            var label = new GameObject("ComboText", typeof(RectTransform)).AddComponent<TMPro.TextMeshProUGUI>();
+            label.transform.SetParent(root.transform, false);
+            label.font = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(
+                "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
+            label.fontSize = 38;
+            label.rectTransform.sizeDelta = new Vector2(400, 50);
+            label.rectTransform.anchoredPosition = new Vector2(780, 340);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            typeof(EnhanceInfoView).GetField("_comboText", flags).SetValue(view, label);
+            var visible = typeof(EnhanceInfoView).GetField("_hasCombo", flags);
+            visible.SetValue(view, true);
+            var catalog = AssetDatabase.LoadAssetAtPath<GameFeelArtCatalog>("Assets/07_Data/GameFeelArtCatalog.asset");
+            label.text = EnhanceText.GetCombo(1);
+            view.SetComboArt(catalog);
+            var backdrop = (RectTransform)root.transform.Find("ComboBackdrop");
+            Assert.Less(backdrop.GetSiblingIndex(), label.transform.GetSiblingIndex());
+            Assert.AreEqual(label.rectTransform.anchoredPosition, backdrop.anchoredPosition);
+            var frame = backdrop.Find("UI26").GetComponent<Image>();
+            Assert.IsFalse(frame.raycastTarget);
+            float first = frame.rectTransform.rect.width;
+            Assert.Greater(first * 2 / 3, label.preferredWidth);
+            label.text = EnhanceText.GetCombo(10);
+            typeof(EnhanceInfoView).GetField("_tier", flags).SetValue(view, ComboTier.Platinum);
+            view.SetComboArt(catalog);
+            Assert.Greater(frame.rectTransform.rect.width, first);
+            Assert.Greater(frame.rectTransform.rect.width * 2 / 3, label.preferredWidth);
+            Assert.AreEqual(2, root.transform.childCount);
+            var laurel = backdrop.Find("UI27").GetComponent<Image>();
+            Assert.IsFalse(laurel.raycastTarget);
+            visible.SetValue(view, false);
+            view.SetComboArt(catalog);
+            Assert.IsFalse(frame.enabled);
+            Assert.IsFalse(laurel.enabled);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void OneShotHidesAndReusesItsNonBlockingImage()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<GameFeelArtCatalog>("Assets/07_Data/GameFeelArtCatalog.asset");
