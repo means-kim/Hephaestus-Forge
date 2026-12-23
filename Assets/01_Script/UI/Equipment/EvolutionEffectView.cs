@@ -19,7 +19,7 @@ public class EvolutionEffectView : MonoBehaviour
     private const float Transition = 0.3f;
     private System.Guid? _owner;
     private int _arrival;
-    private float _elapsed;
+    private EquipmentEffectClock _clock;
     private float _duration;
     private Vector3 _rest;
     private int _playCount;
@@ -41,10 +41,14 @@ public class EvolutionEffectView : MonoBehaviour
         }
 
         CancelPlayback();
+        if (_equipment == null)
+        {
+            return;
+        }
         _owner = owner;
         _arrival = arrival;
         _duration = duration;
-        _elapsed = 0;
+        _clock = default;
         _rest = _equipment.localScale;
         _rankUp = _gameFeelArt?.Find("SS10");
         _originalFlash = _flash != null ? _flash.sprite : null;
@@ -57,17 +61,22 @@ public class EvolutionEffectView : MonoBehaviour
         {
             return;
         }
-
-        _elapsed += Time.unscaledDeltaTime;
-        // 긴 승급 잔광 도중 같은 검이 하락해도 이전 등급의 빛을 남기지 않는다.
-        bool changed = _owner != _playEquipmentEffectUseCase.ActiveId || _playEquipmentEffectUseCase.ActiveLevel < _arrival;
-        if (changed || _elapsed >= _duration)
+        if (_equipment == null)
         {
             CancelPlayback();
             return;
         }
 
-        Pose(Mathf.Clamp01(_elapsed / Transition));
+        _clock.Advance(Time.unscaledDeltaTime);
+        // 긴 승급 잔광 도중 같은 검이 하락해도 이전 등급의 빛을 남기지 않는다.
+        bool changed = _owner != _playEquipmentEffectUseCase.ActiveId || _playEquipmentEffectUseCase.ActiveLevel < _arrival;
+        if (changed || _clock.Elapsed >= _duration)
+        {
+            CancelPlayback();
+            return;
+        }
+
+        Pose(Mathf.Clamp01(_clock.Elapsed / Transition));
     }
 
     private void OnDisable()
@@ -118,7 +127,7 @@ public class EvolutionEffectView : MonoBehaviour
 
         // 0.5초 입력 제한은 잔광과 별개다. 긴 잔광을 기다리지 않는다.
         int playId = ++_playCount;
-        for (float elapsed = 0; elapsed < Seconds; elapsed += Time.unscaledDeltaTime)
+        for (var clock = new EquipmentEffectClock(); clock.Elapsed < Seconds; clock.Advance(Time.unscaledDeltaTime))
         {
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
@@ -134,8 +143,8 @@ public class EvolutionEffectView : MonoBehaviour
         _equipment.localScale = _rest * (1 - PulseScale * pulse * Mathf.Cos(progress * Mathf.PI));
         if (_flash != null)
         {
-            _flash.sprite = _rankUp?.FrameAt(_elapsed) ?? _originalFlash;
-            _flash.color = new Color(1, 1, 1, 1 - _elapsed / _duration);
+            _flash.sprite = _rankUp?.FrameAt(_clock.Elapsed) ?? _originalFlash;
+            _flash.color = new Color(1, 1, 1, 1 - _clock.Elapsed / _duration);
         }
     }
 }

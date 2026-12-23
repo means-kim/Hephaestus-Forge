@@ -87,9 +87,10 @@ public class FinalEvolutionCinematicView : MonoBehaviour
         try
         {
             var previous = FinalEvolutionPhase.Gather;
-            for (float elapsed = 0; elapsed < FinalEvolutionTimeline.TotalSeconds; elapsed += Time.unscaledDeltaTime)
+            for (var clock = new EquipmentEffectClock(); clock.Elapsed < FinalEvolutionTimeline.TotalSeconds;
+                clock.Advance(Time.unscaledDeltaTime))
             {
-                (FinalEvolutionPhase phase, float progress) = FinalEvolutionTimeline.Get(elapsed);
+                (FinalEvolutionPhase phase, float progress) = FinalEvolutionTimeline.Get(clock.Elapsed);
                 if (phase == FinalEvolutionPhase.Strike && previous != phase)
                 {
                     _strikeSound.Play();

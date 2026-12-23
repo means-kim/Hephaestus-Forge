@@ -162,12 +162,19 @@ public class SynergyTests
                 new UserRelicDto { RelicId = "R07" }
             })
         };
-        string text = new ShopReplacement(move, 10, 1, 999).DescribeAmplification();
-        StringAssert.Contains("R01", text);
+        var catalog = new Dictionary<string, RelicDto>
+        {
+            ["R01"] = new RelicDto { Name = "행운의 청동 동전" },
+            ["R15"] = new RelicDto { Name = "공명의 수정" },
+            ["R06"] = new RelicDto { Name = "신규 유물" },
+            ["R07"] = new RelicDto { Name = "유지 유물" }
+        };
+        string text = new ShopReplacement(move, 10, 1, 999, catalog).DescribeAmplification();
+        StringAssert.Contains("행운의 청동 동전", text);
         StringAssert.Contains("→ ×1", text);
-        StringAssert.DoesNotContain("R15", text);
-        StringAssert.DoesNotContain("R06", text);
-        StringAssert.DoesNotContain("R07", text);
+        StringAssert.DoesNotContain("공명의 수정", text);
+        StringAssert.DoesNotContain("신규 유물", text);
+        StringAssert.DoesNotContain("유지 유물", text);
     }
 
     [Test]

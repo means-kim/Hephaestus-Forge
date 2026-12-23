@@ -30,6 +30,126 @@ public class HoldButtonViewTests
     [TearDown]
     public void TearDown() => UnityEngine.Object.DestroyImmediate(_root);
 
+    [Test]
+    public void 진입_전에_누른_Space와_선택_전의_입력을_이어받지_않는다()
+    {
+        _button.SetEntering(true);
+        Space(true, false, false);
+        Space(true, true, true);
+        Pointer("OnPointerDown");
+        _button.SetEntering(false);
+        Space(true, true, true);
+        Advance(2);
+        Space(true, false, false);
+        Space(false, true, true);
+        Space(true, true, false);
+        Advance(2);
+        Assert.IsFalse(_button.HasPendingInput);
+        Assert.Zero(_completed);
+
+        Space(true, false, false);
+        Space(true, true, true);
+        Advance(1.49f);
+        Assert.Zero(_completed);
+        Assert.IsTrue(_button.HasPendingInput);
+        Advance(0.01f);
+        Space(true, true, false);
+        Advance(2);
+        Assert.AreEqual(1, _completed);
+    }
+
+    [TestCase("CancelHold")]
+    [TestCase("OnApplicationFocus")]
+    [TestCase("OnApplicationPause")]
+    [TestCase("OnDeselect")]
+    public void 선택한_Space_홀드는_중단_후_다시_눌러야_한다(string reason)
+    {
+        int starts = 0;
+        int cancels = 0;
+        _button.HoldStarted += () => starts++;
+        _button.HoldCanceled += () => cancels++;
+        Space(true, false, false);
+        Space(true, true, true);
+        Advance(1.49f);
+        switch (reason)
+        {
+            case "OnApplicationFocus":
+                Invoke(reason, false);
+                Invoke(reason, true);
+                break;
+            case "OnApplicationPause":
+                Invoke(reason, true);
+                Invoke(reason, false);
+                break;
+            case "OnDeselect":
+                Pointer(reason);
+                break;
+            default:
+                _button.CancelHold();
+                break;
+        }
+        Assert.Zero(Fill);
+        Space(true, true, false);
+        Advance(2);
+        Assert.Zero(_completed);
+        Space(true, false, false);
+        Space(true, true, true);
+        Advance(1.5f);
+        _button.CancelHold();
+        Assert.AreEqual(2, starts);
+        Assert.AreEqual(1, cancels);
+        Assert.AreEqual(1, _completed);
+    }
+
+    [Test]
+    public void Space만_놓으면_진행도가_사라지고_같은_선택에서_새로_시작한다()
+    {
+        int cancels = 0;
+        _button.HoldCanceled += () => cancels++;
+        Space(true, false, false);
+        Space(true, true, true);
+        Advance(1.49f);
+        Space(true, false, false);
+        Assert.Zero(Fill);
+        Space(true, true, true);
+        Advance(0.01f);
+        Assert.Zero(_completed);
+        Advance(1.49f);
+        Space(true, false, false);
+        Assert.AreEqual(1, cancels);
+        Assert.AreEqual(1, _completed);
+    }
+
+    [Test]
+    public void 포인터와_Space가_겹쳐도_처음_누른_입력만_진행한다()
+    {
+        int starts = 0;
+        int cancels = 0;
+        _button.HoldStarted += () => starts++;
+        _button.HoldCanceled += () => cancels++;
+        Space(true, false, false);
+        Pointer("OnPointerDown");
+        Space(true, true, true);
+        Advance(1);
+        Pointer("OnPointerUp");
+        Space(true, true, false);
+        Advance(1);
+        Assert.Zero(Fill);
+        Space(true, false, false);
+        Space(true, true, true);
+        Advance(1);
+        Pointer("OnPointerDown");
+        Pointer("OnPointerExit");
+        Pointer("OnPointerUp");
+        Advance(0.5f);
+        Assert.AreEqual(2, starts);
+        Assert.AreEqual(1, cancels);
+        Assert.AreEqual(1, _completed);
+    }
+
+    private void Space(bool selected, bool held, bool pressed) =>
+        typeof(HoldButtonView).GetMethod("ReadSpace", Private).Invoke(_button, new object[] { selected, held, pressed });
+
     [TestCase("OnApplicationFocus")]
     [TestCase("OnApplicationPause")]
     [TestCase("OnDisable")]

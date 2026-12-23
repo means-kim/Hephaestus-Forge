@@ -83,16 +83,17 @@ public class TutorialWiringTests
     {
         int canceled = 0;
         var binder = _object.AddComponent<HoldCancelBinder>();
-        binder.Initialize(_object.AddComponent<HoldButtonView>(), () => canceled++);
+        var button = _object.AddComponent<HoldButtonView>();
+        binder.Initialize(button, () => canceled++);
         Assert.That(binder.Cancel(), Is.False);
 
-        binder.OnPointerDown(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
+        button.OnPointerDown(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
         Assert.That(binder.Cancel(), Is.True);
         Assert.That(binder.Cancel(), Is.False);
         Assert.That(canceled, Is.EqualTo(1));
 
-        binder.OnPointerDown(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
-        binder.OnPointerUp(null);
+        button.OnPointerDown(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
+        button.OnPointerUp(new PointerEventData(null));
         Assert.That(binder.Cancel(), Is.False);
     }
 

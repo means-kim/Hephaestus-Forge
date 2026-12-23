@@ -83,6 +83,29 @@ public class EquipmentDomainTests
         Assert.That(EquipmentActionPolicy.CanSellOrStore(equipment), Is.EqualTo(canSell));
     }
 
+    [TestCase(30)]
+    [TestCase(60)]
+    [TestCase(90)]
+    [TestCase(120)]
+    [TestCase(144)]
+    [TestCase(240)]
+    public void 지급과_진화는_지정한_시간에_도달한_첫_프레임에_끝난다(int fps)
+    {
+        foreach (int milliseconds in new[] { 200, 250, 300, 500, 1500, 7000 })
+        {
+            var clock = new EquipmentEffectClock();
+            float seconds = milliseconds / 1000f;
+            int frames = (milliseconds * fps + 999) / 1000;
+            for (int i = 0; i < frames - 1; i++)
+            {
+                clock.Advance(1f / fps);
+            }
+            Assert.Less(clock.Elapsed, seconds);
+            clock.Advance(1f / fps);
+            Assert.GreaterOrEqual(clock.Elapsed, seconds);
+        }
+    }
+
     [TestCase(0f, FinalEvolutionPhase.Gather, 0f)]
     [TestCase(2.25f, FinalEvolutionPhase.Strike, 0.5f)]
     [TestCase(3.5f, FinalEvolutionPhase.Silence, 0f)]

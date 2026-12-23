@@ -53,6 +53,7 @@ public class RelicBarView : MonoBehaviour
     }
 
     public event Action<bool> PopupChanged;
+    public Func<bool> IsManagementBlocked { get; set; }
 
     public bool IsOpen => _popup.activeSelf;
     private bool Locked => _status == null || _status.IsInputLocked;
@@ -325,7 +326,7 @@ public class RelicBarView : MonoBehaviour
 
     public void Open(int index)
     {
-        if (!CanInteract || _pointer != null)
+        if (!CanInteract || _pointer != null || IsManagementBlocked?.Invoke() == true)
         {
             return;
         }

@@ -16,6 +16,8 @@ public class NewEquipmentEffectView : MonoBehaviour
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
     private int _playCount;
     private bool _playing;
+    // 자세 복원이 끝나도 착지음과 불꽃은 남을 수 있다.
+    private bool _hasLandingEffects;
 
     public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
     {
@@ -29,12 +31,14 @@ public class NewEquipmentEffectView : MonoBehaviour
 
     private void CancelPlayback()
     {
-        if (!_playing)
+        if (!_playing && !_hasLandingEffects)
         {
             return;
         }
 
+        bool restorePose = _playing;
         _playing = false;
+        _hasLandingEffects = false;
         _playCount++;
         if (_landSound != null)
         {
@@ -44,7 +48,7 @@ public class NewEquipmentEffectView : MonoBehaviour
         {
             _spark.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
-        if (_equipment != null)
+        if (restorePose && _equipment != null)
         {
             Pose(1);
         }
@@ -73,14 +77,18 @@ public class NewEquipmentEffectView : MonoBehaviour
         }
 
         CancelPlayback();
+        if (_equipment == null)
+        {
+            return;
+        }
         _playing = true;
         int playId = ++_playCount;
         var owner = _playEquipmentEffectUseCase.ActiveId;
         float seconds = _playEquipmentEffectUseCase.GetNewEquipmentSeconds(effect);
         bool isLanded = false;
-        for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+        for (var clock = new EquipmentEffectClock(); clock.Elapsed < seconds; clock.Advance(Time.unscaledDeltaTime))
         {
-            float progress = elapsed / seconds;
+            float progress = clock.Elapsed / seconds;
             if (!isLanded && progress >= DropRatio)
             {
                 isLanded = true;
@@ -93,7 +101,7 @@ public class NewEquipmentEffectView : MonoBehaviour
             {
                 return;
             }
-            if (owner != _playEquipmentEffectUseCase.ActiveId)
+            if (_equipment == null || owner != _playEquipmentEffectUseCase.ActiveId)
             {
                 CancelPlayback();
                 return;
@@ -112,8 +120,15 @@ public class NewEquipmentEffectView : MonoBehaviour
 
     private void Land()
     {
-        _spark.Play();
-        _landSound.Play();
+        _hasLandingEffects = _spark != null || _landSound != null;
+        if (_spark != null)
+        {
+            _spark.Play();
+        }
+        if (_landSound != null)
+        {
+            _landSound.Play();
+        }
     }
 
     private void Pose(float progress)

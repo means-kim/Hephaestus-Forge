@@ -784,7 +784,9 @@ async function main(){
     const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,
         shop,equip,pause,enhance})
     const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events,chooseRoll})
-    const tests=[...sales,...trades,hitBefore,hitAfter,finalCompletion,endingCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
+    const currency=require('./currency-replay.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,
+        shop,equip,enhance,draw,chooseRoll})
+    const tests=[...currency,...sales,...trades,hitBefore,hitAfter,finalCompletion,endingCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]

@@ -58,6 +58,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         _volume = _music == null ? 0 : _music.volume;
         _heading.text = "운명의 망치질";
         _line.text = "이제 자네의 망치가 어디까지 닿을지 나조차 궁금하군.";
+        _hold.SetEntering(_sequence.Entering);
         _hold.Completed += CompleteHold;
         ShowEffects();
         if (_music != null)
@@ -85,7 +86,7 @@ public sealed class FinalChallengeView : MonoBehaviour
             return;
         }
         bool finished = _sequence.AdvanceEntry(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
-        // HoldButtonView.Update가 그린 값만 읽는다. 완료 이벤트는 게이지 초기화와 같은 프레임에 온다.
+        // 앞서 실행된 홀드 버튼이 그린 값만 읽는다. 완료 이벤트는 게이지 초기화와 같은 프레임에 온다.
         float previous = _sequence.ChargeSeconds;
         _sequence.ObserveGauge(_holdFill.fillAmount);
         if (previous == 0 && _sequence.ChargeSeconds > 0)
@@ -103,6 +104,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         Draw();
         if (finished)
         {
+            _hold.SetEntering(false);
             EntryFinished?.Invoke();
         }
     }
@@ -257,6 +259,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         if (_hold != null)
         {
             _hold.Completed -= CompleteHold;
+            _hold.CancelHold();
         }
         _sequence.Leave();
         Restore();

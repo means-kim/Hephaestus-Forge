@@ -136,10 +136,114 @@ public class AnalyticsInputTests
     public void 홀드를_그만두면_취소를_한_번만_남긴다()
     {
         _finalCharge.Start();
+        _nowMs = 300;
+        _finalCharge.Start();
         _nowMs = 700;
         _finalCharge.Cancel();
         _finalCharge.Cancel();
         Assert.That(Flush(), Is.EqualTo(new[] { "final_charge_start {}", @"final_charge_cancel {""duration_ms"":700}" }));
+    }
+
+    [Test]
+    public void 최종_강화_버튼이_무시한_입력은_홀드를_시작하거나_취소하지_않는다()
+    {
+        var root = new GameObject();
+        try
+        {
+            var button = root.AddComponent<HoldButtonView>();
+            var recorder = root.AddComponent<AnalyticsHoldRecorder>();
+            recorder.Initialize(_finalCharge, button);
+            // EditMode 어셈블리에서 uGUI 입력 형식은 HoldButtonViewTests와 같이 읽는다.
+            Type pointer = typeof(HoldButtonView).GetMethod("OnPointerDown").GetParameters()[0].ParameterType;
+            PropertyInfo key = pointer.GetProperty("button");
+            void Press(string method, string name)
+            {
+                object input = Activator.CreateInstance(pointer, new object[] { null });
+                key.SetValue(input, Enum.Parse(key.PropertyType, name));
+                typeof(HoldButtonView).GetMethod(method).Invoke(button, new[] { input });
+            }
+
+            void Notify(string method, bool value)
+            {
+                typeof(HoldButtonView).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(button, new object[] { value });
+            }
+
+            Press("OnPointerDown", "Right");
+            Press("OnPointerUp", "Right");
+            Notify("OnApplicationFocus", false);
+            Press("OnPointerDown", "Left");
+            Notify("OnApplicationPause", true);
+            Notify("OnApplicationFocus", true);
+            Press("OnPointerDown", "Left");
+            Assert.That(_events.WaitingCount, Is.Zero);
+            Notify("OnApplicationPause", false);
+            Press("OnPointerDown", "Left");
+            _nowMs = 300;
+            Press("OnPointerUp", "Right");
+            _nowMs = 700;
+            Press("OnPointerUp", "Left");
+            Press("OnPointerExit", "Left");
+            Assert.That(Flush(), Is.EqualTo(new[] { "final_charge_start {}", @"final_charge_cancel {""duration_ms"":700}" }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase("release")]
+    [TestCase("deselect")]
+    [TestCase("cancel")]
+    [TestCase("complete")]
+    public void 키보드_홀드_중_포인터가_겹쳐도_버튼이_확정한_시작과_취소만_남긴다(string outcome)
+    {
+        var root = new GameObject("FinalHold", typeof(RectTransform));
+        try
+        {
+            var button = root.AddComponent<HoldButtonView>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            FieldInfo fill = typeof(HoldButtonView).GetField("_fill", flags);
+            fill.SetValue(button, root.AddComponent(fill.FieldType));
+            var recorder = root.AddComponent<AnalyticsHoldRecorder>();
+            recorder.Initialize(_finalCharge, button);
+            MethodInfo read = typeof(HoldButtonView).GetMethod("ReadSpace", flags);
+            void Space(bool selected, bool held, bool pressed) =>
+                read.Invoke(button, new object[] { selected, held, pressed });
+
+            Space(false, false, false);
+            Space(true, true, true);
+            _nowMs = 300;
+            Type pointer = typeof(HoldButtonView).GetMethod("OnPointerDown").GetParameters()[0].ParameterType;
+            object input = Activator.CreateInstance(pointer, new object[] { null });
+            foreach (string method in new[] { "OnPointerDown", "OnPointerUp", "OnPointerExit" })
+            {
+                typeof(HoldButtonView).GetMethod(method).Invoke(button, new[] { input });
+            }
+
+            _nowMs = outcome == "complete" ? 1500 : 700;
+            if (outcome == "complete")
+            {
+                typeof(HoldButtonView).GetMethod("Advance", flags).Invoke(button, new object[] { 1.5f });
+            }
+            else if (outcome == "deselect")
+            {
+                Space(false, true, false);
+            }
+            else if (outcome == "cancel")
+            {
+                button.CancelHold();
+            }
+            Space(true, false, false);
+            button.CancelHold();
+            Assert.That(Flush(), Is.EqualTo(outcome == "complete"
+                ? new[] { "final_charge_start {}" }
+                : new[] { "final_charge_start {}", @"final_charge_cancel {""duration_ms"":700}" }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
     }
 
     [TestCase(true)]

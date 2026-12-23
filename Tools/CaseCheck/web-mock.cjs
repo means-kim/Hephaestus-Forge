@@ -9,7 +9,8 @@ const login=auth+'token?grant_type=password'
 const refresh=auth+'token?grant_type=refresh_token'
 const signup=auth+'signup'
 const logout=auth+'logout'
-const routes=new Set([login,refresh,signup,logout,logout+'?scope=local'])
+const currentUser=auth+'user'
+const routes=new Set([login,refresh,signup,logout,logout+'?scope=local',currentUser])
 const game=new Set([
     'check_recovery','enhance_equipment','enhance_final','finish_run','load_game',
     'move_relic','move_storage_slot','purchase_relic','refresh_shop','sell_equipment',
@@ -112,6 +113,7 @@ async function createMock(){
         }
         const record=tokens.get(bearer)
         if(!record) return error(401,'unauthorized')
+        if(url===currentUser) return [200,record.user]
         if(url===logout || url===logout+'?scope=local'){
             revoke(record)
             await db.query('delete from auth.sessions where id=$1',[record.session])
@@ -129,7 +131,8 @@ async function createMock(){
         if(req.socket.remoteAddress!=='127.0.0.1' || h.host!==host ||
             (h.origin!==undefined && h.origin!=='http://'+host) || h.apikey!=='local-only')
             return reply(error(403,'forbidden'))
-        if(req.method!=='POST') return reply(error(405,'method_not_allowed'))
+        const method=req.url===currentUser?'GET':'POST'
+        if(req.method!==method) return reply(error(405,'method_not_allowed'))
         const name=/^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(req.url)?.[1]
         if(!routes.has(req.url) && name!=='initialize_player' && name!=='get_balance_rules' && !game.has(name))
             return reply(error(404,'unknown_route'))

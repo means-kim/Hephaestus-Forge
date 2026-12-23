@@ -303,6 +303,44 @@ public class AnalyticsNetworkTests
         Assert.That(sent[4].GetProperty("data").GetProperty("input_block_ms").GetInt64(), Is.EqualTo(12000));
     }
 
+    [TestCase("enhance_final", null)]
+    [TestCase("enhance_final", RpcErrorCode.InvalidGameState)]
+    [TestCase("sell_equipment", null)]
+    [TestCase("sell_equipment", RpcErrorCode.InvalidEquipment)]
+    public void 최종_강화와_단건_판매는_재시도_첫_응답만_반영하고_뒤늦은_중복을_버린다(string rpcName, string error)
+    {
+        var payload = new Dictionary<string, Guid> { { "equipment_id", Guid.NewGuid() } };
+        if (rpcName == "enhance_final")
+        {
+            payload.Add("attempt_id", Guid.NewGuid());
+        }
+
+        RpcRequestDto request = CreateRequest(payload);
+        _status.Begin();
+        Action<string, Exception> first = _network.StartAttempt(rpcName, request, false);
+        _nowMs += RequestPolicy.GetLimit(rpcName).TotalMilliseconds + RequestPolicy.RetryDelays[0].TotalMilliseconds;
+        Action<string, Exception> retry = _network.StartAttempt(rpcName, request, false);
+        first(null, null);
+        _nowMs += 100;
+        retry(error, null);
+        retry(RpcErrorCode.VersionConflict, null);
+        _status.End();
+        retry(null, null);
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request", "network_request" }));
+        Assert.That(sent.Select(item => item.GetProperty("request_id").GetString()), Is.All.EqualTo(request.RequestId));
+        JsonElement[] data = Data(sent);
+        AssertUnanswered(data[0], true, "NETWORK_TIMEOUT");
+        Assert.That(data.Select(item => item.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(data[1].GetProperty("is_success").GetBoolean(), Is.EqualTo(error == null));
+        Assert.That(data[1].GetProperty("latency_ms").GetInt64(), Is.EqualTo(100));
+        if (error != null)
+        {
+            AssertAnswered(data[1], 200, error);
+        }
+    }
+
     [TestCase("swap_equipment")]
     [TestCase("store_equipment")]
     public void 교체와_만석_판매_후_보관의_늦은_성공은_재전송과_이어하기에서_한_번만_센다(string rpcName)
@@ -329,6 +367,94 @@ public class AnalyticsNetworkTests
         AssertUnanswered(data[0], true, "NETWORK_TIMEOUT");
         Assert.That(data[1].GetProperty("attempt_index").GetInt32(), Is.EqualTo(2));
         Assert.That(data[1].GetProperty("is_success").GetBoolean(), Is.True);
+    }
+
+    [TestCase("move_relic")]
+    [TestCase("purchase_relic")]
+    [TestCase("sell_equipment")]
+    [TestCase("sell_equipment_batch")]
+    [TestCase("move_storage_slot")]
+    public void 거래를_다시_보내면_같은_요청의_두_시도와_한_번의_성공만_남긴다(string rpcName)
+    {
+        var rpc = new TradeRepository();
+        var game = CreateGame(rpc);
+        var trade = TradeAsync(game, rpcName);
+        Assert.That(_status.Status, Is.EqualTo(RequestStatus.Failed));
+        _nowMs += 300;
+        _status.ChooseRetry(true);
+        _nowMs += 100;
+        rpc.Complete();
+        Assert.That(trade.GetAwaiter().GetResult(), Is.True);
+        Assert.That(rpc.Calls.Count, Is.EqualTo(2));
+        Assert.That(rpc.Calls[1], Is.SameAs(rpc.Calls[0]));
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "connection_lost", "network_request", "connection_restored", "network_request" }));
+        JsonElement[] attempts = sent.Where(item => item.GetProperty("event_type").GetString() == "network_request").ToArray();
+        Assert.That(attempts.Select(item => item.GetProperty("request_id").GetString()), Is.All.EqualTo(rpc.Calls[0].RequestId));
+        JsonElement[] data = Data(attempts);
+        Assert.That(data.Select(item => item.GetProperty("request_type").GetString()), Is.All.EqualTo(rpcName));
+        Assert.That(data.Select(item => item.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 2 }));
+        AssertUnanswered(data[0], false, "NETWORK_ERROR");
+        Assert.That(data[1].GetProperty("is_success").GetBoolean(), Is.True);
+        Assert.That(data[1].GetProperty("latency_ms").GetInt64(), Is.EqualTo(100));
+    }
+
+    [Test]
+    public void 유물_이동_재전송_중_철회하면_늦은_성공은_저장에만_반영하고_다음_구매부터_남긴다()
+    {
+        var rpc = new TradeRepository();
+        var game = CreateGame(rpc);
+        var move = TradeAsync(game, "move_relic");
+        _status.ChooseRetry(true);
+        Assert.That(rpc.Calls.Count, Is.EqualTo(2));
+        Assert.That(_consent.ChooseAsync(false).GetAwaiter().GetResult(), Is.True);
+        Assert.That(_consent.ChooseAsync(true).GetAwaiter().GetResult(), Is.True);
+        rpc.Complete();
+        Assert.That(move.GetAwaiter().GetResult(), Is.True);
+        Assert.That(_status.IsInputLocked, Is.False);
+        Assert.That(Flush(), Is.Empty);
+        Assert.That(_repository.Sent, Is.Empty);
+
+        var purchase = TradeAsync(game, "purchase_relic");
+        rpc.Complete();
+        Assert.That(purchase.GetAwaiter().GetResult(), Is.True);
+        Assert.That(rpc.Calls[2].ExpectedVersion, Is.EqualTo(2));
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request" }));
+        Assert.That(sent[0].GetProperty("request_id").GetString(), Is.EqualTo(rpc.Calls[2].RequestId));
+        Assert.That(Data(sent)[0].GetProperty("request_type").GetString(), Is.EqualTo("purchase_relic"));
+        Assert.That(Data(sent)[0].GetProperty("attempt_index").GetInt32(), Is.EqualTo(1));
+    }
+
+    private async UniTask<bool> TradeAsync(GameRequestManager game, string rpcName)
+    {
+        switch (rpcName)
+        {
+            case "move_relic":
+                return (await new RelicMoveRequest(game).SendAsync()).Success;
+            case "purchase_relic":
+                var slot = new ShopSlotDto { RelicId = "R07", SlotIndex = 0 };
+                return (await new ShopRepository(game).PurchaseAsync(1, slot, null)).Success;
+            case "sell_equipment":
+                return (await new SellRepository(game).SellAsync(Guid.NewGuid())).Success;
+            case "sell_equipment_batch":
+                return (await new SellRepository(game).SellBatchAsync(new[] { Guid.NewGuid(), Guid.NewGuid() })).Success;
+            case "move_storage_slot":
+                return (await new StorageRepository(game).MoveAsync(0, 1, Guid.NewGuid(), null)).Success;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(rpcName));
+        }
+    }
+
+    private GameRequestManager CreateGame(TradeRepository rpc)
+    {
+        var requests = new RequestManager(_status);
+        var auth = new AuthManager(new FakeAuthRepository(), null, requests);
+        typeof(AuthManager).GetProperty(nameof(AuthManager.Player)).SetValue(auth, new PlayerStateDto { SessionId = "session" });
+        var version = new RunVersion();
+        version.Start("run", 1);
+        return new GameRequestManager(rpc, auth, requests, version) { AttemptStarted = _network.StartAttempt };
     }
 
     [Test]
@@ -485,6 +611,52 @@ public class AnalyticsNetworkTests
         foreach (string field in new[] { "received_at", "latency_ms", "response_code" })
         {
             Assert.That(data.TryGetProperty(field, out _), Is.False, field);
+        }
+    }
+
+    // 슬롯 검사는 RelicTests가 담당한다. 여기서는 실제 이동 요청부터 재시도와 분석 기록까지 확인한다.
+    private class RelicMoveRequest : RelicManager
+    {
+        public RelicMoveRequest(GameRequestManager game) : base(null, game, null)
+        {
+        }
+
+        public UniTask<RpcResponseDto<MoveRelicResponseDto>> SendAsync() => SendMoveAsync(0, 1);
+    }
+
+    private class FakeAuthRepository : AuthRepository
+    {
+        public FakeAuthRepository() : base(null)
+        {
+        }
+
+        public override DateTime? SessionExpiresAt => null;
+    }
+
+    private class TradeRepository : GameRpcRepository
+    {
+        public TradeRepository() : base(null)
+        {
+        }
+
+        public List<RpcRequestDto> Calls { get; } = new();
+        public Action Complete { get; private set; }
+
+        public override UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+        {
+            Calls.Add(request);
+            if (Calls.Count == 1)
+            {
+                throw new RequestFailedException(RequestFailure.Unexpected, null);
+            }
+
+            var pending = new UniTaskCompletionSource<RpcResponseDto<TResult>>();
+            Complete = () => pending.TrySetResult(new RpcResponseDto<TResult>
+            {
+                Success = true,
+                SaveVersion = request.ExpectedVersion + 1
+            });
+            return pending.Task;
         }
     }
 

@@ -108,6 +108,29 @@ public class RelicDragResponseTests
     }
 
     [Test]
+    public void ShopBlocksManagementButAllowsMovingRelics()
+    {
+        bool shopping = true;
+        _bar.IsManagementBlocked = () => shopping;
+        var notifications = new List<bool>();
+        _bar.PopupChanged += notifications.Add;
+        _bar.Open(0);
+        typeof(RelicBarView).GetMethod("Toggle", Private).Invoke(_bar, null);
+        Assert.IsFalse(_bar.IsOpen);
+        Assert.IsEmpty(notifications);
+
+        StartDrag();
+        Drop();
+        Assert.AreEqual(1, _moves.Count);
+        _moves[0].TrySetResult(null);
+        shopping = false;
+        Assert.IsFalse(_bar.IsOpen);
+        _bar.Open(0);
+        Assert.IsTrue(_bar.IsOpen);
+        CollectionAssert.AreEqual(new[] { true }, notifications);
+    }
+
+    [Test]
     public void ClosingPopupInvalidatesDragAndReleasesPopupInput()
     {
         var notifications = new List<bool>();

@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 public class SaveScreenManager
 {
     private const double HoldSeconds = 3;
+    private const int RelicSlotCount = 5;
     private readonly SaveResetRepository _repository;
     private readonly RequestStatusManager _requests;
     private readonly Func<string> _session;
@@ -77,6 +78,43 @@ public class SaveScreenManager
             || (run.Status == "cleared" && report.EndingPhase is "ending" or "credits");
     }
 
+    // 단순 조회에는 유물 목록이 없다. 목록이 오면 복구 안내와 상태 반영 전에 배치를 확인한다.
+    private static bool HasValidRelics(JsonElement changes)
+    {
+        if (changes.ValueKind != JsonValueKind.Object || !changes.TryGetProperty("relics", out var relics))
+        {
+            return true;
+        }
+        if (relics.ValueKind != JsonValueKind.Array || relics.GetArrayLength() > RelicSlotCount)
+        {
+            return false;
+        }
+
+        var slots = new HashSet<int>();
+        var ids = new HashSet<string>();
+        var instances = new HashSet<Guid>();
+        foreach (var item in relics.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("slot_index", out var slot) || slot.ValueKind != JsonValueKind.Number
+                || !slot.TryGetInt32(out int index) || index is < 0 or >= RelicSlotCount || !slots.Add(index))
+            {
+                return false;
+            }
+            if (!item.TryGetProperty("relic_id", out var id) || id.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(id.GetString()) || !ids.Add(id.GetString()))
+            {
+                return false;
+            }
+            if (!item.TryGetProperty("instance_id", out var instance) || instance.ValueKind != JsonValueKind.String
+                || !instance.TryGetGuid(out var key) || !instances.Add(key))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // Normal일 때만 원래 응답 처리를 계속한다. 일반 거절은 기존 오류 처리에 맡긴다.
     public async UniTask<SaveRecoveryDecision> HandleAsync<T>(RpcResponseDto<T> response, bool saveRecovered)
     {
@@ -86,7 +124,8 @@ public class SaveScreenManager
         }
         if (response.Success)
         {
-            if (response.Result is RunEntryDto entry && !IsConsistent(entry, response.SaveVersion))
+            if (response.Result is RunEntryDto entry
+                && (!IsConsistent(entry, response.SaveVersion) || !HasValidRelics(response.StateChanges)))
             {
                 return SaveRecoveryDecision.Stop;
             }
