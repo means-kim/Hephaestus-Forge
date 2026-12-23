@@ -125,8 +125,8 @@ public class ScreenAudioAssignmentTests
         }
     }
 
-    // 통합 담당자가 할당 후 명시적으로 선택한다. 저장된 에셋과 미리보기 씬만 읽는다.
-    [Test, Explicit("Assign Screen Audio와 씬 전용 필드 연결 후 실행")]
+    // 할당을 마쳤으므로 항상 돌린다. 저장된 에셋과 미리보기 씬만 읽는다.
+    [Test]
     public void AllScreenAudioReferencesMatch()
     {
         var errors = ScreenAudioAssignment.AssignedErrors();
