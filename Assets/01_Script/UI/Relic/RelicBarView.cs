@@ -39,7 +39,18 @@ public class RelicBarView : MonoBehaviour
     private int _previewVersion;
     private RelicSlotView[] _views;
 
-    private RelicSlotView[] Views => _views ??= _slots.GetComponentsInChildren<RelicSlotView>(true);
+    private RelicSlotView[] Views
+    {
+        get
+        {
+            // 파괴된 슬롯은 Index에서 transform을 읽기 전에 제외한다.
+            if (_views == null || Array.Exists(_views, slot => slot == null))
+            {
+                _views = _slots.GetComponentsInChildren<RelicSlotView>(true);
+            }
+            return _views;
+        }
+    }
 
     public event Action<bool> PopupChanged;
 
@@ -179,14 +190,18 @@ public class RelicBarView : MonoBehaviour
     public UniTask AcquireAsync(ShopResponseDto result)
     {
         int version = ++_purchaseVersion;
-        var effect = Views.FirstOrDefault(slot => slot.Index == result.RelicSlot)?.Effects;
-        if (effect == null || !isActiveAndEnabled)
+        if (!isActiveAndEnabled || _slots == null)
+        {
+            return UniTask.CompletedTask;
+        }
+        var target = Views.FirstOrDefault(slot => slot != null && slot.Index == result.RelicSlot);
+        if (target == null || target.Effects == null)
         {
             return UniTask.CompletedTask;
         }
 
         var info = _definition(result.RelicId);
-        var animation = effect.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
+        var animation = target.Effects.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
         return AwaitAcquisitionAsync(version, animation);
     }
 
