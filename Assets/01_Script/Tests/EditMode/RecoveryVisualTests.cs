@@ -237,6 +237,9 @@ public class RecoveryVisualTests
             InvokeView(view, "OnDisable");
             Assert.AreEqual(2, lava.speed);
             Assert.IsFalse(requests.IsInputLocked);
+            InvokeView(view, "OnApplicationFocus", true);
+            var advance = typeof(GameOverView).GetMethod("CanAdvance", Flags);
+            Assert.IsTrue((bool)advance.Invoke(view, new object[] { true }));
         }
         finally
         {
