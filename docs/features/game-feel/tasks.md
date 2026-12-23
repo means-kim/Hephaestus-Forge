@@ -93,6 +93,8 @@
 <a id="gf-09"></a>
 
 - [ ] GF-09 [FLW-53·54](../game-flow/tasks.md)의 홀드·취소와 UI25·AN41을 연결하고 결과 공개 전 색과 소리를 통일한다. 첫 1초 뒤 파괴는 GF-08, 성공은 GF-16으로 넘긴다. 세 결과의 시간 비교는 QA10에서 한 번 녹화한다.
+  - 12월 23일 visual의 `72d1cd62` 격리 Play에서 성공 시 SE29가 123ms, 방어 후 재도전 성공 시 113ms 만에 멈췄다. 두 번 모두 같은 프레임에 SE25가 시작됐다(`qa3-win-events.txt`, `qa3-rehold-events.txt`). visual의 혼합 출력 청취에서 첫 성공의 금속음이 짧게 끊겼고 기록음은 끝까지 들렸다.
+  - 초심으로 넘어가는 회차 종료에서만 SE29 잔향과 SE25를 보존한다. .NET 10 대역의 재생·정지 검사에서 수정 전 8건 중 성공 경로 4건 실패, 수정 후 8건과 `GameFeelTests.FinalHitTailSurvivesOnlyCompletedClear` 4건 통과. Unity API·오디오 소스는 대역이고 UniTask는 Task로 치환했다. 수정 후보에서 두 성공 경로의 SE29 약 1초와 SE25 중첩 청취는 미확인이다.
   - [x] #267 후속. 최종 타격 0.8초에 포커스와 일시 중단을 겹치면 배율 2가 2.11로 남던 성공·방어·파괴 3건을 수정해 통과했다. 두 신호 해제 순서를 바꾼 GameFeelTests 2건도 .NET 대역에서 통과했다. 숨길 때 배율·재생 속도를 원복하고 복귀 첫 프레임은 타격 시간에서 제외한다. 실기 녹화는 미확인이다.
   - `FinalChallengeSequenceTests`에서 첫 1초 경계와 복귀 프레임을 비교한다. `FinalImpactView`는 같은 시도 ID를 다시 받지 않는다. 파괴는 `WaitForStrikeAsync` 뒤 기존 버프 경로, 성공은 `WaitForResultAsync` 뒤 초심 공개로 이어진다. Unity 확인 필요.
   - [GF-02·03·09·11·16·17 격리 시험과 재현 절차](../game-flow/final-check.md)를 기록했다. 실제 홀드 취소·세 결과 공통 타격과 전용 음향 비교는 미확인이다.
