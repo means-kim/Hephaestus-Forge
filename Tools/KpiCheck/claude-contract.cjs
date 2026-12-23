@@ -248,7 +248,7 @@ async function missingAttempt() {
     // 고친 뒤에는 행이 없거나 지연이 NULL이어야 한다.
     const wrong = part !== undefined && part.mean_ms !== null
     gap('missing-attempt', wrong,
-        `두 번 보낸 요청에서 첫 기록만 누락: sends=${part?.sends}, retries=${part?.retries}, mean_ms=${part && +part.mean_ms} (완전하면 2, 1, 9100)`)
+        `두 번 보낸 요청에서 첫 기록만 누락: sends=${part?.sends}, retries=${part?.retries}, mean_ms=${part?.mean_ms == null ? 'NULL' : +part.mean_ms} (완전하면 2, 1, 9100)`)
 }
 
 // 참여 전에 끝난 회차와 참여 전에 하다가 교체한 회차를 같은 기준으로 다루는지 본다.
