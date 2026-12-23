@@ -841,6 +841,36 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
+    [TestCase("noCatalog")]
+    [TestCase("missingId")]
+    [TestCase("nullEntry")]
+    [TestCase("blankName")]
+    [TestCase("nullName")]
+    public void ReplacementHidesIdWhenNameIsUnavailable(string reason)
+    {
+        var catalog = reason switch
+        {
+            "noCatalog" => null,
+            "missingId" => new Dictionary<string, RelicDto>(),
+            "nullEntry" => new Dictionary<string, RelicDto> { ["R15"] = null },
+            _ => new Dictionary<string, RelicDto> { ["R15"] = new RelicDto { Name = reason == "blankName" ? " " : null } }
+        };
+        var move = new RelicMovePreview
+        {
+            Removed = new UserRelicDto { RelicId = "R15" },
+            Before = new RelicStatSummary(new UserRelicDto[0]),
+            After = new RelicStatSummary(new UserRelicDto[0]),
+            Refund = 2
+        };
+        var replacement = new ShopReplacement(move, 0, 1, 999, catalog)
+        {
+            Synergy = new SynergyPreview { Activated = new string[0], Maintained = new string[0], Deactivated = new string[0] }
+        };
+        string text = replacement.Description();
+        StringAssert.StartsWith("알 수 없는 유물 반환 2", text);
+        StringAssert.DoesNotContain("R15", text);
+    }
+
     [Test]
     public void NetSettlementAndFiveCardStates()
     {

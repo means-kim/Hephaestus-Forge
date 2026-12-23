@@ -27,8 +27,9 @@ public class ShopReplacement
 
     private string NameOf(string id)
     {
-        return _catalog != null && _catalog.TryGetValue(id, out var relic) && !string.IsNullOrWhiteSpace(relic.Name)
-            ? relic.Name : "알 수 없는 유물";
+        RelicDto relic = null;
+        _catalog?.TryGetValue(id, out relic);
+        return string.IsNullOrWhiteSpace(relic?.Name) ? "알 수 없는 유물" : relic.Name;
     }
 
     public string Description()
