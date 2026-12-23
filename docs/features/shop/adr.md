@@ -348,7 +348,7 @@ _shop_auto_refresh(p_user uuid, p_is_first_sale_ether boolean) returns jsonb
 
 팝업을 열면 화면에 표시한 상품의 NEW만 해제한다. 같은 상품의 중복 확인은 상태를 바꾸지 않는다.
 
-확인은 별도 RPC 없이 주기 저장 `update_play_state`의 `{"shop": {"seen_version": 상품 버전}}`으로 보낸다. `supabase/migrations/20261223220000_shop_seen.sql`에 있고 시험은 [verify-seen.sql](./verify-seen.sql)이다.
+확인은 별도 RPC 없이 주기 저장 `update_play_state`의 `{"shop": {"seen_version": 상품 버전}}`으로 보낸다. `supabase/migrations/20261223220500_shop_seen.sql`에 있고 시험은 [verify-seen.sql](./verify-seen.sql)이다.
 
 - 회차는 요청의 `run_id`로 확인한다. 진행 중인 회차가 아니면 저장 전체를 `INVALID_GAME_STATE`로 거절한다.
 - 상품 버전이 다르면 오류 없이 무시한다. 확인을 보내는 동안 판매로 상품이 바뀔 수 있고, 거절하면 함께 보낸 플레이 시간까지 저장되지 않기 때문이다.

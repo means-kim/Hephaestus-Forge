@@ -13,7 +13,7 @@
 `main`에 초안 PR 30개(#74~#112)를 번호순으로 합친 브랜치다. 충돌 없이 합쳐졌고 lint를 통과했다. Unity 컴파일과 EditMode 테스트는 `claude-stage2`가 확인한다.
 
 - 아직 `main`에 없는 코드가 필요한 새 작업은 `origin/integration/next`에서 브랜치를 만들고, PR의 기준 브랜치도 `integration/next`로 한다. 필요 없으면 지금처럼 `main`에서 만든다.
-- `integration/next`에는 `claude-stage2`만 푸시한다. 이 브랜치를 `main`에 통째로 합치지 않는다. 화면 확인을 통과한 원래 PR부터 하나씩 `main`에 합친다. 화면을 바꾸지 않는 PR은 `claude-stage2`가 컴파일과 테스트를 확인해 먼저 합친다.
+- `integration/next`에는 `claude-stage2`만 푸시한다. 화면 확인을 통과하면 `codex-visual`이 이 브랜치를 `main`에 합친다. 화면을 바꾸지 않는 PR은 `claude-stage2`가 컴파일과 테스트를 확인해 먼저 합친다.
 - 기존 PR의 버그는 그 PR의 브랜치에서 담당 세션이 고친다. `claude-stage2`가 통합 브랜치에 다시 합친다.
 - `integration/next`가 기준인 PR은 `claude-stage2`가 배치 모드로 컴파일과 테스트를 확인한 뒤 통합 브랜치에 합칠 수 있다. `main` 병합은 화면 확인 뒤에 한다.
 
@@ -38,6 +38,15 @@
 | | 2 | `feat/forge-enhance-info` | ENH-25의 남은 화면 코드와, `integration/next` 시험에서 나온 담당 PR의 실패 수정 |
 | `codex-visual` | 1 | `docs/needed-assets` | 사용자가 만들 **에셋 목록**: 기획서, 코드의 카탈로그와 PR이 요구하는 그림·소리를 저장소의 파일과 대조해 `docs/parallel/needed-assets.md`에 정리. 이름, 크기나 길이, 쓰이는 곳, 우선순위를 적고 이미 있는 것은 뺀다 |
 | | 2 | `docs/prefab-plan` | 상점, 보관함, 도감, 결과, 일시정지, 최종 도전의 프리팹 제작 준비서: 오브젝트 구조, 연결할 참조, 쓸 스프라이트, 확인할 동작. 보류가 풀리면 바로 만들 수 있게 한다 |
+
+## Unity 확인 시작 (15:05부터)
+
+사용자가 Editor 보류를 풀었다. 이 절이 아래의 보류 문구보다 먼저다.
+
+- `codex-visual`은 아스트라 6.3 높음의 새 세션이 맡고, [절차서](unity-check-codex.md)의 "이번 확인"을 가장 먼저 한다. 이 세션만 원래 폴더와 열린 Editor를 쓴다. 다른 세션은 계속 건드리지 않는다.
+- `claude-stage2`는 확인이 끝날 때까지 `integration/next`에 수정만 합치고, 새 기능 PR은 기다리게 한다. `main` 병합 뒤 씬 연결을 맡는다.
+- 다른 세션은 하던 일을 계속한다. 자기 PR에 확인 결과가 달리면 그 수정부터 한다.
+- 유물·시너지·재화의 게임필(`feat/game-feel-relic`)은 Unity 확인이 끝난 뒤 `codex-visual`이 이어서 한다.
 
 ## 이어서 할 일 (14:40부터)
 
