@@ -443,6 +443,47 @@ async function spentSale(){
     assert.equal(await one('select count(*) from sale_logs'),1)
     assert.equal(await one("select count(*) from currency_logs where currency_type='ether' and change_type='sale'"),1)
 }
+async function timerRecovery(){
+    const instance_id=id()
+    const sample=elapsed_ms=>({instance_id,elapsed_ms})
+    const buff={...sample(1000),buff_id:'B02',level:1,acquired_order:1,duration_ms:5000}
+    await rows('update game_saves set destruction_buffs=$1::jsonb',[JSON.stringify([buff])])
+    const {run_id,play_state:{execution_id}}=await save()
+    const sync=()=>request('load_game',{mode:'sync',execution_id},{load:true})
+    const version=(await sync()).save_version
+    const params=[id(),run_id,JSON.stringify({buff_timer:sample(3000)})]
+    const tick=()=>one("select update_play_state($1,$2,(auth.jwt()->>'session_id')::uuid,null,$3)",params)
+    const updated=await tick()
+    assert.deepEqual([updated.success,updated.save_version],[true,version])
+    const current=await save()
+    assert.deepEqual(current.destruction_buffs,[{...buff,elapsed_ms:3000}])
+    const damage=()=>exec(`update game_saves set equipment_state=equipment_state||'{"equipment_id":"EQ-999"}'`)
+    const payload={mode:'resume',execution_id}
+    // 버전이 같더라도 더 오래 쓸 수 있는 과거 버프로 되돌리지 않는다.
+    await exec('savepoint stale_timer')
+    await damage()
+    const stale=await request('load_game',payload,{load:true,success:false})
+    assert.deepEqual([stale.error_code,stale.state_changes.save_recovery],['SAVE_FAILED','unavailable'])
+    assert.deepEqual((await save()).destruction_buffs,current.destruction_buffs)
+    await exec('rollback to stale_timer; release stale_timer')
+    await sync()
+    await damage()
+    const restored=await request('load_game',payload,{load:true,replay:true})
+    assert.equal(restored.result.save_recovered,true)
+    assert.deepEqual((await save()).destruction_buffs,current.destruction_buffs)
+    await draw(.18,.22)
+    const retry=await lost('enhance_equipment',{equipment_id:current.equipment_state.instance_id,buff_timer:sample(5000)})
+    const expired=await save()
+    assert.deepEqual(expired.destruction_buffs,[])
+    assert.equal((await tick()).success,true)
+    assert.deepEqual(await save(),expired)
+    await reconnect()
+    await retry()
+    assert.deepEqual((await save()).destruction_buffs,[])
+    assert.deepEqual(await rows(`select event_type,event_data->>'instance_id' as instance_id from game_events
+        where content_id='B02' and event_type in ('buff_expired','buff_triggered','buff_removed','buff_consumed')`),
+        [{event_type:'buff_expired',instance_id}])
+}
 async function saleRecovery(){
     await level(50,1000,995)
     const before=await save()
@@ -591,7 +632,7 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    const tests=[lateLogFailure,batchRefund,consentReplay,interruptedFinal,saleRecovery,
+    const tests=[timerRecovery,lateLogFailure,batchRefund,consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
     const selected=new Set(process.argv.slice(2))
