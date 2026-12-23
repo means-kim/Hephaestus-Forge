@@ -157,6 +157,60 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void EqualLevelSwapAfterCancelExchangesFirstSlotIdsOnce()
+    {
+        var target = Guid.NewGuid();
+        var items = new EquipmentInstanceDto[5];
+        items[0] = Item(target, 1, 0);
+        Restore(1, items);
+        var swap = new SwapEquipmentUseCase(_storage);
+        var confirm = new UniTaskCompletionSource<bool>();
+        var animation = new UniTaskCompletionSource();
+        int plays = 0;
+        UniTask<RpcResponseDto<StorageResponseDto>> Attempt() => swap.ExecuteAsync(0, view =>
+        {
+            Assert.AreEqual(target, view.Items[0].InstanceId);
+            return confirm.Task;
+        }, result =>
+        {
+            plays++;
+            Assert.AreEqual(0, result.SlotIndex);
+            Assert.AreEqual(_active, result.StoredEquipmentId);
+            return animation.Task;
+        });
+
+        using (_storage.Pause())
+        {
+            var first = Attempt();
+            confirm.TrySetResult(false);
+            Assert.IsNull(first.GetAwaiter().GetResult());
+            Assert.AreEqual(0, _exchange.SwapCalls);
+            Assert.AreEqual(_active, _equipment.Active.InstanceId);
+            Assert.AreEqual(target, _storage.Slots[0].InstanceId);
+            Assert.IsTrue(_storage.Available);
+
+            items[0] = Item(_active, 1, 0);
+            _exchange.Changes = JsonSerializer.SerializeToElement(Changes(target, 1, items));
+            confirm = new UniTaskCompletionSource<bool>();
+            var retry = Attempt();
+            Assert.IsNull(Attempt().GetAwaiter().GetResult());
+            Assert.IsTrue(confirm.TrySetResult(true));
+            Assert.IsFalse(confirm.TrySetResult(true));
+            Assert.IsNull(Attempt().GetAwaiter().GetResult());
+            Assert.AreEqual(target, _equipment.Active.InstanceId);
+            Assert.AreEqual(_active, _storage.Slots[0].InstanceId);
+            Assert.AreEqual(4, _storage.Slots.EmptyCount);
+            Assert.AreEqual(1, plays);
+            Assert.AreEqual(1, _exchange.SwapCalls);
+            animation.TrySetResult();
+            Assert.IsTrue(retry.GetAwaiter().GetResult().Success);
+            Assert.IsTrue(_storage.Available);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+        }
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [Test]
     public void ReachingAndReequippingFinalItemRequiresFinalInputEachTime()
     {
         Guid lower = Guid.NewGuid();
@@ -1735,6 +1789,7 @@ public class EnhanceStorageTests
 
         public JsonElement Changes { get; set; }
         public int StoreCalls { get; private set; }
+        public int SwapCalls { get; private set; }
         public int MoveCalls { get; private set; }
         public string MoveRpc { get; private set; }
         public JsonElement MovePayload { get; private set; }
@@ -1783,6 +1838,7 @@ public class EnhanceStorageTests
 
         public override UniTask<RpcResponseDto<StorageResponseDto>> SwapAsync(Guid target, int slot)
         {
+            SwapCalls++;
             // 공통 요청 관리자가 보관함 응답을 넘기는 순서를 재현한다.
             _enhance.ApplyStateChanges(Changes);
             return UniTask.FromResult(new RpcResponseDto<StorageResponseDto>
