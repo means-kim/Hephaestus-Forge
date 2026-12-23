@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
     IPointerDownHandler, IPointerUpHandler
 {
+    [SerializeField] private AudioSource _metal;
     private Vector3 _rest;
     private bool _hover;
     private bool _pressed;
@@ -26,6 +27,10 @@ public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
     public void OnPointerDown(PointerEventData data)
     {
         _pressed = data.button == PointerEventData.InputButton.Left;
+        if (_pressed)
+        {
+            _metal?.Play();
+        }
     }
 
     public void OnPointerUp(PointerEventData data)
