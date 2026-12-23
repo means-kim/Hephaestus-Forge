@@ -37,9 +37,15 @@ public class RelicManager
             return null;
         }
 
+        var original = _items;
         var response = await SendMoveAsync(from, to);
         if (response?.Success == true)
         {
+            // 이동을 기다리는 동안 교체나 이어하기로 복원한 배치와 미리보기를 유지한다.
+            if (_items != original)
+            {
+                return null;
+            }
             Apply(response.StateChanges.Deserialize<RelicChangesDto>());
         }
 
