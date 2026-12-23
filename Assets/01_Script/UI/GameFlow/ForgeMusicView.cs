@@ -15,6 +15,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     [SerializeField] private AudioClip _quench;
     [SerializeField] private AudioClip _upgrade;
 
+    private readonly ForgeAmbience _ambience = new();
     private readonly ForgeMusicMix _mix = new();
     private readonly AudioSource[] _playing = new AudioSource[ForgeMusicMix.LayerCount];
     private readonly AudioClip[] _clips = new AudioClip[ForgeMusicMix.LayerCount];
@@ -71,16 +72,50 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void ShowStage(int stage, bool animate)
     {
+        bool grew = animate && _stage > 0 && stage > _stage;
         _stage = stage;
         if (!isActiveAndEnabled)
         {
             return;
+        }
+        ShowAmbience(animate);
+        if (grew && stage < 8)
+        {
+            PlayCue(_upgrade);
+            if (stage == 2)
+            {
+                PlayEmber();
+            }
+            else if (stage == 3)
+            {
+                PlayBellows();
+            }
         }
         if (_mix.Show(stage, animate))
         {
             ScheduleLoops();
         }
         ApplyVolumes();
+    }
+
+    private void ShowAmbience(bool animate)
+    {
+        _ambience.Show(gameObject, _stage, animate, _gain, _fireLoop, _lavaLoop, _sanctumLoop);
+    }
+
+    // 실제 동작을 시작한 화면에서 한 번만 호출한다.
+    public void PlayEmber() => PlayCue(_ember);
+    public void PlayBellows() => PlayCue(_bellows);
+    public void PlayCool() => PlayCue(_cool);
+    public void PlayChain() => PlayCue(_chain);
+    public void PlayQuench() => PlayCue(_quench);
+
+    private void PlayCue(AudioClip clip)
+    {
+        if (_stage > 0 && _stage < 8 && isActiveAndEnabled)
+        {
+            _ambience.Play(gameObject, clip, _gain);
+        }
     }
 
     private void ScheduleLoops()
@@ -112,6 +147,7 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void Update()
     {
+        _ambience.Advance(Time.unscaledDeltaTime, _gain);
         if (!_mix.IsFading)
         {
             return;
@@ -126,7 +162,20 @@ public sealed class ForgeMusicView : MonoBehaviour
         {
             return;
         }
+        bool muted = _gain == 0;
         _gain = Mathf.Clamp01(gain);
+        if (_gain == 0)
+        {
+            _ambience.Stop();
+        }
+        else if (muted && _stage > 0 && isActiveAndEnabled)
+        {
+            ShowAmbience(false);
+        }
+        else
+        {
+            _ambience.Advance(0, _gain);
+        }
         ApplyVolumes();
     }
 
@@ -152,6 +201,7 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void StopLoops()
     {
+        _ambience.Stop();
         _mix.Stop();
         for (int i = 0; i < _playing.Length; i++)
         {

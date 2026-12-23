@@ -11,6 +11,7 @@ public sealed class GameFeelView : MonoBehaviour
 
     [SerializeField] private AudioClip _record;
 
+    private AudioSource _recordSource;
     private GameFeelUseCase _feel;
     private GameFeelPlan _plan;
     private Vector2 _position;
@@ -132,6 +133,16 @@ public sealed class GameFeelView : MonoBehaviour
         }
         if (_age >= (final ? 1 : 0.32f))
         {
+            // 공통 타격이 끝나기 전에는 최종 결과를 소리로 알리지 않는다.
+            if (_record != null && _plan.Input.Has(GameFeelEvent.Record))
+            {
+                if (_recordSource == null)
+                {
+                    _recordSource = gameObject.AddComponent<AudioSource>();
+                    _recordSource.playOnAwake = false;
+                }
+                _recordSource.PlayOneShot(_record);
+            }
             RestoreFrame();
         }
     }
@@ -161,6 +172,10 @@ public sealed class GameFeelView : MonoBehaviour
     private void ResetEffects()
     {
         RestoreFrame();
+        if (_recordSource != null)
+        {
+            _recordSource.Stop();
+        }
         if (_audio != null)
         {
             _audio.Clear();
