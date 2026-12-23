@@ -96,7 +96,7 @@
 
 `supabase/migrations/20261223000000_play_state.sql`에 있다. 시험은 [verify-play-state.sql](./verify-play-state.sql)이다.
 
-`update_play_state`의 payload는 `{"play_time": {"elapsed_ms","active_ms"}, "buff_timer": {"instance_id","elapsed_ms"}, "codex": {"seen","last_category","cover_seen"}}`이고 세 항목은 모두 생략할 수 있다. 응답의 `result`와 `state_changes`는 비어 있다.
+`update_play_state`의 payload는 `{"play_time": {"elapsed_ms","active_ms"}, "buff_timer": {"instance_id","elapsed_ms"}, "codex": {"seen","last_category","cover_seen"}, "shop": {"seen_version"}}`이고 모두 생략할 수 있다. `shop`은 [상점 ADR](../shop/adr.md)의 "상점 NEW 확인"을 따른다. 응답의 `result`와 `state_changes`는 비어 있다.
 
 - **저장 버전을 비교하거나 올리지 않는다.** 5초마다 강화 입력을 막거나 동시에 보낸 강화가 `VERSION_CONFLICT`로 거절되지 않게 하기 위해서다. 재화·장비처럼 버전으로 지키는 값은 바꾸지 않고, 순서는 계정 행 잠금으로 정한다.
 - **시간은 회차 누계를 보내고 서버는 커질 때만 받는다.** 세션별 순번을 따로 두지 않는다. 재전송과 늦은 도착이 시간을 다시 더하지 않으므로 `processed_requests`에도 남기지 않는다. 회차 시작 뒤 실제로 흐른 시간과 전체 시간을 각각 상한으로 쓴다. 늘어난 만큼만 `player_statistics.total_play_ms`에 더한다.
