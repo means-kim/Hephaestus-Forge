@@ -21,9 +21,11 @@ public class PauseRunView : MonoBehaviour
 
     public void Initialize(PauseRunUseCase actions)
     {
+        if (_actions != null)
+        {
+            throw new System.InvalidOperationException("이미 연결된 일시정지 화면입니다.");
+        }
         _actions = actions;
-        _actions.Changed += Draw;
-        _cancel.action.performed += Escape;
         _pause.onClick.AddListener(actions.Pause);
         _resume.onClick.AddListener(actions.Continue);
         _title.onClick.AddListener(Save);
@@ -31,7 +33,36 @@ public class PauseRunView : MonoBehaviour
         _withoutSave.onClick.AddListener(actions.WarnLoss);
         _acceptLoss.onClick.AddListener(actions.AcceptLoss);
         _back.onClick.AddListener(actions.CancelLoss);
+        if (isActiveAndEnabled)
+        {
+            OnEnable();
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (_actions == null)
+        {
+            return;
+        }
+        _actions.Changed -= Draw;
+        _actions.Changed += Draw;
+        _cancel.action.performed -= Escape;
+        _cancel.action.performed += Escape;
         Draw();
+    }
+
+    private void OnDisable()
+    {
+        if (_actions == null)
+        {
+            return;
+        }
+        _actions.Changed -= Draw;
+        if (_cancel != null && _cancel.action != null)
+        {
+            _cancel.action.performed -= Escape;
+        }
     }
 
     private void Escape(InputAction.CallbackContext context)
@@ -46,6 +77,10 @@ public class PauseRunView : MonoBehaviour
 
     private void Draw()
     {
+        if (_panel == null || _message == null)
+        {
+            return;
+        }
         var state = _actions.State;
         _panel.SetActive(state != PauseState.Playing);
         bool paused = state == PauseState.Paused && _actions.Available;
@@ -71,14 +106,34 @@ public class PauseRunView : MonoBehaviour
         {
             return;
         }
-        _actions.Changed -= Draw;
-        _cancel.action.performed -= Escape;
-        _pause.onClick.RemoveListener(_actions.Pause);
-        _resume.onClick.RemoveListener(_actions.Continue);
-        _title.onClick.RemoveListener(Save);
-        _retry.onClick.RemoveListener(Save);
-        _withoutSave.onClick.RemoveListener(_actions.WarnLoss);
-        _acceptLoss.onClick.RemoveListener(_actions.AcceptLoss);
-        _back.onClick.RemoveListener(_actions.CancelLoss);
+        _actions.EndScene();
+        if (_pause != null)
+        {
+            _pause.onClick.RemoveListener(_actions.Pause);
+        }
+        if (_resume != null)
+        {
+            _resume.onClick.RemoveListener(_actions.Continue);
+        }
+        if (_title != null)
+        {
+            _title.onClick.RemoveListener(Save);
+        }
+        if (_retry != null)
+        {
+            _retry.onClick.RemoveListener(Save);
+        }
+        if (_withoutSave != null)
+        {
+            _withoutSave.onClick.RemoveListener(_actions.WarnLoss);
+        }
+        if (_acceptLoss != null)
+        {
+            _acceptLoss.onClick.RemoveListener(_actions.AcceptLoss);
+        }
+        if (_back != null)
+        {
+            _back.onClick.RemoveListener(_actions.CancelLoss);
+        }
     }
 }

@@ -1,0 +1,189 @@
+using UnityEngine;
+
+// HUD를 제외한 전용 래퍼 하나만 움직인다. 기존 강화 입력과 전역 시간은 건드리지 않는다.
+public sealed class GameFeelView : MonoBehaviour
+{
+    [SerializeField] private RectTransform _frame;
+    [SerializeField] private CanvasGroup _flash;
+    [SerializeField] private Animator _hit;
+    [SerializeField] private GameFeelParticleView _particles;
+    [SerializeField] private GameFeelAudioView _audio;
+
+    private GameFeelUseCase _feel;
+    private GameFeelPlan _plan;
+    private Vector2 _position;
+    private Vector3 _scale;
+    private float _alpha;
+    private float _speed;
+    private float _age;
+    private bool _sounded;
+    private bool _burst;
+    private bool _paused;
+    private bool _connected;
+
+    public void Initialize(GameFeelUseCase feel)
+    {
+        if (_feel == feel)
+        {
+            return;
+        }
+        Disconnect();
+        _feel = feel;
+        if (isActiveAndEnabled)
+        {
+            Connect();
+        }
+    }
+
+    private void OnEnable() => Connect();
+
+    private void Connect()
+    {
+        if (_connected || _feel == null)
+        {
+            return;
+        }
+        _connected = true;
+        _feel.Requested += Play;
+        _feel.Cancelled += ResetEffects;
+    }
+
+    private void Play(GameFeelPlan plan)
+    {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+        if (plan.ShakePixels == 0 && !plan.Flash)
+        {
+            return;
+        }
+        RestoreFrame();
+        _plan = plan;
+        _age = 0;
+        _burst = false;
+        _sounded = false;
+        if (_frame != null)
+        {
+            _position = _frame.anchoredPosition;
+            _scale = _frame.localScale;
+        }
+        _alpha = _flash == null ? 0 : _flash.alpha;
+        _speed = _hit == null ? 0 : _hit.speed;
+    }
+
+    private void OnApplicationPause(bool paused) => _paused = paused;
+
+    private void Update()
+    {
+        if (_plan == null || _paused)
+        {
+            return;
+        }
+        if (!Application.isFocused)
+        {
+            return;
+        }
+
+        _age += Mathf.Min(0.1f, Time.unscaledDeltaTime);
+        bool final = _plan.Focus == GameFeelFocus.Final;
+        float contact = final ? 0.9f : 0.14f;
+        float elapsed = _age - contact;
+        if (!_sounded && _age >= (final ? contact : 0.08f))
+        {
+            _sounded = true;
+            if (_audio != null)
+            {
+                _audio.Play(_plan.SoundKey);
+            }
+        }
+        if (!_burst && elapsed >= 0)
+        {
+            _burst = true;
+            if (_particles != null)
+            {
+                _particles.Emit(false);
+            }
+        }
+        if (_hit != null)
+        {
+            float stopStart = final ? 0.8f : contact;
+            float stopEnd = final ? contact : contact + 0.045f;
+            bool stop = _age >= stopStart && _age < stopEnd;
+            _hit.speed = stop ? 0 : _speed;
+        }
+        if (_frame != null)
+        {
+            float zoom = final
+                ? Mathf.InverseLerp(0.15f, 0.35f, _age) * (1 - Mathf.InverseLerp(0.9f, 1, _age))
+                : Mathf.Sin(Mathf.Clamp01(elapsed / 0.18f) * Mathf.PI);
+            _frame.localScale = _scale * (1 + (_plan.Zoom ? zoom * 0.055f : 0));
+            float shake = elapsed < 0 ? 0 : 1 - Mathf.InverseLerp(0, _plan.ShakeSeconds, elapsed);
+            float unit = _frame.rect.height / 360f;
+            var direction = new Vector2(Mathf.Sin(elapsed * 97) * 0.25f, -Mathf.Cos(elapsed * 145));
+            _frame.anchoredPosition = _position + direction * (unit * _plan.ShakePixels * shake);
+        }
+        if (_flash != null && _plan.Flash)
+        {
+            float pulse = elapsed < 0 ? 0 : 1 - Mathf.Clamp01(elapsed / 0.1f);
+            _flash.alpha = Mathf.Lerp(_alpha, 1, pulse);
+        }
+        if (_age >= (final ? 1 : 0.32f))
+        {
+            RestoreFrame();
+        }
+    }
+
+    private void RestoreFrame()
+    {
+        if (_plan == null)
+        {
+            return;
+        }
+        _plan = null;
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _position;
+            _frame.localScale = _scale;
+        }
+        if (_flash != null)
+        {
+            _flash.alpha = _alpha;
+        }
+        if (_hit != null)
+        {
+            _hit.speed = _speed;
+        }
+    }
+
+    private void ResetEffects()
+    {
+        RestoreFrame();
+        if (_audio != null)
+        {
+            _audio.Clear();
+        }
+        if (_particles != null)
+        {
+            _particles.Clear();
+        }
+    }
+
+    private void OnDisable() => Disconnect();
+
+    private void OnDestroy() => Disconnect();
+
+    private void Disconnect()
+    {
+        if (!_connected)
+        {
+            return;
+        }
+        // 먼저 구독을 해제한다. 비활성화 뒤 파괴될 때 새 회차를 다시 취소하지 않는다.
+        _connected = false;
+        _feel.Requested -= Play;
+        _feel.Cancelled -= ResetEffects;
+        ResetEffects();
+        _feel.Cancel();
+    }
+}

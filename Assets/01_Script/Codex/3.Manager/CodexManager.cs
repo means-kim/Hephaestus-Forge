@@ -6,12 +6,18 @@ using Cysharp.Threading.Tasks;
 
 public class CodexManager
 {
+    // 전체 상태를 다시 받기 전에도 로그아웃과 회차 전환을 감지한다.
+    public Func<(string SessionId, string RunId)> RequestContext { private get; set; }
+
     private readonly MasterDataManager _master;
     private readonly CodexRepository _repository;
     private readonly BuffManager _buffs;
     private readonly RequestStatusManager _status;
-    private readonly CodexProgress _progress = new CodexProgress();
+    private CodexProgress _progress = new CodexProgress();
+    private (string SessionId, string RunId)? _owner;
     private readonly CodexEventHistory _history = new CodexEventHistory();
+    private readonly HashSet<string> _knownArt = new();
+    private readonly HashSet<string> _pendingArt = new();
     private UniTaskCompletionSource _completion;
     private int _resumeVersion;
     private readonly Func<IDisposable> _pausePlay;
@@ -35,6 +41,7 @@ public class CodexManager
     }
 
     public event Action Changed;
+    public event Action Resumed;
     public event Action<bool> OpenChanged;
     public event Action<bool> CompletionChanged;
     public bool Completing => _completion != null;
@@ -42,6 +49,7 @@ public class CodexManager
     public bool CoverSeen => _state.CoverSeen;
     public string LastCategory => _state.LastCategory ?? "equipment";
     public int Unread => _state?.Entries.Count(e => e.IsNew) ?? 0;
+    public bool TakeReveal(string id) => IsOpen && _pendingArt.Remove(id);
     public CodexGrowthDto Growth => _state?.Growth;
     public CodexConfigDto Config => _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
 
@@ -51,6 +59,7 @@ public class CodexManager
         ApplySnapshot(snapshot, true);
         _history.Resume(snapshot);
         _resumeVersion++;
+        Resumed?.Invoke();
         Changed?.Invoke();
     }
 
@@ -126,7 +135,30 @@ public class CodexManager
 
         if (resume)
         {
+            var context = RequestContext?.Invoke();
+            // 같은 로그인 안에서는 실패한 읽음 저장을 재시도하되 다른 세션으로 넘기지 않는다.
+            if (_owner?.SessionId != context?.SessionId)
+            {
+                _progress = new CodexProgress();
+            }
+            _owner = context;
+            _saving = null;
+            _flushAgain = false;
             _progress.ResetConfirmed();
+            _knownArt.Clear();
+            _pendingArt.Clear();
+        }
+        // 상점에서 발견만 한 유물은 등록 전까지 실루엣을 유지한다.
+        foreach (var entry in snapshot.Entries)
+        {
+            if (entry.Status != "registered" && entry.Category != "synergy")
+            {
+                continue;
+            }
+            if (_knownArt.Add(entry.ContentId) && !resume && _state != null)
+            {
+                _pendingArt.Add(entry.ContentId);
+            }
         }
         _progress.Overlay(snapshot);
         _state = snapshot;
@@ -274,6 +306,10 @@ public class CodexManager
 
     public UniTask FlushAsync()
     {
+        if (_owner != RequestContext?.Invoke())
+        {
+            return UniTask.CompletedTask;
+        }
         if (_saving != null)
         {
             _flushAgain = true;
@@ -300,7 +336,12 @@ public class CodexManager
             {
                 _flushAgain = false;
                 var changes = _progress.Capture();
-                if (await _repository.SaveAsync(changes))
+                bool saved = await _repository.SaveAsync(changes);
+                if (_saving != completion || _owner != RequestContext?.Invoke())
+                {
+                    break;
+                }
+                if (saved)
                 {
                     _progress.Confirm(changes);
                 }
@@ -309,12 +350,18 @@ public class CodexManager
         }
         catch (Exception error)
         {
-            _saving = null;
+            if (_saving == completion)
+            {
+                _saving = null;
+            }
             completion.TrySetException(error);
             return;
         }
 
-        _saving = null;
+        if (_saving == completion)
+        {
+            _saving = null;
+        }
         completion.TrySetResult();
     }
 

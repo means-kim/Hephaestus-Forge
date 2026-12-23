@@ -14,6 +14,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     private float _originalAlpha;
     private bool _originalRaycasts;
     private bool _dragging;
+    private bool _ending;
     private bool _canStart;
     private int _generation;
     private int _pointer;
@@ -67,10 +68,15 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     public void OnEndDrag(PointerEventData data)
     {
-        if (!_dragging || data.pointerId != _pointer)
+        if (!_dragging || _ending)
         {
             return;
         }
+        if (data.pointerId != _pointer)
+        {
+            return;
+        }
+        _ending = true;
 
         var hit = data.pointerCurrentRaycast.gameObject;
         var target = hit == null ? null : hit.GetComponentInParent<StorageDragController>();
@@ -78,19 +84,36 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         {
             target = null;
         }
-        bool accepted = _bar.Drop(_point, _slot, target == null ? DragPoint.Invalid : target._point,
-            target == null ? -1 : target._slot);
-        if (_dragging)
+        DropAsync(target == null ? DragPoint.Invalid : target._point, target == null ? -1 : target._slot).Forget();
+    }
+
+    private async UniTask DropAsync(DragPoint end, int to)
+    {
+        int generation = _generation;
+        bool accepted = false;
+        try
         {
-            ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration).Forget();
+            accepted = await _bar.DropAsync(_point, _slot, end, to);
+        }
+        finally
+        {
+            if (this != null && generation == _generation && _bar != null)
+            {
+                await ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration);
+            }
         }
     }
 
     private async UniTask ReturnAsync(float duration)
     {
+        if (_image == null)
+        {
+            _bar.EndDrag();
+            return;
+        }
         Vector3 start = _image.transform.position;
         int generation = _generation;
-        for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
+        for (float t = 0; t < duration && _image != null; t += Time.unscaledDeltaTime)
         {
             _image.transform.position = Vector3.Lerp(start, _origin, t / duration);
             await UniTask.Yield(destroyCancellationToken);
@@ -100,15 +123,26 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
             }
         }
 
-        _bar.EndDrag();
+        if (_bar != null)
+        {
+            _bar.EndDrag();
+        }
+        else
+        {
+            RestoreImage();
+        }
     }
 
     private void OnDisable()
     {
         _canStart = false;
-        if (_dragging)
+        if (_dragging && _bar != null)
         {
             _bar.EndDrag();
+        }
+        if (_dragging)
+        {
+            RestoreImage();
         }
     }
 
@@ -116,6 +150,11 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     {
         _generation++;
         _dragging = false;
+        _ending = false;
+        if (_image == null)
+        {
+            return;
+        }
         _image.transform.position = _origin;
         _image.alpha = _originalAlpha;
         _image.blocksRaycasts = _originalRaycasts;

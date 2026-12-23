@@ -621,6 +621,48 @@ public class CodexTests
     }
 
     [Test]
+    public void DiscoveryRespectsArtworkAndResumeNeverReplays()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        manager.Resume(State());
+        var next = State();
+        var relic = new CodexEntryDto { Category = "relic", ContentId = "R02", Status = "discovered" };
+        var synergy = new CodexEntryDto { Category = "synergy", ContentId = "S02", Status = "discovered" };
+        next.Entries = next.Entries.Append(relic).Append(synergy).ToArray();
+        manager.Restore(next);
+        var get = new GetCodexViewUseCase(manager);
+        Assert.IsFalse(get.TakeReveal("S02"));
+        Assert.IsTrue(manager.Open());
+        Assert.IsFalse(get.TakeReveal("R02"));
+        Assert.IsFalse(get.TakeReveal("S01"));
+        Assert.IsTrue(get.TakeReveal("S02"));
+        relic.Status = "registered";
+        synergy.Status = "registered";
+        manager.Restore(next);
+        Assert.IsFalse(get.TakeReveal("S02"));
+        Assert.IsTrue(get.TakeReveal("R02"));
+        manager.Restore(next);
+        Assert.IsFalse(get.TakeReveal("R02"));
+        manager.Close();
+        manager.Resume(next);
+        Assert.IsTrue(manager.Open());
+        Assert.IsFalse(get.TakeReveal("R02"));
+        Assert.IsFalse(get.TakeReveal("S02"));
+        manager.Close();
+    }
+
+    [TestCase(0f, 0, 7)]
+    [TestCase(0.25f, 4, 3)]
+    [TestCase(0.4375f, 7, 0)]
+    [TestCase(0.5f, 7, 0)]
+    public void BookStopsOnLastFrameInBothDirections(float t, int opening, int closing)
+    {
+        Assert.AreEqual(opening, CodexPageEffectsView.BookFrame(t, false));
+        Assert.AreEqual(closing, CodexPageEffectsView.BookFrame(t, true));
+    }
+
+    [Test]
     public void RepeatedTurnsReusePageAndRestoreOriginalPose()
     {
         var root = new GameObject("Codex test");
@@ -981,6 +1023,81 @@ public class CodexTests
         Assert.AreEqual(2, sent.Count);
         Assert.IsTrue(sent[1].CoverSeen);
         Assert.AreEqual("relic", sent[1].LastCategory);
+        CollectionAssert.AreEqual(new[] { "R20" }, sent[1].Seen);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void SameManagerSeparatesPendingReadsAcrossSessions(bool oldSuccess)
+    {
+        var status = new RequestStatusManager();
+        var first = new UniTaskCompletionSource<bool>();
+        var second = new UniTaskCompletionSource<bool>();
+        var sent = new List<CodexProgressDto>();
+        var repository = new CodexRepository(delta =>
+        {
+            sent.Add(delta);
+            return sent.Count == 1 ? first.Task : second.Task;
+        });
+        var manager = new CodexManager(_master, repository, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        string session = "first";
+        manager.RequestContext = () => (session, "run");
+        manager.Resume(State());
+        Assert.IsTrue(manager.Open());
+        manager.MarkCover();
+        manager.Display("relic");
+        manager.Close();
+        var previous = manager.FlushAsync();
+        session = null;
+        Assert.AreEqual(UniTaskStatus.Succeeded, manager.FlushAsync().Status);
+        session = "second";
+        manager.Resume(State());
+        Assert.AreEqual(2, manager.Unread);
+        Assert.IsFalse(manager.CoverSeen);
+        Assert.AreEqual("equipment", manager.LastCategory);
+        Assert.IsTrue(manager.Open());
+        manager.Display("synergy");
+        manager.Close();
+        var current = manager.FlushAsync();
+        Assert.AreEqual(2, sent.Count);
+        CollectionAssert.AreEqual(new[] { "S01" }, sent[1].Seen);
+        first.TrySetResult(oldSuccess);
+        previous.GetAwaiter().GetResult();
+        manager.Restore(State());
+        Assert.AreEqual(1, manager.Unread);
+        Assert.IsFalse(manager.CoverSeen);
+        Assert.AreEqual(UniTaskStatus.Pending, current.Status);
+        second.TrySetResult(true);
+        current.GetAwaiter().GetResult();
+        manager.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(2, sent.Count);
+    }
+
+    [Test]
+    public void LateSaveFromPreviousRunCannotConfirmUnsentRetry()
+    {
+        var status = new RequestStatusManager();
+        var first = new UniTaskCompletionSource<bool>();
+        var sent = new List<CodexProgressDto>();
+        var repository = new CodexRepository(delta =>
+        {
+            sent.Add(delta);
+            return sent.Count == 1 ? first.Task : UniTask.FromResult(true);
+        });
+        var manager = new CodexManager(_master, repository, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        string run = "first";
+        manager.RequestContext = () => ("session", run);
+        manager.Resume(State());
+        Assert.IsTrue(manager.Open());
+        manager.Display("relic");
+        manager.Close();
+        var previous = manager.FlushAsync();
+        run = "next";
+        manager.Resume(State());
+        first.TrySetResult(true);
+        previous.GetAwaiter().GetResult();
+        manager.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(2, sent.Count);
         CollectionAssert.AreEqual(new[] { "R20" }, sent[1].Seen);
     }
 

@@ -684,18 +684,10 @@ public class EnhanceStorageTests
         var animation = new UniTaskCompletionSource();
         var pending = _storage.StoreAsync(3, _ => animation.Task);
         var move = new MoveStorageSlotUseCase(_storage);
-        int requests = 0;
-        move.Requested += (from, source, to, target) =>
-        {
-            requests++;
-            Assert.AreEqual(3, from);
-            Assert.AreEqual(_active, source);
-            Assert.AreEqual(1, to);
-            Assert.IsNull(target);
-        };
+        RpcResponseDto<StorageResponseDto> Move() => move.ExecuteAsync(3, 1, _ => UniTask.CompletedTask).GetAwaiter().GetResult();
         Assert.IsTrue(_storage.Busy);
         Assert.IsTrue(_status.IsInputLocked);
-        Assert.IsFalse(move.Execute(3, 1));
+        Assert.IsNull(Move());
         Assert.IsNull(_storage.StoreAsync(1, _ => UniTask.CompletedTask).GetAwaiter().GetResult());
         using (_status.LockInput())
         {
@@ -703,38 +695,187 @@ public class EnhanceStorageTests
             Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
             Assert.IsFalse(_storage.Busy);
             Assert.IsTrue(_status.IsInputLocked);
-            Assert.IsFalse(move.Execute(3, 1));
+            Assert.IsNull(Move());
         }
-        Assert.AreEqual(0, requests);
+        Assert.AreEqual(0, _exchange.MoveCalls);
         Assert.AreEqual(1, _exchange.StoreCalls);
-        Assert.IsTrue(move.Execute(3, 1));
-        Assert.AreEqual(1, requests);
+        _exchange.MoveReply.TrySetResult(new RpcResponseDto<StorageResponseDto> { ErrorCode = RpcErrorCode.InvalidEquipment });
+        Assert.IsFalse(Move().Success);
+        Assert.AreEqual(1, _exchange.MoveCalls);
         Assert.AreEqual(_active, _storage.Slots[3].InstanceId);
         Assert.IsNull(_storage.Slots[1]);
     }
 
     [Test]
-    public void MoveRequiresLoadedSlotsAndDoesNotChangeLocalOrder()
+    public void MoveRequiresLoadedSlotsAndValidSourceAndDestination()
     {
         var move = new MoveStorageSlotUseCase(_storage);
-        var ids = new List<Guid?>();
-        move.Requested += (from, source, to, target) =>
-        {
-            ids.Add(source);
-            ids.Add(target);
-        };
-        Assert.IsFalse(move.Execute(0, 2));
+        void Reject(int from, int to) => Assert.IsNull(move.ExecuteAsync(from, to, _ => UniTask.CompletedTask).GetAwaiter().GetResult());
+        Reject(0, 2);
         var items = new EquipmentInstanceDto[5];
         items[0] = Item(Guid.NewGuid(), 15, 0);
         items[2] = Item(Guid.NewGuid(), 15, 2);
         Restore(10, items);
-        Assert.IsFalse(move.Execute(0, 0));
-        Assert.IsFalse(move.Execute(0, 5));
-        Assert.IsTrue(move.Execute(0, 2));
-        Assert.IsTrue(move.Execute(2, 4));
-        CollectionAssert.AreEqual(new Guid?[] { items[0].InstanceId, items[2].InstanceId, items[2].InstanceId, null }, ids);
+        Reject(0, 0);
+        Reject(0, 5);
+        Reject(-1, 0);
+        Reject(4, 2);
+        Assert.AreEqual(0, _exchange.MoveCalls);
         Assert.AreEqual(items[0].InstanceId, _storage.Slots[0].InstanceId);
         Assert.IsNull(_storage.Slots[4]);
+    }
+
+    [TestCase(false, "accept")]
+    [TestCase(true, "accept")]
+    [TestCase(true, "reject")]
+    [TestCase(false, "reload")]
+    [TestCase(true, "cancel")]
+    [TestCase(false, "logout")]
+    [TestCase(true, "account")]
+    [TestCase(true, "next")]
+    public void MoveWaitsForServerAndKeepsCombo(bool occupied, string outcome)
+    {
+        var context = ("session", "run");
+        _storage.RequestContext = () => context;
+        var items = new EquipmentInstanceDto[5];
+        var source = Item(Guid.NewGuid(), 99, 0);
+        var target = occupied ? Item(Guid.NewGuid(), 15, 4) : null;
+        items[0] = source;
+        items[4] = target;
+        Restore(0, items);
+        _enhance.ApplyStateChanges(JsonSerializer.SerializeToElement(new { enhance = new { combo = 3, preview = (object)null } }));
+        var move = new MoveStorageSlotUseCase(_storage);
+        var animation = new UniTaskCompletionSource();
+        int plays = 0;
+        var pending = move.ExecuteAsync(0, 4, _ =>
+        {
+            plays++;
+            return animation.Task;
+        });
+        Assert.IsTrue(_storage.Busy);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        Assert.AreEqual(source.InstanceId, _storage.Slots[0].InstanceId);
+        Assert.IsNull(move.ExecuteAsync(0, 4, _ => UniTask.CompletedTask).GetAwaiter().GetResult());
+        Assert.AreEqual(1, _exchange.MoveCalls);
+        Assert.AreEqual("move_storage_slot", _exchange.MoveRpc);
+        var payload = _exchange.MovePayload;
+        Assert.AreEqual(4, payload.EnumerateObject().Count());
+        Assert.AreEqual(0, payload.GetProperty("from_slot").GetInt32());
+        Assert.AreEqual(4, payload.GetProperty("to_slot").GetInt32());
+        Assert.AreEqual(source.InstanceId, payload.GetProperty("source_equipment_id").GetGuid());
+        Assert.AreEqual(target?.InstanceId, payload.GetProperty("target_equipment_id").Deserialize<Guid?>());
+        if (outcome == "reload")
+        {
+            _equipment.ApplySnapshot(new EquipmentSnapshotDto
+            {
+                ActiveEquipment = Item(_active, 0),
+                Storage = new EquipmentInstanceDto[5].ToList()
+            });
+        }
+        source.SlotIndex = 4;
+        context = outcome switch
+        {
+            "logout" => (null, null),
+            "account" => ("other", "run"),
+            "next" => ("session", "next"),
+            _ => context
+        };
+        if (occupied)
+        {
+            target.SlotIndex = 0;
+        }
+        if (outcome == "cancel")
+        {
+            _exchange.MoveReply.TrySetCanceled();
+            Assert.Catch<OperationCanceledException>(() => pending.GetAwaiter().GetResult());
+        }
+        else
+        {
+            _exchange.MoveReply.TrySetResult(new RpcResponseDto<StorageResponseDto>
+            {
+                Success = outcome != "reject",
+                Result = new StorageResponseDto { Action = "move", StoredEquipmentId = source.InstanceId, SlotIndex = 4 },
+                StateChanges = JsonSerializer.SerializeToElement(new
+                {
+                    active_equipment = Item(_active, 0),
+                    storage = new[] { target, null, null, null, source }
+                })
+            });
+            if (outcome == "accept")
+            {
+                Assert.AreEqual(1, plays);
+                Assert.IsTrue(_status.IsInputLocked);
+                Assert.AreEqual(source.InstanceId, _storage.Slots[4].InstanceId);
+                Assert.AreEqual(target?.InstanceId, _storage.Slots[0]?.InstanceId);
+                Assert.AreEqual(0, _storage.Slots[4].StoredOrder);
+                animation.TrySetResult();
+            }
+            var reply = pending.GetAwaiter().GetResult();
+            Assert.AreEqual(outcome is "reload" or "logout" or "account" or "next", reply == null);
+        }
+        if (outcome != "accept")
+        {
+            Assert.AreEqual(0, plays);
+            Assert.AreEqual(outcome == "reload" ? null : (Guid?)source.InstanceId, _storage.Slots[0]?.InstanceId);
+            Assert.AreEqual(target?.InstanceId, _storage.Slots[4]?.InstanceId);
+        }
+        Assert.AreEqual(_active, _equipment.Active.InstanceId);
+        Assert.AreEqual(3, _enhance.GetDisplay().Combo);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        Assert.IsFalse(_storage.Busy);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RejectedSlotDropRestoresImageAndReleasesOnlyDragLock(bool occupied)
+    {
+        var items = new EquipmentInstanceDto[5];
+        items[0] = Item(Guid.NewGuid(), 15, 0);
+        items[4] = occupied ? Item(Guid.NewGuid(), 50, 4) : null;
+        Restore(0, items);
+        var root = new UnityEngine.GameObject("SlotDropTest", typeof(UnityEngine.RectTransform));
+        root.SetActive(false);
+        try
+        {
+            var bar = root.AddComponent<StorageSlotBarView>();
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(string name, object value) => typeof(StorageSlotBarView).GetField(name, Fields).SetValue(bar, value);
+            Set("_input", new ResolveStorageInputUseCase(_storage));
+            Set("_move", new MoveStorageSlotUseCase(_storage));
+            Set("_full", root.AddComponent<StorageFullPopup>());
+            Set("_detail", root.AddComponent<StorageDetailPopup>());
+            Set("_slots", Array.Empty<StorageSlotView>());
+            Set("_notice", root.AddComponent<TMPro.TextMeshProUGUI>());
+            int restored = 0;
+            Assert.IsTrue(bar.BeginDrag(DragPoint.StorageSlot, 0, () => restored++));
+            var pending = bar.DropAsync(DragPoint.StorageSlot, 0, DragPoint.StorageSlot, 4);
+            Assert.AreEqual(1, _exchange.MoveCalls);
+            Assert.IsTrue(_status.IsInputLocked);
+            _exchange.MoveReply.TrySetResult(new RpcResponseDto<StorageResponseDto>
+            {
+                ErrorCode = RpcErrorCode.InvalidEquipment,
+                Message = "장비가 변경되었습니다."
+            });
+            Assert.IsFalse(pending.GetAwaiter().GetResult());
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.AreEqual(0, restored);
+            using (_status.LockInput())
+            {
+                bar.EndDrag();
+                Assert.IsTrue(_status.IsInputLocked);
+            }
+            Assert.AreEqual(1, restored);
+            Assert.AreEqual(items[0].InstanceId, _storage.Slots[0].InstanceId);
+            Assert.AreEqual(items[4]?.InstanceId, _storage.Slots[4]?.InstanceId);
+            Assert.IsFalse(_status.IsInputLocked);
+            Assert.IsFalse(_buffs.IsTimerPaused);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     [TestCase(false)]
@@ -785,7 +926,7 @@ public class EnhanceStorageTests
             Assert.IsFalse(bar.BeginDrag(DragPoint.ActiveEquipment, -1, null));
             if (cancelFirst)
             {
-                Assert.IsFalse(bar.Drop(DragPoint.ActiveEquipment, -1, DragPoint.Invalid, -1));
+                Assert.IsFalse(bar.DropAsync(DragPoint.ActiveEquipment, -1, DragPoint.Invalid, -1).GetAwaiter().GetResult());
                 AssertBlocked();
                 bar.EndDrag();
                 Assert.IsFalse(_status.IsInputLocked);
@@ -990,6 +1131,18 @@ public class EnhanceStorageTests
 
         public JsonElement Changes { get; set; }
         public int StoreCalls { get; private set; }
+        public int MoveCalls { get; private set; }
+        public string MoveRpc { get; private set; }
+        public JsonElement MovePayload { get; private set; }
+        public UniTaskCompletionSource<RpcResponseDto<StorageResponseDto>> MoveReply { get; } = new();
+
+        protected override UniTask<RpcResponseDto<StorageResponseDto>> SendMoveAsync(string rpc, object payload)
+        {
+            MoveCalls++;
+            MoveRpc = rpc;
+            MovePayload = JsonSerializer.SerializeToElement(payload);
+            return MoveReply.Task;
+        }
         public Guid Stored { get; private set; }
         public Guid? Sold { get; private set; }
         public bool Reject { get; set; }

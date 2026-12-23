@@ -23,7 +23,8 @@ public class EnhanceEffectCatalog : ScriptableObject
     [SerializeField] private AudioClip[] _strikeVariants = new AudioClip[4];
     [SerializeField] private HammerClip _hammer;
     [SerializeField] private AudioClip _swingSound;
-    [SerializeField] private AudioClip[] _comboSounds = new AudioClip[4];
+    [SerializeField] private AudioClip[] _comboSounds = new AudioClip[ComboTier.Platinum];
+    [SerializeField] private AudioClip _comboEntry;
 
     public AudioClip StrikeSound => _strikeSound;
 
@@ -45,10 +46,16 @@ public class EnhanceEffectCatalog : ScriptableObject
         }
     }
 
-    // 1~4단계에 덧붙이는 공명음
+    // 기존 카탈로그에 없는 구간은 공통 SE10을 사용한다.
     public AudioClip GetComboSound(int tier)
     {
-        return tier > 0 && tier <= _comboSounds.Length ? _comboSounds[tier - 1] : null;
+        if (tier <= 0 || tier > ComboTier.Platinum)
+        {
+            return null;
+        }
+
+        AudioClip clip = tier <= (_comboSounds?.Length ?? 0) ? _comboSounds[tier - 1] : null;
+        return clip != null ? clip : _comboEntry;
     }
 
     public EnhanceEffect Get(EnhancePresentationPlan plan)

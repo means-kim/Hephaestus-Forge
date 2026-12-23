@@ -377,6 +377,31 @@ public class PlayTimeTests
         return new RpcRequestDto("request", "run", "session", null, _saves.Sent[index]).Payload;
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void SceneEndReleasesPauseAndIgnoresPendingTitleSave(bool success)
+    {
+        Enter(0, 0);
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        var actions = new PauseRunUseCase(pause, null, null, null);
+        actions.Pause();
+        var reply = _saves.Pending = new UniTaskCompletionSource<bool>();
+        var pending = actions.SaveAndLeaveAsync();
+        Assert.AreEqual(PauseState.Saving, actions.State);
+        Assert.IsTrue(_status.IsInputLocked);
+        using (_status.LockInput())
+        {
+            actions.EndScene();
+            Assert.IsTrue(_status.IsInputLocked);
+        }
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        reply.TrySetResult(success);
+        pending.GetAwaiter().GetResult();
+        Assert.IsTrue(_runManager.IsPlaying);
+        Assert.AreEqual(PauseState.Playing, actions.State);
+    }
+
     private void Enter(long elapsedMs, long activeMs)
     {
         _runs.ElapsedMs = elapsedMs;

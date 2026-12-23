@@ -4,6 +4,12 @@ using UnityEngine.Scripting;
 [Preserve]
 public class ShopResponseDto
 {
+    [JsonIgnore]
+    public int[] RefreshOrder { get; set; } = System.Array.Empty<int>();
+
+    [JsonIgnore]
+    public bool FreeRefresh { get; set; }
+
     [Preserve]
     [JsonPropertyName("refreshed_slots")]
     public ShopSlotDto[] RefreshedSlots { get; set; }

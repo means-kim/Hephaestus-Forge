@@ -16,6 +16,7 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "nunit.framework.dll",
+        "Supabase.dll",
         "System.Text.Json.dll"
     ],
     "autoReferenced": false,

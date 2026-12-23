@@ -32,6 +32,7 @@ public class RecoveryView : MonoBehaviour
     private Vector3 _labelScale;
     private float _heat;
     private bool _busy;
+    private int _generation;
 
     public event Action Abandoned;
 
@@ -42,6 +43,8 @@ public class RecoveryView : MonoBehaviour
         {
             _get.Changed -= Refresh;
         }
+        _generation++;
+        _busy = false;
         _get = get;
         _abandon = abandon;
         _requests = requests;
@@ -65,19 +68,39 @@ public class RecoveryView : MonoBehaviour
         {
             _get.Changed -= Refresh;
         }
-        _giveUp.onClick.RemoveListener(Ask);
-        _yes.onClick.RemoveListener(Confirm);
-        _no.onClick.RemoveListener(Cancel);
+        if (_giveUp != null)
+        {
+            _giveUp.onClick.RemoveListener(Ask);
+        }
+        if (_yes != null)
+        {
+            _yes.onClick.RemoveListener(Confirm);
+        }
+        if (_no != null)
+        {
+            _no.onClick.RemoveListener(Cancel);
+        }
     }
 
-    private void OnDisable() => Clear();
+    private void OnDisable()
+    {
+        _generation++;
+        _busy = false;
+        Clear();
+    }
 
     private void Clear()
     {
-        _confirmation.SetActive(false);
+        if (_confirmation != null)
+        {
+            _confirmation.SetActive(false);
+        }
         if (_current != null)
         {
-            _shortage.transform.localScale = _labelScale;
+            if (_shortage != null)
+            {
+                _shortage.transform.localScale = _labelScale;
+            }
             if (_goldWrapper != null)
             {
                 _goldWrapper.anchoredPosition = _rest;
@@ -92,9 +115,23 @@ public class RecoveryView : MonoBehaviour
             }
             _current = null;
         }
-        _storageGlow.alpha = _saleGlow.alpha = _shopGlow.alpha = _relicGlow.alpha = 0;
+        ResetGlow(_storageGlow);
+        ResetGlow(_saleGlow);
+        ResetGlow(_shopGlow);
+        ResetGlow(_relicGlow);
         _glow = null;
-        _notice.SetActive(false);
+        if (_notice != null)
+        {
+            _notice.SetActive(false);
+        }
+    }
+
+    private static void ResetGlow(CanvasGroup glow)
+    {
+        if (glow != null)
+        {
+            glow.alpha = 0;
+        }
     }
 
     private void Refresh()
@@ -208,19 +245,30 @@ public class RecoveryView : MonoBehaviour
 
     private async UniTask SubmitAsync()
     {
+        int generation = _generation;
         _busy = true;
         try
         {
             bool accepted = await _abandon.ExecuteAsync();
-            if (this != null && accepted)
+            if (this == null || generation != _generation)
             {
-                _confirmation.SetActive(false);
+                return;
+            }
+            if (accepted)
+            {
+                if (_confirmation != null)
+                {
+                    _confirmation.SetActive(false);
+                }
                 Abandoned?.Invoke();
             }
         }
         finally
         {
-            _busy = false;
+            if (generation == _generation)
+            {
+                _busy = false;
+            }
         }
     }
 }

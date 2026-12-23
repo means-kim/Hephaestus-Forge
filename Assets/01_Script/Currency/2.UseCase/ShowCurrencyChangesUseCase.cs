@@ -18,6 +18,8 @@ public class ShowCurrencyChangesUseCase
 
     public event Action GoldSpent;
 
+    public event Action<CurrencyChange> MotionRequested;
+
     public float NoticeDuration => _currencyManager.Config.NoticeDuration;
 
     // CurrencyManager에 최신 상태를 적용한 뒤 부른다.
@@ -44,6 +46,12 @@ public class ShowCurrencyChangesUseCase
 
     private void Show(CurrencyChange change)
     {
+        // 잔액 조회·복원은 이 경로를 거치지 않는다. 상한 초과 알림은 실수령이 없어도 유지한다.
+        if (change.Actual != 0 && change.Current != change.Previous)
+        {
+            MotionRequested?.Invoke(change);
+        }
+
         bool isGold = change.Type == CurrencyType.Gold;
         if (change.Current < change.Previous)
         {

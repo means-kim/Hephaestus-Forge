@@ -8,6 +8,33 @@ using NUnit.Framework;
 
 public class StorageTests
 {
+    [Test]
+    public void CapacityWarningTracksLastSlotAndMissingArtDoesNotStartMotion()
+    {
+        var root = new UnityEngine.GameObject("Storage effects");
+        try
+        {
+            var warning = new UnityEngine.GameObject("Capacity");
+            warning.transform.SetParent(root.transform);
+            var effects = root.AddComponent<StorageEffectView>();
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(StorageEffectView).GetField("_fullWarning", Fields).SetValue(effects, warning);
+            effects.ShowCapacity(1);
+            Assert.IsFalse(warning.activeSelf);
+            effects.ShowCapacity(0);
+            Assert.IsTrue(warning.activeSelf);
+            effects.PlayAsync(null, null, null, true, 0.3f).GetAwaiter().GetResult();
+            effects.Stop();
+            Assert.IsTrue(warning.activeSelf);
+            effects.ShowCapacity(1);
+            Assert.IsFalse(warning.activeSelf);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     private sealed class DelayedSwapRepository : StorageRepository
     {
         public DelayedSwapRepository() : base(null) { }
@@ -25,6 +52,8 @@ public class StorageTests
     [TestCase("cancel")]
     [TestCase("reload")]
     [TestCase("afterSend")]
+    [TestCase("logout")]
+    [TestCase("switchAfterSend")]
     [TestCase("request")]
     [TestCase("B04")]
     [TestCase("B07")]
@@ -48,6 +77,8 @@ public class StorageTests
         var repository = new DelayedSwapRepository();
         var manager = new StorageManager(repository, master, equipment, buffs, sell, shop, null, null, null, status);
         var swap = new SwapEquipmentUseCase(manager);
+        string session = "current";
+        manager.RequestContext = () => (session, "run");
         var target = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), SlotIndex = 2, StoredOrder = 0, CurrentLevel = 2 };
         var snapshot = new EquipmentSnapshotDto
         {
@@ -102,8 +133,12 @@ public class StorageTests
             status.Begin();
         }
 
+        if (reason == "logout")
+        {
+            session = null;
+        }
         choice.TrySetResult(reason != "cancel");
-        bool sent = reason == "afterSend";
+        bool sent = reason is "afterSend" or "switchAfterSend";
         Assert.AreEqual(sent ? 1 : 0, repository.Calls);
         if (sent)
         {
@@ -113,8 +148,15 @@ public class StorageTests
             Assert.AreEqual(1, confirmations);
             Assert.AreEqual(1, repository.Calls);
             var previous = JsonSerializer.SerializeToElement(snapshot);
-            snapshot.ActiveEquipment.InstanceId = Guid.NewGuid();
-            equipment.ApplySnapshot(snapshot);
+            if (reason == "switchAfterSend")
+            {
+                session = "other";
+            }
+            else
+            {
+                snapshot.ActiveEquipment.InstanceId = Guid.NewGuid();
+                equipment.ApplySnapshot(snapshot);
+            }
             using (status.LockInput())
             {
                 repository.Reply.TrySetResult(new RpcResponseDto<StorageResponseDto>

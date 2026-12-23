@@ -1,0 +1,126 @@
+using System;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+
+public class GameFeelTests
+{
+    [Test]
+    public void DisabledPlayerDoesNotCancelNextRunWhenDestroyed()
+    {
+        var root = new UnityEngine.GameObject("GameFeel");
+        try
+        {
+            var view = root.AddComponent<GameFeelView>();
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            feel.BeginRun("first");
+            int cancellations = 0;
+            feel.Cancelled += () => cancellations++;
+            view.Initialize(feel);
+            view.Initialize(feel);
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Invoke(string name) => typeof(GameFeelView).GetMethod(name, Flags).Invoke(view, null);
+            Invoke("OnDisable");
+            Assert.AreEqual(1, cancellations);
+            Invoke("OnEnable");
+            Invoke("OnEnable");
+            Invoke("OnDisable");
+            Assert.AreEqual(2, cancellations);
+            feel.BeginRun("second");
+            Invoke("OnDestroy");
+            Assert.AreEqual(3, cancellations);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void OnlyConfirmedCurrentRequestIsConsumedOnce()
+    {
+        var manager = new GameFeelManager();
+        manager.BeginRun("a");
+        Assert.IsNull(manager.Register(new GameFeelInput("a", "hit", confirmed: false)));
+        Assert.IsNull(manager.Register(new GameFeelInput("a", "hit", restored: true)));
+        Assert.IsNull(manager.Register(new GameFeelInput("a", "")));
+        var input = new GameFeelInput("a", "hit");
+        Assert.IsNotNull(manager.Register(input));
+        manager.BeginRun("a");
+        Assert.IsNull(manager.Register(input));
+        manager.BeginRun("b");
+        Assert.IsNull(manager.Register(input));
+        Assert.IsNotNull(manager.Register(new GameFeelInput("b", "hit")));
+    }
+
+    [Test]
+    public void OneGreatSuccessKeepsAllSlotsAndNotifications()
+    {
+        var slots = new[]
+        {
+            new GameFeelSlot(GameFeelSlotKind.Buff, 2, "B01"),
+            new GameFeelSlot(GameFeelSlotKind.Protection, 0, "R11"),
+            new GameFeelSlot(GameFeelSlotKind.Buff, 1, "B03")
+        };
+        var flags = GameFeelEvent.Combo | GameFeelEvent.Growth | GameFeelEvent.Record | GameFeelEvent.Guaranteed;
+        var input = new GameFeelInput("a", "hit", GameFeelResult.GreatSuccess, flags, slots, combo: 50);
+        var plan = new GameFeelPlan(input);
+        slots[1] = default;
+        Assert.AreEqual(GameFeelFocus.GreatSuccess, plan.Focus);
+        Assert.IsTrue(plan.Zoom);
+        Assert.IsTrue(plan.Flash);
+        Assert.AreEqual("SE04", plan.SoundKey);
+        Assert.AreEqual(3, plan.Input.Slots.Count);
+        Assert.AreEqual("R11", plan.Input.Slots[0].Id);
+        Assert.AreEqual("B01", plan.Input.Slots[1].Id);
+        Assert.AreEqual("B03", plan.Input.Slots[2].Id);
+        CollectionAssert.AreEqual(new[] { GameFeelEvent.Combo, GameFeelEvent.Growth, GameFeelEvent.Record },
+            plan.FollowUps);
+    }
+
+    [TestCase(GameFeelResult.Success)]
+    [TestCase(GameFeelResult.Protected)]
+    [TestCase(GameFeelResult.Destroyed)]
+    public void FinalStrikeDoesNotRevealResult(GameFeelResult result)
+    {
+        var plan = new GameFeelPlan(new GameFeelInput("a", "hit", result, GameFeelEvent.Final));
+        Assert.AreEqual(GameFeelFocus.Final, plan.Focus);
+        Assert.AreEqual("SE29", plan.SoundKey);
+        Assert.IsTrue(plan.Zoom);
+        Assert.IsFalse(plan.Flash);
+        Assert.AreEqual(4, plan.ShakePixels);
+        Assert.AreEqual(0.12f, plan.ShakeSeconds, 0.0001f);
+    }
+
+    [Test]
+    public void ReplacementSuppressesBlessingAndFullCodexReplacesCategory()
+    {
+        var flags = GameFeelEvent.Blessing | GameFeelEvent.FullCodex | GameFeelEvent.Category;
+        var replaced = new GameFeelPlan(new GameFeelInput("a", "hit", GameFeelResult.Replaced, flags));
+        Assert.AreEqual("SE08", replaced.SoundKey);
+        CollectionAssert.AreEqual(new[] { GameFeelEvent.FullCodex }, replaced.FollowUps);
+        var destroyed = new GameFeelPlan(new GameFeelInput("a", "hit", GameFeelResult.Destroyed, flags));
+        CollectionAssert.AreEqual(new[] { GameFeelEvent.Blessing, GameFeelEvent.FullCodex }, destroyed.FollowUps);
+    }
+
+    [Test]
+    public void ScreenCancellationRejectsLateCompletionWithoutReplaying()
+    {
+        var feel = new GameFeelUseCase(new GameFeelManager());
+        feel.BeginRun("a");
+        var pending = new UniTaskCompletionSource();
+        int count = 0;
+        feel.Requested += plan => count++;
+        feel.Required += (plan, token) => pending.Task;
+        var input = new GameFeelInput("a", "hit", GameFeelResult.Success);
+        var task = feel.PlayAsync(input);
+        Assert.AreEqual(UniTaskStatus.Pending, task.Status);
+        feel.Cancel();
+        pending.TrySetResult();
+        Assert.Catch<OperationCanceledException>(() => task.GetAwaiter().GetResult());
+        Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
+        Assert.AreEqual(1, count);
+        feel.EndRun();
+        Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
+    }
+}

@@ -147,3 +147,7 @@ CORE-13~14는 CORE-09~12와 함께 진행한다. 분석 참여·전송·보관 �
 - CUR-17 → [CDX-09](../codex/tasks.md)
 - CUR-18 → [CDX-11](../codex/tasks.md)
 - CUR-19 → [ANA-10](../analytics/tasks.md)
+
+## 게임필 연동 · 실수령과 잔액
+
+CUR-10은 확정된 실제 증감과 최신 잔액 표시를 맡는다. 입자와 잔액 동기화는 [GF-13](../game-feel/tasks.md#gf-13)에서 관리한다.

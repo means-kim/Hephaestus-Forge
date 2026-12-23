@@ -86,3 +86,7 @@
 - REL-21 → [CDX-06](../codex/tasks.md)
 - REL-22 → [CDX-10](../codex/tasks.md)
 - REL-23 → [ANA-11](../analytics/tasks.md)
+
+## 게임필 연동 · 발동 슬롯과 보호
+
+REL-16은 발동한 유물과 슬롯 좌표를 제공한다. [GF-08](../game-feel/tasks.md#gf-08) 파괴 보호·대체 · [GF-12](../game-feel/tasks.md#gf-12) 발동 궤적.

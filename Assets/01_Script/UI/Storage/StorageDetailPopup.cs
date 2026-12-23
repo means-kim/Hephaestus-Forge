@@ -32,7 +32,7 @@ public class StorageDetailPopup : MonoBehaviour
         for (int i = 0; i < _slots.Length; i++)
         {
             EquipmentDisplay item = view.Items[i];
-            _slots[i].Render(i, item, item != null && ids.Contains(item.InstanceId), sprite);
+            _slots[i].Render(i, item, item != null && ids.Contains(item.InstanceId), sprite, selection: true);
         }
 
         _description.text = preview == null ? "장비를 선택하세요."

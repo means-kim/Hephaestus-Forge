@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class TitleView : MonoBehaviour
@@ -25,6 +26,7 @@ public class TitleView : MonoBehaviour
     [SerializeField] private AudioSource _music;
     [SerializeField] private AudioSource _strike;
 
+    private bool _waitingForInput;
     private Vector3 _emblemScale;
     private Vector2 _origin;
     private Quaternion _rest;
@@ -38,6 +40,15 @@ public class TitleView : MonoBehaviour
 
     private void Awake()
     {
+        _waitingForInput = Application.platform == RuntimePlatform.WebGLPlayer;
+        if (_music != null)
+        {
+            _music.playOnAwake = false;
+        }
+        if (_strike != null)
+        {
+            _strike.playOnAwake = false;
+        }
         _rest = _hammer.localRotation;
         if (_emblem != null)
         {
@@ -57,6 +68,14 @@ public class TitleView : MonoBehaviour
     }
 
     private void OnEnable()
+    {
+        if (!_waitingForInput)
+        {
+            PlayMusic();
+        }
+    }
+
+    private void PlayMusic()
     {
         if (_music != null)
         {
@@ -101,8 +120,14 @@ public class TitleView : MonoBehaviour
     {
         _restoreExitNotice?.Invoke();
         _restoreExitNotice = null;
-        _menu.interactable = !show;
-        _confirmation.SetActive(show);
+        if (_menu != null)
+        {
+            _menu.interactable = !show;
+        }
+        if (_confirmation != null)
+        {
+            _confirmation.SetActive(show);
+        }
     }
 
     private void RequestExit(RuntimePlatform platform)
@@ -129,11 +154,26 @@ public class TitleView : MonoBehaviour
         Vector2 position = button.anchoredPosition;
         _restoreExitNotice = () =>
         {
-            heading.text = title;
-            warning.text = message;
-            label.text = cancel;
-            button.anchoredPosition = position;
-            _confirm.gameObject.SetActive(true);
+            if (heading != null)
+            {
+                heading.text = title;
+            }
+            if (warning != null)
+            {
+                warning.text = message;
+            }
+            if (label != null)
+            {
+                label.text = cancel;
+            }
+            if (button != null)
+            {
+                button.anchoredPosition = position;
+            }
+            if (_confirm != null)
+            {
+                _confirm.gameObject.SetActive(true);
+            }
         };
         heading.text = "게임 종료";
         warning.text = "게임을 종료하려면 브라우저에서 이 탭을 닫아 주세요.";
@@ -154,13 +194,33 @@ public class TitleView : MonoBehaviour
         ReplaceRequested?.Invoke();
     }
 
+    private static bool HasNewInput()
+    {
+        var pointer = Pointer.current;
+        if (pointer != null && pointer.press.wasPressedThisFrame)
+        {
+            return true;
+        }
+        var keyboard = Keyboard.current;
+        return keyboard != null && keyboard.anyKey.wasPressedThisFrame;
+    }
+
     private void Update()
     {
+        // 브라우저의 첫 입력 전에는 배경음과 반복 타격음을 예약하지 않는다.
+        if (_waitingForInput && Application.isFocused)
+        {
+            if (HasNewInput())
+            {
+                _waitingForInput = false;
+                PlayMusic();
+            }
+        }
         float previous = _time;
         _time = (_time + Time.unscaledDeltaTime) % 2.4f;
         if (previous < 0.3f && _time >= 0.3f)
         {
-            if (_strike != null)
+            if (!_waitingForInput && _strike != null)
             {
                 _strike.Play();
             }
@@ -204,7 +264,18 @@ public class TitleView : MonoBehaviour
             _backdrop.anchoredPosition = _origin;
         }
         _time = 0f;
-        _hammer.localRotation = _rest;
+        if (_hammer != null)
+        {
+            _hammer.localRotation = _rest;
+        }
+        if (_strike != null)
+        {
+            _strike.Stop();
+        }
+        if (_sparks != null)
+        {
+            _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         ConfirmReplacement(false);
     }
 }

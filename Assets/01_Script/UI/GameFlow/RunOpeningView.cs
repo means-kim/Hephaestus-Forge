@@ -19,6 +19,8 @@ public class RunOpeningView : MonoBehaviour
     private float _forgeAlpha;
     private Vector2 _frameRest;
     private Vector2 _rest;
+    [SerializeField] private UnityEngine.UI.Image _iron;
+    private Color _ironColor;
     private bool _retry;
     private bool _paused;
     private float _age;
@@ -31,7 +33,14 @@ public class RunOpeningView : MonoBehaviour
         {
             return;
         }
-        _panelAlpha = Array.ConvertAll(_panels, panel => panel.alpha);
+        if (_panelAlpha == null || _panelAlpha.Length != _panels.Length)
+        {
+            _panelAlpha = new float[_panels.Length];
+        }
+        for (int i = 0; i < _panels.Length; i++)
+        {
+            _panelAlpha[i] = _panels[i].alpha;
+        }
         _forgeAlpha = _forge.alpha;
         if (_frame != null)
         {
@@ -39,9 +48,17 @@ public class RunOpeningView : MonoBehaviour
         }
         _input = requests.LockInput();
         _retry = retry;
+        if (_iron != null)
+        {
+            _ironColor = _iron.color;
+        }
         _rest = _sword.anchoredPosition;
         _age = 0;
         _blocker.SetActive(true);
+        if (retry && _sparks != null)
+        {
+            _sparks.Play();
+        }
         Draw();
     }
 
@@ -87,6 +104,11 @@ public class RunOpeningView : MonoBehaviour
     private void Draw()
     {
         float heat = Heat(_retry, _age);
+        if (_retry && _iron != null)
+        {
+            float gray = _ironColor.grayscale;
+            _iron.color = Color.Lerp(new Color(gray, gray, gray, _ironColor.a), _ironColor, heat);
+        }
         _forge.alpha = _forgeAlpha * heat;
         _dark.alpha = 1 - heat;
         float fall = _retry ? 1 : Mathf.InverseLerp(1.5f, 2, _age);
@@ -117,20 +139,51 @@ public class RunOpeningView : MonoBehaviour
         {
             return;
         }
-        _input.Dispose();
+        var input = _input;
         _input = null;
-        _sword.anchoredPosition = _rest;
+        input.Dispose();
+        if (_impact != null)
+        {
+            _impact.Stop();
+        }
+        if (_sword != null)
+        {
+            _sword.anchoredPosition = _rest;
+        }
         if (_frame != null)
         {
             _frame.anchoredPosition = _frameRest;
         }
-        _forge.alpha = _forgeAlpha;
-        _dark.alpha = 0;
-        _line.SetActive(false);
+        if (_retry && _iron != null)
+        {
+            _iron.color = _ironColor;
+        }
+        if (_sparks != null)
+        {
+            _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        if (_forge != null)
+        {
+            _forge.alpha = _forgeAlpha;
+        }
+        if (_dark != null)
+        {
+            _dark.alpha = 0;
+        }
+        if (_line != null)
+        {
+            _line.SetActive(false);
+        }
         for (int i = 0; i < _panels.Length; i++)
         {
-            _panels[i].alpha = _panelAlpha[i];
+            if (_panels[i] != null)
+            {
+                _panels[i].alpha = _panelAlpha[i];
+            }
         }
-        _blocker.SetActive(false);
+        if (_blocker != null)
+        {
+            _blocker.SetActive(false);
+        }
     }
 }

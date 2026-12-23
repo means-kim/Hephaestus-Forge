@@ -66,7 +66,7 @@ begin
   if not exists(select from public.game_events where analytics_player_id=aid and event_type='run_restarted'
     and event_data->>'previous_run_id'=r::text) then raise exception 'FAIL RESTART'; end if;
   update public.game_saves set current_gold=0,current_ether=0,current_level=10,highest_level=10,
-    equipment_state=equipment_state||'{"current_level":10,"highest_level":10}' where player_id=u returning run_id,save_version into r,ver;
+    equipment_state=equipment_state||'{"current_level":10,"highest_level":10,"equipment_id":"EQ-003"}' where player_id=u returning run_id,save_version into r,ver;
   v:=public.finish_run(gen_random_uuid(),r,s,ver,'{}');
   if (select count(*) from public.game_events where run_id=r and event_type in ('run_abandon','run_end'))<>2 then raise exception 'FAIL ABANDON %',v->'error_code'; end if;
   perform public.start_game(gen_random_uuid(),null,s,null,p);

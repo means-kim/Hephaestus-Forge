@@ -28,6 +28,19 @@ public class ForgeMusicMixTests
     }
 
     [Test]
+    public void ReusingClipBufferRechecksMissingAndDuplicateLayers()
+    {
+        var clips = new[] { "a", "a", null, "b" };
+        Assert.IsFalse(ForgeMusicMix.FirstClip(clips, 1));
+        Assert.IsFalse(ForgeMusicMix.FirstClip(clips, 2));
+        clips[0] = null;
+        clips[2] = "b";
+        Assert.IsTrue(ForgeMusicMix.FirstClip(clips, 1));
+        Assert.IsTrue(ForgeMusicMix.FirstClip(clips, 2));
+        Assert.IsFalse(ForgeMusicMix.FirstClip(clips, 3));
+    }
+
+    [Test]
     public void JumpAndRepeatedNotificationsKeepCurrentFade()
     {
         var mix = new ForgeMusicMix();

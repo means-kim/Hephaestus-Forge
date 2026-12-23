@@ -3,6 +3,49 @@ using Phase = EndingSequence.Phase;
 
 public class EndingVisualTests
 {
+    [TestCase(0)]
+    [TestCase(2)]
+    [TestCase(4)]
+    [TestCase(6)]
+    [TestCase(10)]
+    [TestCase(13)]
+    [TestCase(16)]
+    public void EachSentenceFadesWithoutOverlappingTheNext(float start)
+    {
+        float end = start + (start < 8 ? 2 : 3);
+        Assert.Zero(EndingView.StoryAlpha(start));
+        Assert.AreEqual(0.5f, EndingView.StoryAlpha(start + 0.2f), 0.0001f);
+        Assert.AreEqual(1, EndingView.StoryAlpha(start + 1));
+        Assert.AreEqual(0.5f, EndingView.StoryAlpha(end - 0.2f), 0.0001f);
+        Assert.Zero(EndingView.StoryAlpha(end));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ReturningToArmedDetailNeedsAnotherRelease(bool hiddenFrame)
+    {
+        var sequence = new EndingSequence(Phase.Birth, true, true);
+        sequence.Tick(7);
+        sequence.ReadInput(false, false);
+        Assert.IsTrue(sequence.Released);
+        if (hiddenFrame)
+        {
+            sequence.TickPresentation(30, false);
+        }
+        else
+        {
+            sequence.SuspendInput();
+        }
+        sequence.TickPresentation(0.016f, true);
+        sequence.ReadInput(true, true);
+        sequence.ReadInput(true, false);
+        Assert.AreEqual(Phase.Detail, sequence.Current);
+        Assert.IsFalse(sequence.Released);
+        sequence.ReadInput(false, false);
+        sequence.ReadInput(true, true);
+        Assert.AreEqual(Phase.Codex, sequence.Current);
+    }
+
     [TestCase(20, 3)]
     [TestCase(30, 3)]
     [TestCase(30, 5)]

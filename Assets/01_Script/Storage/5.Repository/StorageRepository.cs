@@ -27,6 +27,22 @@ public class StorageRepository
         return _requests.SendAsync<StorageResponseDto>("swap_equipment", Payload(target, slot));
     }
 
+    public UniTask<RpcResponseDto<StorageResponseDto>> MoveAsync(int from, int to, Guid source, Guid? target)
+    {
+        return SendMoveAsync("move_storage_slot", new Dictionary<string, object>
+        {
+            { "from_slot", from },
+            { "to_slot", to },
+            { "source_equipment_id", source },
+            { "target_equipment_id", target }
+        });
+    }
+
+    protected virtual UniTask<RpcResponseDto<StorageResponseDto>> SendMoveAsync(string rpc, object payload)
+    {
+        return _requests.SendAsync<StorageResponseDto>(rpc, payload);
+    }
+
     private static Dictionary<string, object> Payload(Guid id, int slot)
     {
         return new Dictionary<string, object> { { "equipment_id", id }, { "slot_index", slot } };

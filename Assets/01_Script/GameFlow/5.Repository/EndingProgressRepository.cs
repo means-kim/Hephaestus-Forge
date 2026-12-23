@@ -12,6 +12,6 @@ public class EndingProgressRepository
     public virtual UniTask<RpcResponseDto<EndingProgressDto>> SaveAsync(string runId, string phase)
     {
         return _requests.EnterAsync<EndingProgressDto>(
-            "update_ending_phase", null, null, new { run_id = runId, phase });
+            "update_ending_phase", null, null, new EndingPhaseRequestDto(runId, phase));
     }
 }
