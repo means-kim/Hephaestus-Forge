@@ -33,6 +33,7 @@
   - **확인 근거** StorageTests의 빈칸·중복·선택과 #166의 EditMode 기록, StorageManager의 스냅샷 적용을 확인했다.
 - [x] STO-08 `ResolveStorageInputUseCase`와 `StoreButtonPolicy`로 빈칸이 0개면 관리 화면, 1개면 즉시 보관, 2개 이상이면 슬롯 선택으로 분기한다.
 - [ ] STO-09 슬롯 바와 Tab 상세 팝업을 연결한다. 숫자키 1~5는 서버 슬롯 0~4로 변환하고 빈 슬롯은 보관, 점유 슬롯은 교체 확인, 자격 미달은 안내로 처리한다.
+  - [x] STO-09 보관 막대의 점유 슬롯에 번호와 +단계만 표시한다. 상세·만석 창은 장비 이름을 유지한다. `RackLabelKeepsNumberAndLevelWhilePopupsKeepName`에서 1번 +1, 5번 +99와 빈칸을 독립 NUnitLite 2건으로 확인했다. visual의 글자 크기 28·폭 134 적용 후 실제 잘림 여부는 미확인이다.
 - [x] STO-09 일부. 잠금 중 누르거나 복원 전에 누른 드래그와 시작 거절 후 재입력을 차단했다. 빈 단축키 참조를 건너뛴다. 기존 잠금·슬롯 확인·탭 복귀 시험 6건은 독립 .NET에서 통과했다. `RestoreCancelsDragWithoutWaitingForPointerUp`에 잠금 해제·복원 후 이동, 드래그 중 숫자키 처리와 Tab 충돌을 추가했다. Unity 실행과 실제 포인터·키 입력은 미확인이다.
   - **남은 확인** 씬 배치 후 숫자키 1~5와 Tab으로 빈칸·점유칸 동작을 확인한다.
 - [ ] STO-10 `StorageDragController`와 `DragDropResolver`에 원본 §9.1의 출발·도착 조합을 적용한다. 유효하지 않은 드롭은 원위치로 복귀하고 RPC를 보내지 않는다.
@@ -53,6 +54,7 @@
   - [x] QA08 만석 경유 교체. 같은 격리 후보에서 Store 5/5 → Slot0 → Swap → 중앙 Accept가 Full보다 먼저 적중했다(정렬 3 > 2). `swap_equipment` 응답 누계 1 → 2, 활성·첫 칸 +1 ID 교환, 904G·0 에테르 유지와 창 닫힘을 확인했다. 근거는 visual의 `Logs/visual-play/qa2-fullswap.txt`다. 판매 후 보관과 일괄 판매는 별도 경로다.
   - [x] QA08 5번 판매 후 보관. #293·302 전 `7ced9867` 격리 Play 1440×1080에서 5/5 → Slot4 → SellAndStore 후 활성 +1이 5번으로 이동하고 새 검 +0, 904 → 915G, `store_equipment` 응답 누계 5 → 6을 관찰했다. 포커스 복귀 후 계속 → 저장 → 같은 Play에서 이어하기 뒤 회차·활성·5번 ID와 915G·0 에테르 유지. 근거는 visual의 `qa2-sellconfirm.txt`, `qa2-sellresume.txt`다.
 - [ ] STO-13 개별·일괄 판매는 판매 UseCase를 재사용한다. 전체 선택에서 빈 슬롯과 99강을 제외하고 개별 99강 판매는 특별 경고를 거친다.
+  - QA08 추가 관측. visual의 격리 Play `72d1cd62` 1920×1080에서 +21 자동 판매 뒤 1,001,483G, 이어하기 후 보관 장비 5개 판매 뒤 1,002,912G로 1,429G 증가했다. 재저장 후 잔액도 같았다. 별도 +99 목표 도달은 paused와 99,886,111G였다. `qa3-autoinput.txt`, `qa3-batch.txt`, `qa3-targetinput.txt`, `qa3-target99.txt`를 대조했다. 이 관측은 보관 막대 축약 전이다.
   - [x] QA08 저단계 일괄 판매. 같은 후보의 `qa2-all.png`에서 +1 네 개와 +2 한 개의 선택 합계 67G, `qa2-bulk.png`에서 915 → 982G와 빈칸 5개, `qa2-shop.txt`에서 `sell_equipment_batch` 응답 1건을 확인했다. 전송 횟수는 미측정이다. 사라질 귀속 효과가 없는 +0~49는 확인창 없이 판매한다. +50~98 포함 또는 귀속 효과가 사라지는 조건에서 취소와 재입력은 실제 Play 미확인이다. 선택 테두리와 글자 겹침은 visual에 전달했다.
   - **남은 확인** 전체 선택과 +99 개별 판매 경고를 실제 슬롯에서 확인한다.
 

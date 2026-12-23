@@ -7,6 +7,89 @@ public class RecoveryVisualTests
 {
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    [TestCase("Cancel")]
+    [TestCase("OnApplicationFocus")]
+    [TestCase("OnDisable")]
+    [TestCase("Clear")]
+    public void RecoveryConfirmationReleasesOnlyItsOwnLock(string exit)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Recovery.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<RecoveryView>();
+            var type = typeof(RecoveryView);
+            var requests = new RequestStatusManager();
+            type.GetField("_requests", Flags).SetValue(view, requests);
+            void Invoke(string method, params object[] args) => type.GetMethod(method, Flags).Invoke(view, args);
+            T Field<T>(string name) => (T)type.GetField(name, Flags).GetValue(view);
+
+            var recovery = new RecoveryDto
+            {
+                Status = "recoverable",
+                Shortage = 10,
+                FirstAction = new RecoveryActionDto
+                {
+                    Type = RecoveryActionDto.PurchaseRelic,
+                    SlotIndex = 1,
+                    RelicId = "R08",
+                    EtherCost = 1
+                }
+            };
+            Invoke("ShowRecovery", recovery);
+            StringAssert.Contains("10 G", Field<TMPro.TMP_Text>("_shortage").text);
+            StringAssert.Contains("상점 2번", Field<TMPro.TMP_Text>("_advice").text);
+            Assert.AreSame(Field<CanvasGroup>("_shopGlow"), Field<CanvasGroup>("_glow"));
+            Assert.IsFalse(requests.IsInputLocked);
+            Invoke("Ask");
+            Assert.IsTrue(requests.IsInputLocked);
+            Invoke("Ask");
+            Invoke("ShowRecovery", recovery);
+            Assert.IsTrue(Field<GameObject>("_confirmation").activeSelf);
+            if (exit == "Cancel")
+            {
+                Invoke("Cancel");
+                Assert.IsTrue(requests.IsInputLocked);
+                Invoke("Ask");
+                Invoke("Confirm");
+                Assert.IsFalse(Field<GameObject>("_confirmation").activeSelf);
+            }
+            using (requests.LockInput())
+            {
+                if (exit == "Cancel")
+                {
+                    Invoke("LateUpdate");
+                }
+                else if (exit == "OnApplicationFocus")
+                {
+                    Invoke(exit, false);
+                }
+                else
+                {
+                    Invoke(exit);
+                }
+                Assert.IsTrue(requests.IsInputLocked);
+                Assert.IsFalse(view.DismissConfirmation());
+            }
+            Assert.IsFalse(requests.IsInputLocked);
+            Invoke("Confirm");
+            Assert.IsFalse(Field<GameObject>("_confirmation").activeSelf);
+            Assert.AreEqual(exit == "Cancel" || exit == "OnApplicationFocus", Field<GameObject>("_notice").activeSelf);
+            if (exit == "Cancel")
+            {
+                Invoke("Ask");
+                Assert.IsTrue(view.DismissConfirmation());
+                Assert.IsFalse(view.DismissConfirmation());
+                Invoke("LateUpdate");
+                Assert.IsFalse(requests.IsInputLocked);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     private static void InvokeView(GameOverView view, string method, params object[] arguments)
     {
         typeof(GameOverView).GetMethod(method, Flags).Invoke(view, arguments);

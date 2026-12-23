@@ -283,17 +283,12 @@ public class AnalyticsInputTests
         try
         {
             var view = instance.GetComponentInChildren<TutorialView>(true);
-            var actions = new TutorialUseCase(_tutorial, _status);
-            view.Initialize(_status, _ => null, () => string.Empty);
-            actions.Bind((completed, isSkipped) => view.LoadHistory(completed, isSkipped), ids => view.Enqueue(ids), view.FirstSucceeded);
-            var binder = instance.AddComponent<AnalyticsTutorialBinder>();
-            binder.Initialize(_tutorialRecord, actions, view, new LeaveRunUseCase(_runManager));
-            view.Completed += actions.Complete;
+            var binder = BindTutorial(instance, view, () => string.Empty);
 
             _tutorial.Load(new TutorialHistoryDto());
             Call(binder, "Update");
-            _tutorial.FirstConfirmed();
             _tutorial.Observe(TutorialTrigger.Growth, 5);
+            _tutorial.FirstConfirmed();
             Call(binder, "Update");
             Call(view, "Next");
             Call(binder, "Update");
@@ -317,6 +312,56 @@ public class AnalyticsInputTests
         {
             Object.DestroyImmediate(instance);
         }
+    }
+
+    [Test]
+    public void 숨겨진_최종_안내는_파괴_안내에_영향을_주지_않고_실제로_보일_때만_기록한다()
+    {
+        GameObject instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = instance.GetComponentInChildren<TutorialView>(true);
+            string rates = string.Empty;
+            var binder = BindTutorial(instance, view, () => rates);
+            _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true, Pending = new[] { "T14" } });
+            Call(binder, "Update");
+            _tutorial.Observe(TutorialTrigger.Destruction, 0);
+            Call(binder, "Update");
+            Call(view, "Next");
+            Call(binder, "Update");
+            Assert.That(Flush().Select(text => text.Split(' ')[0]), Is.EqualTo(new[]
+            {
+                "tutorial_step_shown:T11", "tutorial_step_completed:T11"
+            }));
+
+            _analyticsRepository.Sent.Clear();
+            rates = "성공 7%";
+            view.Refresh();
+            Call(binder, "Update");
+            Call(binder, "Update");
+            Call(view, "Next");
+            Call(binder, "Update");
+            Assert.That(Flush().Select(text => text.Split(' ')[0]), Is.EqualTo(new[]
+            {
+                "tutorial_step_shown:T14", "tutorial_step_completed:T14"
+            }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    private AnalyticsTutorialBinder BindTutorial(GameObject instance, TutorialView view, Func<string> finalRates)
+    {
+        var actions = new TutorialUseCase(_tutorial, _status);
+        view.Initialize(_status, _ => null, finalRates);
+        actions.Bind(view.LoadHistory, view.Enqueue, view.FirstSucceeded);
+        view.Completed += actions.Complete;
+        _runManager.Left += () => Call(view, "ResetHistory");
+        var binder = instance.AddComponent<AnalyticsTutorialBinder>();
+        binder.Initialize(_tutorialRecord, actions, view, new LeaveRunUseCase(_runManager));
+        return binder;
     }
 
     [Test]

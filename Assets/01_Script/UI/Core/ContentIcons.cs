@@ -25,10 +25,11 @@ public class ContentIcons
 
     public Sprite GetContent(string contentId)
     {
-        // 장비의 에셋 키는 ID와 번호가 같다.
+        // 초심은 첫 장비인 낡은 철검과 같은 그림을 쓴다.
         if (contentId.StartsWith(EquipmentIdPrefix, StringComparison.Ordinal))
         {
-            return GetEquipment(EquipmentKeyPrefix + contentId.Substring(EquipmentIdPrefix.Length));
+            string number = contentId == "EQ-021" ? "001" : contentId.Substring(EquipmentIdPrefix.Length);
+            return GetEquipment(EquipmentKeyPrefix + number);
         }
 
         return contentId[0] switch

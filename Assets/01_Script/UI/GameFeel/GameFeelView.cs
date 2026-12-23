@@ -225,10 +225,10 @@ public sealed class GameFeelView : MonoBehaviour
         }
         if (_age >= (final ? FinalImpactClock.StrikeSeconds : NormalDuration))
         {
-            // 공통 타격이 끝나기 전에는 최종 결과를 소리로 알리지 않는다.
+            // 최종 타격음은 기록 갱신 여부와 무관하게 초심 전환까지 이어진다.
+            _finishClearSound = final && _plan.Input.Has(GameFeelEvent.Birth);
             if (final && _plan.Input.Has(GameFeelEvent.Record))
             {
-                _finishClearSound = _plan.Input.Has(GameFeelEvent.Birth);
                 PlayRecord();
             }
             RestoreFrame();
@@ -278,23 +278,30 @@ public sealed class GameFeelView : MonoBehaviour
         }
     }
 
+    private bool KeepClearAudio()
+    {
+        bool clearing = _finishClearSound && _connected;
+        return clearing && !_feel.HasActiveRun;
+    }
+
     private void ResetEffects()
     {
         RestoreFrame();
         _recordDue.Clear();
         _recordTime = 0;
-        // +100 공통 타격 직후 회차가 끝난다. 초심으로 넘어갈 때만 시작한 기록음을 끝까지 둔다.
-        bool clearing = _finishClearSound && _connected;
-        bool keepSound = clearing && !_feel.HasActiveRun;
+        // +100 직후의 회차 종료에서만 SE29 잔향과 SE25를 함께 보존한다.
+        if (!KeepClearAudio())
+        {
+            if (_recordSource != null)
+            {
+                _recordSource.Stop();
+            }
+            if (_audio != null)
+            {
+                _audio.Clear();
+            }
+        }
         _finishClearSound = false;
-        if (_recordSource != null && !keepSound)
-        {
-            _recordSource.Stop();
-        }
-        if (_audio != null)
-        {
-            _audio.Clear();
-        }
         if (_particles != null)
         {
             _particles.Clear();

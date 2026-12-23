@@ -59,6 +59,21 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase("_sellHelp", "HelpT02")]
+    [TestCase("_storageHelp", "HelpT05")]
+    [TestCase("_shopHelp", "HelpT07")]
+    [TestCase("_relicHelp", "HelpT08")]
+    [TestCase("_buffHelp", "HelpT12")]
+    [TestCase("_codexHelp", "HelpT13")]
+    public void 도움말_버튼은_각_시스템의_활성_대상을_참조한다(string field, string name)
+    {
+        var installer = new SerializedObject(Find<GameInstaller>());
+        var button = (UnityEngine.UI.Button)installer.FindProperty(field).objectReferenceValue;
+        Assert.That(button.name, Is.EqualTo(name));
+        Assert.That(button.gameObject.activeSelf, Is.True);
+        Assert.That(button.targetGraphic.raycastTarget, Is.True);
+    }
+
     [Test]
     public void 유물_다섯_칸의_용암_궤적은_대장간의_같은_지점에서_출발한다()
     {
@@ -148,6 +163,8 @@ public class GameSceneWiringTests
     public void 전체_화면은_팝업보다_앞에_그린다()
     {
         int overlay = Order("Overlay");
+        int currency = Order("CurrencyHud");
+        Assert.That(currency, Is.GreaterThan(0).And.LessThan(Order("Popup")).And.LessThan(Order("Detail")));
         int swap = Order("Swap");
         Assert.That(swap, Is.GreaterThan(Order("Detail")).And.GreaterThan(Order("Full")).And.LessThan(5));
         Assert.That(Order("Book"), Is.GreaterThan(swap).And.GreaterThan(Order("Popup")).And.LessThan(5));
@@ -251,6 +268,7 @@ public class GameSceneWiringTests
 
     [TestCase("EQ-001")]
     [TestCase("EQ-020")]
+    [TestCase("EQ-021")]
     [TestCase("R20")]
     [TestCase("S06")]
     [TestCase("B08")]
@@ -259,7 +277,12 @@ public class GameSceneWiringTests
         var icons = (ContentIcons)typeof(GameInstaller)
             .GetField("_contentIcons", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .GetValue(_installer.targetObject);
-        Assert.That(icons.GetContent(contentId) != null, Is.True);
+        var icon = icons.GetContent(contentId);
+        Assert.That(icon != null, Is.True);
+        if (contentId == "EQ-021")
+        {
+            Assert.That(icon, Is.EqualTo(icons.GetContent("EQ-001")));
+        }
     }
 
     // 설치 스크립트는 위의 시험이 따로 본다.

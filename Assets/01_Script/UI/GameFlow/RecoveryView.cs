@@ -33,6 +33,8 @@ public class RecoveryView : MonoBehaviour
     private float _heat;
     private bool _busy;
     private int _generation;
+    private IDisposable _confirmationLock;
+    private bool _releaseAfterInput;
 
     public event Action Abandoned;
 
@@ -43,6 +45,7 @@ public class RecoveryView : MonoBehaviour
         {
             _get.Changed -= Refresh;
         }
+        CloseConfirmation();
         _generation++;
         _busy = false;
         _get = get;
@@ -64,6 +67,7 @@ public class RecoveryView : MonoBehaviour
 
     private void OnDestroy()
     {
+        CloseConfirmation();
         if (_get != null)
         {
             _get.Changed -= Refresh;
@@ -91,10 +95,7 @@ public class RecoveryView : MonoBehaviour
 
     private void Clear()
     {
-        if (_confirmation != null)
-        {
-            _confirmation.SetActive(false);
-        }
+        CloseConfirmation();
         if (_current != null)
         {
             if (_shortage != null)
@@ -140,7 +141,11 @@ public class RecoveryView : MonoBehaviour
         {
             return;
         }
-        var next = _get?.Execute();
+        ShowRecovery(_get?.Execute());
+    }
+
+    private void ShowRecovery(RecoveryDto next)
+    {
         if (_current != null && ReferenceEquals(next, _current))
         {
             return;
@@ -223,21 +228,61 @@ public class RecoveryView : MonoBehaviour
     {
         if (CanChoose())
         {
+            _confirmationLock = _requests.LockInput();
             _confirmation.SetActive(true);
         }
     }
 
-    private void Cancel()
+    private void Cancel() => DismissConfirmation();
+
+    public bool DismissConfirmation()
     {
-        if (CanChoose())
+        if (_confirmationLock == null || _releaseAfterInput)
+        {
+            return false;
+        }
+        // ESC와 같은 프레임에 들어온 Space가 강화 입력으로 넘어가지 않게 한다.
+        _releaseAfterInput = true;
+        _confirmation.SetActive(false);
+        return true;
+    }
+
+    private void LateUpdate()
+    {
+        if (_releaseAfterInput)
+        {
+            CloseConfirmation();
+        }
+    }
+
+    private void CloseConfirmation()
+    {
+        _releaseAfterInput = false;
+        _confirmationLock?.Dispose();
+        _confirmationLock = null;
+        if (_confirmation != null)
         {
             _confirmation.SetActive(false);
         }
     }
 
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+        {
+            CloseConfirmation();
+        }
+    }
+
     private void Confirm()
     {
-        if (CanChoose() && _confirmation.activeInHierarchy)
+        // 포기 요청도 입력 잠금을 검사하므로 확인창의 잠금만 먼저 해제한다.
+        if (!_confirmation.activeInHierarchy || _confirmationLock == null)
+        {
+            return;
+        }
+        CloseConfirmation();
+        if (CanChoose())
         {
             SubmitAsync().Forget();
         }
@@ -256,10 +301,6 @@ public class RecoveryView : MonoBehaviour
             }
             if (accepted)
             {
-                if (_confirmation != null)
-                {
-                    _confirmation.SetActive(false);
-                }
                 Abandoned?.Invoke();
             }
         }

@@ -8,6 +8,17 @@ using NUnit.Framework;
 
 public class StorageTests
 {
+    [TestCase(0, 1, "1  +1")]
+    [TestCase(4, 99, "5  +99")]
+    public void RackLabelKeepsNumberAndLevelWhilePopupsKeepName(int index, int level, string label)
+    {
+        var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
+        var item = equipment.GetDisplay(Item(index, level));
+        Assert.AreEqual(label, StorageSlotView.SlotLabel(index, item, true));
+        Assert.AreEqual($"{label} {item.Name}", StorageSlotView.SlotLabel(index, item, false));
+        Assert.AreEqual($"{index + 1}  빈칸", StorageSlotView.SlotLabel(index, null, true));
+    }
+
     [Test]
     public void CapacityWarningTracksLastSlotAndMissingArtDoesNotStartMotion()
     {

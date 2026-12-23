@@ -24,6 +24,8 @@ public class CodexManager
     private int _resumeVersion;
     private string _detailRun;
     private CodexEventDto[] _detailEvents;
+    private UniTaskCompletionSource _detailWait;
+    private CancellationTokenSource _detailLifetime;
     private readonly Func<IDisposable> _pausePlay;
     private IDisposable _buffPause;
     private IDisposable _playPause;
@@ -67,6 +69,7 @@ public class CodexManager
         _detailEvents = null;
         _resumeVersion++;
         // 이전 화면의 완료 콜백이 돌아오지 않아도 복원한 회차의 입력을 막지 않는다.
+        _detailLifetime?.Cancel();
         _presentationLifetime?.Cancel();
         Resumed?.Invoke();
         Changed?.Invoke();
@@ -128,21 +131,37 @@ public class CodexManager
         {
             return;
         }
+        if (_detailWait != null)
+        {
+            await _detailWait.Task;
+            return;
+        }
         var events = _detailEvents;
+        var finished = new UniTaskCompletionSource();
+        using var lifetime = new CancellationTokenSource();
+        _detailWait = finished;
+        _detailLifetime = lifetime;
         try
         {
             if (CanPresent(runId, true))
             {
-                await PlayAsync(events, show);
+                await PlayAsync(events, show, lifetime.Token);
             }
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            // 복원으로 종료된 이전 회차의 등록이다.
         }
         finally
         {
+            _detailWait = null;
+            _detailLifetime = null;
             if (_detailEvents == events)
             {
                 _detailRun = null;
                 _detailEvents = null;
             }
+            finished.TrySetResult();
         }
     }
 
@@ -152,7 +171,12 @@ public class CodexManager
         return CanPresent(_owner?.RunId, false) ? PlayAsync(events, show) : UniTask.CompletedTask;
     }
 
-    public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
+    public UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)
+    {
+        return PlayAsync(events, show, CancellationToken.None);
+    }
+
+    private async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show, CancellationToken detail)
     {
         int version = _resumeVersion;
         var context = RequestContext?.Invoke();
@@ -174,7 +198,15 @@ public class CodexManager
 
         if (!presentation.Blocking)
         {
-            show(presentation).Forget();
+            // 초심 상세 뒤에는 입력·B02 잠금 없이 배지가 사라진 뒤 본편으로 넘긴다.
+            if (detail.CanBeCanceled)
+            {
+                await show(presentation).AttachExternalCancellation(detail);
+            }
+            else
+            {
+                show(presentation).Forget();
+            }
             return;
         }
 
@@ -347,6 +379,16 @@ public class CodexManager
 
         _progress.Display(_state, category);
         Changed?.Invoke();
+    }
+
+    public string BadgeName(string id)
+    {
+        if (id == "EQ-021" && Definitions("equipment").TryGetValue(id, out var source)
+            && source.TryGetProperty("name", out var name) && !string.IsNullOrWhiteSpace(name.GetString()))
+        {
+            return name.GetString();
+        }
+        return id;
     }
 
     public CodexPage Page(string category, int page)

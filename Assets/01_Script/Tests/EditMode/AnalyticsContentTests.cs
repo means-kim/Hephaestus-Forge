@@ -187,6 +187,56 @@ public class AnalyticsContentTests
     }
 
     [Test]
+    public void 보관함_상세에서_확인을_취소하고_재승인해도_이어하기까지_방문은_한_번이다()
+    {
+        var root = new GameObject();
+        root.SetActive(false);
+        try
+        {
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var binder = root.AddComponent<AnalyticsScreenBinder>();
+            binder.AddContent(_content, bar);
+            _runManager.Left += _flush.ReturnToTitle;
+            using var pause = new Pause();
+            SetField(bar, "_pause", pause);
+            ((Action)typeof(StorageSlotBarView).GetField("Opened", Fields).GetValue(bar)).Invoke();
+            Update(binder);
+
+            // 확인 취소로 요청 잠금만 풀리고 상세의 선택과 메뉴는 유지된다.
+            _nowMs = 100;
+            SetField(bar, "_busy", true);
+            Update(binder);
+            _nowMs = 300;
+            SetField(bar, "_busy", false);
+            Update(binder);
+            Assert.That(Flush(), Is.EqualTo(new[] { "inventory_open {}" }));
+
+            // 재승인 후 장비 스냅샷이 바뀌면 메뉴가 먼저 닫히고 연출이 끝나야 잠금이 풀린다.
+            _nowMs = 500;
+            SetField(bar, "_busy", true);
+            Update(binder);
+            _nowMs = 800;
+            SetField(bar, "_pause", null);
+            Update(binder);
+            _nowMs = 1100;
+            SetField(bar, "_busy", false);
+            Update(binder);
+            _runManager.Leave();
+            _runManager.ResumeAsync().GetAwaiter().GetResult();
+            _nowMs = 2100;
+            Update(binder);
+            Assert.That(Flush(), Is.EqualTo(new[]
+            {
+                "inventory_open {}", @"inventory_close {""duration_ms"":1100}", "return_title {}"
+            }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 보관함_화면이_없어도_상점을_남긴다()
     {
         var root = new GameObject();

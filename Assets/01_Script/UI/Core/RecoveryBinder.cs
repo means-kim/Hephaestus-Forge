@@ -22,6 +22,8 @@ public class RecoveryBinder : MonoBehaviour
             relicId => getRelicInfoUseCase.GetRelic(relicId).Name);
     }
 
+    public bool DismissConfirmation() => _recoveryView.DismissConfirmation();
+
     private void OnDestroy()
     {
         if (_showCurrencyChangesUseCase != null)
