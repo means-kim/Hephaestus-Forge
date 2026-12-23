@@ -151,7 +151,9 @@
 - 상점, 보관함, 도감의 `duration_ms`는 화면이 열려 있던 시간이다. 확인창, 응답 대기, 연출, 탭을 떠나 있던 동안도 들어간다. 도감은 표지를 보여 주는 시간부터 센다.
 - `shop_exit_without_purchase`는 상점을 연 때와 닫은 때의 회차 구매 횟수가 같으면 `shop_close`에 이어 남긴다. 갱신과 잠금만 하고 닫은 것도 들어간다. 회차가 끊겨 닫혔으면 보낸 구매의 결과를 알 수 없으므로 `shop_close`만 남긴다. 이때 `run_id`는 비어 있다.
 - `inventory_open`은 관리 화면이나 보관할 칸을 고르는 화면을 연 것이다. 항상 보이는 보관함 칸, 드래그, 단축키로 바로 보관한 것은 세지 않는다.
-- 엔딩과 게임 오버는 건너뛸 수 없으므로 `presentation_skip`의 대상은 반복된 버프 획득 연출뿐이다.
+- `codex_content_viewed`는 도감 카드를 직접 고르거나 관련 항목 링크를 누를 때마다 남긴다. 같은 카드를 다시 골라도 한 건씩 더하고, 화면을 다시 그리며 선택을 되돌린 것은 세지 않는다. 카드별로 머문 시간은 재지 않아 `duration_ms`가 비어 있다.
+- `tutorial_help_open`은 다시 열린 도움말마다 한 건이다. 입력이 막혔거나 같은 도움말이 이미 열려 있으면 남기지 않는다.
+- 엔딩과 게임 오버는 건너뛸 수 없으므로 `presentation_skip`의 대상은 반복된 버프 획득 연출뿐이다. 아직 보내지 않는다. `BuffEffectView`가 특별 축복을 건너뛴 것만 알려, 그것만 남기면 건너뛴 횟수가 실제보다 적게 나온다. 받아들인 건너뛰기마다 한 번 알리는 이벤트가 생기면 연결한다.
 
 | 값 | 쓰는 것 |
 | --- | --- |
@@ -192,6 +194,24 @@ LOG-01 §2~15 중 클라이언트가 맡는 것만 적는다. 나머지는 서�
 | §15 | `save_version_conflict` | | `request_type!` | `game_events` |
 | §15 | `network_request`(전송 시도 하나에 한 건, `request_id` 필수) | | `request_type!`, `attempt_index!`, `sent_at!`, `is_success!`, `is_timeout!`, `retry_count!`, `received_at`, `latency_ms`, `response_code`, `input_block_ms`, `error_type` | `network_logs` |
 | §15 | `game_error` | | `error_system!`, `error_type!`, `game_state`, `current_level`, `response_code`, `network_state`, `previous_action`, `build_type` | `error_logs` |
+
+#### 서버가 기록하거나 파생하는 이벤트
+
+LOG-01 §3~15의 이벤트 111종은 위 표(36종), 아래의 서버 기록과 파생 중 한 곳에만 속한다. `network_request`는 LOG-01에 없는 전송용 이름이다. 서버 기록은 행동을 확정한 거래 안에서 남기고, 파생은 전문 테이블의 행을 읽어 센다.
+
+| LOG-01 | 서버가 `game_events`에 남기는 이벤트 | 전문 테이블에서 파생하는 이벤트 |
+| --- | --- | --- |
+| §3 | `run_start`, `run_resume`, `run_suspend`, `run_abandon`, `run_game_over`, `run_clear`, `run_end`, `run_interrupted`, `run_restarted` | |
+| §4 | `equipment_evolved`, `milestone_reached` | `enhancement_logs`: `enhance_attempt`, 결과 6종, `destruction_protected`, `level_drop_protected`, `final_attempt` |
+| §5 | `equipment_batch_sell`, `equipment_store`, `equipment_swap`, `inventory_full`, `target_set`, `target_reached`, `target_auto_store`, `target_99_protected` | `sale_logs`: `equipment_sell`, `equipment_auto_sell` |
+| §6 | `gold_insufficient`, `recovery_available`, `recovery_success` | `currency_logs`: `gold_earned`, `gold_spent`, `ether_earned`, `ether_spent`, `currency_refund` |
+| §7 | `shop_generated`, `shop_refresh`, `shop_free_refresh`, `shop_lock`, `shop_unlock` | |
+| §8~9 | `relic_purchase`, `relic_remove`, `relic_move`, `relic_trigger`, `relic_amplified`, `relic_charge_changed`, `synergy_discovered`, `synergy_activated`, `synergy_deactivated`, `synergy_triggered` | |
+| §10 | | `destruction_logs`: `destruction_occurred`, `recovery_50`, `recovery_80`, `recovery_100`, `recovery_interrupted` |
+| §11~12 | `buff_acquired`, `buff_triggered`, `buff_consumed`, `buff_expired`, `buff_removed`, `codex_discovered`, `codex_registered`, `codex_category_completed`, `codex_completed`, `permanent_bonus_updated`, `buff_level_recorded` | |
+| §15 | | `network_logs`: `request_sent`, `request_completed`, `request_failed`, `request_timeout`, `request_retried` |
+
+공통 필드 14개 중 `event_type`은 `game_events`에만 있고, 나머지 6개 테이블은 테이블이 곧 종류다. `event_id`, `analytics_player_id`, `run_id`, `event_sequence`, `event_source`, `occurred_at`, `elapsed_ms`, `active_ms`, `is_test`는 로그 행에 저장한다. `game_version`, `balance_version`, `test_round`, `test_group`은 `run_id`로 `game_runs`에서 조회한다. 서버와 클라이언트의 `event_sequence`는 따로 세므로 `event_source`와 함께 쓴다.
 
 `request_sent`, `request_completed`, `request_failed`, `request_timeout`, `request_retried`는 따로 보내지 않고 `network_logs`에서 파생한다. `enhance_attempt`와 `final_attempt`는 `enhancement_logs`에서 파생하므로 클라이언트가 보내지 않는다.
 

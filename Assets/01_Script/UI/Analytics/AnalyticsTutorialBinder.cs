@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 튜토리얼 안내의 표시와 완료, 건너뛰기를 분석에 알린다.
+// 튜토리얼 안내의 표시와 완료, 건너뛰기, 다시 연 도움말을 분석에 알린다.
 // 안내 화면은 지금 보이는 단계를 공개하지 않으므로 같은 이력을 같은 대기열에 넣어 따라간다.
 public class AnalyticsTutorialBinder : MonoBehaviour
 {
@@ -20,6 +20,7 @@ public class AnalyticsTutorialBinder : MonoBehaviour
             (completed, isSkipped) => _queue.Load(completed, isSkipped), ids => _queue.Enqueue(ids), CompleteFirst);
         _tutorialView.Completed += Complete;
         _tutorialView.Skipped += Skip;
+        _tutorialView.HelpOpened += _recordTutorialUseCase.OpenHelp;
         _leaveRunUseCase.Left += Clear;
     }
 
@@ -38,6 +39,7 @@ public class AnalyticsTutorialBinder : MonoBehaviour
 
         _tutorialView.Completed -= Complete;
         _tutorialView.Skipped -= Skip;
+        _tutorialView.HelpOpened -= _recordTutorialUseCase.OpenHelp;
         _leaveRunUseCase.Left -= Clear;
     }
 

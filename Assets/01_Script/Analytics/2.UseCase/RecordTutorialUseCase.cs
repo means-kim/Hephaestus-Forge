@@ -63,4 +63,9 @@ public class RecordTutorialUseCase
         _shownMs = null;
         _eventManager.Record(AnalyticsEventType.TutorialSkip, _stepId ?? "none", null, null);
     }
+
+    public void OpenHelp()
+    {
+        _eventManager.Record(AnalyticsEventType.TutorialHelpOpen, null, null, null);
+    }
 }
