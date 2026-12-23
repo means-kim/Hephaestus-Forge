@@ -10,6 +10,7 @@ public class PlayTimeManager
     private readonly RunManager _runManager;
     private readonly BuffManager _buffManager;
     private readonly PausableClock _clock;
+    private readonly TutorialManager _tutorial;
     private RunSummaryDto _run;
     private IDisposable _outsidePause;
     private IDisposable _waitPause;
@@ -24,8 +25,9 @@ public class PlayTimeManager
 
     public PlayTimeManager(
         PlayStateRepository repository, RunManager runManager, BuffManager buffManager,
-        RequestStatusManager requestStatusManager, PausableClock clock)
+        RequestStatusManager requestStatusManager, PausableClock clock, TutorialManager tutorial = null)
     {
+        _tutorial = tutorial;
         _repository = repository;
         _runManager = runManager;
         _buffManager = buffManager;
@@ -73,7 +75,19 @@ public class PlayTimeManager
         _lastSaveMs = _clock.RunningMs;
         try
         {
-            return await _repository.SaveAsync(new PlayStateDto { PlayTime = Current, BuffTimer = _buffManager.TimerSample });
+            int revision = 0;
+            var state = new PlayStateDto
+            {
+                PlayTime = Current,
+                BuffTimer = _buffManager.TimerSample,
+                Tutorial = _tutorial?.Changes(out revision)
+            };
+            bool saved = await _repository.SaveAsync(state);
+            if (saved && state.Tutorial != null)
+            {
+                _tutorial.Saved(revision);
+            }
+            return saved;
         }
         finally
         {
