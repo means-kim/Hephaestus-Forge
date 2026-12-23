@@ -100,7 +100,7 @@ public class AnalyticsConsentManager
         bool IsLatest() => IsSignedIn && (sessionId, sequence) == (SessionId, _sequence);
         RpcRequestDto request = CreateRequest(isAccepted, sequence);
         RpcResponseDto<AnalyticsPreferenceDto> response = await _requestManager.SendAsync(
-            RequestPolicy.GetLimit(RpcName), () => _repository.SaveParticipationAsync(request), IsLatest);
+            RequestPolicy.GetLimit(RpcName), () => _repository.SaveParticipationAsync(request, IsLatest), IsLatest);
         // 기다리는 동안 다시 골랐거나 계정이 바뀌었으면 이 응답은 쓰지 않는다.
         bool hasResponse = response != null && IsLatest();
         if (!hasResponse || !response.Success)

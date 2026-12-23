@@ -9,6 +9,7 @@ public class FlushAnalyticsUseCase
     public FlushAnalyticsUseCase(AnalyticsEventManager eventManager)
     {
         _eventManager = eventManager;
+        _eventManager.Discarded += () => _awayMs = null;
     }
 
     public void Execute()

@@ -108,7 +108,7 @@ public class AnalyticsConsentViewTests
         public int Count { get; private set; }
         public bool IsOffline { get; set; }
 
-        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, System.Func<bool> canSend)
         {
             Count++;
             if (IsOffline)

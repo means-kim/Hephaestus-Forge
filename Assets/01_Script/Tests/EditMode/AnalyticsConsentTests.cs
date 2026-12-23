@@ -247,7 +247,7 @@ public class AnalyticsConsentTests
                 payload.GetProperty("sequence").GetInt32());
         }
 
-        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             if (Held != null)

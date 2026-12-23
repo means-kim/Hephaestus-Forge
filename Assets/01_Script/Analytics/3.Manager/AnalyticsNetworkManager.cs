@@ -163,6 +163,7 @@ public class AnalyticsNetworkManager
     {
         _waiting.Clear();
         _blocking = null;
+        _blockedAtMs = null;
         _lostAtMs = null;
     }
 

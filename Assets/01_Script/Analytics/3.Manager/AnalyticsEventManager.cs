@@ -42,6 +42,8 @@ public class AnalyticsEventManager
 
     public int WaitingCount => _queue.Count;
 
+    internal event Action Discarded;
+
     // 마지막으로 남긴 플레이어의 행동. 통신과 오류 기록은 행동이 아니다.
     public string LastAction { get; private set; }
 
@@ -96,7 +98,13 @@ public class AnalyticsEventManager
             int retries = 0;
             while (HasWork())
             {
-                await SendBatchAsync();
+                int generation = _generation;
+                await SendBatchAsync(generation);
+                if (generation != _generation || !_queue.HasRetry)
+                {
+                    retries = 0;
+                }
+
                 // 응답을 받지 못했으면 이미 여러 번 다시 보낸 뒤다. 일시 실패로 돌아온 이벤트는 간격을 두고 다시 보낸다.
                 bool isExhausted = _queue.HasRetry && retries == RequestPolicy.RetryDelays.Count;
                 if (_unknownRequest != null || isExhausted)
@@ -108,7 +116,7 @@ public class AnalyticsEventManager
                 if (_queue.HasRetry)
                 {
                     await _requestManager.DelayAsync(retries);
-                    retries++;
+                    retries = generation == _generation ? retries + 1 : 0;
                 }
             }
         }
@@ -131,14 +139,13 @@ public class AnalyticsEventManager
         return hasUnfinished || hasRest || _queue.HasFullBatch;
     }
 
-    private async UniTask SendBatchAsync()
+    private async UniTask SendBatchAsync(int generation)
     {
-        int generation = _generation;
         _unknownRequest ??= CreateRequest(_queue.TakeBatch());
         RpcRequestDto request = _unknownRequest;
+        bool CanSend() => request == _unknownRequest && _consentManager.IsCollecting;
         RpcResponseDto<AnalyticsReceiptDto> response = await _requestManager.SendAsync(
-            RequestPolicy.GetLimit(RpcName), () => _repository.SubmitEventsAsync(request),
-            () => generation == _generation && _consentManager.IsCollecting);
+            RequestPolicy.GetLimit(RpcName), () => _repository.SubmitEventsAsync(request, CanSend), CanSend);
         // 보내는 동안 철회하거나 계정이 바뀌었으면 이미 버린 묶음이다. 응답을 받지 못한 묶음은 그대로 둔다.
         if (generation != _generation || response == null)
         {
@@ -175,7 +182,7 @@ public class AnalyticsEventManager
             return Array.Empty<string>();
         }
 
-        return receipt.Events.Where(received => received.NeedsRetry).Select(received => received.EventId).ToHashSet();
+        return receipt.Events.Where(received => received?.NeedsRetry == true).Select(received => received.EventId).ToHashSet();
     }
 
     // 참여 상태나 계정이 바뀌면 그 전에 모은 이벤트를 보내지 않는다.
@@ -183,8 +190,10 @@ public class AnalyticsEventManager
     {
         _generation++;
         _queue.Clear();
+        _sendsRest = false;
         LastAction = null;
         _unknownRequest = null;
         _coolingCount = 0;
+        Discarded?.Invoke();
     }
 }

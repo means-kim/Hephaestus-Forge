@@ -365,7 +365,7 @@ public class AnalyticsContentTests
 
         public List<RpcRequestDto> Sent { get; } = new();
 
-        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>

@@ -332,6 +332,212 @@ public class AnalyticsQueueTests
         Assert.That(Sizes(), Is.EqualTo(new[] { 30, 5 }));
     }
 
+    [TestCase("declined")]
+    [TestCase("rejoined")]
+    [TestCase("switched")]
+    [TestCase("unchanged")]
+    public void 인증_갱신_뒤에는_같은_참여가_유지된_묶음만_다시_보낸다(string change)
+    {
+        var rpc = new FakeRpcRepository { Failure = RequestFailure.Unauthorized };
+        AuthManager auth = Connect(rpc, new RequestStatusManager());
+        var refresh = HoldRefresh(auth);
+        Record(30);
+        Assert.That(rpc.Batches.Count, Is.EqualTo(1));
+        rpc.Failure = null;
+        if (change != "unchanged")
+        {
+            _events.FlushAsync().Forget();
+        }
+
+        if (change == "switched")
+        {
+            _player.SessionId = "next";
+            _player.Profile.LoginId = "other";
+            _consent.SignIn();
+        }
+        else if (change != "unchanged")
+        {
+            Choose(false);
+            if (change == "rejoined")
+            {
+                Choose(true);
+            }
+        }
+
+        Record(1);
+        refresh.TrySetResult();
+        Assert.That(rpc.Batches.Count, Is.EqualTo(change == "unchanged" ? 2 : 1));
+        Assert.That(rpc.Batches.Last(), Is.SameAs(rpc.Batches.First()));
+        Assert.That(_events.WaitingCount, Is.EqualTo(change == "declined" ? 0 : 1));
+    }
+
+    [Test]
+    public void 인증_갱신_전에_참여를_거절하면_앞선_참여_요청을_다시_보내지_않는다()
+    {
+        _player.Analytics.ParticipationStatus = "pending";
+        var rpc = new FakeRpcRepository { Failure = RequestFailure.Unauthorized };
+        AuthManager auth = Connect(rpc, new RequestStatusManager());
+        var refresh = HoldRefresh(auth);
+        UniTask<bool> acceptance = _consent.ChooseAsync(true);
+        rpc.Failure = null;
+        Choose(false);
+        refresh.TrySetResult();
+        Assert.That(acceptance.GetAwaiter().GetResult(), Is.False);
+        Record(30);
+        Flush();
+        Assert.That(rpc.Choices, Is.EqualTo(new[] { "accepted", "declined" }));
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+        Assert.That(rpc.Batches, Is.Empty);
+    }
+
+    [Test]
+    public void 이전_계정의_늦은_인증_오류가_새_계정의_전송을_갱신_대기로_막지_않는다()
+    {
+        var rpc = new FakeRpcRepository { Late = new UniTaskCompletionSource<RpcResponseDto<AnalyticsReceiptDto>>() };
+        AuthManager auth = Connect(rpc, new RequestStatusManager());
+        var refresh = HoldRefresh(auth);
+        Record(30);
+        _player.SessionId = "next";
+        _player.Profile.LoginId = "other";
+        _consent.SignIn();
+        Record(30);
+        var late = rpc.Late;
+        rpc.Late = null;
+        late.TrySetException(new RequestFailedException(RequestFailure.Unauthorized, null));
+        Assert.That(rpc.Batches.Select(batch => batch.SessionId), Is.EqualTo(new[] { "session", "next" }));
+        Assert.That(_events.WaitingCount, Is.Zero);
+        refresh.TrySetResult();
+        Assert.That(rpc.Batches.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void 다음_묶음은_앞선_묶음과_별개로_세_번까지_재시도한다()
+    {
+        _repository.Gate = new UniTaskCompletionSource();
+        _repository.Respond = request => Reply(request, _ => _repository.Sent.Count % 4 == 0 ? "saved" : "retry");
+        Record(60);
+        _repository.Gate.TrySetResult();
+        Assert.That(_repository.Sent.Count, Is.EqualTo(8));
+        Assert.That(_events.WaitingCount, Is.Zero);
+    }
+
+    [Test]
+    public void 빈_항목이_섞인_응답에서도_일시_실패한_이벤트만_다시_보낸다()
+    {
+        _repository.Respond = request =>
+        {
+            _repository.Respond = Save;
+            var response = Reply(request, index => index == 1 ? "retry" : "saved");
+            response.Result.Events[0] = null;
+            return response;
+        };
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        Assert.That(Ids(_repository.Sent[1]).Single(), Is.EqualTo(Ids(_repository.Sent[0])[1]));
+    }
+
+    [Test]
+    public void 분석이_재시도를_기다려도_게임_저장과_버전_갱신은_끝난다()
+    {
+        var rpc = new FakeRpcRepository { Failure = RequestFailure.Transient };
+        var status = new RequestStatusManager();
+        AuthManager auth = Connect(rpc, status);
+        var version = new RunVersion();
+        version.Start("run", 1);
+        var game = new GameRequestManager(rpc, auth, new RequestManager(status), version);
+        var network = new AnalyticsNetworkManager(_events, _consent, status, () => 0, () => DateTime.UtcNow);
+        game.AttemptStarted = network.StartAttempt;
+        _delay = new UniTaskCompletionSource();
+        Record(30);
+        Assert.That(status.IsInputLocked, Is.False);
+        Assert.That(game.SendBackgroundAsync("update_play_state", null).GetAwaiter().GetResult(), Is.True);
+        Assert.That(version.SaveVersion, Is.EqualTo(1));
+        Assert.That(game.SendAsync<JsonElement>("enhance_equipment", null).GetAwaiter().GetResult().Success, Is.True);
+        Assert.That(version.SaveVersion, Is.EqualTo(2));
+        Assert.That(rpc.Batches.Count, Is.EqualTo(1));
+
+        _delay.TrySetResult();
+        Assert.That(rpc.Batches.Count, Is.EqualTo(4));
+        Assert.That(_events.WaitingCount, Is.EqualTo(32));
+        Assert.That(status.IsInputLocked, Is.False);
+        Assert.That(version.SaveVersion, Is.EqualTo(2));
+        Assert.That(auth.Player, Is.SameAs(_player));
+    }
+
+    // 인증 저장소를 호출하지 않고 이미 진행 중인 갱신을 기다리게 한다.
+    private static UniTaskCompletionSource HoldRefresh(AuthManager auth)
+    {
+        var refresh = new UniTaskCompletionSource();
+        typeof(AuthManager).GetField("_refreshing", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(auth, refresh.Task);
+        return refresh;
+    }
+
+    private AuthManager Connect(FakeRpcRepository rpc, RequestStatusManager status)
+    {
+        var auth = new AuthManager(new FakeAuthRepository(), null, new RequestManager(status));
+        typeof(AuthManager).GetProperty(nameof(AuthManager.Player)).SetValue(auth, _player);
+        var repository = new AnalyticsRepository(rpc, auth);
+        var requests = new AnalyticsRequestManager(_ => _delay?.Task ?? UniTask.CompletedTask);
+        _consent = new AnalyticsConsentManager(repository, requests, () => auth.Player);
+        _events = new AnalyticsEventManager(repository, requests, _consent, () => null, () => DateTime.UtcNow);
+        _consent.SignIn();
+        return auth;
+    }
+
+    private class FakeAuthRepository : AuthRepository
+    {
+        public FakeAuthRepository() : base(null)
+        {
+        }
+
+        public override DateTime? SessionExpiresAt => null;
+    }
+
+    private class FakeRpcRepository : GameRpcRepository
+    {
+        public FakeRpcRepository() : base(null)
+        {
+        }
+
+        public RequestFailure? Failure { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<AnalyticsReceiptDto>> Late { get; set; }
+        public List<RpcRequestDto> Batches { get; } = new();
+        public List<string> Choices { get; } = new();
+
+        public override UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+        {
+            if (rpcName == "submit_events")
+            {
+                Batches.Add(request);
+                if (Late != null)
+                {
+                    return (UniTask<RpcResponseDto<TResult>>)(object)Late.Task;
+                }
+
+                if (Failure.HasValue)
+                {
+                    throw new RequestFailedException(Failure.Value, null);
+                }
+
+                return UniTask.FromResult((RpcResponseDto<TResult>)(object)Save(request));
+            }
+
+            if (rpcName == "update_analytics_participation")
+            {
+                Choices.Add(request.Payload.GetProperty("status").GetString());
+                if (Choices.Last() == "accepted" && Failure.HasValue)
+                {
+                    throw new RequestFailedException(Failure.Value, null);
+                }
+
+                return UniTask.FromResult((RpcResponseDto<TResult>)(object)SavedChoice(request));
+            }
+
+            return UniTask.FromResult(new RpcResponseDto<TResult> { Success = true, SaveVersion = 2 });
+        }
+    }
+
     private static void Fill(AnalyticsQueue queue, int first, int count)
     {
         foreach (int id in Enumerable.Range(first, count))
@@ -395,6 +601,19 @@ public class AnalyticsQueueTests
         };
     }
 
+    private static RpcResponseDto<AnalyticsPreferenceDto> SavedChoice(RpcRequestDto request)
+    {
+        return new RpcResponseDto<AnalyticsPreferenceDto>
+        {
+            Success = true,
+            Result = new AnalyticsPreferenceDto
+            {
+                ParticipationStatus = request.Payload.GetProperty("status").GetString(),
+                NoticeVersion = AnalyticsPreference.NoticeVersion
+            }
+        };
+    }
+
     private class FakeRepository : AnalyticsRepository
     {
         public FakeRepository() : base(null, null)
@@ -405,20 +624,12 @@ public class AnalyticsQueueTests
         public Func<RpcRequestDto, RpcResponseDto<AnalyticsReceiptDto>> Respond { get; set; } = Save;
         public UniTaskCompletionSource Gate { get; set; }
 
-        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, Func<bool> canSend)
         {
-            return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
-            {
-                Success = true,
-                Result = new AnalyticsPreferenceDto
-                {
-                    ParticipationStatus = request.Payload.GetProperty("status").GetString(),
-                    NoticeVersion = AnalyticsPreference.NoticeVersion
-                }
-            });
+            return UniTask.FromResult(SavedChoice(request));
         }
 
-        public override async UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override async UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             if (Gate != null)

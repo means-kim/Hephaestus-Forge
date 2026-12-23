@@ -17,6 +17,7 @@ public class RecordEnhanceInputUseCase
         _enhanceManager = enhanceManager;
         _getNowMs = getNowMs;
         _runManager.Left += () => _previousMs = null;
+        _eventManager.Discarded += () => _previousMs = null;
     }
 
     public void Execute(bool isKeyboard)

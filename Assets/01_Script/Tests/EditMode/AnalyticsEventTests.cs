@@ -395,12 +395,12 @@ public class AnalyticsEventTests
             return Gate;
         }
 
-        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, Func<bool> canSend)
         {
             return HeldParticipation?.Task ?? UniTask.FromResult(Saved(request.Payload.GetProperty("status").GetString()));
         }
 
-        public override async UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override async UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             if (Gate != null)
