@@ -1,6 +1,6 @@
 using System;
 
-// 상점, 보관함, 도감을 연 것과 닫은 것, 머문 시간을 남긴다. 상점은 사지 않고 닫은 것도 남긴다.
+// 상점, 보관함, 도감을 연 것과 닫은 것, 머문 시간을 남긴다. 상점은 사지 않고 닫은 것, 도감은 고른 카드도 남긴다.
 public class RecordContentUseCase
 {
     private readonly AnalyticsEventManager _eventManager;
@@ -36,6 +36,12 @@ public class RecordContentUseCase
         UpdateShop(isPlaying && _shopManager.State != ShopState.Closed);
         UpdateSimple(_storage, isPlaying && isStorageOpen, AnalyticsEventType.InventoryOpen, AnalyticsEventType.InventoryClose);
         UpdateSimple(_codex, isPlaying && _codexManager.IsOpen, AnalyticsEventType.CodexOpen, AnalyticsEventType.CodexClose);
+    }
+
+    // 플레이어가 도감 카드를 직접 고를 때마다 한 건이다.
+    public void ViewCodexContent(string contentId)
+    {
+        _eventManager.Record(AnalyticsEventType.CodexContentViewed, contentId, null, null);
     }
 
     private void UpdateShop(bool isOpen)

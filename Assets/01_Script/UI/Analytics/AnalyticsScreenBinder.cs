@@ -11,6 +11,7 @@ public class AnalyticsScreenBinder : MonoBehaviour
     private EndingSequence.Phase _endingPhase = EndingSequence.Phase.Done;
     private RecordContentUseCase _recordContentUseCase;
     private StorageSlotBarView _storageBarView;
+    private CodexView _codexView;
     private bool _isStorageOpen;
 
     public void Initialize(
@@ -40,14 +41,21 @@ public class AnalyticsScreenBinder : MonoBehaviour
         Add("run_result", () => runResultView.isActiveAndEnabled && getRunResultUseCase.Execute()?.CanChoose == true);
     }
 
-    // 상점, 보관함, 도감의 체류를 남긴다. 보관함 화면이 없으면 null을 넘긴다.
-    public void AddContent(RecordContentUseCase recordContentUseCase, StorageSlotBarView storageBarView)
+    // 상점, 보관함, 도감의 체류와 고른 도감 카드를 남긴다. 화면이 없으면 null을 넘긴다.
+    public void AddContent(
+        RecordContentUseCase recordContentUseCase, StorageSlotBarView storageBarView, CodexView codexView = null)
     {
         _recordContentUseCase = recordContentUseCase;
         _storageBarView = storageBarView;
         if (_storageBarView != null)
         {
             _storageBarView.Opened += OpenStorage;
+        }
+
+        _codexView = codexView;
+        if (_codexView != null)
+        {
+            _codexView.ContentSelected += _recordContentUseCase.ViewCodexContent;
         }
     }
 
@@ -78,6 +86,11 @@ public class AnalyticsScreenBinder : MonoBehaviour
         if (_storageBarView != null)
         {
             _storageBarView.Opened -= OpenStorage;
+        }
+
+        if (_codexView != null)
+        {
+            _codexView.ContentSelected -= _recordContentUseCase.ViewCodexContent;
         }
 
         if (_endingView != null)

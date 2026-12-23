@@ -1,0 +1,248 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+// ANA-14, 15: 실제 GameScene을 GameInstaller로 묶은 뒤 행동마다 한 번만 남기는지 확인한다.
+// 저장소를 가짜로 바꿔 서버에는 아무것도 보내지 않는다.
+public class AnalyticsWiringTests
+{
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+
+    private static readonly string[] OncePerAction =
+    {
+        "shop_open", "shop_close", "shop_exit_without_purchase", "inventory_open", "inventory_close", "codex_open",
+        "codex_close", "tutorial_help_open", "game_error"
+    };
+
+    private Scene _scene;
+    private PlayerStateDto _player;
+    private FakeAnalyticsRepository _repository;
+    private AnalyticsBinder _consentBinder;
+    private AnalyticsScreenBinder _screenBinder;
+    private AnalyticsErrorBinder _errorBinder;
+    private AnalyticsEventManager _events;
+    private ShopManager _shop;
+    private CodexManager _codex;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _scene = EditorSceneManager.OpenPreviewScene("Assets/00_Scenes/GameScene.unity");
+        Call(Find<GameInstaller>(), "Awake");
+        _consentBinder = Find<AnalyticsBinder>();
+        _screenBinder = Find<AnalyticsScreenBinder>();
+        _errorBinder = Find<AnalyticsErrorBinder>();
+        object content = Get(_screenBinder, "_recordContentUseCase");
+        _events = (AnalyticsEventManager)Get(content, "_eventManager");
+        _shop = (ShopManager)Get(content, "_shopManager");
+        _codex = (CodexManager)Get(content, "_codexManager");
+
+        _repository = new FakeAnalyticsRepository();
+        object consent = Get(content, "_consentManager");
+        Set(_events, "_repository", _repository);
+        Set(consent, "_repository", _repository);
+        Set(consent, "_getPlayer", (Func<PlayerStateDto>)(() => _player));
+        EnterRun((RunManager)Get(content, "_runManager"));
+        // 씬을 연 직후의 창 상태를 먼저 읽힌다.
+        Call(_screenBinder, "Update");
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        // 에디터 모드에서는 유니티가 OnDestroy를 부르지 않는다. 남겨 두면 다른 시험의 예외까지 받는다.
+        if (_errorBinder != null)
+        {
+            Call(_errorBinder, "OnDestroy");
+        }
+
+        EditorSceneManager.ClosePreviewScene(_scene);
+    }
+
+    [Test]
+    public void 연결한_화면에서_행동마다_한_번만_남긴다()
+    {
+        SignIn("first", "accepted");
+        Act();
+        Assert.That(Flush(), Is.EquivalentTo(OncePerAction));
+    }
+
+    // 화면이 쓰는 객체와 분석이 지켜보는 객체가 다르면 실제 입력에서는 아무것도 남지 않는다.
+    [Test]
+    public void 화면과_같은_상점과_도감을_지켜보고_이벤트마다_한_번만_구독한다()
+    {
+        Assert.That(Get(Get(Find<ShopPopupView>(), "_open"), "_shop"), Is.SameAs(_shop));
+        Assert.That(Get(Get(Find<CodexBinder>(), "_open"), "_manager"), Is.SameAs(_codex));
+        Assert.That(CountAnalytics(Find<AccountView>(), "SignedIn"), Is.EqualTo(1));
+        Assert.That(CountAnalytics(Find<AccountView>(), "SignedOut"), Is.EqualTo(1));
+        Assert.That(CountAnalytics(Find<StorageSlotBarView>(), "Opened"), Is.EqualTo(1));
+        foreach (string name in new[] { "Completed", "Skipped", "HelpOpened" })
+        {
+            Assert.That(CountAnalytics(Find<TutorialView>(), name), Is.EqualTo(1), name);
+        }
+    }
+
+    [TestCase(null)]
+    [TestCase("pending")]
+    [TestCase("declined")]
+    public void 참여를_확정하기_전에는_하나도_만들지_않는다(string status)
+    {
+        if (status != null)
+        {
+            SignIn("first", status);
+        }
+
+        Act();
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+        Assert.That(Flush(), Is.Empty);
+    }
+
+    [Test]
+    public void 계정이_바뀌면_앞_계정의_기록을_버리고_새로_한_번씩_남긴다()
+    {
+        SignIn("first", "accepted");
+        Act();
+        Assert.That(_events.WaitingCount, Is.EqualTo(OncePerAction.Length));
+        Call(_consentBinder, "SignOut");
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+        Assert.That(_events.LastAction, Is.Null);
+
+        SignIn("second", "accepted");
+        Assert.That(Flush(), Is.Empty);
+        Act();
+        Assert.That(Flush(), Is.EquivalentTo(OncePerAction));
+        Assert.That(_repository.Sent.Select(request => request.SessionId), Is.All.EqualTo("second"));
+    }
+
+    // 기획 데이터와 회차가 없으므로 화면을 그리지 않고 상태만 바꾼다.
+    private void Act()
+    {
+        Set(_shop, "State", ShopState.Idle);
+        Call(_screenBinder, "Update");
+        Set(_shop, "State", ShopState.Closed);
+        Call(_screenBinder, "Update");
+
+        var bar = Find<StorageSlotBarView>();
+        using var pause = new Pause();
+        Set(bar, "_pause", pause);
+        ((Action)Get(bar, "Opened")).Invoke();
+        Call(_screenBinder, "Update");
+        Set(bar, "_pause", null);
+        Call(_screenBinder, "Update");
+
+        Set(_codex, "_buffPause", pause);
+        Call(_screenBinder, "Update");
+        Set(_codex, "_buffPause", null);
+        Call(_screenBinder, "Update");
+
+        var tutorial = Find<TutorialView>();
+        tutorial.LoadHistory(new[] { "T01" }, false);
+        tutorial.ShowHelp("T02");
+        tutorial.ShowHelp("T02");
+
+        LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException"));
+        Debug.LogException(new InvalidOperationException("x"));
+    }
+
+    // 들어간 회차가 있는 것처럼 만든다.
+    private void EnterRun(RunManager runManager)
+    {
+        var run = new RunSummaryDto { RunId = "run", Status = "in_progress" };
+        ((IDisposable)Get(runManager, "_inputLock")).Dispose();
+        Set(runManager, "_inputLock", null);
+        Set(runManager, "Run", run);
+        object playTime = Get(Get(Find<PlayTimeBinder>(), "_trackPlayTimeUseCase"), "_playTimeManager");
+        Set(playTime, "_run", run);
+        Set(_shop, "Snapshot", new ShopStateDto { Slots = Array.Empty<ShopSlotDto>() });
+    }
+
+    private void SignIn(string account, string status)
+    {
+        _player = new PlayerStateDto
+        {
+            SessionId = account,
+            Profile = new ProfileDto { LoginId = account },
+            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = AnalyticsPreference.NoticeVersion }
+        };
+        // AccountView로 알리면 타이틀이 서버에서 저장을 확인하므로 분석만 부른다.
+        Call(_consentBinder, "SignIn");
+    }
+
+    private string[] Flush()
+    {
+        _events.FlushAsync().GetAwaiter().GetResult();
+        return _repository.Sent.SelectMany(request => request.Payload.GetProperty("events").EnumerateArray())
+            .Select(sent => sent.GetProperty("event_type").GetString()).ToArray();
+    }
+
+    // 씬에 둘 이상 있으면 실패한다.
+    private T Find<T>() where T : Component
+    {
+        return _scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true)).Single();
+    }
+
+    private static int CountAnalytics(object target, string eventName)
+    {
+        var handlers = (Delegate)Get(target, eventName);
+        return handlers.GetInvocationList().Count(handler =>
+            handler.Target is AnalyticsBinder or AnalyticsScreenBinder or AnalyticsTutorialBinder or RecordTutorialUseCase);
+    }
+
+    private static object Get(object target, string name)
+    {
+        FieldInfo field = target.GetType().GetField(name, Members);
+        Assert.That(field, Is.Not.Null, name);
+        return field.GetValue(target);
+    }
+
+    private static void Set(object target, string name, object value)
+    {
+        PropertyInfo property = target.GetType().GetProperty(name, Members);
+        if (property != null)
+        {
+            property.SetValue(target, value);
+            return;
+        }
+
+        target.GetType().GetField(name, Members).SetValue(target, value);
+    }
+
+    private static void Call(object target, string name)
+    {
+        target.GetType().GetMethod(name, Members).Invoke(target, null);
+    }
+
+    private class Pause : IDisposable
+    {
+        public void Dispose()
+        {
+        }
+    }
+
+    private class FakeAnalyticsRepository : AnalyticsRepository
+    {
+        public FakeAnalyticsRepository() : base(null, null)
+        {
+        }
+
+        public List<RpcRequestDto> Sent { get; } = new();
+
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        {
+            Sent.Add(request);
+            return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>
+            {
+                Success = true,
+                Result = new AnalyticsReceiptDto { Events = new List<AnalyticsEventReceiptDto>() }
+            });
+        }
+    }
+}

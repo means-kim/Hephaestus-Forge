@@ -193,6 +193,39 @@ public class AnalyticsContentTests
         }
     }
 
+    [Test]
+    public void 고른_도감_카드를_고를_때마다_남기고_화면을_없애면_멈춘다()
+    {
+        var root = new GameObject();
+        root.SetActive(false);
+        try
+        {
+            var codexView = root.AddComponent<CodexView>();
+            var binder = root.AddComponent<AnalyticsScreenBinder>();
+            binder.AddContent(_content, null, codexView);
+            var select = (Action<string>)typeof(CodexView).GetField("ContentSelected", Fields).GetValue(codexView);
+            select("R20");
+            select("EQ-001");
+            select("R20");
+            typeof(AnalyticsScreenBinder).GetMethod("OnDestroy", Fields).Invoke(binder, null);
+            Assert.That(typeof(CodexView).GetField("ContentSelected", Fields).GetValue(codexView), Is.Null);
+
+            _flush.Execute();
+            Assert.That(_analyticsRepository.Sent.Single().Payload.GetProperty("events").EnumerateArray().Select(
+                sent => $"{sent.GetProperty("event_type").GetString()}:{sent.GetProperty("content_id").GetString()}"),
+                Is.EqualTo(new[] { "codex_content_viewed:R20", "codex_content_viewed:EQ-001", "codex_content_viewed:R20" }));
+
+            SignIn("declined");
+            _analyticsRepository.Sent.Clear();
+            select("R20");
+            Assert.That(Flush(), Is.Empty);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase("pending")]
     [TestCase("declined")]
     public void 참여하지_않으면_남기지_않고_열어_둔_채_참여해도_닫을_때_남기지_않는다(string status)
