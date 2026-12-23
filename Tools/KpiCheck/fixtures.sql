@@ -41,3 +41,23 @@ language sql as $$
         100,90,10,10,false,0,0,'success','success',after_lv,'{}','{}'
     from game_events where run_id=md5('run' || n)::uuid and event_type='run_start';
 $$;
+
+create procedure broken(n int, sec int, lv int, retry int, rec80 int, rec100 int)
+language sql as $$
+    insert into destruction_logs(event_id,run_id,analytics_player_id,event_source,event_sequence,
+        occurred_at,elapsed_ms,active_ms,equipment_instance_id,destroyed_level,equipment_grade,
+        highest_level,gold_at_destruction,ether_at_destruction,new_initial_level,first_retry_ms,
+        recovery_50_ms,recovery_80_ms,recovery_100_ms,recovery_status)
+    select gen_random_uuid(),run_id,analytics_player_id,'server',sec,occurred_at+sec*interval '1s',
+        sec*1000,0,gen_random_uuid(),lv,'qa',lv,100,0,0,retry,rec80,rec80,rec100,'fixture'
+    from game_events where run_id=md5('run' || n)::uuid and event_type='run_start';
+$$;
+
+create procedure event_at(n int, sec int, kind text, content text default null)
+language sql as $$
+    insert into game_events(event_id,run_id,analytics_player_id,event_source,event_sequence,
+        occurred_at,elapsed_ms,active_ms,event_type,system_type,content_id)
+    select gen_random_uuid(),run_id,analytics_player_id,'client',sec,occurred_at+sec*interval '1s',
+        sec*1000,0,kind,'qa',content
+    from game_events where run_id=md5('run' || n)::uuid and event_type='run_start';
+$$;

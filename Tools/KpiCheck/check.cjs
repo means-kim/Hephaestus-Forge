@@ -8,7 +8,9 @@ const reports = fs.readdirSync(path.join(root, sqlDir)).filter(f => /^\d+-.+\.sq
 
 function sql(file) {
     assert(reports.includes(file), reports.join(', '))
-    return read(sqlDir + 'sample.sql') + '\n' + read(sqlDir + file)
+    const parts = ['sample.sql']
+    if (['24-ending.sql','25-return.sql'].includes(file)) parts.push('period.sql')
+    return [...parts, file].map(name => read(sqlDir + name)).join('\n')
 }
 
 async function check() {
@@ -33,9 +35,9 @@ async function check() {
         console.log(files.length, 'migrations')
         await db.exec(read('Tools/KpiCheck/fixtures.sql'))
         const tested = new Set()
-        async function query(file) {
+        async function query(file, params = []) {
             tested.add(file)
-            return (await db.query(sql(file))).rows
+            return (await db.query(sql(file), params)).rows
         }
         for (const suite of fs.readdirSync(__dirname).filter(f => f.endsWith('.test.cjs')).sort()) {
             await db.exec('begin')
