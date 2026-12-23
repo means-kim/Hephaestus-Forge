@@ -1,5 +1,5 @@
 // #257의 구 요청 재전송과 같은 탭을 사용자가 다시 연 경우를 구분한다.
-module.exports=async({run,exec,one,save,periodic,id,assert})=>{
+module.exports=async({run,exec,one,save,reconnect,periodic,id,assert})=>{
     async function visits(replay){
         const g=await save()
         const relic=g.shop_state.products[0].relic_id
@@ -26,4 +26,21 @@ module.exports=async({run,exec,one,save,periodic,id,assert})=>{
     }
     await run('CDX-257 delayed same ID',()=>visits(true))
     await run('CDX-257 revisit new ID',()=>visits(false))
+    await run('CDX-257 session before cached response',async()=>{
+        const original=await one('select auth.jwt()')
+        const {run_id}=await save()
+        const key=id()
+        const first={codex:{seen:['EQ-001'],last_category:'equipment',cover_seen:true}}
+        const response=await periodic(run_id,first,key)
+        await reconnect()
+        const current=await one('select auth.jwt()')
+        const login=claims=>one("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(claims)])
+        await periodic(run_id,{codex:{seen:[],last_category:'relic',cover_seen:true}})
+        await login(original)
+        const denied=await periodic(run_id,first,key,'SESSION_REPLACED')
+        assert.deepEqual([denied.result,denied.state_changes],[null,{}])
+        await login(current)
+        assert.deepEqual(await periodic(run_id,first,key),response)
+        assert.equal(await one('select last_codex_category from player_progress where player_id=auth.uid()'),'relic')
+    })
 }

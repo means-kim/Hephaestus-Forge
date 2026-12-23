@@ -51,7 +51,7 @@ async function apply(extra){
     }
     console.log('ACL_OK',...seen.keys())
 }
-const {request,prepare}=require('./request.cjs')({one,assert})
+const {request,prepare,reconnect}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g where player_id=auth.uid()')
 async function periodic(runId,payload,req=id(),expected=null){
     const result=await one(`select public.update_play_state($1,$2,(auth.jwt()->>'session_id')::uuid,null,$3)`,
@@ -80,7 +80,7 @@ async function main(){
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
     await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,periodic,id,assert})
+        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')
