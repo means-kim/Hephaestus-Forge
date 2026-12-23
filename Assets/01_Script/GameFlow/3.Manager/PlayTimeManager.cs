@@ -1,0 +1,138 @@
+using System;
+using Cysharp.Threading.Tasks;
+
+// 회차의 전체 시간과 실제 시간을 재고 5초마다 저장한다.
+public class PlayTimeManager
+{
+    private const double SaveIntervalMs = 5000;
+
+    private readonly PlayStateRepository _repository;
+    private readonly RunManager _runManager;
+    private readonly BuffManager _buffManager;
+    private readonly PausableClock _clock;
+    private RunSummaryDto _run;
+    private IDisposable _outsidePause;
+    private IDisposable _waitPause;
+    private IDisposable _awayPause;
+    private IDisposable _awayBuffPause;
+    private UniTaskCompletionSource _saving;
+
+    // 회차에 들어온 순간 두 시계의 누계
+    private double _enteredElapsedMs;
+    private double _enteredActiveMs;
+    private double _lastSaveMs;
+
+    public PlayTimeManager(
+        PlayStateRepository repository, RunManager runManager, BuffManager buffManager,
+        RequestStatusManager requestStatusManager, PausableClock clock)
+    {
+        _repository = repository;
+        _runManager = runManager;
+        _buffManager = buffManager;
+        _clock = clock;
+        _outsidePause = clock.Pause();
+        runManager.Entered += Enter;
+        runManager.Left += Leave;
+        requestStatusManager.Changed += PauseLongWait;
+    }
+
+    public PlayTimeDto Current
+    {
+        get
+        {
+            long elapsedMs = _run.ElapsedMs + (long)(_clock.RunningMs - _enteredElapsedMs);
+            long activeMs = _run.ActiveMs + (long)(_buffManager.ActiveMs - _enteredActiveMs);
+            return new PlayTimeDto { ElapsedMs = elapsedMs, ActiveMs = Math.Min(activeMs, elapsedMs) };
+        }
+    }
+
+    // 화면이 매 프레임 부른다. 시간이 멈춰 있으면 바뀐 것이 없으므로 보내지 않는다.
+    public void SaveIfDue()
+    {
+        bool isDue = _clock.RunningMs - _lastSaveMs >= SaveIntervalMs;
+        if (isDue && _saving == null)
+        {
+            SaveAsync().Forget();
+        }
+    }
+
+    // 지금까지의 시간을 저장한다. 보내던 저장이 있으면 끝난 뒤에 다시 보낸다.
+    public async UniTask<bool> SaveAsync()
+    {
+        while (_saving != null)
+        {
+            await _saving.Task;
+        }
+
+        if (!_runManager.IsPlaying)
+        {
+            return false;
+        }
+
+        _saving = new UniTaskCompletionSource();
+        _lastSaveMs = _clock.RunningMs;
+        try
+        {
+            return await _repository.SaveAsync(new PlayStateDto { PlayTime = Current, BuffTimer = _buffManager.TimerSample });
+        }
+        finally
+        {
+            UniTaskCompletionSource finished = _saving;
+            _saving = null;
+            finished.TrySetResult();
+        }
+    }
+
+    // 탭이나 창을 떠나면 모든 시간을 멈추고 저장한다.
+    public void SetAway(bool isAway)
+    {
+        if (isAway == (_awayPause != null))
+        {
+            return;
+        }
+
+        if (isAway)
+        {
+            _awayPause = _clock.Pause();
+            _awayBuffPause = _buffManager.PauseTimer();
+            SaveAsync().Forget();
+            return;
+        }
+
+        _awayPause.Dispose();
+        _awayPause = null;
+        _awayBuffPause.Dispose();
+        _awayBuffPause = null;
+    }
+
+    private void Enter()
+    {
+        _run = _runManager.Run;
+        _enteredElapsedMs = _clock.RunningMs;
+        _enteredActiveMs = _buffManager.ActiveMs;
+        _lastSaveMs = _clock.RunningMs;
+        _outsidePause?.Dispose();
+        _outsidePause = null;
+    }
+
+    private void Leave()
+    {
+        _outsidePause ??= _clock.Pause();
+    }
+
+    // 응답 대기는 최초 1초까지만 센다. Delayed는 대기가 1초를 넘긴 순간이고, 다시 시도해도 같은 대기로 본다.
+    private void PauseLongWait(RequestStatus status)
+    {
+        if (status == RequestStatus.Idle)
+        {
+            _waitPause?.Dispose();
+            _waitPause = null;
+            return;
+        }
+
+        if (status != RequestStatus.Waiting)
+        {
+            _waitPause ??= _clock.Pause();
+        }
+    }
+}

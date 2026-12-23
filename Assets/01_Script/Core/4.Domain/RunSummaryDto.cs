@@ -31,5 +31,15 @@ public class RunSummaryDto
     [JsonPropertyName("forge_stage")]
     public int ForgeStage { get; set; }
 
+    // 서버에 저장된 전체 플레이 시간
+    [Preserve]
+    [JsonPropertyName("elapsed_ms")]
+    public long ElapsedMs { get; set; }
+
+    // 서버에 저장된 실제 플레이 시간
+    [Preserve]
+    [JsonPropertyName("active_ms")]
+    public long ActiveMs { get; set; }
+
     public bool IsInProgress => Status == InProgress;
 }

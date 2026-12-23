@@ -34,6 +34,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private TargetLevelPanel _targetLevelPanel;
     [SerializeField] private FinalEnhancePanel _finalEnhancePanel;
     [SerializeField] private TitleBinder _titleBinder;
+    [SerializeField] private PlayTimeBinder _playTimeBinder;
 
     private void Awake()
     {
@@ -73,6 +74,9 @@ public class GameInstaller : MonoBehaviour
         var runManager = new RunManager(
             new RunRepository(gameRequestManager), runVersion, masterDataManager, gameRequestManager, requestStatusManager,
             buffManager, enhanceManager, runStateManager);
+        var playTimeManager = new PlayTimeManager(
+            new PlayStateRepository(gameRequestManager), runManager, buffManager, requestStatusManager,
+            new PausableClock(getNowMs));
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -156,5 +160,6 @@ public class GameInstaller : MonoBehaviour
         _finalEnhancePanel.Initialize(finalEnhanceUseCase, getEnhanceDisplayUseCase);
         _titleBinder.Initialize(
             new CheckRunUseCase(runManager), new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase);
+        _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager));
     }
 }
