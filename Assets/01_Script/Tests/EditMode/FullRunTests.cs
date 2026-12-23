@@ -331,6 +331,45 @@ public sealed class FullRunTests
     [UnityTest]
     public IEnumerator InterruptedGameOverRestoresOnlyResult() => EndRun(false, true);
 
+    [UnityTest]
+    public IEnumerator LostAbandonReplyRestoresResultUntilTitleConfirmation() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Start();
+        string id = _save.Id;
+        _save.Recovery = "recoverable";
+        _save.LoseAbandonReply = true;
+        await _runs.ResumeAsync();
+        await UniTask.DelayFrame(4);
+        Assert.IsTrue(_flow.Recovery.IsRecoverable);
+        try
+        {
+            await _flow.AbandonAsync(new PlayTimeDto());
+            Assert.Fail("포기 확정 직후 응답이 유실되어야 합니다.");
+        }
+        catch (RequestAbandonedException)
+        {
+            // 저장소 대역이 건너뛴 GameRequestManager.Interrupted의 회차 이탈을 재현한다.
+            _runs.Leave();
+        }
+        Assert.IsNull(_results.Current);
+        Assert.Zero(_over);
+        await RestartAsync(id);
+        Assert.AreEqual("abandoned", _results.Current.Report.Status);
+        Assert.IsTrue(_results.Current.CanChoose);
+        Assert.IsTrue(await _choices.ChooseAsync(id, false));
+        Assert.IsNull(_results.Current);
+        Assert.IsFalse(_runs.IsPlaying);
+        await RestartAsync(id);
+        Assert.IsNull(_results.Current);
+        Assert.AreEqual(1, _save.Starts);
+        Assert.AreEqual(1, _save.Abandons);
+        await _runs.StartAsync();
+        await WaitForReadyAsync();
+        Assert.AreNotEqual(id, _runs.Run.RunId);
+        await HitAsync();
+        Assert.AreEqual(1, _equipment.Active.CurrentLevel);
+    });
+
     private IEnumerator EndRun(bool abandon, bool interrupt = false) => UniTask.ToCoroutine(async () =>
     {
         await _runs.StartAsync();
@@ -503,6 +542,9 @@ public sealed class FullRunTests
         public bool Bought;
         public double Clock;
         public string Recovery;
+        public bool LoseAbandonReply;
+        public int Abandons;
+        public bool Confirmed;
         public RunResultDto Result;
         public string Id => $"run-{Starts}";
 
@@ -517,6 +559,7 @@ public sealed class FullRunTests
             Storage = new EquipmentInstanceDto[5];
             Bought = false;
             Recovery = "ready";
+            Confirmed = LoseAbandonReply = false;
             Result = null;
         }
 
@@ -612,7 +655,7 @@ public sealed class FullRunTests
                 SaveVersion = 1,
                 Result = result,
                 StateChanges = JsonSerializer.SerializeToElement(state),
-                RunResult = Result
+                RunResult = Confirmed ? null : Result
             });
         }
 
@@ -648,7 +691,7 @@ public sealed class FullRunTests
                 BalanceVersionId = "test"
             },
             // load_game은 본편 시작 전 종료한 회차의 결과를 다시 열지 않는다.
-            RunResult = _save.Result?.EndingPhase == "birth" ? null : _save.Result
+            RunResult = _save.Confirmed || _save.Result?.EndingPhase == "birth" ? null : _save.Result
         });
     }
 
@@ -793,8 +836,27 @@ public sealed class FullRunTests
         private readonly Save _save;
         public Flow(Save save) : base(null) => _save = save;
 
-        public override UniTask<RpcResponseDto<RunEntryDto>> AbandonAsync(PlayTimeDto playTime) =>
-            _save.Reply(new RunEntryDto { RunResult = _save.Report("abandoned", "result") });
+        public override UniTask<RpcResponseDto<RunEntryDto>> AbandonAsync(PlayTimeDto playTime)
+        {
+            _save.Abandons++;
+            var report = _save.Report("abandoned", "result");
+            if (_save.LoseAbandonReply)
+            {
+                throw new RequestAbandonedException(new TimeoutException());
+            }
+            return _save.Reply(new RunEntryDto { RunResult = report });
+        }
+
+        public override UniTask<RpcResponseDto<RunEntryDto>> ConfirmResultAsync(string runId)
+        {
+            Assert.AreEqual(_save.Result.RunId, runId);
+            Assert.AreEqual("result", _save.Result.EndingPhase);
+            _save.Confirmed = true;
+            return _save.Reply(new RunEntryDto
+            {
+                Run = new RunSummaryDto { RunId = runId, Status = _save.Result.Status, BalanceVersionId = "test" }
+            });
+        }
     }
 
     private sealed class Progress : EndingProgressRepository
