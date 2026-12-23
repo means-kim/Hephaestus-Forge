@@ -98,6 +98,10 @@ public class GoldView : MonoBehaviour
         _showCurrencyChangesUseCase = showCurrencyChangesUseCase;
         _getCurrencyDisplayUseCase.Changed += Show;
         _showCurrencyChangesUseCase.GoldSpent += Bounce;
+        if (_getCurrencyDisplayUseCase.TryGetCurrent(out var display))
+        {
+            Show(display);
+        }
     }
 
     private void Update()

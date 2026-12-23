@@ -32,6 +32,10 @@ public class EtherView : MonoBehaviour
         Draw();
         _getCurrencyDisplayUseCase = getCurrencyDisplayUseCase;
         _getCurrencyDisplayUseCase.Changed += Show;
+        if (_getCurrencyDisplayUseCase.TryGetCurrent(out var display))
+        {
+            Show(display);
+        }
     }
 
     private void OnEnable() => Draw();
