@@ -73,7 +73,7 @@ public class SynergyActivationEffectView : MonoBehaviour
     }
 
     public async UniTask PlayAsync(SynergyVisualCatalog catalog, SynergyDto[] rules, float duration,
-        UserRelicDto[] slots, string[] accentIds)
+        UserRelicDto[] slots, string[] accentIds, SynergyChangeDto change)
     {
         if (!isActiveAndEnabled || duration <= 0f)
         {
@@ -95,11 +95,11 @@ public class SynergyActivationEffectView : MonoBehaviour
         {
             _blockingOverlay = _overlay;
             _blockingOverlay.blocksRaycasts = true;
-            _heading.text = rules.Length > 1 ? "이중 시너지!" : "시너지 완성!";
+            _heading.text = SynergyDisplay.CompletionHeading(change);
             for (int i = 0; i < rules.Length; i++)
             {
                 var rule = rules[i];
-                _badges[i].Show(catalog, rule, false);
+                _badges[i].ShowCompletion(catalog, rule, change);
             }
 
             // RelicSlotView.Index와 같은 형제 순서로 연결선 양 끝을 맞춘다.
@@ -270,7 +270,7 @@ public class SynergyActivationEffectView : MonoBehaviour
         _overlay.alpha = frame.Overlay;
         float seal = Mathf.InverseLerp(0.3f, 0.42f, time) * (1f - Mathf.InverseLerp(0.75f, 0.9f, time));
         float scale = Mathf.SmoothStep(0f, 1f, frame.Title);
-        _heading.transform.localScale = _headingRest * (first ? scale : 0f);
+        _heading.transform.localScale = _headingRest * scale;
         for (int i = 0; i < _badges.Length; i++)
         {
             bool activated = i < rules.Length && Array.IndexOf(accentIds, rules[i].SynergyId) >= 0;
