@@ -77,6 +77,16 @@ public class SellManager
         IReadOnlyList<EquipmentInstance> equipments, Func<SalePreview, UniTask<bool>> confirm, Func<SaleSummary, UniTask> play)
     {
         List<Guid> ids = equipments.Select(equipment => equipment.InstanceId).ToList();
+        if (ids.Count > Config.MaxBulkSaleCount || ids.Distinct().Count() != ids.Count)
+        {
+            return UniTask.FromResult<RpcResponseDto<SellResponseDto>>(null);
+        }
+
+        if (equipments.Any(item => !BulkSaleSelection.CanSelect(item, Config)))
+        {
+            return UniTask.FromResult<RpcResponseDto<SellResponseDto>>(null);
+        }
+
         return RunAsync(equipments, () => _sellRepository.SellBatchAsync(ids), confirm, play);
     }
 

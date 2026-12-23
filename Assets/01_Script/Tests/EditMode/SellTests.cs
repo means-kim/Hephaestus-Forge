@@ -138,6 +138,42 @@ public class SellTests
     }
 
     [Test]
+    public void 전설과_귀속_효과를_한번에_확인하고_일괄_취소한다()
+    {
+        var items = new[] { Equipment(50, 0, 0), Equipment(40, 40, 1) };
+        _buffManager.ApplyStateChanges(Parse($@"{{""buffs"":[
+            {{""source_id"":""SB04"",""equipment_instance_id"":""{items[1].InstanceId}"",""reason"":""STORED""}},
+            {{""source_id"":""B04"",""equipment_instance_id"":""{items[0].InstanceId}""}}]}}"));
+        int calls = 0;
+        var response = _sellManager.SellBatchAsync(items, preview =>
+        {
+            calls++;
+            Assert.That(_buffManager.IsTimerPaused, Is.True);
+            Assert.That(preview.LostEffectIds, Is.EquivalentTo(new[] { "B04", "SB04" }));
+            Assert.That(preview.Gold, Is.EqualTo(38405));
+            Assert.That(preview.Ether, Is.EqualTo(8));
+            Assert.That(SaleMessage.GetQuestion(preview.ConfirmLevel, preview.Equipments.Count), Does.Contain("2개"));
+            return UniTask.FromResult(false);
+        }, null).GetAwaiter().GetResult();
+
+        Assert.That(calls, Is.EqualTo(1));
+        Assert.That(response, Is.Null);
+        Assert.That(_buffManager.IsTimerPaused, Is.False);
+        Assert.That(_sellManager.Preview(items).LostEffectIds.Count, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void 일괄_요청에서_중복과_활성_장비와_99강을_거절한다()
+    {
+        EquipmentInstance item = Equipment(15, 0, 0);
+        foreach (EquipmentInstance invalid in new[] { item, Equipment(10, 0, null), Equipment(99, 0, 1) })
+        {
+            var response = _sellManager.SellBatchAsync(new[] { item, invalid }, null, null);
+            Assert.That(response.GetAwaiter().GetResult(), Is.Null);
+        }
+    }
+
+    [Test]
     public void 백강은_확인창도_열지_않는다()
     {
         var response = _sellManager.SellAsync(Equipment(100, 0, null),

@@ -24,8 +24,8 @@ public class BulkSellUseCase
     // 고를 수 없으면 false다.
     public bool Toggle(Guid equipmentId)
     {
-        EquipmentInstance equipment = _equipmentManager.Storage.First(item => item?.InstanceId == equipmentId);
-        return _selection.Toggle(equipment, _sellManager.Config);
+        EquipmentInstance equipment = _equipmentManager.Storage.FirstOrDefault(item => item?.InstanceId == equipmentId);
+        return equipment != null && _selection.Toggle(equipment, _sellManager.Config);
     }
 
     // 고른 장비의 합계. 고른 장비가 없으면 null이다.
@@ -54,7 +54,14 @@ public class BulkSellUseCase
 
     private List<EquipmentInstance> GetSelected()
     {
-        return _equipmentManager.Storage.Where(item => item != null)
+        List<EquipmentInstance> items = _equipmentManager.Storage.Where(item => item != null)
             .Where(item => _selection.Ids.Contains(item.InstanceId)).ToList();
+        // 선택 뒤 슬롯이 바뀌었다면 남은 장비만 팔지 않는다.
+        if (items.Count != _selection.Ids.Count || items.Any(item => !BulkSaleSelection.CanSelect(item, _sellManager.Config)))
+        {
+            return new List<EquipmentInstance>();
+        }
+
+        return items;
     }
 }
