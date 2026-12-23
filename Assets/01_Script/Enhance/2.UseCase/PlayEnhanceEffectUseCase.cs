@@ -27,7 +27,7 @@ public class PlayEnhanceEffectUseCase
     }
 
     // 망치를 내려친다.
-    public event Action StrikeRequested;
+    public event Action<EnhancePresentationPlan> StrikeRequested;
 
     // 결과, 보호, 콤보를 보여 준다. 다음 입력을 막지 않는다.
     public event Action<EnhancePresentationPlan> ResultRequested;
@@ -48,7 +48,7 @@ public class PlayEnhanceEffectUseCase
             await PlaySpecialAsync(plan);
         }
 
-        StrikeRequested?.Invoke();
+        StrikeRequested?.Invoke(plan);
         await UniTask.Delay(TimeSpan.FromSeconds(_enhanceManager.Config.HammerStrikeTime), DelayType.Realtime);
     }
 
@@ -64,9 +64,12 @@ public class PlayEnhanceEffectUseCase
 
         await PlayAsync(BuffRequested, plan);
         // 파괴 연출은 새 장비가 떨어지는 장면까지 보여 준다.
-        if (plan.EquipmentEffect != EquipmentEffect.None && !plan.Result.IsDestroyed)
+        if (!plan.Result.IsFinal && !plan.Result.IsDestroyed)
         {
-            await _playEquipmentEffectUseCase.ExecuteAsync(plan.EquipmentEffect);
+            if (plan.EquipmentEffect != EquipmentEffect.None)
+            {
+                await _playEquipmentEffectUseCase.ExecuteAsync(plan.EquipmentEffect);
+            }
         }
 
         if (plan.AutoSale != null)

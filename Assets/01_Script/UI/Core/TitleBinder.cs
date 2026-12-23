@@ -2,7 +2,7 @@ using System;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
-// 로그인하면 타이틀 메뉴를 열고 선택을 회차 시작과 이어하기로 연결한다.
+// 로그인하면 타이틀 메뉴를 열고 선택을 회차 시작과 이어하기로 연결한다. 확인하지 않은 결과가 있으면 메뉴보다 먼저 연다.
 public class TitleBinder : MonoBehaviour
 {
     [SerializeField] private TitleView _titleView;
@@ -13,19 +13,28 @@ public class TitleBinder : MonoBehaviour
     private StartRunUseCase _startRunUseCase;
     private ContinueRunUseCase _continueRunUseCase;
     private LeaveRunUseCase _leaveRunUseCase;
+    private WatchRunUseCase _watchRunUseCase;
+    private EndingBinder _endingBinder;
     private bool _isBusy;
+
+    // 메뉴가 열려 있고 처리 중인 선택이 없다.
+    public bool IsMenuReady => _menu.blocksRaycasts && !_isBusy;
 
     public void Initialize(
         CheckRunUseCase checkRunUseCase, StartRunUseCase startRunUseCase, ContinueRunUseCase continueRunUseCase,
-        LeaveRunUseCase leaveRunUseCase)
+        LeaveRunUseCase leaveRunUseCase, WatchRunUseCase watchRunUseCase, EndingBinder endingBinder)
     {
         _checkRunUseCase = checkRunUseCase;
         _startRunUseCase = startRunUseCase;
         _continueRunUseCase = continueRunUseCase;
         _leaveRunUseCase = leaveRunUseCase;
+        _watchRunUseCase = watchRunUseCase;
+        _endingBinder = endingBinder;
         _accountView.SignedIn += Open;
         _accountView.SignedOut += Close;
-        _leaveRunUseCase.Left += Open;
+        _leaveRunUseCase.Left += OnLeft;
+        _watchRunUseCase.Entered += Hide;
+        _watchRunUseCase.SessionLost += Open;
         _titleView.StartRequested += StartRun;
         _titleView.ReplaceRequested += StartRun;
         _titleView.ResumeRequested += ContinueRun;
@@ -42,14 +51,26 @@ public class TitleBinder : MonoBehaviour
 
         _accountView.SignedIn -= Open;
         _accountView.SignedOut -= Close;
-        _leaveRunUseCase.Left -= Open;
+        _leaveRunUseCase.Left -= OnLeft;
+        _watchRunUseCase.Entered -= Hide;
+        _watchRunUseCase.SessionLost -= Open;
         _titleView.StartRequested -= StartRun;
         _titleView.ReplaceRequested -= StartRun;
         _titleView.ResumeRequested -= ContinueRun;
         _titleView.ExitRequested -= Application.Quit;
     }
 
-    private void Open()
+    // 회차가 끝나서 나왔으면 엔딩이나 결과를 열고, 아니면 타이틀 메뉴를 연다.
+    private void OnLeft()
+    {
+        if (!ShowResult(true))
+        {
+            Open();
+        }
+    }
+
+    // 결과 화면에서 타이틀로 돌아왔을 때도 부른다.
+    public void Open()
     {
         // 로그아웃하면서 회차를 나온 경우에는 로그인 화면이 열린다.
         if (_accountView.IsSignedIn)
@@ -61,7 +82,14 @@ public class TitleBinder : MonoBehaviour
     private void Close()
     {
         _leaveRunUseCase.Execute();
+        _watchRunUseCase.CloseResult();
         ShowTitle(false);
+    }
+
+    private void Hide()
+    {
+        _titleView.gameObject.SetActive(false);
+        _accountView.gameObject.SetActive(false);
     }
 
     private void StartRun()
@@ -79,8 +107,25 @@ public class TitleBinder : MonoBehaviour
         ShowTitle(false);
         _accountView.gameObject.SetActive(true);
         RunEntryDto entry = await _checkRunUseCase.ExecuteAsync();
+        if (ShowResult(false))
+        {
+            Hide();
+            return;
+        }
+
         ShowTitle(true);
         _titleView.Show(entry.HasRunInProgress, entry.IsCodexComplete);
+    }
+
+    // 결과 화면은 결과를 받으면 스스로 열린다. isCleared는 방금 +100에 성공해 초심 탄생부터 보여 주는 경우다.
+    private bool ShowResult(bool isCleared)
+    {
+        if (!_watchRunUseCase.IsEnding)
+        {
+            return _watchRunUseCase.HasResult;
+        }
+
+        return isCleared ? _endingBinder.PlayClear() : _endingBinder.Restore();
     }
 
     private async UniTask EnterAsync(Func<UniTask> enter)
@@ -88,8 +133,6 @@ public class TitleBinder : MonoBehaviour
         try
         {
             await enter();
-            _titleView.gameObject.SetActive(false);
-            _accountView.gameObject.SetActive(false);
         }
         catch (Exception exception) when (exception is RequestAbandonedException or RunRejectedException)
         {

@@ -42,6 +42,17 @@ public class EnhanceManager
         _stateMachine.Changed += Notify;
         _equipmentManager.Changed += Notify;
         _buffManager.Changed += Notify;
+        // 비용 설정도 Changed를 발생시키므로 잔액만 바뀐 경우를 구분한다.
+        long? gold = _currencyManager.Balance?.Gold;
+        _currencyManager.Changed += () =>
+        {
+            long? current = _currencyManager.Balance?.Gold;
+            if (gold != current)
+            {
+                gold = current;
+                Notify();
+            }
+        };
     }
 
     // 진행 단계, 미리보기, 콤보나 목표가 바뀌면 알린다.
@@ -59,8 +70,8 @@ public class EnhanceManager
     public EnhanceDisplay GetDisplay()
     {
         ProbabilityBreakdown breakdown =
-            _data.Preview == null ? null : new ProbabilityBreakdown(_data.Preview, _buffManager.IsTimerExpired);
-        return new EnhanceDisplay(State, _data, breakdown);
+            _data.Preview == null ? null : new ProbabilityBreakdown(_data.Preview, !_buffManager.HasActiveTimer);
+        return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold);
     }
 
     public EnhanceBlock Judge(bool isFinal)
@@ -123,15 +134,19 @@ public class EnhanceManager
         Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
     {
         double acceptedMs = _getNowMs();
+        // 접수 시점부터 통신 정지가 풀린 뒤의 연출 판단까지 한 토큰으로 잇는다.
+        using IDisposable pause = _buffManager.PauseTimer();
         _stateMachine.Enter(EnhanceState.Requesting);
         try
         {
             RpcResponseDto<EnhanceResultDto> response = await send();
             if (response?.Success == true)
             {
-                await PresentAsync(response, strike, reveal);
+                await PresentAsync(response, strike, reveal, pause);
             }
 
+            // 토큰은 중복 반환에 안전하다. 입력 대기 중에는 시간을 차감한다.
+            pause.Dispose();
             _stateMachine.Enter(EnhanceState.Cooldown);
             double remainingMs = EnhanceCooldownPolicy.GetRemainingMs(acceptedMs, Config.InputCooldown, _getNowMs());
             if (remainingMs > 0)
@@ -149,11 +164,12 @@ public class EnhanceManager
 
     private async UniTask PresentAsync(
         RpcResponseDto<EnhanceResultDto> response,
-        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
+        Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal, IDisposable pause)
     {
         EnhancePresentationPlan plan = CreatePlan(response.Result);
         if (!plan.IsBlocking)
         {
+            pause.Dispose();
             // 일반 결과는 바로 반영하고 연출은 다음 입력과 겹쳐 재생한다.
             Apply(response.StateChanges);
             StrikeAndRevealAsync(plan, strike, reveal).Forget();
@@ -161,7 +177,6 @@ public class EnhanceManager
         }
 
         using IDisposable inputLock = _requestStatusManager.LockInput();
-        using IDisposable pause = _buffManager.PauseTimer();
         _stateMachine.Enter(plan.IsSpecial ? EnhanceState.SpecialAnimating : EnhanceState.Animating);
         try
         {

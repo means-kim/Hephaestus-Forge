@@ -29,6 +29,7 @@ public class RecoveryView : MonoBehaviour
     private CanvasGroup _glow;
     private Vector2 _rest;
     private float _age;
+    private Vector3 _labelScale;
     private float _heat;
     private bool _busy;
 
@@ -76,8 +77,19 @@ public class RecoveryView : MonoBehaviour
         _confirmation.SetActive(false);
         if (_current != null)
         {
-            _goldWrapper.anchoredPosition = _rest;
-            _flame.alpha = _heat;
+            _shortage.transform.localScale = _labelScale;
+            if (_goldWrapper != null)
+            {
+                _goldWrapper.anchoredPosition = _rest;
+            }
+            if (_flame != null)
+            {
+                _flame.alpha = _heat;
+            }
+            if (_warning != null)
+            {
+                _warning.Stop();
+            }
             _current = null;
         }
         _storageGlow.alpha = _saleGlow.alpha = _shopGlow.alpha = _relicGlow.alpha = 0;
@@ -102,9 +114,16 @@ public class RecoveryView : MonoBehaviour
             return;
         }
         _current = next;
-        _rest = _goldWrapper.anchoredPosition;
-        _heat = _flame.alpha;
-        _flame.alpha *= 0.4f;
+        if (_goldWrapper != null)
+        {
+            _rest = _goldWrapper.anchoredPosition;
+        }
+        _labelScale = _shortage.transform.localScale;
+        if (_flame != null)
+        {
+            _heat = _flame.alpha;
+            _flame.alpha *= 0.4f;
+        }
         _notice.SetActive(true);
         _shortage.text = $"<color=#FF675C>강화 비용 부족 · {next.Shortage:N0} G</color>";
         var action = next.FirstAction;
@@ -127,7 +146,11 @@ public class RecoveryView : MonoBehaviour
             return;
         }
         _age = 0;
-        _warning?.Play();
+        _shortage.transform.localScale = _labelScale;
+        if (_warning != null)
+        {
+            _warning.Play();
+        }
     }
 
     private void Update()
@@ -141,8 +164,18 @@ public class RecoveryView : MonoBehaviour
         {
             _glow.alpha = 0.7f + (0.3f * Mathf.Cos(_age * 6));
         }
+        _shortage.transform.localScale = _labelScale * ShortageScale(_age);
         float shake = Mathf.Max(0, 1 - (_age / 0.35f)) * Mathf.Sin(_age * 85);
-        _goldWrapper.anchoredPosition = _rest + (Vector2.right * (shake * 9));
+        if (_goldWrapper != null)
+        {
+            _goldWrapper.anchoredPosition = _rest + (Vector2.right * (shake * 9));
+        }
+    }
+
+    public static float ShortageScale(float age)
+    {
+        float progress = Mathf.InverseLerp(0, 0.35f, age);
+        return 1 + 0.12f * Mathf.Sin(Mathf.PI * progress);
     }
 
     private bool CanChoose() => _current != null && InputAvailable();

@@ -42,6 +42,12 @@ public class RunManager
 
     public bool IsPlaying => _inputLock == null;
 
+    // 저장을 복구했거나 복구할 수 없다는 안내를 보여 준다. 계속 진행해도 되면 true다. 화면이 없으면 비어 있다.
+    public Func<RpcResponseDto<RunEntryDto>, UniTask<bool>> ConfirmRecovery { get; set; }
+
+    // 타이틀에서 마지막으로 확인한 저장. 끝난 회차도 남아 있으므로 데이터를 초기화할 때는 이 값을 보낸다.
+    public RunVersion Saved { get; } = new();
+
     // 마지막으로 불러온 회차의 요약
     public RunSummaryDto Run { get; private set; }
 
@@ -49,7 +55,20 @@ public class RunManager
     public async UniTask<RunEntryDto> CheckAsync()
     {
         RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("check", _executionId);
+        Saved.Clear();
+        await ConfirmRecoveryAsync(response);
         ThrowIfRejected(response);
+        if (response.Result.Run != null)
+        {
+            Saved.Start(response.Result.Run.RunId, response.SaveVersion.Value);
+        }
+
+        if (response.Result.RunResult != null)
+        {
+            // 결과 화면이 유물과 시너지의 이름을 읽으므로 끝난 회차의 규칙을 먼저 받는다.
+            await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
+        }
+
         SetVersion(response);
         return response.Result;
     }
@@ -62,7 +81,11 @@ public class RunManager
 
     public async UniTask ResumeAsync()
     {
-        await EnterAsync(await _runRepository.LoadAsync("resume", _executionId));
+        RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("resume", _executionId);
+        // 거절되면 타이틀이 저장을 다시 확인하면서 안내하므로 여기서는 성공만 안내한다.
+        ThrowIfRejected(response);
+        await ConfirmRecoveryAsync(response);
+        await EnterAsync(response);
     }
 
     public void Leave()
@@ -81,13 +104,24 @@ public class RunManager
     private async UniTask ReloadAsync()
     {
         RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("sync", _executionId);
-        if (response.Success)
+        if (!response.Success)
         {
-            await ApplyAsync(response);
+            Leave();
             return;
         }
 
-        Leave();
+        try
+        {
+            await ConfirmRecoveryAsync(response);
+        }
+        catch (RunRejectedException)
+        {
+            // 안내를 보는 동안 로그아웃했다.
+            Leave();
+            return;
+        }
+
+        await ApplyAsync(response);
     }
 
     private async UniTask EnterAsync(RpcResponseDto<RunEntryDto> response)
@@ -109,6 +143,21 @@ public class RunManager
         Run = response.Result.Run;
         _enhanceManager.ApplyStateChanges(response.StateChanges);
         _runStateManager.Restore(response.StateChanges);
+    }
+
+    // 안내를 확인할 때까지 게임 입력을 막는다.
+    private async UniTask ConfirmRecoveryAsync(RpcResponseDto<RunEntryDto> response)
+    {
+        if (ConfirmRecovery == null)
+        {
+            return;
+        }
+
+        using IDisposable inputLock = _requestStatusManager.LockInput();
+        if (!await ConfirmRecovery(response))
+        {
+            throw new RunRejectedException(response.ErrorCode ?? RpcErrorCode.SaveFailed);
+        }
     }
 
     private void SetVersion(RpcResponseDto<RunEntryDto> response)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -16,8 +17,8 @@ public class SynergyPanelView : MonoBehaviour
     [SerializeField] private SynergyActivationEffectView _completion;
     [SerializeField] private SynergyTriggerEffectView[] _triggers;
 
-    private GetSynergyStatusUseCase _status;
-    private GetRelicSummaryUseCase _summary;
+    private Func<UniTask<SynergyStatus[]>> _status;
+    private Func<int, UniTask<RelicStatSummary>> _summary;
     private SynergyConfigDto _config;
     private Func<string, SynergyDto> _rule;
     private Func<string, string> _relicName;
@@ -28,12 +29,14 @@ public class SynergyPanelView : MonoBehaviour
     private int _revision;
     private int _nextTrigger;
     private SynergyChangeDto _lastChange;
+    // 같은 응답의 재전달만 막는다. 같은 시너지의 새 구매와 재활성화는 별개다.
+    private readonly ConditionalWeakTable<SynergyChangeDto, object> _presented = new();
 
     public void Initialize(GetSynergyStatusUseCase status, GetRelicSummaryUseCase summary, SynergyConfigDto config,
         Func<string, SynergyDto> rule, Func<string, string> relicName, Func<string, string> hint, Func<int> combo)
     {
-        _status = status;
-        _summary = summary;
+        _status = status.ExecuteAsync;
+        _summary = summary.ExecuteAsync;
         _config = config;
         _rule = rule;
         _relicName = relicName;
@@ -47,13 +50,13 @@ public class SynergyPanelView : MonoBehaviour
     public async UniTask RefreshAsync()
     {
         int revision = ++_revision;
-        var status = await _status.ExecuteAsync();
+        var status = await _status();
         if (this == null || revision != _revision)
         {
             return;
         }
 
-        var summary = await _summary.ExecuteAsync(_combo());
+        var summary = await _summary(_combo());
         if (this == null || revision != _revision)
         {
             return;
@@ -91,28 +94,34 @@ public class SynergyPanelView : MonoBehaviour
     // ShopEffectView가 유물 획득 연출 직후 호출한다.
     public async UniTask CompleteAsync(SynergyChangeDto change)
     {
-        if (!isActiveAndEnabled || change == _lastChange)
+        if (change == null || !isActiveAndEnabled)
         {
-            return;
+            throw new OperationCanceledException();
+        }
+        if (_presented.TryGetValue(change, out _))
+        {
+            throw new OperationCanceledException();
         }
 
+        _presented.Add(change, new object());
         _lastChange = change;
         await RefreshAsync();
-        if (this == null || !isActiveAndEnabled)
-        {
-            return;
-        }
-
-        if (_lastChange != change)
-        {
-            return;
-        }
+        CheckPurchase(change);
 
         var ids = SynergyDisplay.CelebrationIds(change, _snapshot);
         if (ids.Length > 0)
         {
             float duration = (float)SynergyDisplay.Duration(change, _config);
             await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots);
+            CheckPurchase(change);
+        }
+    }
+
+    private void CheckPurchase(SynergyChangeDto change)
+    {
+        if (this == null || _lastChange != change)
+        {
+            throw new OperationCanceledException();
         }
     }
 
@@ -134,5 +143,13 @@ public class SynergyPanelView : MonoBehaviour
     private void OnDisable()
     {
         _revision++;
+        if (_lastChange != null)
+        {
+            _lastChange = null;
+            if (_completion != null)
+            {
+                _completion.CancelPlayback();
+            }
+        }
     }
 }

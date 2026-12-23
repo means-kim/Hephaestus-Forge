@@ -9,12 +9,18 @@ using Supabase.Postgrest.Exceptions;
 // RPC를 호출하고, 확정 응답을 받지 못하면 RequestFailedException으로 바꿔 던진다.
 public static class SupabaseRpc
 {
-    public static async UniTask<T> CallAsync<T>(Client client, string rpcName, Dictionary<string, object> parameters)
+    public static UniTask<T> CallAsync<T>(Client client, string rpcName, Dictionary<string, object> parameters)
+    {
+        return CallAsync(client, rpcName, parameters, json => JsonSerializer.Deserialize<T>(json));
+    }
+
+    public static async UniTask<T> CallAsync<T>(
+        Client client, string rpcName, Dictionary<string, object> parameters, Func<string, T> read)
     {
         try
         {
             var response = await client.Rpc(rpcName, parameters);
-            return JsonSerializer.Deserialize<T>(response.Content);
+            return read(response.Content);
         }
         catch (PostgrestException exception)
         {

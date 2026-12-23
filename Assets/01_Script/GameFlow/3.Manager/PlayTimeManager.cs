@@ -18,6 +18,7 @@ public class PlayTimeManager
     private IDisposable _awayPause;
     private IDisposable _awayBuffPause;
     private UniTaskCompletionSource _saving;
+    private int _generation;
 
     // 회차에 들어온 순간 두 시계의 누계
     private double _enteredElapsedMs;
@@ -51,6 +52,9 @@ public class PlayTimeManager
         }
     }
 
+    public IDisposable PauseClock() => _clock.Pause();
+    public IDisposable PauseBuffs() => _buffManager.PauseTimer();
+
     // 화면이 매 프레임 부른다. 시간이 멈춰 있으면 바뀐 것이 없으므로 보내지 않는다.
     public void SaveIfDue()
     {
@@ -62,11 +66,16 @@ public class PlayTimeManager
     }
 
     // 지금까지의 시간을 저장한다. 보내던 저장이 있으면 끝난 뒤에 다시 보낸다.
-    public async UniTask<bool> SaveAsync()
+    public async UniTask<bool> SaveAsync(bool suspend = false)
     {
+        int generation = _generation;
         while (_saving != null)
         {
             await _saving.Task;
+            if (generation != _generation)
+            {
+                return false;
+            }
         }
 
         if (!_runManager.IsPlaying)
@@ -74,7 +83,8 @@ public class PlayTimeManager
             return false;
         }
 
-        _saving = new UniTaskCompletionSource();
+        var saving = new UniTaskCompletionSource();
+        _saving = saving;
         _lastSaveMs = _clock.RunningMs;
         try
         {
@@ -84,9 +94,14 @@ public class PlayTimeManager
                 Shop = _shop?.UnsavedSeen,
                 PlayTime = Current,
                 BuffTimer = _buffManager.TimerSample,
+                Suspend = suspend,
                 Tutorial = _tutorial?.Changes(out revision)
             };
             bool saved = await _repository.SaveAsync(state);
+            if (generation != _generation)
+            {
+                return false;
+            }
             if (saved && state.Tutorial != null)
             {
                 _tutorial.Saved(revision);
@@ -99,9 +114,11 @@ public class PlayTimeManager
         }
         finally
         {
-            UniTaskCompletionSource finished = _saving;
-            _saving = null;
-            finished.TrySetResult();
+            if (_saving == saving)
+            {
+                _saving = null;
+                saving.TrySetResult();
+            }
         }
     }
 
@@ -142,6 +159,11 @@ public class PlayTimeManager
     {
         _shop?.ForgetSeen();
         _outsidePause ??= _clock.Pause();
+        // 같은 회차로 다시 들어와도 이전 탭 이탈·타이틀 저장을 새 접속에서 보내지 않는다.
+        _generation++;
+        var previous = _saving;
+        _saving = null;
+        previous?.TrySetResult();
     }
 
     // 응답 대기는 최초 1초까지만 센다. Delayed는 대기가 1초를 넘긴 순간이고, 다시 시도해도 같은 대기로 본다.

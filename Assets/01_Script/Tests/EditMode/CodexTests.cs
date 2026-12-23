@@ -257,6 +257,33 @@ public class CodexTests
     }
 
     [Test]
+    public void PreviewRevealsOnlyPublicCluesBeforeRegistration()
+    {
+        var item = _items.Single(i => i.ContentId == "S01");
+        var source = _master.Rules.GetAll("synergy", "synergies").First().RuleData;
+        var hidden = CodexCard.Create(item, null, source);
+        StringAssert.Contains("필요 유물 3개", hidden.PreviewText());
+        StringAssert.DoesNotContain("티케", hidden.PreviewText());
+        Assert.IsFalse(hidden.Discovered);
+        Assert.IsFalse(hidden.ShowArtwork);
+        var entry = new CodexEntryDto { Status = "discovered" };
+        var found = CodexCard.Create(item, entry, source);
+        Assert.IsTrue(found.Discovered);
+        Assert.IsTrue(found.ShowArtwork);
+        StringAssert.Contains("티케", found.PreviewText());
+        StringAssert.DoesNotContain("%", found.PreviewText());
+        Assert.AreEqual(item.Hint, found.DetailText());
+
+        var relic = CodexCard.Create(_items.Single(i => i.ContentId == "R01"), entry,
+            _master.Rules.GetAll("relic", "relics").First().RuleData);
+        StringAssert.Contains("4 에테르", relic.PreviewText());
+        StringAssert.Contains("효과", relic.PreviewText());
+        StringAssert.DoesNotContain("설명", relic.PreviewText());
+        Assert.IsNull(relic.AssetKey);
+        Assert.IsFalse(relic.ShowArtwork);
+    }
+
+    [Test]
     public void DiscoveryDoesNotRevealArtworkOrLore()
     {
         var source = _master.Rules.GetAll("relic", "relics").First().RuleData;
@@ -517,6 +544,80 @@ public class CodexTests
         Assert.IsFalse(manager.Completing);
         Assert.IsFalse(status.IsInputLocked);
         Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void CompleteCoverVisualFollowsRestoredCategoriesWithoutOpeningBook()
+    {
+        var root = new GameObject("Codex cover");
+        root.SetActive(false);
+        try
+        {
+            var status = new RequestStatusManager();
+            var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+            var view = root.AddComponent<CodexView>();
+            var cover = new GameObject("Gold");
+            cover.transform.SetParent(root.transform);
+            string[] categories = { "equipment", "relic", "synergy", "buff" };
+            var seals = categories.Select(key => new GameObject(key)).ToArray();
+            foreach (var seal in seals)
+            {
+                seal.transform.SetParent(root.transform);
+            }
+
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            void Set(string name, object value) => typeof(CodexView).GetField(name, Fields).SetValue(view, value);
+            var label = new GameObject("Unread", typeof(RectTransform));
+            label.transform.SetParent(root.transform);
+            var textType = typeof(CodexView).GetField("_unread", Fields).FieldType.Assembly.GetType("TMPro.TextMeshProUGUI", true);
+            Set("_unread", label.AddComponent(textType));
+            Set("_get", new GetCodexViewUseCase(manager));
+            Set("_goldCover", cover);
+            Set("_book", root);
+            Set("_seals", seals);
+            var state = State();
+            foreach (bool complete in new[] { false, true, false })
+            {
+                state.Growth.IsComplete = complete;
+                state.Growth.CompletedCategories = complete ? categories : new[] { "synergy" };
+                manager.Resume(state);
+                view.UpdateHighestLevel(0);
+                Assert.AreEqual(complete, cover.activeSelf);
+                for (int i = 0; i < seals.Length; i++)
+                {
+                    Assert.AreEqual(complete || i == 2, seals[i].activeSelf);
+                }
+                Assert.IsFalse(manager.IsOpen);
+                Assert.IsFalse(status.IsInputLocked);
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void PageEdgesClampWithoutReadingTheOtherCategory()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        manager.Resume(State());
+        var get = new GetCodexViewUseCase(manager);
+        Assert.IsTrue(manager.Open());
+        var first = get.ExecuteAsync("relic", -1).GetAwaiter().GetResult();
+        var last = get.ExecuteAsync("relic", 2).GetAwaiter().GetResult();
+        Assert.AreEqual(0, first.Index);
+        Assert.AreEqual(1, last.Index);
+        Assert.AreEqual("R12", first.Cards.Last().ContentId);
+        Assert.AreEqual("R13", last.Cards.First().ContentId);
+        Assert.AreEqual("R20", last.Cards.Last().ContentId);
+        Assert.AreEqual(2, get.Unread);
+        new EnterCodexCategoryUseCase(manager).Display("relic");
+        var previous = get.ExecuteAsync("relic", last.Index - 1).GetAwaiter().GetResult();
+        Assert.AreEqual(1, previous.Unread["synergy"]);
+        Assert.AreEqual(1, get.Unread);
+        manager.Close();
     }
 
     [Test]

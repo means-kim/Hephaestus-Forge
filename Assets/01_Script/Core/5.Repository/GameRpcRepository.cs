@@ -22,6 +22,6 @@ public class GameRpcRepository
             { "p_expected_version", request.ExpectedVersion },
             { "p_payload", request.Payload }
         };
-        return SupabaseRpc.CallAsync<RpcResponseDto<TResult>>(_client, rpcName, parameters);
+        return SupabaseRpc.CallAsync(_client, rpcName, parameters, RpcResponseReader.Read<TResult>);
     }
 }

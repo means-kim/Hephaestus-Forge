@@ -40,8 +40,14 @@ public class BuffEffectView : MonoBehaviour
     private float _shake;
     private Vector2 _rest;
     private bool _skipPending;
+    private int _session;
+
+    private readonly BuffEffectClock _clock = new();
 
     public event Action<bool> Watched;
+    public event Action SpecialSkipped;
+
+    public bool IsPlaying => _finished != null;
 
     public void Initialize(BuffUseCase buffs, RequestStatusManager requests)
     {
@@ -99,6 +105,8 @@ public class BuffEffectView : MonoBehaviour
         {
             return UniTask.CompletedTask;
         }
+        _session = _buffs.PresentationSession;
+        _buffs.ReadPresentation(ref seenNormal, ref seenSpecial);
         _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial);
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
@@ -107,8 +115,11 @@ public class BuffEffectView : MonoBehaviour
         _time = 0;
         _skipPending = false;
         _skip.gameObject.SetActive(_plan.CanSkip);
-        _destruction.Begin(replacement, inheritance);
-        _destruction.Draw(_plan, 0);
+        if (destroyed)
+        {
+            _destruction.Begin(replacement, inheritance);
+            _destruction.Draw(_plan, 0);
+        }
         return _finished.Task;
     }
 
@@ -120,17 +131,7 @@ public class BuffEffectView : MonoBehaviour
         }
         var slot = _bar.EffectTarget(item);
         bool trigger = item.Type == "consume";
-        float delay = 0;
-        if (!trigger)
-        {
-            foreach (var other in events)
-            {
-                if (other.Type == "consume" && other.InstanceId == item.InstanceId)
-                {
-                    delay = 0.24f;
-                }
-            }
-        }
+        float delay = trigger ? 0 : BuffEffectPlan.EndDelay(item, events);
         Spawn(item, slot.position, trigger ? _anvil.position : slot.position, delay);
         if (trigger && item.BuffId == "B06")
         {
@@ -151,10 +152,6 @@ public class BuffEffectView : MonoBehaviour
             "consume" => style?.Consume,
             _ => style?.End
         };
-        if (clip != null)
-        {
-            _sound.PlayOneShot(clip);
-        }
         var burst = Array.Find(_pool, entry => !entry.Busy);
         if (burst == null && item.Type == "acquire")
         {
@@ -162,7 +159,7 @@ public class BuffEffectView : MonoBehaviour
         }
         if (burst != null)
         {
-            burst.Begin(item, _catalog, style?.Energy, Tint(item.BuffId), from, to, delay);
+            burst.Begin(item, _catalog, style?.Energy, Tint(item.BuffId), from, to, delay, _sound, clip);
         }
     }
 
@@ -179,8 +176,18 @@ public class BuffEffectView : MonoBehaviour
         _ => Color.white
     };
 
+    private void OnApplicationFocus(bool focused) => _clock.SetFocus(focused);
+
+    private void OnApplicationPause(bool paused) => _clock.SetPaused(paused);
+
+    private void OnEnable() => _clock.SetFocus(Application.isFocused);
+
     private void Update()
     {
+        if (!_clock.CanAdvance())
+        {
+            return;
+        }
         float delta = Time.unscaledDeltaTime;
         UpdateReaction(delta);
         foreach (var burst in _pool)
@@ -192,7 +199,10 @@ public class BuffEffectView : MonoBehaviour
             return;
         }
         _time += delta;
-        _destruction.Draw(_plan, _time);
+        if (_destruction.gameObject.activeSelf)
+        {
+            _destruction.Draw(_plan, _time);
+        }
         while (_spawned < _awards.Count && _time >= _plan.Appear(_spawned))
         {
             var item = _awards[_spawned];
@@ -214,8 +224,23 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
+    // 최초 시청과 획득 없는 파괴도 입력을 소비해 강화로 넘어가지 않게 한다.
+    public bool ConsumeEnhanceInput()
+    {
+        if (_finished == null)
+        {
+            return false;
+        }
+        Skip();
+        return true;
+    }
+
     public void Skip()
     {
+        if (!_clock.AcceptsInput)
+        {
+            return;
+        }
         if (_finished != null && _plan.CanSkip)
         {
             _skipPending = true;
@@ -225,19 +250,22 @@ public class BuffEffectView : MonoBehaviour
     private void LateUpdate()
     {
         // 강화 입력의 Update가 끝날 때까지 잠금을 유지한다.
-        if (_skipPending)
+        if (_skipPending && _clock.AcceptsInput)
         {
-            Finish(false);
+            Finish(false, true);
         }
     }
 
-    private void Finish(bool completed)
+    private void Finish(bool completed, bool skipped = false)
     {
         var done = _finished;
         _finished = null;
         _skipPending = false;
         _skip.gameObject.SetActive(false);
-        _destruction.Close();
+        if (_destruction.gameObject.activeSelf)
+        {
+            _destruction.Close();
+        }
         foreach (var burst in _pool)
         {
             if (burst.Acquisition || !completed)
@@ -247,7 +275,7 @@ public class BuffEffectView : MonoBehaviour
         }
         if (!completed)
         {
-            _sound?.Stop();
+            StopSound();
             ClearReaction();
         }
         else if (_plan.Count > 0)
@@ -259,13 +287,22 @@ public class BuffEffectView : MonoBehaviour
             }
             _bounce = 0.18f;
         }
+        _awards.Clear();
         _pause.Dispose();
         _lock.Dispose();
         try
         {
+            if (skipped && _plan.Special)
+            {
+                SpecialSkipped?.Invoke();
+            }
             if (completed && _plan.Count > 0)
             {
-                Watched?.Invoke(_plan.Special);
+                if (_session == _buffs.PresentationSession)
+                {
+                    _buffs.CompletePresentation(_session, _plan.Special);
+                    Watched?.Invoke(_plan.Special);
+                }
             }
         }
         finally
@@ -310,6 +347,14 @@ public class BuffEffectView : MonoBehaviour
         _shake = _bounce = 0;
     }
 
+    private void StopSound()
+    {
+        if (_sound != null)
+        {
+            _sound.Stop();
+        }
+    }
+
     private void OnDisable()
     {
         if (_finished != null)
@@ -317,7 +362,7 @@ public class BuffEffectView : MonoBehaviour
             Finish(false);
         }
         ClearReaction();
-        _sound?.Stop();
+        StopSound();
         foreach (var burst in _pool)
         {
             burst.Release();

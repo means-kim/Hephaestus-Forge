@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 
@@ -82,6 +83,80 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void FinalEvolution_모든_연출이_끝난_뒤에만_결과를_알린다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        var pending = new UniTaskCompletionSource();
+        var requests = new List<EquipmentEffect>();
+        int completed = 0;
+        play.FinalEvolutionCompleted += () => completed++;
+        play.Requested += effect =>
+        {
+            requests.Add(effect);
+            return effect == EquipmentEffect.FinalEvolution ? pending.Task : UniTask.CompletedTask;
+        };
+        play.Requested += _ => UniTask.CompletedTask;
+
+        play.ExecuteAsync(EquipmentEffect.None).GetAwaiter().GetResult();
+        play.ExecuteAsync(EquipmentEffect.NewEquipment).GetAwaiter().GetResult();
+        play.ExecuteAsync(EquipmentEffect.Evolution).GetAwaiter().GetResult();
+        UniTask final = play.ExecuteAsync(EquipmentEffect.FinalEvolution);
+        Assert.That(requests, Is.EqualTo(new[]
+        {
+            EquipmentEffect.NewEquipment, EquipmentEffect.Evolution, EquipmentEffect.FinalEvolution
+        }));
+        Assert.That(completed, Is.Zero);
+        pending.TrySetResult();
+        final.GetAwaiter().GetResult();
+        Assert.That(completed, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void 장비_연출을_재초기화해도_요청마다_각_화면이_한번만_받는다()
+    {
+        var root = new UnityEngine.GameObject();
+        try
+        {
+            var play = new PlayEquipmentEffectUseCase(_manager);
+            var drop = root.AddComponent<NewEquipmentEffectView>();
+            var flash = root.AddComponent<EvolutionEffectView>();
+            var final = root.AddComponent<FinalEvolutionCinematicView>();
+            for (int i = 0; i < 2; i++)
+            {
+                drop.Initialize(play);
+                flash.Initialize(play);
+                final.Initialize(play);
+            }
+
+            var field = typeof(PlayEquipmentEffectUseCase).GetField(nameof(play.Requested),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var handlers = ((System.Delegate)field.GetValue(play)).GetInvocationList();
+            Assert.That(handlers.Select(handler => handler.Target), Is.EquivalentTo(new object[] { drop, flash, final }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void 초심_취소는_완료를_알리지_않고_재시작만_알린다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        int completed = 0;
+        play.FinalEvolutionCompleted += () => completed++;
+        bool cancel = true;
+        play.Requested += _ => cancel ? UniTask.FromCanceled() : UniTask.CompletedTask;
+
+        var first = play.ExecuteAsync(EquipmentEffect.FinalEvolution);
+        Assert.Catch<System.OperationCanceledException>(() => first.GetAwaiter().GetResult());
+        Assert.That(completed, Is.Zero);
+        cancel = false;
+        play.ExecuteAsync(EquipmentEffect.FinalEvolution).GetAwaiter().GetResult();
+        Assert.That(completed, Is.EqualTo(1));
+    }
+
+    [Test]
     public void Catalog_모든_에셋_키에_참조가_있다()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(
@@ -90,6 +165,7 @@ public class EquipmentManagerTests
         for (int level = 0; level <= 100; level += 5)
         {
             EquipmentVisualCatalog.EquipmentVisual visual = catalog.GetEquipment(resolver.GetDefinition(level).AssetKey);
+            Assert.That(catalog.GetSprite(visual.AssetKey), Is.SameAs(visual.Sprite));
             Assert.That(visual.Sprite != null, $"+{level} 스프라이트");
             // 초심은 오라 대신 공간 왜곡을 쓴다.
             if (resolver.GetGrade(level) is >= EquipmentGrade.Rare and < EquipmentGrade.Transcendent)
@@ -102,6 +178,58 @@ public class EquipmentManagerTests
         }
 
         Assert.That(catalog.DistortionPrefab != null, "공간 왜곡");
+    }
+
+    // EQ-TC-11·16·47·49, ENH-TC-61·82
+    [TestCase(14, 15)]
+    [TestCase(0, 100)]
+    public void EquipmentViewChangesEffectsAcrossGradeBoundary(int from, int to)
+    {
+        var root = new UnityEngine.GameObject("Equipment");
+        var effects = new UnityEngine.GameObject("Effects").transform;
+        effects.SetParent(root.transform, false);
+        var body = root.AddComponent<UnityEngine.SpriteRenderer>();
+        var view = root.AddComponent<EquipmentView>();
+        try
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(
+                "Assets/07_Data/Equipment/EquipmentVisualCatalog.asset");
+            void Set(string name, object value)
+            {
+                typeof(EquipmentView).GetField(name, System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance).SetValue(view, value);
+            }
+            Set("_catalog", catalog);
+            Set("_body", body);
+            Set("_effectRoot", effects);
+            void Show(int level) => Apply(Active.Replace("\"current_level\":17", $"\"current_level\":{level}"));
+            Show(from);
+            view.Initialize(new GetActiveEquipmentDisplayUseCase(_manager));
+            Assert.AreEqual(0, effects.childCount);
+            var before = body.sprite;
+            Assert.IsTrue(before != null);
+            Show(to);
+            if (to == 100)
+            {
+                Assert.AreSame(before, body.sprite);
+                Assert.AreEqual(1, effects.childCount);
+                StringAssert.StartsWith(catalog.DistortionPrefab.name, effects.GetChild(0).name);
+                return;
+            }
+
+            Assert.AreEqual(2, effects.childCount);
+            var aura = effects.GetChild(0).GetComponent<UnityEngine.SpriteRenderer>();
+            float alpha = aura.color.a;
+            float scale = aura.transform.localScale.x;
+            Show(16);
+            Assert.AreEqual(2, effects.childCount);
+            Assert.Greater(aura.color.a, alpha);
+            Assert.Greater(aura.transform.localScale.x, scale);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     private void Apply(string active)

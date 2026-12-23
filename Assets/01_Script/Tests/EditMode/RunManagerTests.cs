@@ -124,6 +124,75 @@ public class RunManagerTests
     }
 
     [Test]
+    public void 초기화할_저장은_끝난_회차도_기억하고_저장이_없으면_비운다()
+    {
+        _repository.Status = "game_over";
+        Run(_runManager.CheckAsync());
+        Assert.That(_runVersion.RunId, Is.Null);
+        Assert.That(_runManager.Saved.RunId, Is.EqualTo("run"));
+        Assert.That(_runManager.Saved.SaveVersion, Is.EqualTo(5));
+
+        _repository.HasSave = false;
+        Run(_runManager.CheckAsync());
+        Assert.That(_runManager.Saved.RunId, Is.Null);
+        Assert.That(_runManager.Saved.SaveVersion, Is.Null);
+    }
+
+    [TestCase("check")]
+    [TestCase("resume")]
+    [TestCase("sync")]
+    public void 복구_안내를_확인할_때까지_상태를_반영하지_않는다(string mode)
+    {
+        if (mode == "sync")
+        {
+            Run(_runManager.ResumeAsync());
+        }
+
+        var notice = new UniTaskCompletionSource<bool>();
+        _runManager.ConfirmRecovery = _ => notice.Task;
+        _repository.SaveVersion = 9;
+        UniTask loading = mode switch
+        {
+            "check" => _runManager.CheckAsync().AsUniTask(),
+            "resume" => _runManager.ResumeAsync(),
+            _ => _gameRequestManager.ReloadState()
+        };
+        Assert.That(_status.IsInputLocked, Is.True);
+        Assert.That(_runVersion.SaveVersion, Is.Not.EqualTo(9));
+
+        notice.TrySetResult(true);
+        Run(loading);
+        Assert.That(_runVersion.SaveVersion, Is.EqualTo(9));
+        Assert.That(_status.IsInputLocked, Is.EqualTo(mode == "check"));
+    }
+
+    [Test]
+    public void 복구할_수_없으면_안내_뒤_들어가지_않고_저장을_기억하지_않는다()
+    {
+        Run(_runManager.CheckAsync());
+        _repository.ErrorCode = RpcErrorCode.SaveFailed;
+        _runManager.ConfirmRecovery = _ => UniTask.FromResult(false);
+        Assert.Throws<RunRejectedException>(() => Run(_runManager.CheckAsync()));
+        Assert.That(_runManager.Saved.RunId, Is.Null);
+        Assert.That(_runManager.IsPlaying, Is.False);
+    }
+
+    [Test]
+    public void 다시_맞추다_안내가_중단되면_회차에서_나간다()
+    {
+        Run(_runManager.ResumeAsync());
+        _runManager.ConfirmRecovery = _ => UniTask.FromResult(false);
+        Run(_gameRequestManager.ReloadState());
+        Assert.That(_runManager.IsPlaying, Is.False);
+    }
+
+    [Test]
+    public void 손상된_저장의_거절은_저장을_다시_불러온다()
+    {
+        Assert.That(RpcErrorCode.NeedsReload(RpcErrorCode.SaveFailed), Is.True);
+    }
+
+    [Test]
     public void 대장간은_이어할_때_연출하지_않고_오를_때만_연출한다()
     {
         Run(_runManager.ResumeAsync());
@@ -276,6 +345,60 @@ public class RunManagerTests
         Assert.IsNotNull(results.Current);
     }
 
+    [Test]
+    public void 행동의_응답에서만_회차_결과를_꺼낸다()
+    {
+        string report = JsonSerializer.Serialize(Finished("run"));
+        RpcResponseDto<EnhanceResultDto> ended = RpcResponseReader.Read<EnhanceResultDto>(
+            $@"{{""success"":true,""result"":{{""level_after"":12,""run_result"":{report}}}}}");
+        Assert.That(ended.Result.LevelAfter, Is.EqualTo(12));
+        Assert.That(ended.RunResult.RunId, Is.EqualTo("run"));
+
+        Assert.That(RpcResponseReader.Read<RunEntryDto>(@"{""result"":{""run_result"":null}}").RunResult, Is.Null);
+        Assert.That(RpcResponseReader.Read<RunEntryDto>(@"{""success"":false,""result"":null}").RunResult, Is.Null);
+        Assert.That(
+            RpcResponseReader.Read<RunEntryDto>($@"{{""result"":{{""run_result"":{report}}}}}").Result.RunResult.RunId,
+            Is.EqualTo("run"));
+    }
+
+    [Test]
+    public void 받은_결과는_회차에서_나올_때_한_번만_넘긴다()
+    {
+        var results = new RunResultManager();
+        var end = new RunEndManager(_gameRequestManager, _runManager, results);
+        var watch = new WatchRunUseCase(_runManager, results, null, _gameRequestManager);
+        bool hadResult = false;
+        _runManager.Left += () => hadResult = watch.HasResult;
+        Run(_runManager.ResumeAsync());
+        end.Keep("run", Finished("run"));
+        Assert.That(watch.HasResult, Is.False);
+
+        _runManager.Leave();
+        Assert.That(hadResult, Is.True);
+        Assert.That(watch.IsEnding, Is.False);
+
+        // 같은 결과를 다음 회차에서 다시 열지 않는다.
+        watch.CloseResult();
+        Run(_runManager.ResumeAsync());
+        _runManager.Leave();
+        Assert.That(watch.HasResult, Is.False);
+    }
+
+    [Test]
+    public void 방금_클리어한_결과는_엔딩부터_보여_준다()
+    {
+        var results = new RunResultManager();
+        var end = new RunEndManager(_gameRequestManager, _runManager, results);
+        var watch = new WatchRunUseCase(_runManager, results, null, _gameRequestManager);
+        RunResultDto report = Finished("run");
+        report.Status = "cleared";
+        report.EndingPhase = "birth";
+        Run(_runManager.ResumeAsync());
+        end.Keep("run", report);
+        _runManager.Leave();
+        Assert.That(watch.IsEnding, Is.True);
+    }
+
     private sealed class Confirmation : GameFlowRepository
     {
         public Confirmation() : base(null) { }
@@ -315,6 +438,7 @@ public class RunManagerTests
         public string BalanceVersionId { get; set; }
         public string Status { get; set; } = "in_progress";
         public string ErrorCode { get; set; }
+        public bool HasSave { get; set; } = true;
         public long SaveVersion { get; set; } = 5;
         public string ReplacedRunId { get; private set; }
         public bool LoseStart { get; set; }
@@ -350,7 +474,9 @@ public class RunManagerTests
                 SaveVersion = SaveVersion,
                 Result = new RunEntryDto
                 {
-                    Run = new RunSummaryDto { RunId = "run", Status = Status, BalanceVersionId = BalanceVersionId }
+                    Run = HasSave
+                        ? new RunSummaryDto { RunId = "run", Status = Status, BalanceVersionId = BalanceVersionId }
+                        : null
                 },
                 StateChanges = Parse($@"{{""storage"":[null,null,null,null,null],
                     ""active_equipment"":{{""instance_id"":""{Guid.NewGuid()}"",""current_level"":3}},

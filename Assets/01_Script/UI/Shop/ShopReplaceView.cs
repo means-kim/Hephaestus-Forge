@@ -43,7 +43,7 @@ public class ShopReplaceView : MonoBehaviour
         _confirm.interactable = option.Missing == 0;
         _detail.text = $"{move.Removed.RelicId} 반환 {move.Refund} · 잔액 {option.Balance} · 초과 {option.Overflow}\n"
             + $"성공 보정 {move.Before.SuccessAdd:P1} → {move.After.SuccessAdd:P1} · 성장 손실 {move.LostGrowthBonus:P1}\n"
-            + $"완성 {string.Join(", ", option.Synergy.Activated)} / 해제 {string.Join(", ", option.Synergy.Deactivated)}"
+            + option.Synergy.Describe() + option.DescribeAmplification()
             + (option.Missing > 0 ? $"\n{option.Missing} 에테르 부족" : "");
     }
 }

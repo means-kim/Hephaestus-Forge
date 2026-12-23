@@ -1,0 +1,77 @@
+using NUnit.Framework;
+
+public class ShopMiniTests
+{
+    // SHP-TC-63, 65~67. 잠금은 가격과 구매 조건을 바꾸지 않는다.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MiniAndPopupAgreeOnShortageAndClearItAfterPayment(bool locked)
+    {
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto { IsLocked = locked },
+            Relic = new RelicDto { Name = "시험", Price = 8, EffectText = "성공 확률 +5%p" }
+        };
+        var grade = new RelicGradeDto { Name = "희귀", ColorHex = "#3456AB" };
+        card.Evaluate(false, true, 3);
+        var poor = new ShopMiniOffer(card, grade, false);
+        Assert.AreEqual(5, card.Missing);
+        Assert.AreEqual("<color=#FF6666>8 에테르</color>", poor.Label);
+        StringAssert.Contains(poor.Label, poor.Tooltip);
+        StringAssert.Contains(card.Relic.EffectText, poor.Tooltip);
+        Assert.AreEqual(grade.ColorHex, poor.Border);
+
+        card.Evaluate(false, true, 8);
+        var ready = new ShopMiniOffer(card, grade, false);
+        Assert.AreEqual("8 에테르", ready.Label);
+        StringAssert.DoesNotContain("<color", ready.Tooltip);
+        Assert.AreEqual(0, card.Missing);
+        card.Slot.IsPurchased = true;
+        card.Evaluate(false, true, 0);
+        Assert.AreEqual("구매 완료", new ShopMiniOffer(card, grade, false).Label);
+    }
+
+    [Test]
+    public void OnlyChangedOffersPulseAndOnlyVisibleProductsAreRead()
+    {
+        var notice = new ShopNotice();
+        Assert.IsFalse(notice.Draw(3, true, false));
+        Assert.IsTrue(notice.Badge);
+        Assert.IsFalse(notice.Pulse);
+        Assert.IsTrue(notice.Draw(3, true, true));
+        Assert.IsFalse(notice.Badge);
+        Assert.IsFalse(notice.Draw(3, true, true));
+        Assert.IsFalse(notice.Draw(3, true, false));
+        Assert.IsFalse(notice.Badge);
+        Assert.IsFalse(notice.Draw(4, true, false));
+        Assert.IsTrue(notice.Pulse);
+        Assert.IsFalse(notice.Draw(4, true, false));
+        Assert.IsFalse(notice.Pulse);
+        Assert.IsTrue(notice.Badge);
+        Assert.IsFalse(notice.Draw(5, false, false));
+        Assert.IsFalse(notice.Badge);
+    }
+
+    [TestCase(false, false, true)]
+    [TestCase(true, false, false)]
+    [TestCase(false, true, false)]
+    public void MiniSeparatesTooltipFromPriceAndMarksOnlyNewSlots(bool locked, bool sold, bool fresh)
+    {
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto { IsLocked = locked, IsPurchased = sold, IsNewSlot = true },
+            Relic = new RelicDto { Name = "시험 유물", Grade = "legendary", Price = 4, EffectText = "효과" },
+            Candidates = sold ? System.Array.Empty<string>() : new[] { "S01" }
+        };
+        var offer = new ShopMiniOffer(card, new RelicGradeDto { Name = "전설" }, true);
+        Assert.AreEqual(fresh, offer.Fresh);
+        Assert.AreEqual(sold, offer.Purchased);
+        Assert.AreEqual(locked, offer.Locked);
+        Assert.AreEqual(!sold, offer.Candidate);
+        Assert.AreEqual(!sold, offer.Legendary);
+        Assert.AreEqual(sold ? "구매 완료" : "4 에테르", offer.Label);
+        StringAssert.Contains("시험 유물", offer.Tooltip);
+        StringAssert.Contains("전설", offer.Tooltip);
+        Assert.AreEqual(!sold, offer.Tooltip.Contains("S01"));
+    }
+}

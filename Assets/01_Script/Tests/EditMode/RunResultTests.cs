@@ -63,6 +63,60 @@ public class RunResultTests
         }
     }
 
+    // FLW-61. 첫 회차 성공도 유효하며 평균 목표인 2~3회에 엔딩을 강제하지 않는다.
+    [TestCase(1)]
+    [TestCase(4)]
+    public void 첫_클리어_전까지는_회차_수와_관계없이_엔딩을_열지_않는다(int firstClear)
+    {
+        var results = new RunResultManager();
+        var advance = new AdvanceEndingUseCase(new EndingProgressManager(results, new ProgressRepository()));
+        for (int run = 1; run <= firstClear; run++)
+        {
+            bool cleared = run == firstClear;
+            string id = $"run-{run}";
+            var report = new RunResultDto
+            {
+                RunId = id,
+                Status = cleared ? "cleared" : "game_over",
+                EndingPhase = cleared ? "birth" : "result",
+                ElapsedMs = 280800,
+                ClearMs = cleared ? 275800L : null,
+                InitialGrowth = new CodexGrowthDto(),
+                Statistics = new RunStatisticsDto { AttemptCount = 120 },
+                FinalState = new RunFinalStateDto
+                {
+                    HighestLevel = cleared ? 100 : 70,
+                    CodexGrowth = new CodexGrowthDto { Target = 55, Registered = run },
+                    Statistics = new RunLifetimeDto
+                    {
+                        TotalRuns = run,
+                        TotalGameOvers = cleared ? run - 1 : run,
+                        TotalClears = cleared ? 1 : 0,
+                        TotalAttempts = 120 * run,
+                        TotalPlayMs = 280800 * run
+                    }
+                }
+            };
+
+            Assert.IsTrue(results.Receive(id, report));
+            if (!cleared)
+            {
+                Assert.IsNull(advance.Playback());
+                Assert.IsTrue(results.Current.CanChoose);
+                results.Acknowledge(id);
+            }
+        }
+
+        var ending = advance.Playback();
+        Assert.IsNotNull(ending);
+        Assert.AreEqual($"run-{firstClear}", ending.RunId);
+        Assert.AreEqual("birth", ending.Phase);
+        Assert.IsFalse(results.Current.CanChoose);
+        Assert.AreEqual(280800 * firstClear, ending.TotalPlayMs);
+        Assert.AreEqual(280800, results.Current.ElapsedMs);
+        Assert.AreEqual(275800, results.Current.Report.ClearMs);
+    }
+
     [TestCase("birth")]
     [TestCase("ending")]
     [TestCase("credits")]

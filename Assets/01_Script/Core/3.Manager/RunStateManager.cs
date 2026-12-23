@@ -10,10 +10,11 @@ public class RunStateManager
     private readonly SynergyManager _synergyManager;
     private readonly BuffManager _buffManager;
     private readonly ShopManager _shopManager;
+    private readonly CodexManager _codexManager;
 
     public RunStateManager(
         CurrencyManager currencyManager, EquipmentManager equipmentManager, RelicManager relicManager,
-        SynergyManager synergyManager, BuffManager buffManager, ShopManager shopManager)
+        SynergyManager synergyManager, BuffManager buffManager, ShopManager shopManager, CodexManager codexManager = null)
     {
         _currencyManager = currencyManager;
         _equipmentManager = equipmentManager;
@@ -21,6 +22,7 @@ public class RunStateManager
         _synergyManager = synergyManager;
         _buffManager = buffManager;
         _shopManager = shopManager;
+        _codexManager = codexManager;
     }
 
     // 대장간 단계가 정해지거나 오르면 단계와 성장 연출 여부를 알린다.
@@ -39,11 +41,16 @@ public class RunStateManager
     {
         ForgeStage = GetForgeStage(stateChanges);
         ForgeStageChanged?.Invoke(ForgeStage, false);
-        Apply(stateChanges);
+        Apply(stateChanges, true);
         Restored?.Invoke(stateChanges);
     }
 
     public void Apply(JsonElement stateChanges)
+    {
+        Apply(stateChanges, false);
+    }
+
+    private void Apply(JsonElement stateChanges, bool isRestored)
     {
         // 장비가 바뀌었다는 알림을 받은 화면이 유물과 버프를 읽으므로 그것부터 반영한다.
         if (stateChanges.TryGetProperty("relics", out _))
@@ -60,6 +67,8 @@ public class RunStateManager
         _buffManager.ApplyStateChanges(stateChanges);
         _equipmentManager.ApplyStateChanges(stateChanges);
         _currencyManager.ApplyStateChanges(stateChanges);
+        // 상점 확률이 영구 성장을 읽으므로 도감을 먼저 반영한다.
+        ApplyCodex(stateChanges, isRestored);
         if (stateChanges.TryGetProperty("shop", out JsonElement shop))
         {
             _shopManager.Restore(shop.Deserialize<ShopStateDto>());
@@ -71,6 +80,25 @@ public class RunStateManager
         {
             ForgeStage = forgeStage;
             ForgeStageChanged?.Invoke(forgeStage, true);
+        }
+    }
+
+    // 이어하기에서는 이미 끝난 완성 연출을 다시 재생하지 않게 이력도 되돌린다.
+    private void ApplyCodex(JsonElement stateChanges, bool isRestored)
+    {
+        if (_codexManager == null || !stateChanges.TryGetProperty("codex", out JsonElement codex))
+        {
+            return;
+        }
+
+        var state = codex.Deserialize<CodexStateDto>();
+        if (isRestored)
+        {
+            _codexManager.Resume(state);
+        }
+        else
+        {
+            _codexManager.Restore(state);
         }
     }
 

@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+public class SaveScreenManager
+{
+    private const double HoldSeconds = 3;
+    private readonly SaveResetRepository _repository;
+    private readonly RequestStatusManager _requests;
+    private readonly Func<string> _session;
+    private readonly Func<double> _clock;
+    private readonly Func<bool> _atTitle;
+    private readonly RunVersion _version;
+    private readonly HashSet<string> _handled = new();
+    private string _run;
+    private long? _expected;
+    private UniTaskCompletionSource<bool> _notice;
+    private string _owner;
+    private double _start;
+    private int _generation;
+    private bool _loginRequired;
+
+    public SaveScreenManager(SaveResetRepository repository, RequestStatusManager requests, RunVersion version,
+        Func<string> session, Func<bool> atTitle, Func<double> clock)
+    {
+        _repository = repository;
+        _requests = requests;
+        _version = version;
+        _session = session;
+        _atTitle = atTitle;
+        _clock = clock;
+    }
+
+    public event Action Changed;
+    public event Action RequireLogin;
+    public string Message { get; private set; }
+    public SaveScreenState State { get; private set; }
+    public float Progress => State == SaveScreenState.Holding
+        ? (float)Math.Clamp((_clock() - _start) / HoldSeconds, 0, 1) : 0;
+
+    // Normal일 때만 원래 응답 처리를 계속한다. 일반 거절은 기존 오류 처리에 맡긴다.
+    public async UniTask<SaveRecoveryDecision> HandleAsync<T>(RpcResponseDto<T> response, bool saveRecovered)
+    {
+        if (response == null)
+        {
+            return SaveRecoveryDecision.Stop;
+        }
+        if (response.Success)
+        {
+            if (!saveRecovered)
+            {
+                return SaveRecoveryDecision.Normal;
+            }
+        }
+        else
+        {
+            if (response.ErrorCode != "SAVE_FAILED" || response.StateChanges.ValueKind != JsonValueKind.Object)
+            {
+                return SaveRecoveryDecision.Normal;
+            }
+            if (!response.StateChanges.TryGetProperty("save_recovery", out var recovery))
+            {
+                return SaveRecoveryDecision.Normal;
+            }
+            if (recovery.ValueKind != JsonValueKind.String)
+            {
+                return SaveRecoveryDecision.Normal;
+            }
+            if (recovery.ValueEquals("reload_required"))
+            {
+                return Remember(response.RequestId) ? SaveRecoveryDecision.Reload : SaveRecoveryDecision.Stop;
+            }
+            if (!recovery.ValueEquals("unavailable"))
+            {
+                return SaveRecoveryDecision.Normal;
+            }
+        }
+        if (State != SaveScreenState.Closed || string.IsNullOrEmpty(_session()))
+        {
+            return SaveRecoveryDecision.Stop;
+        }
+        if (!Remember(response.RequestId))
+        {
+            return SaveRecoveryDecision.Stop;
+        }
+        _owner = _session();
+        Message = string.IsNullOrWhiteSpace(response.Message) ? null : response.Message;
+        var notice = new UniTaskCompletionSource<bool>();
+        _notice = notice;
+        Set(response.Success ? SaveScreenState.Recovered : SaveScreenState.NoBackup);
+        return await notice.Task ? SaveRecoveryDecision.Normal : SaveRecoveryDecision.Stop;
+    }
+
+    private bool Remember(string id) => string.IsNullOrEmpty(id) || _handled.Add(id);
+
+    public void Warn()
+    {
+        if (State != SaveScreenState.Closed || !CanReset())
+        {
+            return;
+        }
+        _owner = _session();
+        _run = _version.RunId;
+        _expected = _version.SaveVersion;
+        _requests.Changed += RequestChanged;
+        Set(SaveScreenState.Warning);
+    }
+
+    private void RequestChanged(RequestStatus status)
+    {
+        if (status != RequestStatus.Idle)
+        {
+            Cancel();
+        }
+    }
+
+    public void BeginHold()
+    {
+        if (State != SaveScreenState.Warning || !CanReset())
+        {
+            return;
+        }
+        _start = _clock();
+        Set(SaveScreenState.Holding);
+    }
+
+    public void Release()
+    {
+        if (State == SaveScreenState.Holding)
+        {
+            Set(SaveScreenState.Warning);
+        }
+    }
+
+    public void Cancel()
+    {
+        if (State is SaveScreenState.Warning or SaveScreenState.Holding)
+        {
+            Clear();
+        }
+    }
+
+    public async UniTask TickAsync()
+    {
+        if (State != SaveScreenState.Holding)
+        {
+            return;
+        }
+        if (!CanReset())
+        {
+            Cancel();
+            return;
+        }
+        double elapsed = _clock() - _start;
+        if (double.IsNaN(elapsed) || elapsed < HoldSeconds)
+        {
+            return;
+        }
+
+        int generation = _generation;
+        _requests.Changed -= RequestChanged;
+        Set(SaveScreenState.Sending);
+        if (generation != _generation)
+        {
+            return;
+        }
+        SaveScreenState result;
+        try
+        {
+            var response = await _repository.ResetAsync(_run, _expected);
+            result = response switch
+            {
+                { Success: true, Result: { Reset: true } } => SaveScreenState.Completed,
+                { Success: false } => SaveScreenState.Rejected,
+                _ => SaveScreenState.Unknown
+            };
+        }
+        catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException or OperationCanceledException)
+        {
+            // 응답 유실 시 새 요청으로 초기화를 반복하지 않는다.
+            result = SaveScreenState.Unknown;
+        }
+        catch
+        {
+            if (generation == _generation)
+            {
+                Set(SaveScreenState.Unknown);
+            }
+            throw;
+        }
+        if (generation != _generation)
+        {
+            return;
+        }
+        if (_owner != _session())
+        {
+            Clear();
+            return;
+        }
+        Set(result);
+    }
+
+    public void Confirm()
+    {
+        if (State is SaveScreenState.Closed or SaveScreenState.Sending)
+        {
+            return;
+        }
+        if (State is SaveScreenState.Warning or SaveScreenState.Holding)
+        {
+            return;
+        }
+        bool current = _owner == _session();
+        var state = State;
+        _loginRequired = current && state is SaveScreenState.Completed or SaveScreenState.Unknown;
+        var notice = _notice;
+        _notice = null;
+        Clear();
+        notice?.TrySetResult(current && state == SaveScreenState.Recovered);
+        if (_loginRequired)
+        {
+            RequireLogin?.Invoke();
+        }
+    }
+
+    public void Disconnect()
+    {
+        _handled.Clear();
+        _loginRequired = false;
+        Clear();
+    }
+
+    private void Clear()
+    {
+        _requests.Changed -= RequestChanged;
+        _generation++;
+        _owner = null;
+        Message = null;
+        _run = null;
+        _expected = null;
+        var notice = _notice;
+        _notice = null;
+        Set(SaveScreenState.Closed);
+        notice?.TrySetResult(false);
+    }
+
+    private bool CanReset()
+    {
+        if (_loginRequired)
+        {
+            return false;
+        }
+        // 회차 밖에서는 RunManager가 게임 입력을 잠근다. 타이틀 동작은 통신 상태로 구분한다.
+        if (!_atTitle() || _requests.Status != RequestStatus.Idle)
+        {
+            return false;
+        }
+        string session = _session();
+        if (string.IsNullOrEmpty(session))
+        {
+            return false;
+        }
+        if (_owner == null)
+        {
+            return true;
+        }
+        if (_owner != session || _run != _version.RunId)
+        {
+            return false;
+        }
+        return _expected == _version.SaveVersion;
+    }
+
+    private void Set(SaveScreenState state)
+    {
+        State = state;
+        Changed?.Invoke();
+    }
+}

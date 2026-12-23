@@ -111,10 +111,23 @@ public class SynergyTests
         var candidates = SynergyEvaluator.Candidates(status, new[] { "R06", "R06", "R12" });
         Assert.AreEqual(1, candidates.Count);
         CollectionAssert.AreEqual(new[] { "S01", "S03" }, candidates["R06"]);
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto { RelicId = "R06" },
+            Relic = new RelicDto { RelicId = "R06" },
+            Candidates = candidates["R06"]
+        };
+        Assert.IsTrue(card.HighlightSynergy);
+        StringAssert.Contains("시너지 완성 가능 · S01, S03", card.Description());
+        card.Slot.IsPurchased = true;
+        Assert.IsFalse(card.HighlightSynergy);
+        StringAssert.DoesNotContain("시너지 완성 가능", card.Description());
         var dual = SynergyEvaluator.Preview(_rules, owned, "R06", "R15", 5);
         CollectionAssert.AreEqual(candidates["R06"], dual.Activated);
         var single = SynergyEvaluator.Preview(_rules, owned, "R06", "R11", 5);
         CollectionAssert.AreEqual(new[] { "S01" }, single.Activated);
+        StringAssert.Contains("완성 S01, S03", dual.Describe());
+        StringAssert.DoesNotContain("S03", single.Describe());
         Assert.Throws<ArgumentException>(() => SynergyEvaluator.Preview(_rules, owned, "R06", null, 5));
     }
 
@@ -126,8 +139,35 @@ public class SynergyTests
         CollectionAssert.AreEqual(new[] { "S01" }, preview.Maintained);
         CollectionAssert.AreEqual(new[] { "S03" }, preview.Deactivated);
         CollectionAssert.IsEmpty(preview.Activated);
+        Assert.AreEqual("완성 없음 / 유지 S01 / 해제 S03", preview.Describe());
         CollectionAssert.AreEqual(new[] { "S01", "S03" },
             SynergyEvaluator.Active(_rules, new HashSet<string>(owned.Reverse())));
+    }
+
+    [Test]
+    public void ReplacementShowsOnlyRetainedRelicsWithChangedAmplification()
+    {
+        var move = new RelicMovePreview
+        {
+            Before = new RelicStatSummary(new[]
+            {
+                new UserRelicDto { RelicId = "R01", Multiplier = 1.75m },
+                new UserRelicDto { RelicId = "R15" },
+                new UserRelicDto { RelicId = "R07" }
+            }),
+            After = new RelicStatSummary(new[]
+            {
+                new UserRelicDto { RelicId = "R01", Multiplier = 1m },
+                new UserRelicDto { RelicId = "R06" },
+                new UserRelicDto { RelicId = "R07" }
+            })
+        };
+        string text = new ShopReplacement(move, 10, 1, 999).DescribeAmplification();
+        StringAssert.Contains("R01", text);
+        StringAssert.Contains("→ ×1", text);
+        StringAssert.DoesNotContain("R15", text);
+        StringAssert.DoesNotContain("R06", text);
+        StringAssert.DoesNotContain("R07", text);
     }
 
     [Test]
@@ -219,6 +259,79 @@ public class SynergyTests
         {
             Relics = ids.Select((id, slot) => new UserRelicDto { RelicId = id, SlotIndex = slot }).ToArray()
         });
+    }
+
+    [Test]
+    public void MoveAndReloadPreservePendingUntilServerFiltersOrConsumesThem()
+    {
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).SetValue(master, _version);
+        var requests = new RequestStatusManager();
+        var relics = new RelicManager(master, null, requests);
+        var manager = new SynergyManager(master, relics);
+        var run = new RunStateManager(new CurrencyManager(master), new EquipmentManager(master), relics,
+            manager, new BuffManager(requests, new BuffTimer(() => 0)), null);
+        const string Weapon = "00000000-0000-0000-0000-000000000001";
+        var effects = manager.Effects.Where(e => e.PendingEffectId != null).OrderBy(e => e.PendingEffectId)
+            .Select((e, index) => new
+            {
+                effect_id = e.PendingEffectId,
+                source_synergy_id = e.SynergyId,
+                effect_type = e.EffectType,
+                value = e.Value,
+                remaining_uses = 1,
+                owner_type = e.PendingEffectId == "SB04" ? "equipment" : "player",
+                equipment_instance_id = e.PendingEffectId == "SB04" ? Weapon : null,
+                granted_at = "2026-12-23T00:00:00Z",
+                acquired_order = 3000000000L + index
+            }).ToArray();
+        var moved = JsonSerializer.Deserialize<JsonElement>(@"{
+            ""relics"":[{""slot_index"":0,""relic_id"":""R01"",""multiplier"":1},
+                {""slot_index"":1,""relic_id"":""R06""},{""slot_index"":2,""relic_id"":""R07""},
+                {""slot_index"":4,""relic_id"":""R15""}],
+            ""enhance"":{""target_level"":15,""preview"":{""cost"":0,""is_free"":true}}}");
+        var snapshot = JsonSerializer.SerializeToElement(new
+        {
+            relics = moved.GetProperty("relics"),
+            enhance = moved.GetProperty("enhance"),
+            synergy = new { active_ids = new[] { "S01" }, pending = effects },
+            synergy_records = new[] { new { category = "synergy", content_id = "S01", status = "registered", is_new = false } }
+        });
+        void Check(params string[] ids)
+        {
+            CollectionAssert.AreEqual(ids, manager.Pending.Select(p => p.EffectId));
+            var active = manager.GetStatus().Single(s => s.IsActive);
+            Assert.AreEqual("S01", active.SynergyId);
+            Assert.IsFalse(active.IsNew);
+        }
+        void Update(params string[] ids)
+        {
+            var state = JsonSerializer.SerializeToElement(new
+            {
+                synergy = new { active_ids = new[] { "S01" }, pending = effects.Where(e => ids.Contains(e.effect_id)) }
+            });
+            run.Apply(state);
+            run.Apply(state);
+            Check(ids);
+        }
+
+        run.Restore(snapshot);
+        run.Apply(moved);
+        run.Apply(moved);
+        Check("SB01", "SB02", "SB03", "SB04");
+        run.Restore(snapshot);
+        Check("SB01", "SB02", "SB03", "SB04");
+        Assert.AreEqual(3000000003L, manager.Pending.Last().AcquiredOrder);
+        Assert.AreEqual(Weapon, manager.Pending.Last().EquipmentInstanceId);
+        Assert.IsTrue(relics.EnhancePreview.GetProperty("preview").GetProperty("is_free").GetBoolean());
+
+        // SB04는 장비 보관 중 응답에서 빠지고 해당 장비를 다시 장착하면 돌아온다.
+        Update("SB01", "SB02", "SB03");
+        Update("SB01", "SB02", "SB03", "SB04");
+        Assert.AreEqual(Weapon, manager.Pending.Last().EquipmentInstanceId);
+        // 보장 대성공과 무료 강화를 쓴 뒤 미소모 효과만 남고, 다음 소비 후에는 비워진다.
+        Update("SB01", "SB03");
+        Update();
     }
 
     [Test]

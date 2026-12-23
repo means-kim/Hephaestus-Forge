@@ -7,6 +7,8 @@ public class AnalyticsScreenBinder : MonoBehaviour
 {
     private readonly List<Screen> _screens = new();
     private RecordScreenUseCase _recordScreenUseCase;
+    private EndingView _endingView;
+    private EndingSequence.Phase _endingPhase = EndingSequence.Phase.Done;
 
     public void Initialize(
         RecordScreenUseCase recordScreenUseCase, RelicBarView relicBarView, SellConfirmPopup sellConfirmPopup,
@@ -19,8 +21,30 @@ public class AnalyticsScreenBinder : MonoBehaviour
         Add("target_level", () => targetLevelPanel.gameObject.activeInHierarchy);
     }
 
+    // 엔딩의 각 장면과 회차 결과도 창으로 센다. Initialize 다음에 부른다.
+    public void AddEnding(
+        EndingView endingView, RunResultView runResultView, GetRunResultUseCase getRunResultUseCase)
+    {
+        _endingView = endingView;
+        _endingView.Entered += SetEndingPhase;
+        _endingView.Finished += FinishEnding;
+        Add("ending_birth", () => _endingPhase == EndingSequence.Phase.Birth);
+        Add("ending_detail", () => _endingPhase == EndingSequence.Phase.Detail);
+        Add("ending_codex", () => _endingPhase == EndingSequence.Phase.Codex);
+        Add("ending_story", () => _endingPhase == EndingSequence.Phase.Story);
+        Add("ending_credits", () => _endingPhase == EndingSequence.Phase.Credits);
+        // RunResultView가 결과를 띄우는 조건과 같다.
+        Add("run_result", () => runResultView.isActiveAndEnabled && getRunResultUseCase.Execute()?.CanChoose == true);
+    }
+
     private void Update()
     {
+        // 엔딩 화면이 중간에 꺼지면 Finished가 오지 않는다.
+        if (_endingView != null && !_endingView.isActiveAndEnabled)
+        {
+            FinishEnding();
+        }
+
         foreach (Screen screen in _screens)
         {
             bool isOpen = screen.GetIsOpen();
@@ -32,6 +56,25 @@ public class AnalyticsScreenBinder : MonoBehaviour
             screen.IsOpen = isOpen;
             Notify(screen);
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (_endingView != null)
+        {
+            _endingView.Entered -= SetEndingPhase;
+            _endingView.Finished -= FinishEnding;
+        }
+    }
+
+    private void SetEndingPhase(EndingSequence.Phase phase)
+    {
+        _endingPhase = phase;
+    }
+
+    private void FinishEnding()
+    {
+        _endingPhase = EndingSequence.Phase.Done;
     }
 
     private void Add(string id, Func<bool> getIsOpen)

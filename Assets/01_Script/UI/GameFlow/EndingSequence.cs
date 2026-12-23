@@ -4,8 +4,10 @@ public class EndingSequence
 {
     public enum Phase { Birth, Detail, Codex, Story, Credits, Done }
 
+    private double _elapsed;
+
     public Phase Current { get; private set; }
-    public float Age { get; private set; }
+    public float Age => (float)_elapsed;
     public bool Released { get; private set; }
     public float CodexSeconds { get; }
     public float CreditSeconds { get; private set; } = 20;
@@ -19,12 +21,30 @@ public class EndingSequence
     public void MeasureCredits(float height, float viewport)
     {
         // 긴 명단은 한 화면을 통과할 시간을 최소 6초 보장한다.
+        double progress = _elapsed / CreditSeconds;
         CreditSeconds = Mathf.Max(20, 6 * (1 + (height / Mathf.Max(1, viewport))));
+        if (Current == Phase.Credits)
+        {
+            // 창 크기가 바뀌어도 읽던 지점에서 이어 간다.
+            _elapsed = progress * CreditSeconds;
+        }
+    }
+
+    public bool TickPresentation(float delta, bool visible)
+    {
+        // 탭 복귀 직후의 긴 프레임으로 독백이나 감사 문구가 사라지지 않게 한다.
+        if (!visible)
+        {
+            SuspendInput();
+            return false;
+        }
+        Tick(Mathf.Clamp(delta, 0, 0.1f));
+        return true;
     }
 
     public void Tick(float delta)
     {
-        Age += delta;
+        _elapsed += delta;
         switch (Current)
         {
             case Phase.Birth when Age >= 7:
@@ -41,6 +61,9 @@ public class EndingSequence
                 break;
         }
     }
+
+    // 복귀에 사용한 입력을 초심 상세 확인으로 처리하지 않는다.
+    public void SuspendInput() => Released = false;
 
     public void ReadInput(bool held, bool pressed)
     {
@@ -70,6 +93,6 @@ public class EndingSequence
     private void Enter(Phase next)
     {
         Current = next;
-        Age = 0;
+        _elapsed = 0;
     }
 }

@@ -22,6 +22,10 @@ public class RpcResponseDto<TResult>
     [JsonPropertyName("result")]
     public TResult Result { get; set; }
 
+    // 이번 요청으로 회차가 끝났으면 그 결과. RpcResponseReader가 result.run_result에서 꺼낸다.
+    [JsonIgnore]
+    public RunResultDto RunResult { get; set; }
+
     // 바뀐 상태. 기능마다 자기 부분만 꺼내 자기 DTO로 바꾼다.
     [Preserve]
     [JsonPropertyName("state_changes")]

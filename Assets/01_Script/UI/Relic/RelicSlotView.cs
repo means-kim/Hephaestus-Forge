@@ -49,9 +49,7 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
         bool expected = RelicConnections.HasLine(preview, Index);
         SetLine(_rightLink, active);
         SetLine(_previewLink, expected);
-        bool changed = active != expected ||
-            RelicConnections.HasLine(current, Index - 1) != RelicConnections.HasLine(preview, Index - 1);
-        SetLine(_previewHighlight, preview != null && changed);
+        SetLine(_previewHighlight, RelicConnections.IsAffected(current, preview, Index));
     }
 
     private static void SetLine(Image image, bool visible)

@@ -16,11 +16,15 @@ public class EquipmentView : MonoBehaviour
 
     public void Initialize(GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase)
     {
+        Unsubscribe();
         _getActiveEquipmentDisplayUseCase = getActiveEquipmentDisplayUseCase;
         _getActiveEquipmentDisplayUseCase.Changed += Show;
+        Show(_getActiveEquipmentDisplayUseCase.Execute());
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_getActiveEquipmentDisplayUseCase != null)
         {

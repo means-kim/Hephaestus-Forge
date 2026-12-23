@@ -192,6 +192,87 @@ public class ShopTests
         shop.SetOpen(false);
     }
 
+    [Test]
+    public void ReplacingR15CompletesBothHintsAndReplayKeepsReadRecords()
+    {
+        LoadCatalog();
+        var server = new DelayedShopRepository();
+        var relics = new RelicManager(_master, null, _status);
+        var synergy = new SynergyManager(_master, relics);
+        var currency = new CurrencyManager(_master);
+        var shop = new ShopManager(server, _master, _status, currency, relics, synergy, _buffs);
+        var equipment = new EquipmentManager(_master);
+        var run = new RunStateManager(currency, equipment, relics, synergy, _buffs, shop);
+        var requests = new GameRequestManager(null, null, null, new RunVersion());
+        var sell = new SellManager(null, _master, _status, currency, equipment, relics, _buffs, shop, run);
+        var enhance = new EnhanceManager(null, _master, requests, _status, currency, equipment, _buffs, sell, run, () => 0);
+        var initial = JsonSerializer.Deserialize<JsonElement>(@"{
+            ""relics"":[{""slot_index"":0,""relic_id"":""R07""},{""slot_index"":1,""relic_id"":""R11""},
+                {""slot_index"":2,""relic_id"":""R18""},{""slot_index"":3,""relic_id"":""R01"",""multiplier"":1.75},
+                {""slot_index"":4,""relic_id"":""R15"",""purchase_price"":4}],
+            ""currency"":{""ether"":4,""run_stats"":{},""lifetime_stats"":{}},
+            ""enhance"":{""target_level"":15,""combo"":3,""preview"":{""cost"":100,""is_free"":false}},
+            ""shop"":{""shop_version"":7,""slots"":[{""slot_index"":0,""relic_id"":""R06""},
+                {""slot_index"":1,""relic_id"":""R02""},{""slot_index"":2,""relic_id"":""R03""}]}}");
+        enhance.ApplyStateChanges(initial);
+        run.Restore(initial);
+        var view = new GetShopViewUseCase(shop, new GetSynergyCandidatesUseCase(synergy), new PreviewSynergyChangeUseCase(synergy));
+        var card = view.ExecuteAsync(15, 3).GetAwaiter().GetResult().Cards[0];
+        var replace = card.Choices[4];
+        Assert.IsTrue(card.HighlightSynergy);
+        CollectionAssert.AreEqual(new[] { "S01", "S03" }, replace.Synergy.Activated);
+        StringAssert.Contains("R01", replace.DescribeAmplification());
+        Assert.IsTrue(shop.SetOpen(true));
+        var buying = new PurchaseRelicUseCase(shop).ExecuteAsync(7, card.Slot, replace);
+        var reply = JsonSerializer.Deserialize<RpcResponseDto<ShopResponseDto>>(@"{
+            ""success"":true,""result"":{""relic_id"":""R06"",""replaced_relic_id"":""R15"",""relic_slot"":4,
+                ""synergy"":{""discovered"":[],""activated"":[{""synergy_id"":""S01"",""tier"":""first_completion""},
+                    {""synergy_id"":""S03"",""tier"":""completed_before""}],""deactivated"":[],""is_dual"":true}},
+            ""state_changes"":{
+                ""relics"":[{""slot_index"":0,""relic_id"":""R07""},{""slot_index"":1,""relic_id"":""R11""},
+                    {""slot_index"":2,""relic_id"":""R18""},{""slot_index"":3,""relic_id"":""R01"",""multiplier"":1},
+                    {""slot_index"":4,""relic_id"":""R06""}],
+                ""synergy"":{""active_ids"":[""S01"",""S03""],""pending"":[]},
+                ""synergy_records"":[{""category"":""synergy"",""content_id"":""S01"",""status"":""registered"",""is_new"":true},
+                    {""category"":""synergy"",""content_id"":""S03"",""status"":""registered"",""is_new"":false}],
+                ""shop"":{""shop_version"":7,""slots"":[{""slot_index"":0,""relic_id"":""R06"",""is_purchased"":true},
+                    {""slot_index"":1,""relic_id"":""R02""},{""slot_index"":2,""relic_id"":""R03""}]},
+                ""enhance"":{""preview"":{""cost"":100,""is_free"":false}}}}");
+        enhance.ApplyStateChanges(reply.StateChanges);
+        server.Reply.TrySetResult(reply);
+        Assert.IsTrue(buying.GetAwaiter().GetResult().Success);
+        Assert.IsTrue(shop.SetOpen(false));
+        run.Apply(reply.StateChanges);
+        synergy.ApplyPurchase(reply.Result.Synergy);
+        Assert.IsFalse(view.ExecuteAsync(15, 3).GetAwaiter().GetResult().Cards[0].HighlightSynergy);
+        Assert.AreEqual(15, enhance.TargetLevel);
+        CollectionAssert.AreEqual(new[] { "S01" }, synergy.GetStatus().Where(s => s.IsNew).Select(s => s.SynergyId));
+
+        // 도감을 읽고 이어하기를 마친 뒤 같은 최초 완성 이벤트가 다시 전달된다.
+        var resumed = JsonSerializer.SerializeToElement(new
+        {
+            relics = reply.StateChanges.GetProperty("relics"),
+            synergy = reply.StateChanges.GetProperty("synergy"),
+            synergy_records = new[] { "S01", "S03" }.Select(id => new
+            {
+                category = "synergy",
+                content_id = id,
+                status = "registered",
+                is_new = false
+            }),
+            enhance = initial.GetProperty("enhance")
+        });
+        enhance.ApplyStateChanges(resumed);
+        run.Restore(resumed);
+        run.Restore(resumed);
+        synergy.ApplyPurchase(reply.Result.Synergy);
+        var status = synergy.GetStatus();
+        CollectionAssert.AreEqual(replace.Synergy.Activated, status.Where(s => s.IsActive).Select(s => s.SynergyId));
+        Assert.AreEqual(1m, relics.GetSlots().Summary(3).Slots[3].Multiplier);
+        Assert.AreEqual(enhance.Cost, relics.EnhancePreview.GetProperty("preview").GetProperty("cost").GetInt64());
+        Assert.IsFalse(status.Any(s => s.IsNew));
+    }
+
     private ShopManager OpenShop(DelayedShopRepository server, RelicManager relics = null)
     {
         var shop = new ShopManager(server, _master, _status, new CurrencyManager(_master), relics, null, _buffs);
@@ -267,22 +348,46 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void PurchaseUpdatesAllManagersBeforeAnimation()
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void PurchaseUpdatesOnlyCurrentManagersBeforeAnimation(bool replace, bool restored)
     {
+        LoadCatalog();
         var server = new DelayedShopRepository();
         var relics = new RelicManager(_master, null, _status);
         var synergy = new SynergyManager(_master, relics);
         var currency = new CurrencyManager(_master);
         var codex = new CodexManager(_master, null, _buffs, _status, null, relics);
         var shop = new ShopManager(server, _master, _status, currency, relics, synergy, _buffs, codex);
+        if (replace)
+        {
+            _snapshot.Slots[0].RelicId = "R07";
+            relics.Apply(new RelicChangesDto
+            {
+                Relics = new[]
+                {
+                    new UserRelicDto { SlotIndex = 0, RelicId = "R01", PurchasePrice = 1 },
+                    new UserRelicDto { SlotIndex = 1, RelicId = "R06", PurchasePrice = 1 },
+                    new UserRelicDto { SlotIndex = 2, RelicId = "R17", PurchasePrice = 8 }
+                }
+            });
+        }
+        currency.ApplySnapshot(new CurrencySnapshotDto
+        {
+            Ether = replace ? 0 : 4,
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        });
         _snapshot.Slots[0].IsLocked = true;
         shop.Restore(_snapshot);
         Assert.IsTrue(shop.SetOpen(true));
         var purchase = new PurchaseRelicUseCase(shop);
         var slot = _snapshot.Slots[0];
         int plays = 0;
-        var action = purchase.ExecuteAsync(7, slot, null, result =>
+        var choice = replace ? shop.View(99, 0, 0, 0).Cards[0].Choices[2] : null;
+        var action = purchase.ExecuteAsync(7, slot, choice, result =>
         {
             plays++;
             Assert.AreEqual(ShopState.Animating, shop.State);
@@ -296,9 +401,14 @@ public class ShopTests
             Assert.IsTrue(_buffs.IsTimerPaused);
             return UniTask.CompletedTask;
         });
-        Assert.IsNull(purchase.ExecuteAsync(7, slot, null).GetAwaiter().GetResult());
+        Assert.IsNull(purchase.ExecuteAsync(7, slot, choice).GetAwaiter().GetResult());
         Assert.AreEqual(1, server.Calls);
         Assert.IsTrue(shop.Snapshot.Slots[0].IsLocked);
+        var resumed = new ShopStateDto { ShopVersion = 7, Slots = _snapshot.Slots.ToArray() };
+        if (restored)
+        {
+            shop.Restore(resumed);
+        }
         var slots = _snapshot.Slots.ToArray();
         slots[0] = new ShopSlotDto { RelicId = slot.RelicId, IsPurchased = true };
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
@@ -308,7 +418,12 @@ public class ShopTests
             StateChanges = JsonSerializer.SerializeToElement(new
             {
                 shop = new ShopStateDto { ShopVersion = 8, Slots = slots },
-                relics = new[] { new UserRelicDto { RelicId = slot.RelicId } },
+                relics = replace ? new[]
+                {
+                    new UserRelicDto { SlotIndex = 0, RelicId = "R01" },
+                    new UserRelicDto { SlotIndex = 1, RelicId = "R06" },
+                    new UserRelicDto { SlotIndex = 2, RelicId = slot.RelicId }
+                } : new[] { new UserRelicDto { RelicId = slot.RelicId } },
                 currency = new CurrencySnapshotDto
                 {
                     Ether = 3,
@@ -324,7 +439,22 @@ public class ShopTests
                 }
             })
         });
-        Assert.IsTrue(action.GetAwaiter().GetResult().Success);
+        var reply = action.GetAwaiter().GetResult();
+        Assert.IsFalse(_status.IsInputLocked);
+        if (restored)
+        {
+            Assert.IsNull(reply);
+            Assert.AreSame(resumed, shop.Snapshot);
+            Assert.AreEqual(0, plays);
+            Assert.AreEqual(0, codex.Unread);
+            Assert.AreEqual(replace ? 0 : 4, currency.Balance.Ether);
+            CollectionAssert.DoesNotContain(relics.GetEquippedIds(), slot.RelicId);
+            Assert.IsTrue(shop.SetOpen(false));
+            return;
+        }
+        Assert.IsTrue(reply.Success);
+        Assert.IsNull(purchase.ExecuteAsync(8, slot, choice).GetAwaiter().GetResult());
+        Assert.AreEqual(1, server.Calls);
         Assert.AreEqual(1, plays);
         Assert.IsTrue(shop.SetOpen(false));
         Assert.IsTrue(codex.Open());
@@ -332,16 +462,21 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void RejectedPurchaseDoesNotPlayOrConsumeSlot()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RejectedPurchaseDoesNotPlayOrConsumeSlot(bool reload)
     {
         var server = new DelayedShopRepository();
         var shop = OpenShop(server);
         var action = new PurchaseRelicUseCase(shop).ExecuteAsync(7, _snapshot.Slots[0], null,
             _ => throw new System.InvalidOperationException("거절된 구매 연출"));
+        if (reload)
+        {
+            shop.Restore(new ShopStateDto { ShopVersion = 8, Slots = _snapshot.Slots });
+        }
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto> { ErrorCode = RpcErrorCode.InvalidRelic });
         Assert.AreEqual(RpcErrorCode.InvalidRelic, action.GetAwaiter().GetResult().ErrorCode);
-        Assert.AreSame(_snapshot, shop.Snapshot);
+        Assert.AreEqual(reload ? 8 : 7, shop.Snapshot.ShopVersion);
         Assert.IsFalse(shop.Snapshot.Slots[0].IsPurchased);
         Assert.IsTrue(shop.CanInteract);
         Assert.IsTrue(shop.SetOpen(false));
@@ -608,6 +743,129 @@ public class ShopTests
         Assert.AreEqual(count == 3, result.IsTripleLegendary);
         Assert.AreEqual(seconds, ShopRefreshSummary.Duration(config, result));
         Assert.IsTrue(shop.SetOpen(false));
+    }
+
+    [Test]
+    public void SecondAcquisitionStopsFirstCodexBeforeSynergyHandoff()
+    {
+        var playback = new ShopPurchasePlayback();
+        var late = new UniTaskCompletionSource();
+        var next = new UniTaskCompletionSource();
+        var order = new List<string>();
+        UniTask Play(string label, UniTask acquire, UniTask synergy)
+        {
+            UniTask Start(string stage, UniTask wait)
+            {
+                order.Add(label + stage);
+                return wait;
+            }
+            return playback.PlayAsync(Presentation(), _ => Start(" 유물", acquire),
+                _ => Start(" 시너지", synergy), _ => Start(" 도감", UniTask.CompletedTask));
+        }
+
+        var first = Play("A", UniTask.CompletedTask, late.Task);
+        var second = Play("B", next.Task, UniTask.CompletedTask);
+        Assert.Catch<System.OperationCanceledException>(() => first.GetAwaiter().GetResult());
+        late.TrySetResult();
+        CollectionAssert.AreEqual(new[] { "A 유물", "A 시너지", "B 유물" }, order);
+        next.TrySetResult();
+        second.GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "A 유물", "A 시너지", "B 유물", "B 시너지", "B 도감" }, order);
+    }
+
+    [Test]
+    public void ReplayedEnvelopeDoesNotInterruptPurchaseAndNewVersionCanRepeatContent()
+    {
+        var version = new RunVersion();
+        version.Start("run", 7);
+        var playback = new ShopPurchasePlayback();
+        var first = new UniTaskCompletionSource();
+        int acquisitions = 0;
+        int books = 0;
+        string Envelope(long saveVersion) => JsonSerializer.Serialize(new
+        {
+            success = true,
+            request_id = System.Guid.NewGuid(),
+            save_version = saveVersion,
+            result = Presentation()
+        });
+        UniTask Receive(string json)
+        {
+            var response = JsonSerializer.Deserialize<RpcResponseDto<ShopResponseDto>>(json);
+            // GameRequestManager는 역직렬화한 결과를 전달하기 전에 회차와 저장 버전을 대조한다.
+            if (!version.TryAdvance("run", response.SaveVersion))
+            {
+                return UniTask.CompletedTask;
+            }
+            return playback.PlayAsync(response.Result, _ => ++acquisitions == 1 ? first.Task : UniTask.CompletedTask,
+                _ => UniTask.CompletedTask, _ =>
+                {
+                    books++;
+                    return UniTask.CompletedTask;
+                });
+        }
+
+        string original = Envelope(8);
+        var pending = Receive(original);
+        Receive(original).GetAwaiter().GetResult();
+        Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+        first.TrySetResult();
+        pending.GetAwaiter().GetResult();
+        Receive(Envelope(9)).GetAwaiter().GetResult();
+        Receive(original).GetAwaiter().GetResult();
+        Assert.AreEqual(2, acquisitions);
+        Assert.AreEqual(2, books);
+    }
+
+    [Test]
+    public void CancelDuringAcquisitionReleasesOnlyShopLockAndAllowsNextPurchase()
+    {
+        var playback = new ShopPurchasePlayback();
+        var late = new UniTaskCompletionSource();
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        int synergies = 0;
+        int books = 0;
+        UniTask Play(ShopResponseDto result, UniTask acquire) => playback.PlayAsync(result, _ => acquire,
+            _ =>
+            {
+                synergies++;
+                return UniTask.CompletedTask;
+            }, _ =>
+            {
+                books++;
+                return UniTask.CompletedTask;
+            });
+        var action = shop.PurchaseAsync(7, _snapshot.Slots[0], null, result => Play(result, late.Task));
+        server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
+        {
+            Success = true,
+            Result = Presentation(),
+            StateChanges = JsonSerializer.SerializeToElement(new { shop = _snapshot })
+        });
+        Assert.AreEqual(ShopState.Animating, shop.State);
+        using (_status.LockInput())
+        {
+            playback.Cancel();
+            shop.DetachView();
+            Assert.Catch<System.OperationCanceledException>(() => action.GetAwaiter().GetResult());
+            Assert.AreEqual(ShopState.Closed, shop.State);
+            Assert.IsTrue(_status.IsInputLocked);
+        }
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        Play(Presentation(), UniTask.CompletedTask).GetAwaiter().GetResult();
+        late.TrySetResult();
+        Assert.AreEqual(1, synergies);
+        Assert.AreEqual(1, books);
+    }
+
+    private static ShopResponseDto Presentation()
+    {
+        return JsonSerializer.Deserialize<ShopResponseDto>(@"{
+            ""relic_id"":""R06"",
+            ""synergy"":{""activated"":[{""synergy_id"":""S01"",""tier"":""reactivated_this_run""}]},
+            ""codex_events"":[{""registered_ids"":[""R06""]}]}");
     }
 
     [Test]

@@ -17,13 +17,15 @@ public class BuffBurstView : MonoBehaviour
     private BuffEventDto _item;
     private float _elapsed;
     private float _delay;
+    private AudioSource _sound;
+    private AudioClip _pendingClip;
     private bool _decremented;
 
     public bool Busy => _item != null;
     public bool Acquisition => _item?.Type == "acquire";
 
     public void Begin(BuffEventDto item, BuffVisualCatalog catalog, Sprite energy, Color color,
-        Vector3 origin, Vector3 destination, float delay)
+        Vector3 origin, Vector3 destination, float delay, AudioSource sound, AudioClip clip)
     {
         _item = item;
         _origin = origin;
@@ -31,6 +33,8 @@ public class BuffBurstView : MonoBehaviour
         _color = color;
         _elapsed = 0;
         _delay = delay;
+        _sound = sound;
+        _pendingClip = clip;
         _icon.sprite = catalog.Get(item.BuffId);
         _frame.sprite = catalog.Get($"Level{item.Level}");
         _energy.sprite = energy;
@@ -69,6 +73,15 @@ public class BuffBurstView : MonoBehaviour
 
     private void Draw(float p, float flight)
     {
+        if (_pendingClip != null && _elapsed >= _delay)
+        {
+            if (_sound != null)
+            {
+                _sound.PlayOneShot(_pendingClip);
+            }
+            _pendingClip = null;
+        }
+
         bool end = _item.Type == "end";
         bool trigger = _item.Type == "consume";
         float pulse = Mathf.Sin(p * Mathf.PI);
@@ -130,7 +143,22 @@ public class BuffBurstView : MonoBehaviour
 
     public void Release()
     {
+        if (!Busy)
+        {
+            gameObject.SetActive(false);
+            return;
+        }
+        _pendingClip = null;
+        _sound = null;
         _item = null;
         gameObject.SetActive(false);
+        _icon.sprite = null;
+        _frame.sprite = null;
+        _energy.sprite = null;
+        _label.text = "";
+        foreach (Image particle in _particles)
+        {
+            particle.enabled = false;
+        }
     }
 }

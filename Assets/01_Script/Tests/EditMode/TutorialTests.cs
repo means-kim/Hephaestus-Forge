@@ -21,6 +21,23 @@ public class TutorialTests
     }
 
     [Test]
+    public void UnboundViewDoesNotReceiveHistoryHintsOrFirstStrike()
+    {
+        int calls = 0;
+        void Load(string[] ids, bool skipped) => calls++;
+        void Queue(string[] ids) => calls++;
+        void Strike() => calls++;
+
+        _actions.Bind(Load, Queue, Strike);
+        _actions.Unbind(Load, Queue, Strike);
+        _tutorial.Load(new TutorialHistoryDto());
+        _actions.Enhanced(new EnhanceResultDto { LevelAfter = 1 }, true, false, TutorialTrigger.Storage);
+
+        Assert.AreEqual(0, calls);
+        Assert.AreEqual("T06", _queue.Current);
+    }
+
+    [Test]
     public void FirstStrikeWaitsForHistoryAndCannotBeSavedByClient()
     {
         _actions.Notify(TutorialTrigger.Storage);

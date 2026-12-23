@@ -111,7 +111,7 @@ public class BuffBarView : MonoBehaviour
         {
             if (i < _items.Count)
             {
-                _slots[i].Bind(this, _catalog, _items[i]);
+                _slots[i].Bind(this, _catalog, _items[i], BuffEffectPlan.UsesDecreased(_previous, _items[i]));
             }
             else
             {

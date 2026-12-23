@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 
@@ -12,6 +13,7 @@ public class PlayTimeTests
     private FakeRunRepository _runs;
     private FakePlayStateRepository _saves;
     private PlayTimeManager _playTime;
+    private TutorialManager _tutorial;
 
     [SetUp]
     public void SetUp()
@@ -34,7 +36,34 @@ public class PlayTimeTests
         _runs = new FakeRunRepository { BalanceVersionId = masterData.Rules.VersionId };
         _runManager = new RunManager(_runs, runVersion, masterData, requests, _status, _buffs, enhance, runState);
         _saves = new FakePlayStateRepository();
-        _playTime = new PlayTimeManager(_saves, _runManager, _buffs, _status, new PausableClock(() => _nowMs));
+        _tutorial = new TutorialManager(_buffs);
+        _runManager.Left += _tutorial.Leave;
+        _playTime = new PlayTimeManager(_saves, _runManager, _buffs, _status, new PausableClock(() => _nowMs), _tutorial);
+    }
+
+    // FLW-61의 모의 평균 4.68분과 목표 범위 양끝. 목표 시간은 종료 조건이나 저장 상한이 아니다.
+    [TestCase(280800)]
+    [TestCase(600000)]
+    [TestCase(1200000)]
+    [TestCase(1200001)]
+    public void 회차_시간_목표와_무관하게_실제_누계를_저장하고_진행한다(int elapsedMs)
+    {
+        Enter(0, 0);
+        using (_playTime.PauseBuffs())
+        {
+            _nowMs += 5000;
+        }
+        _nowMs += elapsedMs - 5000;
+        _playTime.SaveIfDue();
+
+        Assert.AreEqual(1, _saves.Sent.Count);
+        var saved = _saves.Sent[0];
+        Assert.AreEqual(elapsedMs, saved.PlayTime.ElapsedMs);
+        Assert.AreEqual(elapsedMs - 5000, saved.PlayTime.ActiveMs);
+        Assert.IsFalse(saved.Suspend);
+        Assert.IsTrue(_runManager.IsPlaying);
+        _nowMs += 1;
+        AssertTime(saved.PlayTime.ElapsedMs + 1, saved.PlayTime.ActiveMs + 1);
     }
 
     [Test]
@@ -107,6 +136,7 @@ public class PlayTimeTests
         Assert.That(_buffs.IsTimerPaused, Is.True);
         Assert.That(_saves.Sent.Count, Is.EqualTo(1));
         Assert.That(_saves.Sent[0].PlayTime.ElapsedMs, Is.EqualTo(2000));
+        Assert.IsFalse(Payload(0).TryGetProperty("suspend", out _));
     }
 
     [Test]
@@ -149,6 +179,202 @@ public class PlayTimeTests
         Assert.That(last.GetAwaiter().GetResult(), Is.True);
         Assert.That(_saves.Sent.Count, Is.EqualTo(2));
         Assert.That(_saves.Sent[1].PlayTime.ElapsedMs, Is.EqualTo(10000));
+    }
+
+    [Test]
+    public void EscapeConsumesOneLayerAndDoesNotResumeAnUnderlyingMenu()
+    {
+        Enter(0, 0);
+        int layer = 0;
+        bool Dismiss(int index)
+        {
+            if (index != layer)
+            {
+                return false;
+            }
+            layer++;
+            return true;
+        }
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => Dismiss(3));
+        var actions = new PauseRunUseCase(pause, () => Dismiss(0), () => Dismiss(1), () => Dismiss(2));
+        for (int i = 1; i <= 4; i++)
+        {
+            actions.Escape();
+            Assert.AreEqual(i, layer);
+            Assert.AreEqual(PauseState.Playing, actions.State);
+        }
+        using var menu = _buffs.PauseTimer();
+        actions.Escape();
+        Assert.IsTrue(_status.IsInputLocked);
+        _nowMs += 4000;
+        actions.Escape();
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        AssertTime(0, 0);
+    }
+
+    [Test]
+    public void ReturningTabWaitsForRequestAndAnimationThenRequiresContinue()
+    {
+        Enter(0, 0);
+        int cancellations = 0;
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => ++cancellations == 1);
+        var track = new TrackPlayTimeUseCase(_playTime, pause);
+        _status.Begin();
+        track.SetAway(true);
+        track.SetAway(true);
+        _nowMs += 5000;
+        track.SetAway(false);
+        pause.Continue();
+        Assert.AreEqual(PauseState.Waiting, pause.State);
+        using (_status.LockInput())
+        {
+            _status.End();
+            track.Refresh();
+            Assert.AreEqual(PauseState.Waiting, pause.State);
+        }
+        track.Refresh();
+        Assert.AreEqual(PauseState.Paused, pause.State);
+        Assert.AreEqual(1, cancellations);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.IsFalse(Payload(0).TryGetProperty("suspend", out _));
+        _nowMs += 2000;
+        pause.Continue();
+        _nowMs += 500;
+        AssertTime(500, 500);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void TitleNeedsConfirmedSaveOrExplicitLossConsent(bool retry)
+    {
+        Enter(0, 0);
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        pause.Pause();
+        var reply = _saves.Pending = new UniTaskCompletionSource<bool>();
+        var pending = pause.SaveAndLeaveAsync();
+        pause.SaveAndLeaveAsync().GetAwaiter().GetResult();
+        pause.Continue();
+        Assert.IsTrue(_runManager.IsPlaying);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        _saves.Pending = null;
+        reply.TrySetResult(false);
+        pending.GetAwaiter().GetResult();
+        Assert.AreEqual(PauseState.Failed, pause.State);
+        pause.AcceptLoss();
+        Assert.IsTrue(_runManager.IsPlaying);
+        pause.WarnLoss();
+        pause.CancelLoss();
+        if (retry)
+        {
+            pause.SaveAndLeaveAsync().GetAwaiter().GetResult();
+        }
+        else
+        {
+            pause.WarnLoss();
+            pause.AcceptLoss();
+        }
+        Assert.AreEqual(retry ? 2 : 1, _saves.Sent.Count);
+        for (int i = 0; i < _saves.Sent.Count; i++)
+        {
+            Assert.AreEqual(JsonValueKind.True, Payload(i).GetProperty("suspend").ValueKind);
+        }
+        Assert.IsFalse(_runManager.IsPlaying);
+        Enter(0, 0);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void OnlyTitleSaveIncludesSuspendWhenPeriodicSaveIsInFlight()
+    {
+        Enter(0, 0);
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        var reply = _saves.Pending = new UniTaskCompletionSource<bool>();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        pause.Pause();
+        var leaving = pause.SaveAndLeaveAsync();
+        Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.IsFalse(Payload(0).TryGetProperty("suspend", out _));
+        _saves.Pending = null;
+        reply.TrySetResult(true);
+        leaving.GetAwaiter().GetResult();
+        Assert.AreEqual(2, _saves.Sent.Count);
+        Assert.AreEqual(JsonValueKind.True, Payload(1).GetProperty("suspend").ValueKind);
+        Assert.AreEqual(Payload(0).GetProperty("play_time").GetRawText(), Payload(1).GetProperty("play_time").GetRawText());
+        Assert.IsFalse(_runManager.IsPlaying);
+
+        Enter(0, 0);
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.IsFalse(Payload(2).TryGetProperty("suspend", out _));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void QueuedTitleSaveCannotSuspendResumedRun(bool oldSuccess)
+    {
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        Enter(0, 0);
+        _tutorial.Load(new TutorialHistoryDto { Completed = new[] { "T01" } });
+        _tutorial.Observe(TutorialTrigger.Storage, 0);
+        var previous = _saves.Pending = new UniTaskCompletionSource<bool>();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        pause.Pause();
+        var title = pause.SaveAndLeaveAsync();
+        Assert.AreEqual(1, _saves.Sent.Count);
+        _runManager.Leave();
+        Assert.AreEqual(UniTaskStatus.Succeeded, title.Status);
+        title.GetAwaiter().GetResult();
+        Enter(1500, 100);
+        _tutorial.Load(new TutorialHistoryDto { Completed = new[] { "T01" } });
+        _tutorial.Observe(TutorialTrigger.Ether, 0);
+        _saves.Pending = null;
+        previous.TrySetResult(oldSuccess);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.AreEqual(PauseState.Playing, pause.State);
+        Assert.IsTrue(_runManager.IsPlaying);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        CollectionAssert.AreEqual(new[] { "T07" }, _tutorial.Changes(out _).Pending);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LateTitleReplyCannotBlockOrReleaseNextSave(bool oldSuccess)
+    {
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        Enter(0, 0);
+        var previous = _saves.Pending = new UniTaskCompletionSource<bool>();
+        pause.Pause();
+        var oldTitle = pause.SaveAndLeaveAsync();
+        _runManager.Leave();
+        Enter(20, 10);
+        _tutorial.Load(new TutorialHistoryDto { Completed = new[] { "T01" } });
+        _tutorial.Observe(TutorialTrigger.Growth, 0);
+        var current = _saves.Pending = new UniTaskCompletionSource<bool>();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.AreEqual(2, _saves.Sent.Count);
+        Assert.IsFalse(_saves.Sent[1].Suspend);
+        previous.TrySetResult(oldSuccess);
+        oldTitle.GetAwaiter().GetResult();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.AreEqual(2, _saves.Sent.Count);
+        CollectionAssert.AreEqual(new[] { "T03" }, _tutorial.Changes(out _).Pending);
+        current.TrySetResult(true);
+        Assert.IsNull(_tutorial.Changes(out _));
+        Assert.IsTrue(_runManager.IsPlaying);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    private JsonElement Payload(int index)
+    {
+        return new RpcRequestDto("request", "run", "session", null, _saves.Sent[index]).Payload;
     }
 
     private void Enter(long elapsedMs, long activeMs)

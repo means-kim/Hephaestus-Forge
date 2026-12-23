@@ -179,6 +179,40 @@ public class GameFlowTests
     }
 
     [UnityTest]
+    public IEnumerator 회생_검사가_늦어져도_응답_전에_안전하다고_반환하지_않는다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            await EnterAsync(Recoverable);
+            var check = new CheckLastChanceUseCase(_flow);
+            var reply = new UniTaskCompletionSource<RpcResponseDto<RecoveryCheckDto>>();
+            _repository.PendingCheck = reply;
+
+            // FLW-61. 강제로 기다린 구간과 응답 이후의 클라이언트 처리 시간을 구분한다.
+            var pending = check.ForRefreshAsync();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            await WaitAsync();
+            clock.Stop();
+            Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+            Assert.AreEqual(1, _repository.Checked.Count);
+            var response = new RpcResponseDto<RecoveryCheckDto>
+            {
+                Success = true,
+                Result = new RecoveryCheckDto { IsLastChance = true }
+            };
+            var wait = clock.Elapsed;
+            clock.Restart();
+            reply.TrySetResult(response);
+            bool? warning = await pending;
+            clock.Stop();
+            Assert.AreEqual(true, warning);
+            Assert.AreEqual(1, _repository.Checked.Count);
+            UnityEngine.Debug.Log($"FLW-61 회생 모의 대기 {wait.TotalMilliseconds:F3}ms, " +
+                $"응답 전달 후 완료까지 {clock.Elapsed.TotalMilliseconds:F3}ms");
+        });
+    }
+
+    [UnityTest]
     public IEnumerator 포기는_회생_안내에서만_보내고_저장된_뒤에_나간다()
     {
         return UniTask.ToCoroutine(async () =>
@@ -232,6 +266,7 @@ public class GameFlowTests
 
         public bool IsLastChance { get; set; }
         public bool IsCheckFailed { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<RecoveryCheckDto>> PendingCheck { get; set; }
         public bool CanAbandon { get; set; }
         public List<RecoveryActionDto> Checked { get; } = new();
         public PlayTimeDto Abandoned { get; private set; }
@@ -239,6 +274,12 @@ public class GameFlowTests
         public override UniTask<RpcResponseDto<RecoveryCheckDto>> CheckRecoveryAsync(RecoveryActionDto action)
         {
             Checked.Add(action);
+            if (PendingCheck != null)
+            {
+                var pending = PendingCheck;
+                PendingCheck = null;
+                return pending.Task;
+            }
             return UniTask.FromResult(new RpcResponseDto<RecoveryCheckDto>
             {
                 Success = !IsCheckFailed,

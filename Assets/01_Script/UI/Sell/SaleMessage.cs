@@ -8,8 +8,13 @@ public static class SaleMessage
     private const string FinalWarning = "최종 강화까지 단 한 단계 남았습니다.\n현재 장비는 골드 소모 없이 +100강에 도전할 수 있습니다.\n"
         + "판매한 장비는 복구할 수 없습니다.\n정말 판매하시겠습니까?";
 
-    public static string GetQuestion(SaleConfirmLevel level)
+    public static string GetQuestion(SaleConfirmLevel level, int count = 1)
     {
+        if (count > 1)
+        {
+            return $"선택한 장비 {count}개를 모두 판매하시겠습니까?\n판매한 장비는 복구할 수 없습니다.";
+        }
+
         return level == SaleConfirmLevel.SpecialWarning ? FinalWarning : Question;
     }
 
@@ -17,7 +22,7 @@ public static class SaleMessage
     {
         return equipments.Count == 1
             ? $"+{equipments[0].Level} {equipments[0].Name}\n{equipments[0].GradeName}"
-            : $"장비 {equipments.Count}개\n{string.Join(", ", equipments.Select(equipment => $"+{equipment.Level}"))}";
+            : $"장비 {equipments.Count}개\n{string.Join(", ", equipments.Select(equipment => $"+{equipment.Level} {equipment.GradeName}"))}";
     }
 
     public static string GetReward(SalePreview preview)

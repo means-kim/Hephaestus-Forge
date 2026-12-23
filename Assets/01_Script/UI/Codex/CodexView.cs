@@ -20,6 +20,12 @@ public class CodexView : MonoBehaviour
     [SerializeField] private TMP_Text _unread;
     [SerializeField] private TMP_Text[] _tabs;
     [SerializeField] private Button[] _cards;
+    [SerializeField] private GridLayoutGroup _grid;
+    [SerializeField] private Image[] _art = Array.Empty<Image>();
+    [SerializeField] private Image _portrait;
+    [SerializeField] private Sprite _silhouette;
+    [SerializeField] private Button _previous;
+    [SerializeField] private Button _next;
     [SerializeField] private TMP_Text _detail;
     [SerializeField] private TMP_Text _title;
     [SerializeField] private TMP_Text _growth;
@@ -38,6 +44,11 @@ public class CodexView : MonoBehaviour
     private bool _showingCover;
     private bool _listening;
     private int _session;
+    private string _selected;
+    internal Func<string, Sprite> ResolveIcon { get; set; }
+
+    internal bool SharedCancel { get; set; }
+    internal event Action Opened;
 
     public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get,
         NavigateCodexLinkUseCase navigateLink)
@@ -53,6 +64,12 @@ public class CodexView : MonoBehaviour
         _navigateLink = navigateLink;
         _book.SetActive(false);
         _cover.SetActive(false);
+        if (_grid != null)
+        {
+            _grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            _grid.constraintCount = 3;
+        }
         for (int i = 0; i < _cards.Length; i++)
         {
             int index = i;
@@ -82,7 +99,10 @@ public class CodexView : MonoBehaviour
 
         _listening = true;
         _toggle.action.performed += ToggleKey;
-        _cancel.action.performed += Cancel;
+        if (!SharedCancel)
+        {
+            _cancel.action.performed += Cancel;
+        }
         _navigate.action.performed += Navigate;
         _wheel.action.performed += Wheel;
         _get.Changed += Redraw;
@@ -125,16 +145,20 @@ public class CodexView : MonoBehaviour
     {
         ++_session;
         _page = null;
+        _selected = null;
         _showingCover = false;
         _open.Close();
-        _effects?.Stop();
+        if (_effects != null)
+        {
+            _effects.Stop();
+        }
         _cover.SetActive(false);
         _book.SetActive(false);
     }
 
     public void Bookmark(int index)
     {
-        if (_open.IsOpen && !_showingCover)
+        if (_open.IsOpen && !_showingCover && index >= 0 && index < Categories.Length)
         {
             DisplayAsync(Categories[index]).Forget();
         }
@@ -163,7 +187,11 @@ public class CodexView : MonoBehaviour
 
         int session = ++_session;
         _book.SetActive(true);
-        _effects?.SetComplete(_get.Growth.IsComplete);
+        Opened?.Invoke();
+        if (_effects != null)
+        {
+            _effects.SetComplete(_get.Growth.IsComplete);
+        }
         if (!_open.CoverSeen)
         {
             _showingCover = true;
@@ -197,9 +225,9 @@ public class CodexView : MonoBehaviour
         _unread.text = _get.Unread > 0 ? $"NEW {_get.Unread}" : "";
         if (_get.Growth != null)
         {
-            if (_book.activeInHierarchy)
+            if (_book.activeInHierarchy && _effects != null)
             {
-                _effects?.SetComplete(_get.Growth.IsComplete);
+                _effects.SetComplete(_get.Growth.IsComplete);
             }
 
             _goldCover.SetActive(_get.Growth.IsComplete);
@@ -222,6 +250,18 @@ public class CodexView : MonoBehaviour
 
     private void Render(CodexPage page)
     {
+        if (_page == null || page.Category != _page.Category || page.Index != _page.Index)
+        {
+            _selected = null;
+        }
+        if (_previous != null)
+        {
+            _previous.interactable = page.Index > 0;
+        }
+        if (_next != null)
+        {
+            _next.interactable = page.Index + 1 < page.Pages;
+        }
         if (_page != null && _effects != null)
         {
             int category = Array.IndexOf(Categories, page.Category);
@@ -236,6 +276,10 @@ public class CodexView : MonoBehaviour
         _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
             + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
         _detail.text = "";
+        if (_portrait != null)
+        {
+            _portrait.enabled = false;
+        }
         if (_page.Category == "buff" && _page.AllBuffLevels)
         {
             _title.text += " · 모든 버프 Lv.5 획득";
@@ -259,17 +303,42 @@ public class CodexView : MonoBehaviour
             if (visible)
             {
                 var card = _page.Cards[i];
+                if (i < _art.Length)
+                {
+                    DrawIcon(_art[i], card);
+                }
                 _cards[i].GetComponentInChildren<TMP_Text>().text = $"{card.Number}  {card.Name}" + (card.IsNew ? " NEW" : "");
             }
         }
+        int selected = Array.FindIndex(page.Cards, card => card.ContentId == _selected);
+        if (selected >= 0)
+        {
+            Select(selected);
+        }
+    }
+
+    private void DrawIcon(Image image, CodexCard card)
+    {
+        image.sprite = card.ShowArtwork ? ResolveIcon?.Invoke(card.ContentId) : _silhouette;
+        image.color = card.ShowArtwork ? Color.white : Color.black;
+        image.enabled = image.sprite != null;
     }
 
     private void Select(int index)
     {
+        if (_page == null || index < 0 || index >= _page.Cards.Length || _showingCover)
+        {
+            return;
+        }
         var card = _page.Cards[index];
+        _selected = card.ContentId;
+        if (_portrait != null)
+        {
+            DrawIcon(_portrait, card);
+        }
         HideLinks();
-        _detail.text = card.DetailText();
-        if (!card.Registered)
+        _detail.text = card.Registered ? card.DetailText() : card.PreviewText();
+        if (!card.Registered && !card.Discovered)
         {
             return;
         }
@@ -278,6 +347,10 @@ public class CodexView : MonoBehaviour
         for (int i = 0; i < Math.Min(_links.Length, targets.Length); i++)
         {
             var target = targets[i];
+            if (_links[i].Icon != null)
+            {
+                DrawIcon(_links[i].Icon, target);
+            }
             _links[i].Show(target, () => FollowAsync(card.ContentId, target.ContentId).Forget());
         }
 
@@ -375,7 +448,10 @@ public class CodexView : MonoBehaviour
 
         _listening = false;
         _toggle.action.performed -= ToggleKey;
-        _cancel.action.performed -= Cancel;
+        if (!SharedCancel)
+        {
+            _cancel.action.performed -= Cancel;
+        }
         _navigate.action.performed -= Navigate;
         _wheel.action.performed -= Wheel;
         _get.Changed -= Redraw;

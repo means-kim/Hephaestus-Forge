@@ -34,6 +34,11 @@ public class EnhancePresentationPlan
     // 콤보에 따른 연출 단계(0~4)
     public int ComboTier { get; }
 
+    // 방어로 유지되거나 실패로 일부 남은 콤보에는 성공 강조를 붙이지 않는다.
+    public int ComboEffectTier => Protection == ProtectionKind.None && IsSuccess ? ComboTier : 0;
+
+    private bool IsSuccess => ResultType is EnhanceResultType.Success or EnhanceResultType.GreatSuccess;
+
     public bool HasSpecialBeforeStrike { get; }
 
     public bool HasSpecialOnReveal { get; }
@@ -53,7 +58,11 @@ public class EnhancePresentationPlan
     public bool IsSpecial => HasSpecialBeforeStrike || HasSpecialOnReveal || IsEvolving;
 
     // 일반 결과는 연출이 끝나기 전에도 다음 입력을 받는다. 나머지는 연출이 끝날 때까지 입력과 B02를 멈춘다.
-    public bool IsBlocking => IsSpecial || EquipmentEffect != EquipmentEffect.None || AutoSale != null;
+    public bool IsBlocking => Result.IsFinal || HasBlockingEffect;
+
+    private bool HasBlockingEffect => IsSpecial || HasEquipmentEffect;
+
+    private bool HasEquipmentEffect => EquipmentEffect != EquipmentEffect.None || AutoSale != null;
 
     private bool IsEvolving => EquipmentEffect is EquipmentEffect.Evolution or EquipmentEffect.FinalEvolution;
 

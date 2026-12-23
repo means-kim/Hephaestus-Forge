@@ -24,11 +24,18 @@ public class GameRequestManager
     // 성공한 응답의 state_changes. 여러 기능의 응답에 실려 오는 상태(강화 미리보기)를 받을 때 쓴다.
     public event Action<JsonElement> StateChangesReceived;
 
+    // 이번 요청으로 회차가 끝났다. 요청한 회차의 ID와 결과를 넘긴다.
+    public event Action<string, RunResultDto> RunEnded;
+
     // 통신에 끝내 실패했거나 세션이 끝나 회차를 이어 갈 수 없다.
     public event Action Interrupted;
 
     // 화면이 서버 상태와 어긋났을 때 load_game으로 다시 맞춘다. RunManager가 정한다.
     public Func<UniTask> ReloadState { get; set; }
+
+    // 서버로 보낼 때마다 (RPC 이름, 요청, 입력을 막지 않는지)로 부른다. 돌려준 함수는 끝났을 때 (거절 코드, 예외)로 부른다.
+    // 분석이 통신 기록을 남길 때 쓰고, 남기지 않으면 null을 돌려준다.
+    public Func<string, RpcRequestDto, bool, Action<string, Exception>> AttemptStarted { get; set; }
 
     // 거절도 응답으로 돌려준다. 이미 지난 응답이면 화면에 적용하지 않도록 null을 돌려준다.
     public async UniTask<RpcResponseDto<TResult>> SendAsync<TResult>(string rpcName, object payload)
@@ -41,6 +48,11 @@ public class GameRequestManager
             if (!_runVersion.TryAdvance(request.RunId, response.SaveVersion))
             {
                 return null;
+            }
+
+            if (response.RunResult != null)
+            {
+                RunEnded?.Invoke(request.RunId, response.RunResult);
             }
 
             StateChangesReceived?.Invoke(response.StateChanges);
@@ -58,7 +70,7 @@ public class GameRequestManager
         {
             RpcRequestDto request = CreateRequest(_runVersion.RunId, null, payload);
             RpcResponseDto<JsonElement> response = await RequestManager.LimitAsync(
-                RequestPolicy.GetLimit(rpcName), () => CallAsync<JsonElement>(rpcName, request));
+                RequestPolicy.GetLimit(rpcName), () => CallAsync<JsonElement>(rpcName, request, true));
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
             return response.Success;
         }
@@ -99,7 +111,7 @@ public class GameRequestManager
         try
         {
             RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(
-                rpcName, () => CallAsync<TResult>(rpcName, request));
+                rpcName, () => CallAsync<TResult>(rpcName, request, false));
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
             return response;
         }
@@ -111,9 +123,27 @@ public class GameRequestManager
         }
     }
 
-    private UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+    private UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request, bool isBackground)
     {
-        return _authManager.CallWithSessionAsync(() => _gameRpcRepository.CallAsync<TResult>(rpcName, request));
+        return _authManager.CallWithSessionAsync(() => AttemptAsync<TResult>(rpcName, request, isBackground));
+    }
+
+    private async UniTask<RpcResponseDto<TResult>> AttemptAsync<TResult>(string rpcName, RpcRequestDto request, bool isBackground)
+    {
+        Action<string, Exception> end = AttemptStarted?.Invoke(rpcName, request, isBackground);
+        RpcResponseDto<TResult> response;
+        try
+        {
+            response = await _gameRpcRepository.CallAsync<TResult>(rpcName, request);
+        }
+        catch (Exception exception)
+        {
+            end?.Invoke(null, exception);
+            throw;
+        }
+
+        end?.Invoke(response.ErrorCode, null);
+        return response;
     }
 
     private void Interrupt()

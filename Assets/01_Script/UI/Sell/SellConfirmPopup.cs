@@ -24,28 +24,38 @@ public class SellConfirmPopup : MonoBehaviour
 
     public async UniTask<bool> ConfirmAsync(SalePreview preview)
     {
+        if (_choice != null)
+        {
+            return false;
+        }
+
         _equipmentText.text = SaleMessage.GetEquipments(preview.Equipments);
         _rewardText.text = SaleMessage.GetReward(preview);
         _lostEffectText.text = SaleMessage.GetLostEffects(preview.LostEffectIds);
         _lostEffectText.gameObject.SetActive(preview.LostEffectIds.Count > 0);
-        _questionText.text = SaleMessage.GetQuestion(preview.ConfirmLevel);
+        _questionText.text = SaleMessage.GetQuestion(preview.ConfirmLevel, preview.Equipments.Count);
+        _choice = new UniTaskCompletionSource<bool>();
         gameObject.SetActive(true);
         // 직전에 누른 판매 버튼이 선택된 채로 키보드 입력을 받지 않게 한다.
-        EventSystem.current.SetSelectedGameObject(null);
-        _choice = new UniTaskCompletionSource<bool>();
+        EventSystem.current?.SetSelectedGameObject(null);
+        if (!isActiveAndEnabled)
+        {
+            Choose(false);
+        }
         bool isConfirmed = await _choice.Task;
         gameObject.SetActive(false);
+        _choice = null;
         return isConfirmed;
     }
 
     // 판매가 확인 대기에 멈춰 있지 않게 취소로 끝낸다.
-    private void OnDestroy()
+    private void OnDisable()
     {
-        _choice?.TrySetCanceled();
+        Choose(false);
     }
 
     private void Choose(bool isConfirmed)
     {
-        _choice.TrySetResult(isConfirmed);
+        _choice?.TrySetResult(isConfirmed);
     }
 }

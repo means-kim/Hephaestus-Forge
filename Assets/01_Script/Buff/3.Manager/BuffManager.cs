@@ -23,6 +23,8 @@ public class BuffManager
     // 목록이 바뀌거나 B02가 만료되면 알린다.
     public event Action Changed;
 
+    public BuffPresentationManager Presentation { get; } = new();
+
     // 표시 순서대로 돌려준다. 만료된 B02는 서버가 지우기 전에도 빼고, 보관 장비의 효과도 뺀다.
     public IReadOnlyList<BuffStateDto> Buffs => BuffDisplayOrder.Sort(_buffs.Where(IsShown));
 
@@ -35,6 +37,9 @@ public class BuffManager
 
     // B02가 끝났지만 서버가 아직 지우지 않았다.
     public bool IsTimerExpired => _timer.IsExpired;
+
+    // 만료 뒤 서버가 목록에서 B02를 지워도 이전 미리보기의 보정은 되살리지 않는다.
+    public bool HasActiveTimer => _timer.IsActive;
 
     // 강화 요청을 접수한 순간의 B02 경과 시간. B02가 없으면 null이다.
     public BuffTimerSampleDto TimerSample => _timer.GetSample();
