@@ -100,7 +100,7 @@ public class BuffEffectView : MonoBehaviour
         {
             foreach (var item in events)
             {
-                if (item.Type == "acquire")
+                if (destroyed && item.Type == "acquire")
                 {
                     _awards.Add(item);
                 }
@@ -110,7 +110,7 @@ public class BuffEffectView : MonoBehaviour
                 }
             }
         }
-        if (!destroyed && _awards.Count == 0)
+        if (!destroyed)
         {
             return UniTask.CompletedTask;
         }
@@ -126,11 +126,8 @@ public class BuffEffectView : MonoBehaviour
         _skipPending = false;
         _skipped = false;
         _skip.gameObject.SetActive(_plan.CanSkipAt(0));
-        if (destroyed)
-        {
-            _destruction.Begin(replacement, inheritance);
-            _destruction.Draw(_plan, 0);
-        }
+        _destruction.Begin(replacement, inheritance);
+        _destruction.Draw(_plan, 0);
         return _finished.Task;
     }
 
@@ -295,7 +292,8 @@ public class BuffEffectView : MonoBehaviour
         // 강화 입력의 Update가 끝날 때까지 잠금을 유지한다.
         if (_skipPending && _clock.AcceptsInput)
         {
-            if (!_plan.Destroyed)
+            // 마지막 Update에서 새 검까지 공개했으면 다음 프레임으로 잠금을 넘기지 않는다.
+            if (_time >= _plan.Total)
             {
                 Finish(false, true);
                 return;

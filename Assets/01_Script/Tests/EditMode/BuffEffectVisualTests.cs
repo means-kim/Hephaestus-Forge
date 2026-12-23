@@ -50,13 +50,23 @@ public class BuffEffectVisualTests
         }
     }
 
-    [Test]
-    public void FinalDestructionRevealsOneBladeAcrossAllAwardCounts()
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void DestructionRevealsOneBladeAcrossAllAwardCounts(bool special, bool inheritance)
     {
         for (int count = 0; count <= 4; count++)
         {
-            var plan = new BuffEffectPlan(count, true, true, false, true);
-            Assert.AreEqual(FinalImpactSequence.DestructionSeconds, FinalImpactSequence.StrikeSeconds + plan.Total);
+            var plan = new BuffEffectPlan(count, true, special, true, true, inheritance);
+            if (special)
+            {
+                Assert.AreEqual(FinalImpactSequence.DestructionSeconds, FinalImpactSequence.StrikeSeconds + plan.Total);
+            }
+            else
+            {
+                Assert.LessOrEqual(0.08f + plan.VisualEnd, 1.5f);
+            }
             int openings = 0;
             float previous = 0;
             for (int frame = 0; frame <= 120; frame++)
@@ -71,7 +81,10 @@ public class BuffEffectVisualTests
             }
             Assert.AreEqual(1, openings);
             Assert.AreEqual(1f, previous, 0.0001f);
-            Assert.AreEqual(0f, plan.RebirthAlpha(0, 0.2f));
+            if (!inheritance)
+            {
+                Assert.AreEqual(0f, plan.RebirthAlpha(0, 0.2f));
+            }
         }
         var protectedPlan = new BuffEffectPlan(0, false, false, false, false, hasInheritance: true);
         Assert.AreEqual(0f, protectedPlan.ReplacementProgress(3));
