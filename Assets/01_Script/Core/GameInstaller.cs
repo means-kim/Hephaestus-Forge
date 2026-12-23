@@ -287,6 +287,7 @@ public class GameInstaller : MonoBehaviour
         {
             _finalImpactView.Initialize(
                 playEnhanceEffectUseCase, leaveRunUseCase, requestStatusManager, buffUseCase);
+            playEnhanceEffectUseCase.WaitForFinalStrikeAsync = _finalImpactView.WaitForStrikeAsync;
         }
 
         if (_gameFeelView != null)
@@ -437,7 +438,8 @@ public class GameInstaller : MonoBehaviour
             _pauseRunBinder.Initialize(new PauseRunUseCase(
                 pauseRunManager,
                 () => _recoveryBinder.DismissConfirmation() || popupDismisser.DismissConfirmation(),
-                () => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) || popupDismisser.DismissDetail(),
+                () => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) ||
+                    _relicBarView.TryDismissManagement() || popupDismisser.DismissDetail(),
                 _pauseRunBinder.TryDismissMenu));
             new RecordPauseUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, pauseRunManager, getNowMs);
