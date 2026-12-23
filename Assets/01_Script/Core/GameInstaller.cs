@@ -333,7 +333,6 @@ public class GameInstaller : MonoBehaviour
 
         if (_storageBinder != null)
         {
-            // 칸끼리 옮기는 요청은 서버 함수가 정해지기 전이라 MoveStorageSlotUseCase.Requested를 연결하지 않는다.
             _storageBinder.Initialize(
                 new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager),
                 new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),
