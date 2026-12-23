@@ -1222,8 +1222,8 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
+  m_audioClip: {fileID: 8300000, guid: fa87da7c249586a48897849b241f6e4a, type: 3}
+  m_Resource: {fileID: 8300000, guid: fa87da7c249586a48897849b241f6e4a, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -2422,10 +2422,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Sign In
+  m_text: "로그인"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5306,13 +5306,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<mark=#241126E0>Lost passwords cannot be recovered.
-
-    You would need a new account
-    and lose your progress.</mark>'
+  m_text: "<mark=#241126E0>비밀번호를 잊으면 찾을 수 없습니다.\n새 계정을 만들어야 하며 진행 상황을 잃습니다.</mark>"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5336,8 +5333,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 28
-  m_fontSizeBase: 28
+  m_fontSize: 24
+  m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -5797,10 +5794,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Password
+  m_text: "비밀번호"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -6073,8 +6070,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -6098,8 +6095,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 28
-  m_fontSizeBase: 28
+  m_fontSize: 24
+  m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -9661,10 +9658,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Create Account
+  m_text: "계정 만들기"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10395,10 +10392,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Create Account
+  m_text: "계정 만들기"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10515,8 +10512,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10540,8 +10537,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 28
-  m_fontSizeBase: 28
+  m_fontSize: 24
+  m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -16168,10 +16165,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ID (4-16 letters or numbers)
+  m_text: "아이디 (영문·숫자 4~16자)"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -18327,10 +18324,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ID
+  m_text: "아이디"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -19108,10 +19105,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Password
+  m_text: "비밀번호"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -19797,10 +19794,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Sign Out
+  m_text: "로그아웃"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -21901,6 +21898,16 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!224 &1892217694 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8645279589450520437, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+  m_PrefabInstance: {fileID: 1892217678}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &1892217695 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 980425250114223551, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+  m_PrefabInstance: {fileID: 1892217678}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1367268099
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -21909,6 +21916,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1636882061}
     m_Modifications:
+    - target: {fileID: 1797440793978119565, guid: 139f0b3755130e34c9952fcfc7e08cb8, type: 3}
+      propertyPath: _hammer
+      value:
+      objectReference: {fileID: 1892217694}
+    - target: {fileID: 1797440793978119565, guid: 139f0b3755130e34c9952fcfc7e08cb8, type: 3}
+      propertyPath: _anvil
+      value:
+      objectReference: {fileID: 1892217695}
     - target: {fileID: 4062310386889442028, guid: 139f0b3755130e34c9952fcfc7e08cb8, type: 3}
       propertyPath: _music
       value: 
@@ -26618,10 +26633,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Back
+  m_text: "뒤로"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -27871,10 +27886,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Confirm password
+  m_text: "비밀번호 확인"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -28357,10 +28372,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Show / Hide Password
+  m_text: "비밀번호 보기 / 숨기기"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
+  m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
