@@ -46,6 +46,9 @@ module.exports = async ctx => {
     }
 
     await prep(9,10)
+    const dropped=await save()
+    assert.equal(dropped.equipment_state.highest_level,10)
+    assert(dropped.highest_level>=10)
     check('TC02','지급 +10에서 +9로 하락',await error('select _storage_store_active(auth.uid(),0)'),'NOT_STORABLE')
     const first=await arrange(12,3)
     const refused=[]
