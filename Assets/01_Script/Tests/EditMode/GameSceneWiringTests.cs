@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -8,12 +9,36 @@ using UnityEngine.SceneManagement;
 
 public class GameSceneWiringTests
 {
-    // 프리팹을 배치하면 여기에서 지운다.
-    private static readonly HashSet<string> NotPlaced = new()
+    // 프리팹이 아직 없는 화면. 배치하면 여기에서 지운다.
+    private static readonly HashSet<string> NotPlaced = new() { "_saveScreenView", "_gameFeelView" };
+
+    // 그림·소리·재질이 아직 없거나, 그 자리에서는 쓰지 않아 비워 둔 참조. 채우면 여기에서 지운다.
+    private static readonly Dictionary<string, string[]> OptionalFields = new()
     {
-        "_runResultBinder", "_runResultView", "_endingBinder", "_endingView", "_tutorialBinder", "_tutorialView",
-        "_pauseRunBinder", "_forgeMusicBinder", "_finalChallengeBinder", "_finalImpactView", "_saveScreenView", "_gameFeelView", "_shopBinder", "_storageBinder",
-        "_storageSlotBarView", "_codexBinder", "_codexView"
+        ["StorageDragController"] = new[] { "_image" },
+        ["EnhanceInfoView"] = new[] { "_comboFrame", "_laurel" },
+        ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade" },
+        ["ShopEffectView"] = new[] { "_flip", "_goldRing" },
+        ["ShopProductView"] = new[] { "_grayscale" },
+        ["StorageSlotBarView"] = new[] { "_effects" },
+        ["StorageSlotView"] = new[] { "_check" },
+        ["CodexPageEffectsView"] = new[] { "_bookOverlay" },
+        ["CodexPresentationView"] = new[] { "_gauge", "_wax", "_stamp", "_laurel", "_emblem", "_registration", "_category", "_complete" },
+        ["SynergyBadgeView"] = new[] { "_details" },
+        ["RelicSlotView"] = new[] { "_rightLink", "_previewLink" },
+        ["RelicEffectView"] = new[] { "_burst._spark", "_audio", "_common", "_rare", "_legendary", "_trigger", "_protect", "_deplete" },
+        ["SynergyActivationEffectView"] = new[] { "_audio" },
+        ["FinalChallengeView"] = new[] { "_challengeButton", "_chargeSound", "_cancelSound" },
+        ["FinalImpactView"] = new[] { "_hud", "_circle", "_bolts", "_anvil", "_hammer" },
+        ["BuffEffectView"] = new[] { "_styles.Acquire", "_styles.Consume", "_styles.End" },
+        ["BuffDestructionView"] = new[] { "_ambient" },
+        ["GameOverView"] = new[] { "_music", "_lava", "_hud", "_monochrome", "_ash", "_extinguish" },
+        ["EndingView"] = new[] { "_creditsMusic" },
+        ["EndingBirthView"] = new[] { "_birthSound", "_ring", "_whiteSword" },
+        ["RunOpeningView"] = new[] { "_sparks", "_impact", "_frame", "_iron" },
+        ["TitleView"] = new[] { "_emblem", "_book", "_seal", "_shine", "_backdrop", "_sparks", "_music", "_strike" },
+        ["ForgeStageView"] = new[] { "_pattern", "_silhouettes", "_radialReveal", "_revealBackground" },
+        ["ForgeMusicView"] = new[] { "_layers" },
     };
 
     private Scene _scene;
@@ -35,18 +60,46 @@ public class GameSceneWiringTests
     [Test]
     public void 배치한_화면은_모두_설치_스크립트에_연결되어_있다()
     {
+        Assert.That(EmptyFields(_installer).Where(field => !NotPlaced.Contains(field)), Is.Empty);
+    }
+
+    [Test]
+    public void 씬의_게임_컴포넌트에는_모르는_빈_참조가_없다()
+    {
         var missing = new List<string>();
-        SerializedProperty property = _installer.GetIterator();
-        while (property.NextVisible(true))
+        foreach (MonoBehaviour component in FindAll<MonoBehaviour>().Where(IsGameComponent))
         {
-            bool isEmpty = property.propertyType == SerializedPropertyType.ObjectReference && property.objectReferenceValue == null;
-            if (isEmpty && !NotPlaced.Contains(property.name))
-            {
-                missing.Add(property.propertyPath);
-            }
+            string type = component.GetType().Name;
+            string[] optional = OptionalFields.TryGetValue(type, out string[] fields) ? fields : new string[0];
+            missing.AddRange(EmptyFields(new SerializedObject(component)).Except(optional)
+                .Select(field => $"{component.name} {type}.{field}"));
         }
 
         Assert.That(missing, Is.Empty);
+    }
+
+    [Test]
+    public void 씬에_스크립트가_사라진_컴포넌트가_없다()
+    {
+        IEnumerable<string> broken = FindAll<Transform>()
+            .Where(target => GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(target.gameObject) > 0)
+            .Select(target => target.name);
+        Assert.That(broken, Is.Empty);
+    }
+
+    [Test]
+    public void 전체_화면은_팝업보다_앞에_그린다()
+    {
+        int overlay = Order("Overlay");
+        Assert.That(new[] { Order("Popup"), Order("Detail"), Order("Full"), Order("Swap"), Order("Book") }, Is.All.LessThan(overlay));
+        Assert.That(Order("RequestStatusView"), Is.GreaterThan(overlay));
+    }
+
+    [Test]
+    public void 보관함과_활성_장비는_같은_판매_확인창을_쓴다()
+    {
+        var storage = new SerializedObject(Find<StorageSlotBarView>());
+        Assert.That(storage.FindProperty("_salePopup").objectReferenceValue, Is.EqualTo(Find<SellConfirmPopup>()));
     }
 
     [Test]
@@ -69,8 +122,41 @@ public class GameSceneWiringTests
         Assert.That(icons.GetContent(contentId) != null, Is.True);
     }
 
+    // 설치 스크립트는 위의 시험이 따로 본다.
+    private static bool IsGameComponent(MonoBehaviour component)
+    {
+        return component is not (null or GameInstaller) && component.GetType().Assembly == typeof(GameInstaller).Assembly;
+    }
+
+    // 배열 번호를 뺀 이름으로 모은다. m_으로 시작하는 Unity 기본 필드는 보지 않는다.
+    private static IEnumerable<string> EmptyFields(SerializedObject target)
+    {
+        var fields = new HashSet<string>();
+        SerializedProperty property = target.GetIterator();
+        while (property.NextVisible(true))
+        {
+            bool isEmpty = property.propertyType == SerializedPropertyType.ObjectReference && property.objectReferenceValue == null;
+            if (isEmpty && !property.propertyPath.StartsWith("m_"))
+            {
+                fields.Add(Regex.Replace(property.propertyPath, @"\.Array\.data\[\d+\]", string.Empty));
+            }
+        }
+
+        return fields;
+    }
+
+    private int Order(string canvasName)
+    {
+        return FindAll<Canvas>().Single(canvas => canvas.name == canvasName).sortingOrder;
+    }
+
     private T Find<T>() where T : Component
     {
-        return _scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true)).Single();
+        return FindAll<T>().Single();
+    }
+
+    private IEnumerable<T> FindAll<T>() where T : Component
+    {
+        return _scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true));
     }
 }

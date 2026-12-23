@@ -5,6 +5,7 @@
 로컬 PGlite 모의 계정에서 실행했다. 괄호의 검증 파일과 표식은 아래 근거를 가리킨다.
 
 - [enhance](/docs/features/enhance/verify.sql)
+- [game-flow/verify-first-enhance](/docs/features/game-flow/verify-first-enhance.sql)
 - [game-flow/verify-recovery](/docs/features/game-flow/verify-recovery.sql)
 - [storage](/docs/features/storage/verify.sql)
 
