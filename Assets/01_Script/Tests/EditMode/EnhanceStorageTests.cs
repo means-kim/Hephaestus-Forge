@@ -513,7 +513,8 @@ public class EnhanceStorageTests
     }
 
     [UnityTest]
-    public IEnumerator FinalSendsPlayTimeAndLeavesRunOnlyAfterClear([Values] bool isCleared)
+    public IEnumerator FinalSendsPlayTimeAndLeavesRunOnlyAfterClear(
+        [Values("success", "protected", "destroy")] string outcome)
     {
         return UniTask.ToCoroutine(async () =>
         {
@@ -537,16 +538,53 @@ public class EnhanceStorageTests
                 revealed++;
                 Assert.AreEqual(0, left);
             };
+            bool isCleared = outcome == "success";
+            bool destroyed = outcome == "destroy";
+            Guid after = destroyed ? Guid.NewGuid() : _active;
             int level = isCleared ? 100 : 99;
-            _response.Final = Success(99, null, Changes(_active, level, new EquipmentInstanceDto[5]));
-            _response.Final.Result.IsFinal = true;
-            _response.Final.Result.IsCleared = isCleared;
-            _response.Final.Result.LevelAfter = level;
-            nowMs = 2500;
-            await new FinalEnhanceUseCase(_enhance, time, runs, play).ExecuteAsync();
+            _response.Final = Success(99, null, Changes(after, destroyed ? 49 : level, new EquipmentInstanceDto[5]));
+            var result = _response.Final.Result;
+            result.IsFinal = true;
+            result.IsCleared = isCleared;
+            result.IsDestroyed = destroyed;
+            result.InitialResult = isCleared ? "success" : "destroy";
+            result.FinalResult = outcome;
+            result.LevelAfter = level;
+            if (outcome == "protected")
+            {
+                result.Protection = new EnhanceProtectionDto { Type = "full" };
+            }
+            if (destroyed)
+            {
+                result.NewEquipmentId = after;
+                result.InheritedLevel = 49;
+            }
 
-            // 방어한 결과의 연출은 다음 입력을 막지 않고 따로 이어진다.
-            await UniTask.WaitUntil(() => revealed > 0).Timeout(TimeSpan.FromSeconds(5));
+            int equipmentPlays = 0;
+            int handoffs = 0;
+            var pending = new UniTaskCompletionSource();
+            effects.Requested += _ =>
+            {
+                equipmentPlays++;
+                return UniTask.CompletedTask;
+            };
+            play.BuffRequested += plan =>
+            {
+                handoffs++;
+                Assert.AreSame(result, plan.Result);
+                return pending.Task;
+            };
+            nowMs = 2500;
+            var final = new FinalEnhanceUseCase(_enhance, time, runs, play);
+            UniTask attempt = final.ExecuteAsync();
+            await UniTask.WaitUntil(() => handoffs > 0).Timeout(TimeSpan.FromSeconds(5));
+            Assert.AreEqual(0, left);
+            Assert.IsFalse(final.CanExecute);
+            Assert.AreEqual(UniTaskStatus.Pending, attempt.Status);
+            pending.TrySetResult();
+            await attempt;
+            Assert.AreEqual(1, handoffs);
+            Assert.AreEqual(0, equipmentPlays);
             Assert.AreEqual(1, revealed);
             Assert.AreEqual(62500, _response.PlayTime.ElapsedMs);
             Assert.AreEqual(isCleared ? 1 : 0, left);

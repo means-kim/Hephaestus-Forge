@@ -32,6 +32,7 @@
 <a id="gf-04"></a>
 
 - [ ] GF-04 QA01 녹화에서 0·100·300ms 응답별 접촉·결과·SE01 프레임을 비교한다. [ENH-24](../enhance/tasks.md)의 입력 제한은 유지한다. 사용자 결정 전에는 현행 0.08초를 변경하지 않는다.
+  - 현행 SE01은 응답 후 80ms, ForgeStageView 접촉은 동작 시작 후 140ms다. Unity 확인 필요. QA01 한 번의 녹화에서 지연별 실제 프레임을 비교한다.
 
 ## P0. 타격과 판독
 
@@ -42,15 +43,18 @@
 <a id="gf-06"></a>
 
 - [ ] GF-06 [ENH-24·26](../enhance/tasks.md)의 확정 판정과 [FLW-58](../game-flow/tasks.md)의 망치 동작을 연결한다. 일반 준비 → 접촉 → 복원, SE32 → SE01 → 결과음 한 가지(SE02~09)를 맞춘다. 시점 비교는 GF-04, 파괴 분기는 GF-08, 결과 판독은 QA01~03·07을 따른다.
+  - #164에서 보호·대체와 T01·B05 보장 성공을 포함한 8종, 직전 망치 원본 제외, SE32 → SE01 → 결과음 한 개와 최종 SE29를 분리했다. ForgeFeelTests.ImpactUsesAppliedGuaranteeAndProtection과 EnhanceTests의 음원·취소 시험을 사용한다. Unity 확인 필요. QA01~03·07에서 9개 기존 클립과 추가 결과음, 전용 소스 피치, 비활성화·재초기화·연타, 5단위와 10단위가 겹칠 때의 판독을 확인한다.
 
 <a id="gf-07"></a>
 
 - [ ] GF-07 [ENH-01·26](../enhance/tasks.md)의 회차별 구간에 AN33, UI26·27과 SE10을 연결한다. 도착 구간만 강조하고 [S06](../relic-synergy/tasks.md)의 잔여 콤보와 0 파쇄를 구분한다. QA06에서 검증한다.
   - [#162](https://github.com/means-kim/Hephaestus-Forge/pull/162)의 기획 데이터와 [기존 검증 SQL](./verify-combo-tiers.sql)을 사용한다. 같은 버전을 다시 적용하지 않는다. 구버전 5행·신규 7행 조회는 기존 `ComboVersionTests`를 재사용하고 빠진 경계만 보완한다.
+  - #157에서 회차별 표시와 진입음, 50 도착 0.7초, S06 잔여 표시와 파쇄를 분리했다. Unity 확인 필요. QA06에서 승인 후 연결한 프레임·월계관·망치와 SE10, 교체·취소를 확인한다.
 
 <a id="gf-08"></a>
 
 - [ ] GF-08 [REL-16](../relic/tasks.md)의 보호·대체와 실제 파괴를 분리하고 AN31·32를 연결한다. [SYN-15·17](../relic-synergy/tasks.md)의 S05와 [BUF-32·33](../buff/tasks.md)의 축복을 한 시간표에 합성한다. 새 검은 한 번만 공개한다. 0~4개 지급과 최대 지급·계승 동시 조건은 QA04·05·10에서 확인한다.
+  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. S05는 실제 파괴와 계승 응답이 모두 있을 때만 잔불·수렴·회오리·날개를 겹치고 기존 검 한 장을 실루엣으로 쓴다. BuffEffectVisualTests의 FinalDestructionRevealsOneBladeAcrossAllAwardCounts·InheritanceStagesShareTheExistingBladeReveal과 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
 
 <a id="gf-09"></a>
 
@@ -65,15 +69,18 @@
 <a id="gf-11"></a>
 
 - [ ] GF-11 [EQ-11·12](../equipment/tasks.md)의 장비 대기·등급별 오라·승급과 [FLW-51·58](../game-flow/tasks.md)의 대장간 배경을 동기화한다(AN34·35). 장비에는 현재 단계, 배경에는 회차 최고 단계를 적용한다. QA09를 사용한다.
+  - 장비 측 전달(#164). UUID와 최초 도착 이력으로 0.3초 전환과 잔광을 구별하고 0.5초 입력 제한을 유지한다. EquipmentView.SetModal로 대기 효과를 감쇠한다. Unity 확인 필요. QA09에서 ForgeFeelTests.OnlyFirstArrivalHasGrowthTail의 승급 사례를 배경과 함께 확인한다.
 
 <a id="gf-12"></a>
 
 - [ ] GF-12 [REL-16](../relic/tasks.md)의 실제 발동 슬롯과 AN36 궤적, [SYN-15](../relic-synergy/tasks.md)의 최초·반복·이중 완성, [BUF-31~33·35~37](../buff/tasks.md)의 아이콘 이동·소멸을 연결한다. 파괴와 재탄생 장면은 GF-08에서만 합성한다.
   - 장착·재접속·마지막 소모와 R17~20 전용 효과를 비교한다. 일반·특별 첫 시청과 반복 스킵 후 입력 잠금·슬롯·풀 반환을 확인한다.
+  - 버프 측 전달(#164). 획득 아이콘을 실제 슬롯으로 곡선 이동하고 applicable과 마지막 1회를 표시한다. Unity 확인 필요. +99의 B01·03, 첫 시청과 반복 스킵 후 잠금·슬롯·풀 반환은 BuffEffectVisualTests와 함께 확인한다.
 
 <a id="gf-13"></a>
 
 - [ ] GF-13 [SEL-14](../sell/tasks.md)의 판매 결과와 [STO-11~13](../storage/tasks.md)의 선택 슬롯을 [CUR-10](../currency/tasks.md)의 최신 잔액에 맞춰 표시한다(AN37·38). 선택 강조와 교체 화살표를 구분한다. 보상 규모별 금액 경계는 결정 전까지 보류한다. 거래 검증은 QA08에서 수행한다.
+  - #164에서 선택 순서와 판매 UUID를 대조하고 실수령만 금화 분산·흡수와 에테르 상승으로 표시한다. 경계 결정 전에는 최소 상한 3개·1개를 사용한다. ForgeFeelTests.SaleUsesReceiptsAndConfirmedSelectionOrder와 SellTests.판매_금화_도착점이_없으면_이동을_생략한다를 사용한다. Unity 확인 필요. QA08에서 #159 CurrencyHudRefreshTests와 함께 도착점 누락, 에테르만 지급, 전액 초과와 0.2초 거래를 함께 확인한다.
 
 <a id="gf-14"></a>
 
@@ -89,6 +96,7 @@
 <a id="gf-16"></a>
 
 - [ ] GF-16 [EQ-12](../equipment/tasks.md)의 초심 공개 한 번에 [FLW-39·52·55·56·60](../game-flow/tasks.md)의 상세 확인·엔딩·게임 오버, AN42·43과 종료 음향을 연결한다. 상세 확인 뒤 필요한 도감 완성만 [CDX-29](../codex/tasks.md)에 위임한다. 독백 클릭 진행과 순서 변경은 보류한다. QA11·12·15를 사용한다.
+  - 강화·장비 측 전달(#164). StrikePlayed에서 실제 일반 타격 원본과 피치를 보낸다. Unity 확인 필요. 회차 ID와 함께 EndingBirthView.RememberFirstStrike에 연결해 QA11에서 첫 타격 회상과 초심 공개 후 상세 확인을 검증한다. EnhanceStorageTests.FinalSendsPlayTimeAndLeavesRunOnlyAfterClear와 EndingVisualTests.RequiresReleaseAndOnlyOneCompletion을 참조한다.
 
 <a id="gf-17"></a>
 

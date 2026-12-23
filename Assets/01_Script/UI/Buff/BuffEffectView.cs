@@ -40,6 +40,8 @@ public class BuffEffectView : MonoBehaviour
     private float _shake;
     private Vector2 _rest;
     private bool _skipPending;
+    private bool _skipped;
+    private bool _debrisOnly;
     private int _session;
 
     private readonly BuffEffectClock _clock = new();
@@ -86,6 +88,7 @@ public class BuffEffectView : MonoBehaviour
             }
             return _finished.Task;
         }
+        CloseDebris();
         _awards.Clear();
         if (events != null)
         {
@@ -107,14 +110,16 @@ public class BuffEffectView : MonoBehaviour
         }
         _session = _buffs.PresentationSession;
         _buffs.ReadPresentation(ref seenNormal, ref seenSpecial);
-        _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial);
+        _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial,
+            hasInheritance: inheritance != null);
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
         _finished = new UniTaskCompletionSource();
         _spawned = 0;
         _time = 0;
         _skipPending = false;
-        _skip.gameObject.SetActive(_plan.CanSkip);
+        _skipped = false;
+        _skip.gameObject.SetActive(_plan.CanSkipAt(0));
         if (destroyed)
         {
             _destruction.Begin(replacement, inheritance);
@@ -190,6 +195,18 @@ public class BuffEffectView : MonoBehaviour
         }
         float delta = Time.unscaledDeltaTime;
         UpdateReaction(delta);
+        if (_debrisOnly)
+        {
+            _time += delta;
+            if (_time >= _plan.VisualEnd)
+            {
+                CloseDebris();
+            }
+            else
+            {
+                _destruction.Draw(_plan, _time, true, true);
+            }
+        }
         foreach (var burst in _pool)
         {
             burst.Tick(delta);
@@ -201,7 +218,19 @@ public class BuffEffectView : MonoBehaviour
         _time += delta;
         if (_destruction.gameObject.activeSelf)
         {
-            _destruction.Draw(_plan, _time);
+            _destruction.Draw(_plan, _time, _skipped);
+        }
+        if (_skipped)
+        {
+            if (_time >= _plan.Total)
+            {
+                Finish(false, true);
+            }
+            return;
+        }
+        if (_plan.CanSkipAt(_time))
+        {
+            _skip.gameObject.SetActive(true);
         }
         while (_spawned < _awards.Count && _time >= _plan.Appear(_spawned))
         {
@@ -237,11 +266,11 @@ public class BuffEffectView : MonoBehaviour
 
     public void Skip()
     {
-        if (!_clock.AcceptsInput)
+        if (_skipped || !_clock.AcceptsInput)
         {
             return;
         }
-        if (_finished != null && _plan.CanSkip)
+        if (_finished != null && _plan.CanSkipAt(_time))
         {
             _skipPending = true;
         }
@@ -252,7 +281,24 @@ public class BuffEffectView : MonoBehaviour
         // 강화 입력의 Update가 끝날 때까지 잠금을 유지한다.
         if (_skipPending && _clock.AcceptsInput)
         {
-            Finish(false, true);
+            if (!_plan.Destroyed)
+            {
+                Finish(false, true);
+                return;
+            }
+
+            // 새 검과 잔해는 같은 시간표에서 계속 그린다. 획득 풀만 먼저 반환한다.
+            _skipped = true;
+            _skipPending = false;
+            _skip.gameObject.SetActive(false);
+            foreach (var burst in _pool)
+            {
+                if (burst.Acquisition)
+                {
+                    burst.Release();
+                }
+            }
+            _destruction.HideBlessing();
         }
     }
 
@@ -264,21 +310,31 @@ public class BuffEffectView : MonoBehaviour
         _skip.gameObject.SetActive(false);
         if (_destruction.gameObject.activeSelf)
         {
-            _destruction.Close();
+            // 0~1개 획득은 잔해보다 먼저 끝난다. 잔해만 남기고 입력과 타이머를 돌려준다.
+            bool finished = completed || skipped;
+            _debrisOnly = finished && _time < _plan.VisualEnd;
+            if (_debrisOnly)
+            {
+                _destruction.Draw(_plan, _time, true, true);
+            }
+            else
+            {
+                _destruction.Close();
+            }
         }
         foreach (var burst in _pool)
         {
-            if (burst.Acquisition || !completed)
+            if (burst.Acquisition || (!completed && !skipped))
             {
                 burst.Release();
             }
         }
-        if (!completed)
+        if (!completed && !skipped)
         {
             StopSound();
             ClearReaction();
         }
-        else if (_plan.Count > 0)
+        else if (completed && _plan.Count > 0)
         {
             foreach (var item in _awards)
             {
@@ -355,8 +411,18 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
+    private void CloseDebris()
+    {
+        if (_debrisOnly)
+        {
+            _debrisOnly = false;
+            _destruction.Close();
+        }
+    }
+
     private void OnDisable()
     {
+        CloseDebris();
         if (_finished != null)
         {
             Finish(false);

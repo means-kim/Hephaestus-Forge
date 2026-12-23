@@ -13,6 +13,39 @@ public class EquipmentView : MonoBehaviour
     private GetActiveEquipmentDisplayUseCase _getActiveEquipmentDisplayUseCase;
     private (string AssetKey, EquipmentGrade Grade) _shown;
     private SpriteRenderer _aura;
+    private ParticleSystem _particles;
+    private float _density;
+    private System.Guid? _owner;
+    private float _brightness;
+    private bool _nearTransition;
+    private bool _modal;
+    private Vector3 _origin;
+
+    public void SetModal(bool modal) => _modal = modal;
+
+    private void Awake() => _origin = _body.transform.localPosition;
+
+    private void OnDisable()
+    {
+        _body.transform.localPosition = _origin;
+        _body.color = Color.white;
+    }
+
+    private void Update()
+    {
+        float intensity = _modal ? 0.2f : 1;
+        float phase = Time.unscaledTime * 2;
+        _body.transform.localPosition = _origin + Vector3.up * (0.03f * Mathf.Sin(phase) * intensity);
+        float gloss = Mathf.Pow(Mathf.Max(0, Mathf.Cos(phase)), 12) * intensity;
+        float light = 1 + 0.12f * gloss;
+        _body.color = new Color(light, light, light, 1);
+        if (_aura != null && _nearTransition)
+        {
+            Color color = _aura.color;
+            color.a = _brightness * (1 - 0.2f * intensity * Mathf.Abs(Mathf.Sin(phase)));
+            _aura.color = color;
+        }
+    }
 
     public void Initialize(GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase)
     {
@@ -37,22 +70,31 @@ public class EquipmentView : MonoBehaviour
         gameObject.SetActive(display != null);
         if (display == null)
         {
+            _owner = null;
             return;
         }
 
         ColorUtility.TryParseHtmlString(display.GradeColorHex, out Color color);
         // 초심은 낡은 철검과 에셋 키가 같으므로 등급도 비교한다.
-        if (_shown != (display.AssetKey, display.Grade))
+        if (_owner != display.InstanceId || _shown != (display.AssetKey, display.Grade))
         {
+            _owner = display.InstanceId;
             _shown = (display.AssetKey, display.Grade);
             ReplaceVisual(display, color);
         }
 
         _body.transform.localScale = Vector3.one * display.Scale;
+        _nearTransition = display.NearTransition;
+        if (_particles != null)
+        {
+            ParticleSystem.EmissionModule emission = _particles.emission;
+            emission.rateOverTimeMultiplier = _density * Mathf.Clamp01(display.Emission * AlphaPerEmission);
+        }
         if (_aura != null)
         {
             color.a = Mathf.Clamp01(display.Emission * AlphaPerEmission);
             _aura.color = color;
+            _brightness = color.a;
             _aura.transform.localScale = Vector3.one * display.AuraScale;
         }
     }
@@ -60,6 +102,7 @@ public class EquipmentView : MonoBehaviour
     private void ReplaceVisual(EquipmentDisplay display, Color color)
     {
         _aura = null;
+        _particles = null;
         foreach (Transform child in _effectRoot)
         {
             Destroy(child.gameObject);
@@ -69,7 +112,10 @@ public class EquipmentView : MonoBehaviour
         _body.sprite = visual?.Sprite;
         if (display.Grade == EquipmentGrade.Transcendent)
         {
-            Instantiate(_catalog.DistortionPrefab, _effectRoot);
+            if (_catalog.DistortionPrefab != null)
+            {
+                Instantiate(_catalog.DistortionPrefab, _effectRoot);
+            }
         }
         else if (display.HasAura)
         {
@@ -84,8 +130,18 @@ public class EquipmentView : MonoBehaviour
             return;
         }
 
-        _aura = Instantiate(visual.AuraPrefab, _effectRoot);
-        ParticleSystem.MainModule particle = Instantiate(visual.ParticlePrefab, _effectRoot).main;
+        if (visual.AuraPrefab != null)
+        {
+            _aura = Instantiate(visual.AuraPrefab, _effectRoot);
+        }
+
+        if (visual.ParticlePrefab == null)
+        {
+            return;
+        }
+        _particles = Instantiate(visual.ParticlePrefab, _effectRoot);
+        _density = _particles.emission.rateOverTimeMultiplier;
+        ParticleSystem.MainModule particle = _particles.main;
         particle.startColor = color;
     }
 }
