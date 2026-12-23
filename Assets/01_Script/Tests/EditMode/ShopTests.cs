@@ -115,6 +115,7 @@ public class ShopTests
     [TestCase("multiplier")]
     [TestCase("differentOffer")]
     [TestCase("shortage")]
+    [TestCase("cancel")]
     [TestCase("unchanged")]
     public void ReplacementRequiresCurrentEquipmentAndSettlement(string change)
     {
@@ -153,6 +154,23 @@ public class ShopTests
         var current = relics.GetSlots().Summary(0).Slots;
         switch (change)
         {
+            case "cancel":
+                var decision = new UniTaskCompletionSource<bool>();
+                var pending = shop.ApproveAsync(7, () => UniTask.FromResult<bool?>(true), () => decision.Task);
+                Assert.IsFalse(shop.CanInteract);
+                decision.TrySetResult(false);
+                Assert.IsFalse(pending.GetAwaiter().GetResult());
+                Assert.IsTrue(shop.CanInteract);
+                Assert.AreEqual(0, server.Calls);
+                Assert.AreEqual(0, currency.Balance.Ether);
+                var again = view.ExecuteAsync(99, 0).GetAwaiter().GetResult().Cards[0];
+                Assert.AreEqual(4, again.Choices[2].Move.Refund);
+                Assert.AreEqual(3, again.Choices[2].Balance);
+                CollectionAssert.AreEqual(new[] { "S01" }, again.Choices[2].Synergy.Activated);
+                CollectionAssert.DoesNotContain(again.Choices[0].Synergy.Activated, "S01");
+                CollectionAssert.AreEqual(new[] { "R01", "R06", "R17" }, current.Select(s => s.RelicId));
+                Assert.IsTrue(shop.SetOpen(false));
+                return;
             case "move":
                 current = relics.GetSlots().Move(2, 3, 0).After.Slots;
                 break;
@@ -622,17 +640,25 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void InvalidRefreshPreservesShopAndOtherManagers()
+    [TestCase("empty")]
+    [TestCase("unlocked")]
+    [TestCase("replaced")]
+    public void InvalidRefreshPreservesShopAndOtherManagers(string reason)
     {
         var server = new DelayedShopRepository();
+        _snapshot.Slots[1].IsLocked = true;
         var shop = OpenShop(server);
         int changed = 0;
         shop.Changed += () => changed++;
         _buffs.Changed += () => changed++;
         var action = shop.RefreshAsync(7, null);
         var slots = _snapshot.Slots.ToArray();
-        slots[1] = new ShopSlotDto { SlotIndex = 1, RelicId = " " };
+        slots[1] = new ShopSlotDto
+        {
+            SlotIndex = 1,
+            RelicId = reason == "empty" ? " " : reason == "unlocked" ? "R02" : "R19",
+            IsLocked = reason != "unlocked"
+        };
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
         {
             Success = true,
@@ -818,6 +844,8 @@ public class ShopTests
             return UniTask.CompletedTask;
         }).GetAwaiter().GetResult();
         Assert.AreEqual(trigger, played);
+        CollectionAssert.AreEqual(locked ? new[] { 1, 2 } : new[] { 0, 1, 2 }, result.RefreshOrder);
+        Assert.AreEqual(count == 3 ? 1 : count, ShopEffectView.RevealSoundCount(result, 1f));
         Assert.AreEqual(count, result.NewLegendaryCount);
         Assert.AreEqual(count == 3, result.IsTripleLegendary);
         Assert.AreEqual(seconds, ShopRefreshSummary.Duration(config, result));
