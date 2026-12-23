@@ -3203,6 +3203,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d44c278f1b254229aad5a07f03ef4c45, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::RunResultView
+--- !u!114 &74702000000100031 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7470200000010003, guid: 67dc246efdb532247966d0ad155f4511, type: 3}
+  m_PrefabInstance: {fileID: 350779432}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5801a893a2d45295023aa7c938e143f7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: HephaestusForge::AudioToggleView
 --- !u!1001 &350779432
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4618,6 +4629,8 @@ MonoBehaviour:
   _codexHelp: {fileID: 821300000000000005}
   _analyticsTutorialBinder: {fileID: 1889804742}
   _pauseRunBinder: {fileID: 389894263}
+  _titleAudioToggles: {fileID: 74702000000100031}
+  _pauseAudioToggles: {fileID: 74702000000200031}
   _forgeMusicBinder: {fileID: 946506316}
   _shopBinder: {fileID: 439638416}
   _storageBinder: {fileID: 376688924}
@@ -4804,6 +4817,17 @@ MonoBehaviour:
   _questionText: {fileID: 1176169731}
   _sellButton: {fileID: 110315233}
   _cancelButton: {fileID: 368302389}
+--- !u!114 &74702000000200031 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7470200000020003, guid: 9a099569fb77b0044918f24b19a8d08e, type: 3}
+  m_PrefabInstance: {fileID: 389894260}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5801a893a2d45295023aa7c938e143f7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: HephaestusForge::AudioToggleView
 --- !u!1001 &389894260
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -92,8 +92,33 @@ public class GameInstaller : MonoBehaviour
 
     [SerializeField] private ContentIcons _contentIcons;
 
+    [SerializeField] private AudioToggleView _titleAudioToggles;
+    [SerializeField] private AudioToggleView _pauseAudioToggles;
+
+    private void InitializeAudio()
+    {
+        var preferences = new AudioPreferenceUseCase(new AudioPreferenceManager(new AudioPreferenceRepository()));
+        gameObject.AddComponent<AudioChannelView>().Initialize(preferences);
+        _titleAudioToggles.Initialize(preferences);
+        _pauseAudioToggles.Initialize(preferences);
+        if (_pauseRunBinder != null && _forgeMusicBinder != null)
+        {
+            _pauseRunBinder.PausedChanged += _forgeMusicBinder.SetPaused;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_pauseRunBinder != null && _forgeMusicBinder != null)
+        {
+            _pauseRunBinder.PausedChanged -= _forgeMusicBinder.SetPaused;
+        }
+    }
+
     private void Awake()
     {
+        InitializeAudio();
+
         // Repository
         Client client = SupabaseClientFactory.Create();
         var authRepository = new AuthRepository(client);
