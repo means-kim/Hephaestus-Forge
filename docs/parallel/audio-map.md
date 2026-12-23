@@ -90,20 +90,20 @@
 
 `BGM/Layers/`의 스테레오 10곡은 각 60초다. [ForgeMusic.prefab](../../Assets/02_Prefab/GameFlow/ForgeMusic.prefab)의 `ForgeMusicView._layers`에는 AudioSource를 넣고 해당 소스의 clip에 WAV를 지정한다. Play On Awake는 끈다.
 
-[회차 성장 단계](../features/game-flow/spec-original.md)와 [ForgeMusicMix](../../Assets/01_Script/UI/GameFlow/ForgeMusicMix.cs)는 8단계다. 현재 리라만 연결되어 있다. [사용자 확정 순서 전달](https://github.com/means-kim/Hephaestus-Forge/pull/217#issuecomment-7984433495)에 따라 아래 8곡을 쓴다. 첫 소스의 설정을 복사하고, 반복을 켜고 자동 시작을 끈다. 재실행해도 채워진 칸에 소스를 더 만들지 않는다.
+[회차 성장 단계](../features/game-flow/spec-original.md)와 [ForgeMusicMix](../../Assets/01_Script/UI/GameFlow/ForgeMusicMix.cs)는 8단계다. 사용자가 아래 8곡의 배치를 확정했다. 연결 상태는 표 상단의 `main` 기준이다. `claude-stage2`가 할당 도구를 실행하면 1단계 리라를 유지하고 2~8단계의 빈칸에 첫 소스의 설정을 복사해 각 곡을 지정한다. 반복을 켜고 Play On Awake를 끈다. 이미 채운 칸에는 소스를 추가하지 않는다.
 
-| 파일 | 상태 | 위치 또는 제안 |
-| --- | --- | --- |
-| `MU02_01_Lyre.wav` | 연결 | `_layers[0]` · 1단계 +0, 리라 |
-| `MU02_02_Bass.wav` | 할당 예정 | `_layers[1]` · 2단계 +5, 저음 |
-| `MU02_03_Pulse.wav` | 할당 예정 | `_layers[2]` · 3단계 +15, 박동 |
-| `MU02_04_String.wav` | 할당 예정 | `_layers[3]` · 4단계 +30, 현악 |
-| `MU02_05_Depth.wav` | 할당 예정 | `_layers[4]` · 5단계 +50, 저음 보강 |
-| `MU02_06_Variation.wav` | 할당 예정 | `_layers[5]` · 6단계 +75, 변주 |
-| `MU03_01_Brass.wav` | 할당 예정 | `_layers[6]` · 7단계 +99, 금관 |
-| `MU03_02_Choir.wav` | 할당 예정 | `_layers[7]` · 8단계 +100, 합창 |
-| `MU03_03_Fate.wav` | 보류 | 용도 미정. 8단계에서 제외 |
-| `MU03_04_Risk.wav` | 보류 | 용도 미정. 8단계에서 제외 |
+| 파일 | 배치 상태 | 연결 상태 | 슬롯과 성장 단계 |
+| --- | --- | --- | --- |
+| `MU02_01_Lyre.wav` | 확정 | 연결 | `_layers[0]` · 1단계 +0, 리라 |
+| `MU02_02_Bass.wav` | 확정 | 할당 예정 | `_layers[1]` · 2단계 +5, 저음 |
+| `MU02_03_Pulse.wav` | 확정 | 할당 예정 | `_layers[2]` · 3단계 +15, 박동 |
+| `MU02_04_String.wav` | 확정 | 할당 예정 | `_layers[3]` · 4단계 +30, 현악 |
+| `MU02_05_Depth.wav` | 확정 | 할당 예정 | `_layers[4]` · 5단계 +50, 저음 보강 |
+| `MU02_06_Variation.wav` | 확정 | 할당 예정 | `_layers[5]` · 6단계 +75, 변주 |
+| `MU03_01_Brass.wav` | 확정 | 할당 예정 | `_layers[6]` · 7단계 +99, 금관 |
+| `MU03_02_Choir.wav` | 확정 | 할당 예정 | `_layers[7]` · 8단계 +100, 합창 |
+| `MU03_03_Fate.wav` | 보류 | 미연결 | 용도 결정 전까지 제외 |
+| `MU03_04_Risk.wav` | 보류 | 미연결 | 용도 결정 전까지 제외 |
 
 [ForgeMusicView](../../Assets/01_Script/UI/GameFlow/ForgeMusicView.cs)는 같은 DSP 시각에 모든 고유 클립을 예약하고, 단계가 오르면 앞 단계의 악기를 유지하며 0.72초 동안 음량을 바꾼다. 빈칸을 당겨 채우거나 같은 곡을 복제하지 않는다. 재생 확인 때는 60초 반복 경계, 성장·복귀 시 박자와 합산 음량, 최종 도전 진입과 회차 종료 시 감쇠·정지를 살핀다.
 
