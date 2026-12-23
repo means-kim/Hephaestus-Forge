@@ -6,6 +6,24 @@ public static class BuffDisplayText
 {
     public const int Capacity = 8;
 
+    public static BuffStateDto RefreshHover(IReadOnlyList<BuffStateDto> previous,
+        IReadOnlyList<BuffStateDto> current, BuffStateDto hovered)
+    {
+        if (previous == null || hovered == null)
+        {
+            return null;
+        }
+        int visible = Math.Min(Capacity, Math.Min(previous.Count, current.Count));
+        for (int i = 0; i < visible; i++)
+        {
+            if (previous[i] == hovered)
+            {
+                return current[i];
+            }
+        }
+        return null;
+    }
+
     public static int Seconds(double ms) => (int)Math.Ceiling(Math.Max(0, ms) / 1000d);
 
     public static float Fill(double ms, int duration)

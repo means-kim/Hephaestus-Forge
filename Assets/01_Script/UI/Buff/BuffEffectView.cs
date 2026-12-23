@@ -50,9 +50,14 @@ public class BuffEffectView : MonoBehaviour
     public event Action SpecialSkipped;
 
     public bool IsPlaying => _finished != null;
+    private bool SessionChanged => _buffs != null && _session != _buffs.PresentationSession;
 
     public void Initialize(BuffUseCase buffs, RequestStatusManager requests)
     {
+        if (_buffs != null && _buffs != buffs)
+        {
+            CancelPlayback();
+        }
         _buffs = buffs;
         _requests = requests;
     }
@@ -85,7 +90,8 @@ public class BuffEffectView : MonoBehaviour
         }
         if (_finished != null)
         {
-            if (events != null)
+            // 파괴 응답을 다시 전달받아도 같은 발동과 종료음을 두 번 재생하지 않는다.
+            if (!destroyed && events != null)
             {
                 foreach (var item in events)
                 {
@@ -200,6 +206,11 @@ public class BuffEffectView : MonoBehaviour
 
     private void Update()
     {
+        if (IsPlaying && SessionChanged)
+        {
+            CancelPlayback();
+            return;
+        }
         if (!_clock.CanAdvance())
         {
             return;
@@ -289,6 +300,11 @@ public class BuffEffectView : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (_skipPending && SessionChanged)
+        {
+            CancelPlayback();
+            return;
+        }
         // 강화 입력의 Update가 끝날 때까지 잠금을 유지한다.
         if (_skipPending && _clock.AcceptsInput)
         {
@@ -435,7 +451,9 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
-    private void OnDisable()
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
     {
         // 파괴 순서에 의존하지 않게 완료·스킵 연출과 분리한다.
         _debrisOnly = false;

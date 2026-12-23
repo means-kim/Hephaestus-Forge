@@ -114,6 +114,36 @@ public class ForgeTeardownTests
     }
 
     [Test]
+    public void 계정이_바뀌면_이전_파괴_잠금만_반환하고_시청을_기록하지_않는다()
+    {
+        var status = new RequestStatusManager();
+        var manager = new BuffManager(status, new BuffTimer(() => 0));
+        var view = _root.AddComponent<BuffEffectView>();
+        view.Initialize(new BuffUseCase(manager), status);
+        var done = new UniTaskCompletionSource();
+        Set(view, "_session", manager.Presentation.BeginAccount());
+        Set(view, "_finished", done);
+        Set(view, "_pause", manager.PauseTimer());
+        Set(view, "_lock", status.LockInput());
+        Set(view, "_skipPending", true);
+        int notifications = 0;
+        view.Watched += _ => notifications++;
+        view.SpecialSkipped += () => notifications++;
+        manager.Presentation.BeginAccount();
+        using (status.LockInput())
+        {
+            typeof(BuffEffectView).GetMethod("Update", Fields).Invoke(view, null);
+            Assert.IsTrue(status.IsInputLocked);
+            Assert.IsFalse(manager.IsTimerPaused);
+            Assert.AreEqual(UniTaskStatus.Succeeded, done.Task.Status);
+        }
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(view.IsPlaying);
+        Assert.IsNull(manager.Presentation.Changes());
+        Assert.AreEqual(0, notifications);
+    }
+
+    [Test]
     public void DestroyedBuffLayersDoNotKeepInputOrTimerLocked()
     {
         var view = _root.AddComponent<BuffEffectView>();
