@@ -20,6 +20,23 @@ Node.js 24.21.0과 PGlite 0.6.4에서 로컬 SQL 63개를 읽었다. `node Tools
 
 실제 검증은 [서버 확인](../server-check.md)의 기존 판정과 분리한다. 실제 역할별 접근과 개발자 계정, Auth 재인증·회선 단절, 공개 호출 전체와 Unity DTO 대조, 이전 회차 응답의 화면 반영 차단은 이번에 미확인이다.
 
+## #237 후속 · 모의 역할별 접근
+
+`node Tools/CaseCheck/data-save.cjs`의 ROLE_OK는 SAV-06의 DB 권한을 검증한다. SQL 63개를 적용한 메모리 DB에서 모의 JWT와 PostgreSQL 역할을 바꾸고 거절된 문장마다 SQLSTATE 42501을 확인했다.
+
+- anon은 공개 스키마의 대상 테이블 20개를 읽거나 initialize_player를 실행할 수 없었다.
+- 일반 A·B와 B의 is_developer를 켠 경우 모두 프로필·진행·도감·통계·분석 설정·회차에서 본인 ID만 반환했다. 비공개 테이블 11개와 제한 열 5개 조회, 개발자 권한 직접 설정·골드 덮어쓰기·백업 삭제는 모두 거절됐다.
+- initialize_player는 본인의 개발자 표식을 반환했다. ping_auth는 별도 4필드와 본인의 요청·계정 ID를 반환했다. 실제 개발자 도구나 계정 인증은 미확인이다. 개발자 표식 변경은 모의 거래 종료 시 롤백했다.
+
+## #237 후속 · 만료 및 교체된 세션의 확정 응답
+
+`node Tools/CaseCheck/data-save.cjs`에서 다음 두 표식을 확인했다. 실제 Auth 서비스와 클라이언트 재인증이 필요한 [SAV-TC-18](data-save.md)은 미확인으로 유지한다.
+
+| 표식 | 재현 절차와 판정 |
+| --- | --- |
+| EXPIRED_RPC_OK · SAV-08 | 모의 auth.sessions 행을 삭제하고 authenticated 역할로 [API-01](../../features/data-save/api-fixed.md) 19개와 move_storage_slot, update_ending_phase, update_analytics_participation을 호출했다. initialize_player는 요청 ID만, 나머지 21개는 이름을 지정한 5개 인자와 빈 본문을 사용했다. 22개 모두 요청 ID를 유지한 7필드 오류 응답으로 AUTH_REQUIRED를 반환했다. 결과·버전은 null, 상태 변경은 빈 객체였다. 성공 본문과 Unity DTO 전체는 별도 확인이 필요하다. |
+| SESSION_REPLAY_OK · SAV-06·10 | v152에서 강화한 v153 확정 요청을 교체 전 세션과 만료 세션에서 재전송했다. 각각 SESSION_REPLACED, AUTH_REQUIRED로 거절했고 기존 결과가 노출되지 않았다. 새 모의 세션에서 초기화로 v153을 확인하고 같은 회차를 재개했다. 골드·장비가 일치했고 v152 요청을 다시 보내도 최초 응답만 반환했다. 재개 직후와 재전송 후 저장·회차·진행·통계·백업·도감·확정 요청 원문이 같았다. |
+
 ## 원본 판정표
 
 원본의 조건과 기대값을 유지하고 12건을 추가로 확인했다. 아래 표와 [서버 확인 §5](../server-check.md)의 경로 시험은 별도로 센다. 재접속은 같은 계정의 새 모의 세션과 실행 ID로 서버 응답과 저장을 대조했다. 실제 클라이언트 종료나 인증 서비스 복원까지 필요한 항목은 열어 뒀다.
