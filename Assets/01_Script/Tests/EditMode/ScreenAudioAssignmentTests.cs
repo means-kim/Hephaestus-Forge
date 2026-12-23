@@ -43,7 +43,7 @@ public class ScreenAudioAssignmentTests
     }
 
     [Test]
-    public void MissingOrRepeatedMusicSourceIsReportedBySlot()
+    public void MusicSlotRequiresItsOwnClipAndManualStart([NUnit.Framework.Range(1, 7)] int index)
     {
         var layers = ScreenAudioPlan.Bindings.Where(b => b.Field == "_layers").OrderBy(b => b.Index).ToArray();
         var original = AssetDatabase.LoadAssetAtPath<GameObject>(layers[0].Path);
@@ -57,14 +57,30 @@ public class ScreenAudioAssignmentTests
             Assert.IsNotNull(first);
             Assert.IsEmpty(layers[0].Errors(view, true));
 
-            slots.GetArrayElementAtIndex(1).objectReferenceValue = null;
+            var layer = layers[index];
+            var slot = slots.GetArrayElementAtIndex(index);
+            slot.objectReferenceValue = null;
             data.ApplyModifiedPropertiesWithoutUndo();
-            Assert.IsEmpty(layers[1].Errors(view, false));
-            StringAssert.Contains("_layers[1]", layers[1].Errors(view, true).Single());
+            Assert.IsEmpty(layer.Errors(view, false));
+            StringAssert.Contains($"_layers[{index}]", layer.Errors(view, true).Single());
 
-            slots.GetArrayElementAtIndex(1).objectReferenceValue = first;
+            slot.objectReferenceValue = first;
             data.ApplyModifiedPropertiesWithoutUndo();
-            StringAssert.Contains("MU02_02_Bass", layers[1].Errors(view, false).Single());
+            StringAssert.Contains(layer.ClipPath, layer.Errors(view, false).Single());
+
+            var source = view.gameObject.AddComponent<AudioSource>();
+            source.loop = true;
+            source.playOnAwake = false;
+            slot.objectReferenceValue = source;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            StringAssert.Contains(layer.ClipPath, layer.Errors(view, true).Single());
+            source.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(layer.ClipPath);
+            Assert.IsEmpty(layer.Errors(view, true));
+            source.playOnAwake = true;
+            StringAssert.Contains("Play On Awake", layer.Errors(view, true).Single());
+            source.playOnAwake = false;
+            source.loop = false;
+            StringAssert.Contains($"_layers[{index}]", layer.Errors(view, true).Single());
             Assert.IsEmpty(layers[0].Errors(view, true));
         }
         finally
