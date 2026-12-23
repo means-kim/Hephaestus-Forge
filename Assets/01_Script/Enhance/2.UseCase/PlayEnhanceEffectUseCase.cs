@@ -10,6 +10,7 @@ public class PlayEnhanceEffectUseCase
     private readonly ShowCurrencyChangesUseCase _showCurrencyChangesUseCase;
     private readonly PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
     private readonly PlaySaleEffectUseCase _playSaleEffectUseCase;
+    private int _cancelCount;
 
     public PlayEnhanceEffectUseCase(
         EnhanceManager enhanceManager, CurrencyManager currencyManager, SellManager sellManager,
@@ -22,7 +23,14 @@ public class PlayEnhanceEffectUseCase
         _showCurrencyChangesUseCase = showCurrencyChangesUseCase;
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _playSaleEffectUseCase = playSaleEffectUseCase;
+        if (_enhanceManager != null)
+        {
+            _enhanceManager.Cancelled += Cancel;
+        }
     }
+
+    // 재생 중인 타격과 결과 연출을 바로 지운다.
+    public event Action Cancelled;
 
     // 망치를 내려친다.
     public event Action<EnhancePresentationPlan> StrikeRequested;
@@ -46,7 +54,13 @@ public class PlayEnhanceEffectUseCase
     {
         if (plan.HasSpecialBeforeStrike)
         {
+            int cancelCount = _cancelCount;
             await PlayAsync(SpecialRequested, plan.AttemptBoundary);
+            // 특수 연출 중 회차가 바뀌었으면 이전 망치질을 새 회차에서 시작하지 않는다.
+            if (cancelCount != _cancelCount)
+            {
+                return;
+            }
         }
 
         StrikeRequested?.Invoke(plan);
@@ -62,6 +76,7 @@ public class PlayEnhanceEffectUseCase
     // 결과 공개부터. 각 Manager에 최신 상태를 반영한 뒤 부른다.
     public async UniTask RevealAsync(EnhancePresentationPlan plan)
     {
+        int cancelCount = _cancelCount;
         ResultRequested?.Invoke(plan);
         ShowCurrencyChanges(plan.Result);
         if (!plan.Result.IsFinal && plan.Result.LevelAfter > plan.Result.LevelBefore)
@@ -75,9 +90,18 @@ public class PlayEnhanceEffectUseCase
         if (plan.HasSpecialOnReveal)
         {
             await PlayAsync(SpecialRequested, plan.ReachedBoundary);
+            if (cancelCount != _cancelCount)
+            {
+                return;
+            }
         }
 
         await PlayAsync(BuffRequested, plan);
+        if (cancelCount != _cancelCount)
+        {
+            return;
+        }
+
         // 파괴 연출은 새 장비가 떨어지는 장면까지 보여 준다.
         if (!plan.Result.IsFinal && !plan.Result.IsDestroyed)
         {
@@ -91,6 +115,12 @@ public class PlayEnhanceEffectUseCase
         {
             await _playSaleEffectUseCase.ExecuteAsync(_sellManager.CreateSummary(plan.AutoSale));
         }
+    }
+
+    private void Cancel()
+    {
+        _cancelCount++;
+        Cancelled?.Invoke();
     }
 
     private static async UniTask PlayAsync<T>(Func<T, UniTask> requested, T value)

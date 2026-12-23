@@ -15,12 +15,14 @@ public class SpecialEnhanceEffectView : MonoBehaviour
     [SerializeField] private TMP_Text _levelText;
 
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
+    private int _playCount;
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
         Unsubscribe();
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.SpecialRequested += PlayAsync;
+        _playEnhanceEffectUseCase.Cancelled += Cancel;
         gameObject.SetActive(false);
     }
 
@@ -31,11 +33,19 @@ public class SpecialEnhanceEffectView : MonoBehaviour
         if (_playEnhanceEffectUseCase != null)
         {
             _playEnhanceEffectUseCase.SpecialRequested -= PlayAsync;
+            _playEnhanceEffectUseCase.Cancelled -= Cancel;
         }
+    }
+
+    private void Cancel()
+    {
+        _playCount++;
+        gameObject.SetActive(false);
     }
 
     private async UniTask PlayAsync(int level)
     {
+        int playId = ++_playCount;
         float seconds = _playEnhanceEffectUseCase.SpecialSeconds;
         _levelText.text = $"+{level}";
         gameObject.SetActive(true);
@@ -43,6 +53,10 @@ public class SpecialEnhanceEffectView : MonoBehaviour
         {
             Pose(elapsed / seconds);
             await UniTask.Yield(destroyCancellationToken);
+            if (playId != _playCount)
+            {
+                return;
+            }
         }
 
         gameObject.SetActive(false);
