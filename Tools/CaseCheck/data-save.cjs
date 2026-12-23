@@ -46,6 +46,7 @@ async function main(){
     const db=new PGlite()
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
+    let balance
     try {
         await db.exec(read('Tools/CaseCheck/auth.sql'))
         for(const f of files) await db.exec(read(dir+f))
@@ -55,7 +56,10 @@ async function main(){
         await verify(db,'codex/verify','CODEX')
         await verify(db,'data-save/verify-recovery','SAVE_RECOVERY')
         await verify(db,'data-save/verify-reset','SAVE_RESET')
-        await require('./save-probes.cjs')({db,check,unknown})
+        const active=await db.query('select balance_version_id from balance_versions where is_active')
+        assert.equal(active.rows.length,1)
+        balance=active.rows[0].balance_version_id
+        await require('./save-probes.cjs')({db,check,unknown,balance})
     } finally {await db.close()}
     unknown(1,'예약 도메인 가입과 로그인','ID와 비밀번호로 가입 성공','실제 Auth와 비밀번호 처리 필요')
     unknown(2,'대소문자만 다른 ID로 가입','중복 거절, 최초 ID 표기 유지','실제 Auth 중복 처리와 최초 표기 확인 필요')
@@ -73,7 +77,7 @@ async function main(){
     const body=['# SAV-29 · CDX-22 저장과 복구 대조','',
         '[저장 원문 §19](../../features/data-save/spec-original.md) · [확정본 §4~6](../../features/data-save/spec-fixed.md) · [도감 §7](../../features/codex/spec-fixed.md)','',
         '저장소 루트에서 [PGlite 설치 방법](../../../Tools/CaseCheck/README.md)에 따라 NODE_PATH를 지정하고 `node Tools/CaseCheck/data-save.cjs`를 실행한다.',
-        'Node.js 24, PGlite 0.6.4 메모리 DB, 마이그레이션 '+files.length+'개, 게임·밸런스 0.1.0, 스키마 1을 사용했다. 원문 순서로 SAV-TC 번호를 붙였다.',
+        'Node.js 24, PGlite 0.6.4 메모리 DB, 마이그레이션 '+files.length+'개, 게임 0.1.0, 밸런스 '+balance+', 스키마 1을 사용했다. 원문 순서로 SAV-TC 번호를 붙였다.',
         '두 가상 계정과 인증 모형을 썼다. 응답 유실은 서버가 확정한 요청을 같은 ID·버전·본문으로 다시 보냈다. 재실행은 실행 ID를 교체했다. 실제 인증·통신·화면은 미확인이다.',
         '저장 실패는 시험용 트리거로 예외를 일으켰다. 정상 저장, 회차, 진행, 통계, 백업, 도감, 확정 요청의 행 전체를 오류 전후에 비교했다.',
         'Q17 시험은 동기화 직후 현재 장비 종류만 존재하지 않는 EQ-999로 바꾸고 새 실행 ID로 load_game의 resume을 호출했다. 세 조건은 매번 같은 원본에서 시작한다. 응답 성공 여부, 응답 장비, 현재 장비, 백업 장비 순으로 표시한다. 빈 백업은 null로 표시한다.',

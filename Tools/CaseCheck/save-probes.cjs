@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const {randomUUID:id}=require('node:crypto')
 const {isDeepStrictEqual:equal}=require('node:util')
 
-module.exports=async ({db,check,unknown})=>{
+module.exports=async ({db,check,unknown,balance})=>{
     const exec=q=>db.exec(q)
     const rows=async(q,p=[])=>(await db.query(q,p)).rows
     const one=async(q,p)=>Object.values((await rows(q,p))[0])[0]
@@ -59,7 +59,7 @@ module.exports=async ({db,check,unknown})=>{
     const initial=await save()
     assert.equal(initial.schema_version,1)
     assert.deepEqual((await rows('select game_version_id,balance_version_id from game_runs where player_id=auth.uid()'))[0],
-        {game_version_id:'0.1.0',balance_version_id:'0.1.0'})
+        {game_version_id:'0.1.0',balance_version_id:balance})
     const start=await entries()
     assert(start.some(c=>c.content_id==='EQ-001' && c.status==='registered'))
     await exec("update game_saves set save_version=152 where player_id=auth.uid()")
@@ -100,9 +100,9 @@ module.exports=async ({db,check,unknown})=>{
     await isolated(async()=>{
         await exec("update balance_versions set is_active=false; insert into balance_versions(balance_version_id,change_reason,is_active) values('qa-empty','새 버전 모형',true)")
         const loaded=await load()
-        check(24,'규칙 없는 새 버전을 활성화한 뒤 과거 회차 재개','기존 0.1.0 회차와 강화 미리보기 유지',
+        check(24,'규칙 없는 새 버전을 활성화한 뒤 과거 회차 재개','기존 '+balance+' 회차와 강화 미리보기 유지',
             [loaded.result.run.balance_version_id,loaded.result.run.run_id===prev.run_id,!!loaded.state_changes.enhance.preview],
-            ['0.1.0',true,true])
+            [balance,true,true])
     })
     await isolated(async()=>{
         await exec("update analytics_preferences set participation_status='accepted',notice_version='2026-12-23',selected_at=now() where player_id=auth.uid(); update game_runs set is_test=true where player_id=auth.uid()")
