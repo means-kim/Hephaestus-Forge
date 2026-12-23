@@ -1,0 +1,46 @@
+using NUnit.Framework;
+
+public class RecoveryVisualTests
+{
+    [TestCase("store_equipment", "맡겨")]
+    [TestCase("swap_equipment", "바꿔")]
+    [TestCase("sell_equipment", "팔아")]
+    [TestCase("move_relic", "위치")]
+    [TestCase("purchase_relic", "구매")]
+    [TestCase("refresh_shop", "갱신")]
+    public void ShowsFirstActionAndChance(string type, string expected)
+    {
+        var dto = new RecoveryDto { FirstAction = new RecoveryActionDto { Type = type } };
+        StringAssert.Contains(expected, RecoveryText.Advice(dto, "불씨"));
+        StringAssert.DoesNotContain("확률", RecoveryText.Advice(dto, null));
+        dto.IsChance = true;
+        StringAssert.Contains("확률에 따른 회생", RecoveryText.Advice(dto, null));
+    }
+
+    [Test]
+    public void PurchaseDistinguishesShopAndReplacement()
+    {
+        var action = new RecoveryActionDto
+        {
+            Type = RecoveryActionDto.PurchaseRelic,
+            SlotIndex = 0,
+            ReplaceRelicSlot = 2,
+            EtherCost = 5
+        };
+        string advice = RecoveryText.Advice(new RecoveryDto { FirstAction = action }, "불씨");
+        StringAssert.Contains("유물 3번", advice);
+        StringAssert.Contains("상점 1번", advice);
+        StringAssert.Contains("에테르 5", advice);
+    }
+
+    [TestCase(5)]
+    [TestCase(15)]
+    [TestCase(30)]
+    [TestCase(50)]
+    [TestCase(75)]
+    [TestCase(99)]
+    public void FarewellChangesAtMilestone(int level)
+    {
+        Assert.AreNotEqual(RecoveryText.Farewell(level - 1), RecoveryText.Farewell(level));
+    }
+}

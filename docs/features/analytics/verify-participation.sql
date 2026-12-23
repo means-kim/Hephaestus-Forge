@@ -2,12 +2,17 @@
 do $t$
 declare
   u uuid; other uuid; s uuid := gen_random_uuid(); s2 uuid := gen_random_uuid();
-  v jsonb; bad jsonb; p public.analytics_preferences; first_at timestamptz; save_before jsonb; others_before jsonb;
+  v jsonb; bad jsonb; p public.analytics_preferences; first_at timestamptz; save_before jsonb; other_before jsonb;
 begin
-  select a.player_id into u from public.analytics_preferences a order by a.player_id limit 1 for update skip locked;
-  if u is null then raise exception 'NEED_TEST_PROFILE'; end if;
-  select a.player_id into other from public.analytics_preferences a where a.player_id <> u limit 1;
-  select jsonb_agg(to_jsonb(a) order by a.player_id) into others_before from public.analytics_preferences a where a.player_id <> u;
+  -- 거래 안에만 있는 임시 계정을 쓴다. 다른 세션이 쓰는 테스트 계정이나 실제 유저의 행을 건드리지 않는다.
+  u := gen_random_uuid(); other := gen_random_uuid();
+  insert into auth.users (id, email) values (u, 'rollback1@hephaestus.invalid'), (other, 'rollback2@hephaestus.invalid');
+  insert into public.profiles (player_id, login_id) values (u, 'Rollback1'), (other, 'Rollback2');
+  insert into public.player_progress (player_id) values (u) on conflict do nothing;
+  insert into public.player_statistics (player_id) values (u) on conflict do nothing;
+  insert into public.analytics_preferences (player_id) values (u), (other) on conflict do nothing;
+  perform public._handle_start_game(u, null, jsonb_build_object('execution_id', gen_random_uuid()));
+  select to_jsonb(a) into other_before from public.analytics_preferences a where a.player_id = other;
   select to_jsonb(g) into save_before from public.game_saves g where g.player_id = u;
   update public.analytics_preferences set participation_status = 'pending', notice_version = null, selected_at = null,
     last_session_id = null, last_sequence = 0 where player_id = u;
@@ -66,7 +71,7 @@ begin
 
   -- 게임 저장과 다른 계정은 바뀌지 않는다.
   if (select to_jsonb(g) from public.game_saves g where g.player_id = u) is distinct from save_before then raise exception 'FAIL SAVE_TOUCHED'; end if;
-  if other is not null and (select jsonb_agg(to_jsonb(a) order by a.player_id) from public.analytics_preferences a where a.player_id <> u) is distinct from others_before then raise exception 'FAIL OTHER_TOUCHED'; end if;
+  if (select to_jsonb(a) from public.analytics_preferences a where a.player_id = other) is distinct from other_before then raise exception 'FAIL OTHER_TOUCHED'; end if;
 
   if has_function_privilege('anon', 'public.update_analytics_participation(uuid,uuid,uuid,bigint,jsonb)', 'execute')
     or not has_function_privilege('authenticated', 'public.update_analytics_participation(uuid,uuid,uuid,bigint,jsonb)', 'execute')

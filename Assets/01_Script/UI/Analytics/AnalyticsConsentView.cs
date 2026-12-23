@@ -35,12 +35,12 @@ public class AnalyticsConsentView : MonoBehaviour
         Hide();
     }
 
-    public void Show()
+    // 최초 안내는 고르기 전에 닫을 수 없다. 저장에 실패하면 닫고 게임을 할 수 있게 한다.
+    public void Show(bool canClose)
     {
         gameObject.SetActive(true);
         _detailView.Hide();
-        // 선택하기 전에는 닫을 수 없다. 저장에 실패하면 닫고 게임을 할 수 있게 한다.
-        _closeButton.gameObject.SetActive(_consentUseCase.Status != AnalyticsParticipation.Pending);
+        _closeButton.gameObject.SetActive(canClose);
         SetChoosing(true, true, string.Empty);
         if (EventSystem.current != null)
         {

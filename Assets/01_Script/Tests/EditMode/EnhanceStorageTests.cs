@@ -35,6 +35,20 @@ public class EnhanceStorageTests
         string[] keys = { EquipmentConfigDto.ContentId, EquipmentDefinitionDto.ContentId, EquipmentGradeDto.ContentId };
         var rules = keys.SelectMany(key => master.Rules.GetAll("equipment", key)).ToList();
         rules.Add(Rule("equipment", "storage_config", new { slot_count = 5 }));
+        rules.Add(Rule("relic", "relic_config", new { slot_count = 5 }));
+        rules.Add(Rule("relic", "relic_effects", new { relic_id = "R01" }));
+        rules.Add(Rule(SellConfigDto.SystemType, SellConfigDto.ContentId, new SellConfigDto
+        {
+            ConfirmLevel = 50,
+            SpecialConfirmLevel = 99,
+            MaxSellLevel = 99,
+            MaxSaleMultiplier = 3,
+            MaxBulkSaleCount = 5
+        }));
+        var price = Rule(SellConfigDto.SystemType, SellPriceDto.ContentId,
+            new SellPriceDto { Level = 50, BaseSellPrice = 38405, BaseEtherReward = 8 });
+        price.RuleLevel = 50;
+        rules.Add(price);
         rules.Add(Rule("shop", "shop_config", new { slot_count = 3, max_locked_count = 1 }));
         rules.Add(Rule("codex", "codex_config", new { category_seconds = 3, complete_seconds = 5 }));
         rules.Add(Rule("enhancement", "enhance_config", new { min_target_level = 1, max_target_level = 99 }));
@@ -61,9 +75,10 @@ public class EnhanceStorageTests
         _storage = new StorageManager(_exchange, master, _equipment, _buffs, _sell, _shop, currency, relics, synergy, _status);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void TargetCrossingAppliesEquipmentAndShopAfterStrike(bool full)
+    [TestCase(false, 15)]
+    [TestCase(false, 17)]
+    [TestCase(true, 15)]
+    public void TargetCrossingAppliesEquipmentAndShopAfterStrike(bool full, int reached)
     {
         var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 10, i)).ToArray();
         if (!full)
@@ -92,12 +107,14 @@ public class EnhanceStorageTests
         else
         {
             Assert.AreEqual(1, _storage.Slots.FirstEmpty);
-            items[1] = Item(_active, 15, 1);
+            items[1] = Item(_active, reached, 1);
             action.StoredEquipmentId = _active;
             action.SlotIndex = 1;
         }
 
         _response.Response = Success(14, action, changes);
+        _response.Response.Result.LevelAfter = reached;
+        _response.Response.Result.InitialResult = reached > 15 ? "great_success" : "success";
         int refreshes = 0;
         _shop.Changed += () => refreshes++;
         var strike = new UniTaskCompletionSource();
@@ -125,7 +142,7 @@ public class EnhanceStorageTests
         else
         {
             original[1] = _active;
-            Assert.AreEqual(15, _storage.Slots[1].CurrentLevel);
+            Assert.AreEqual(reached, _storage.Slots[1].CurrentLevel);
         }
 
         CollectionAssert.AreEqual(original, _equipment.Storage.Select(item => item?.InstanceId));
@@ -156,9 +173,7 @@ public class EnhanceStorageTests
         Assert.AreEqual(15, _enhance.TargetLevel);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void LeavingWithShopOpenReleasesPopupAndAllowsResume(bool disableFirst)
+    private RunManager ResumeWithShop()
     {
         var changes = Changes(_active, 15, new EquipmentInstanceDto[5]);
         changes["shop"] = new ShopStateDto
@@ -168,8 +183,88 @@ public class EnhanceStorageTests
         };
         var source = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(changes) };
         var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
-        var leave = new LeaveRunUseCase(runs);
         runs.ResumeAsync().GetAwaiter().GetResult();
+        return runs;
+    }
+
+    private sealed class FailedRecovery : GameFlowRepository
+    {
+        public FailedRecovery() : base(null) { }
+
+        public RecoveryActionDto Action { get; private set; }
+        public RpcResponseDto<RecoveryCheckDto> Reply { get; set; }
+
+        public override UniTask<RpcResponseDto<RecoveryCheckDto>> CheckRecoveryAsync(RecoveryActionDto action)
+        {
+            Action = action;
+            return UniTask.FromResult(Reply);
+        }
+    }
+
+    [TestCase("purchase")]
+    [TestCase("replace")]
+    [TestCase("refresh")]
+    public void UnverifiedLastChanceStopsShopAction(string operation)
+    {
+        var runs = ResumeWithShop();
+        var server = new FailedRecovery();
+        if (operation == "replace")
+        {
+            server.Reply = new RpcResponseDto<RecoveryCheckDto> { Success = false, Result = new RecoveryCheckDto() };
+        }
+        else if (operation == "refresh")
+        {
+            server.Reply = new RpcResponseDto<RecoveryCheckDto> { Success = true };
+        }
+
+        var flow = new GameFlowManager(server, _requests, runs, _runState, _status);
+        var open = new OpenShopUseCase(_shop);
+        Assert.IsTrue(open.ExecuteAsync(true).GetAwaiter().GetResult());
+        var root = new UnityEngine.GameObject("ShopCheckTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var view = root.AddComponent<ShopPopupView>();
+            void Set(string key, object value) => typeof(ShopPopupView).GetField(key, Fields).SetValue(view, value);
+            Set("_open", open);
+            Set("_lastChance", new CheckLastChanceUseCase(flow));
+            Set("_replace", root.AddComponent<ShopReplaceView>());
+            Set("_data", new ShopViewData { Version = 1, Free = 1 });
+            Set("_buy", new PurchaseRelicUseCase(_shop));
+            Set("_redraw", new RefreshShopUseCase(_shop));
+            Set("_effects", root.AddComponent<ShopEffectView>());
+            var states = new List<ShopState>();
+            _shop.StateChanged += states.Add;
+            bool refresh = operation == "refresh";
+            var method = typeof(ShopPopupView).GetMethod(refresh ? "RefreshAsync" : "PurchaseAsync", Fields);
+            var slot = _shop.Snapshot.Slots[1];
+            var move = new RelicMovePreview { Removed = new UserRelicDto { SlotIndex = 2 } };
+            var target = operation == "replace" ? new ShopReplacement(move, 1, 1, 999) : null;
+            var args = refresh ? null : new object[] { 1L, slot, target };
+            ((UniTask)method.Invoke(view, args)).GetAwaiter().GetResult();
+
+            Assert.AreEqual(refresh ? RecoveryActionDto.RefreshShop : RecoveryActionDto.PurchaseRelic, server.Action.Type);
+            Assert.AreEqual(refresh ? null : slot.RelicId, server.Action.RelicId);
+            Assert.AreEqual(refresh ? (int?)null : slot.SlotIndex, server.Action.SlotIndex);
+            Assert.AreEqual(target?.Move.Removed.SlotIndex, server.Action.ReplaceRelicSlot);
+            // 판정만 요청하고 구매·갱신 요청으로 다시 진입하지 않는다.
+            CollectionAssert.AreEqual(new[] { ShopState.Requesting, ShopState.Idle }, states);
+            Assert.IsTrue(open.CanInteract);
+        }
+        finally
+        {
+            open.DetachView();
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LeavingWithShopOpenReleasesPopupAndAllowsResume(bool disableFirst)
+    {
+        var runs = ResumeWithShop();
+        var leave = new LeaveRunUseCase(runs);
         var root = new UnityEngine.GameObject("ShopExitTest");
         root.SetActive(false);
         try
@@ -458,7 +553,76 @@ public class EnhanceStorageTests
     }
 
     [Test]
-    public void RestoreCancelsDragWithoutWaitingForPointerUp()
+    public void AboveTargetResponseDoesNotStoreAgain()
+    {
+        var items = new EquipmentInstanceDto[5];
+        items[1] = Item(Guid.NewGuid(), 15, 1);
+        Restore(16, items);
+        _response.Response = Success(16, new EnhanceAutoActionDto { Type = "none" }, Changes(_active, 17, items));
+        bool stored = false;
+        _enhance.EnhanceAsync(null, _ => UniTask.CompletedTask, plan =>
+        {
+            stored = plan.IsAutoStored;
+            return UniTask.CompletedTask;
+        }).GetAwaiter().GetResult();
+        Assert.IsFalse(stored);
+        Assert.AreEqual(17, _equipment.Active.CurrentLevel);
+        Assert.AreEqual(_active, _equipment.Active.InstanceId);
+        Assert.AreEqual(4, _storage.Slots.EmptyCount);
+        Assert.AreEqual(items[1].InstanceId, _storage.Slots[1].InstanceId);
+    }
+
+    [Test]
+    public void CancelSaleBeforeStoreKeepsAllFiveItemsAndActiveEquipment()
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        var confirm = new UniTaskCompletionSource<bool>();
+        SalePreview preview = null;
+        var pending = _storage.SellAndStoreAsync(2, sale =>
+        {
+            preview = sale;
+            return confirm.Task;
+        }, _ => throw new InvalidOperationException());
+        AssertBlocked();
+        Assert.AreEqual(SaleConfirmLevel.Confirm, preview.ConfirmLevel);
+        Assert.AreEqual(items[2].InstanceId, preview.Equipments.Single().InstanceId);
+        Assert.IsNull(_storage.SwapAsync(1, null, null).GetAwaiter().GetResult());
+        confirm.TrySetResult(false);
+        Assert.IsNull(pending.GetAwaiter().GetResult());
+        CollectionAssert.AreEqual(items.Select(x => x.InstanceId), _storage.Slots.BulkCandidates);
+        Assert.AreEqual(_active, _equipment.Active.InstanceId);
+        Assert.IsTrue(_storage.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void MoveRequiresLoadedSlotsAndDoesNotChangeLocalOrder()
+    {
+        var move = new MoveStorageSlotUseCase(_storage);
+        var ids = new List<Guid?>();
+        move.Requested += (from, source, to, target) =>
+        {
+            ids.Add(source);
+            ids.Add(target);
+        };
+        Assert.IsFalse(move.Execute(0, 2));
+        var items = new EquipmentInstanceDto[5];
+        items[0] = Item(Guid.NewGuid(), 15, 0);
+        items[2] = Item(Guid.NewGuid(), 15, 2);
+        Restore(10, items);
+        Assert.IsFalse(move.Execute(0, 0));
+        Assert.IsFalse(move.Execute(0, 5));
+        Assert.IsTrue(move.Execute(0, 2));
+        Assert.IsTrue(move.Execute(2, 4));
+        CollectionAssert.AreEqual(new Guid?[] { items[0].InstanceId, items[2].InstanceId, items[2].InstanceId, null }, ids);
+        Assert.AreEqual(items[0].InstanceId, _storage.Slots[0].InstanceId);
+        Assert.IsNull(_storage.Slots[4]);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RestoreCancelsDragWithoutWaitingForPointerUp(bool cancelFirst)
     {
         Restore(15, new EquipmentInstanceDto[5]);
         var root = new UnityEngine.GameObject("StorageRestoreTest", typeof(UnityEngine.RectTransform));
@@ -499,11 +663,23 @@ public class EnhanceStorageTests
             typeof(StorageDragController).GetMethod("OnInitializePotentialDrag").Invoke(drag, new[] { pointer });
             move.Invoke(drag, new[] { pointer });
             Assert.IsTrue(bar.BlocksGameplay);
-            Assert.IsTrue(_buffs.IsTimerPaused);
+            AssertBlocked();
             Assert.IsFalse(image.blocksRaycasts);
+            Assert.IsFalse(bar.BeginDrag(DragPoint.ActiveEquipment, -1, null));
+            if (cancelFirst)
+            {
+                Assert.IsFalse(bar.Drop(DragPoint.ActiveEquipment, -1, DragPoint.Invalid, -1));
+                AssertBlocked();
+                bar.EndDrag();
+                Assert.IsFalse(_status.IsInputLocked);
+                Assert.AreEqual(_active, _equipment.Active.InstanceId);
+                Assert.AreEqual(5, _storage.Slots.EmptyCount);
+            }
+
             using (_buffs.PauseTimer())
             {
                 Restore(16, new EquipmentInstanceDto[5]);
+                Assert.IsFalse(_status.IsInputLocked);
                 Assert.IsTrue(_buffs.IsTimerPaused);
                 Assert.IsTrue(image.blocksRaycasts);
                 Assert.AreEqual(1f, image.alpha);

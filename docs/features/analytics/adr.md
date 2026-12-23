@@ -33,11 +33,13 @@
 - 공통 요청 형식을 쓰되 `run_id`와 `expected_version`은 비운다. 게임 저장과 무관하므로 저장 버전을 비교하거나 올리지 않고 `processed_requests`에도 남기지 않는다. 계정 행 대신 `analytics_preferences` 행을 잠가 게임 요청과 서로 기다리지 않는다.
 - **`sequence`는 이번 로그인에서 몇 번째 선택인지다.** 다시 보낼 때는 같은 값을 쓴다. 서버는 마지막 순번보다 작거나 같은 요청을 반영하지 않고 지금 저장된 상태를 돌려준다. 그래서 먼저 보낸 참여 요청이 철회보다 늦게 도착해도 참여로 되돌아가지 않는다. 이전 로그인의 요청은 세션 검사에서 거절된다. 이를 위해 `analytics_preferences`에 `last_session_id`와 `last_sequence`를 더했다.
 - 이미 저장된 선택을 다시 고르면 `selected_at`을 바꾸지 않는다.
-- 안내문 버전은 `AnalyticsPreference.NoticeVersion`에 있다. 안내나 상세 내용을 바꾸면 함께 바꾼다. 버전이 바뀌었을 때 이미 고른 사람에게 다시 물을지는 정해지지 않았고, 지금은 다시 묻지 않는다.
+- 안내문 버전은 `AnalyticsPreference.NoticeVersion`에 있다. 안내나 상세 내용을 바꾸면 함께 바꾼다.
+- **수집 항목이 바뀌면 이미 참여나 거절을 고른 사람에게도 다시 묻는다**(2026-12-23 사용자 결정). 수집 항목을 바꿀 때는 `AnalyticsPreference.ItemsVersion`을 새 `NoticeVersion`과 같게 올린다. 이보다 옛 버전으로 저장된 선택은 로그인할 때 선택 전으로 보므로, 안내가 다시 열리고 고를 때까지 클라이언트 이벤트를 모으지 않는다. 문구만 고쳤으면 `ItemsVersion`은 그대로 두고, 다시 묻지 않는다.
+- 이 판단은 클라이언트만 한다. 다시 고르기 전까지 서버에는 옛 선택이 남아 있으므로, 서버가 직접 남기는 기록(ANA-06~13)의 항목을 바꿀 때는 그 마이그레이션에서 옛 버전의 선택을 `pending`으로 되돌려야 한다.
 
 클라이언트는 `AnalyticsConsentManager`가 맡는다. `IsCollecting`이 참일 때만 이벤트를 만들고 보낸다. 참여는 서버가 확인한 뒤에, 거절과 철회는 누른 즉시 적용한다. 통신에 실패하면 1초, 2초, 4초 뒤에 같은 요청을 다시 보내고, 끝내 실패하면 화면에 알린다. 이때도 철회는 되돌리지 않는다. 전송은 `RequestStatusManager`를 거치지 않아 게임 입력을 막거나 로그아웃시키지 않는다.
 
-최초 안내는 고르기 전에는 닫을 수 없다. 저장에 실패하면 닫기 버튼이 나타나 게임을 할 수 있고, 다음 로그인 때 다시 묻는다.
+최초 안내는 고르기 전에는 닫을 수 없고, 타이틀 설정에서 연 창은 언제나 닫을 수 있다. 저장에 실패하면 닫기 버튼이 나타나 게임을 할 수 있고, 다음 로그인 때 다시 묻는다.
 
 ## 3. 기록과 전송 경계
 
@@ -59,6 +61,76 @@
 - Q23에 따라 대기열은 실행 중 메모리에 최대 1,000건을 보관한다. 한도 초과 시 발생 순서가 가장 오래된 미전송 건부터 제거한다. 전송 중인 묶음은 변경하지 않는다. 종료 시 남은 이벤트를 디스크나 브라우저 저장소에 기록하지 않는다.
 - Q24에 따라 서버는 유효한 묶음의 처리 결과를 이벤트 ID별로 돌려준다. 성공·중복은 대기열에서 제거하고 형식 오류 등 확정 거절은 폐기한다. 일시 실패한 항목만 다시 묶을 때는 새 요청 ID와 원래 이벤트 ID를 쓴다. 응답 자체를 잃어 결과를 알 수 없으면 동일 요청 ID와 원래 내용으로 재전송한다. 어느 경우에도 참여 상태를 재확인한다.
 - 서버는 현재 인증·세션·참여·회차 소유권과 허용한 출처·종류·필드를 검사한다. 서버 판정을 클라이언트가 등록할 수 없다. 이벤트 ID 중복은 한 번만 반영한다. 로그 등록은 `save_version`을 변경하지 않는다. `submit_events` 자체의 성공·실패·재시도로 추가 이벤트를 생성하지 않는다.
+
+### 구현 계약 (클라이언트 이벤트)
+
+`supabase/migrations/20261223110000_analytics_events.sql`에 있다. 시험은 [verify-events.sql](./verify-events.sql)이다.
+
+`submit_events`의 payload는 `{"participation_sequence", "events": [1~30건]}`이고 `run_id`와 `expected_version`은 비운다. 회차 밖의 이벤트도 함께 보내므로 회차는 이벤트마다 적는다.
+
+| 이벤트 필드 | 내용 |
+| --- | --- |
+| `event_id`, `event_type`, `event_sequence`, `occurred_at` | 필수. 순번은 실행 중 계속 커지고 시각은 UTC다. |
+| `run_id`, `elapsed_ms`, `active_ms` | 회차 밖이면 null. `run_id`가 있으면 두 시간도 필수다. |
+| `content_id`, `request_id` | 없으면 null |
+| `data` | 아래 표의 종류별 값. 쓰지 않는 필드는 넣지 않는다. |
+
+`result`는 `{"events": [{"event_id", "status", "reason"}]}`이고 보낸 순서와 같다.
+
+| `status` | 뜻 | 클라이언트 처리 |
+| --- | --- | --- |
+| `saved`, `duplicate` | 저장함, 이미 받음 | 완료 |
+| `rejected` | `UNKNOWN_TYPE`, `UNKNOWN_FIELD`, `INVALID_FIELD`, `INVALID_RUN` | 폐기 |
+| `retry` | 일시 실패(`TEMPORARY`) | 그 이벤트만 새 요청 ID로 다시 보낸다. |
+
+- **묶음 전체의 거절은 오류 코드로 온다.** 참여 중이 아니면 `ACCESS_DENIED`, 형식이 틀리면 `INVALID_REQUEST`다. 클라이언트는 `INVALID_REQUEST`면 그 묶음만 버린다. `ACCESS_DENIED`와 세션 오류면 대기열을 모두 버리고 수집을 멈추며, 게임은 그대로 둔다.
+- **`participation_sequence`는 이번 로그인에서 마지막으로 저장한 선택의 순번이다.** 고른 적이 없으면 0이다. 서버의 값과 다르면 거절하므로, 철회하고 다시 참여한 뒤에 늦게 도착한 이전 묶음도 저장되지 않는다.
+- **서버는 허용한 종류와 필드만 받는다.** `analytics_player_id`, `is_test`, `event_source`는 서버가 채운다. 강화 결과 같은 서버 판정은 목록에 없어 등록할 수 없다.
+- 글자 값은 영문으로 시작하는 32자 이하의 식별자만 받는다. UUID, 토큰, 이메일, 문장은 들어오지 못한다. 로그인 ID는 형식만으로 구분할 수 없으므로 클라이언트에 넣을 필드를 두지 않는다. 오류 문구와 호출 스택을 담는 필드도 없다.
+- 계정 행을 잠그지 않아 게임 요청을 기다리게 하지 않는다. 저장 버전과 `processed_requests`를 바꾸지 않고, 중복은 `event_id`로 막는다.
+
+클라이언트는 `AnalyticsEventManager`가 맡는다. 화면은 `RecordAnalyticsEventUseCase.Execute(종류, content_id, data, request_id)`만 부른다. 응답을 받지 못하면 같은 요청을 1초, 2초, 4초 뒤에 다시 보내고, 그래도 실패하면 묶음을 그대로 둔 채 이벤트가 30건 더 쌓이거나 잔여 전송을 할 때 같은 요청을 먼저 보낸다. 일시 실패한 이벤트도 같은 간격으로 세 번까지만 바로 다시 보낸다. 1,000건에는 보내는 중인 묶음도 포함한다. 이 묶음은 버리지 않고, 기다리는 이벤트 중 가장 오래된 것부터 버린다. 탭 이탈, 회차에서 나올 때, 종료할 때 `AnalyticsFlushBinder`가 잔여 전송을 시도하며 화면 전환은 기다리지 않는다. 브라우저를 닫는 순간의 전송은 보장하지 않는다.
+
+#### 철회, 계정 전환, 재참여
+
+- **철회:** 누른 즉시 대기열과 응답을 기다리던 묶음을 버리고, 재전송도 멈춘다. 이미 서버로 떠난 요청은 되돌릴 수 없다. 철회보다 먼저 도착하면 저장되고, 나중에 도착하면 서버가 거절한다.
+- **재참여:** 철회하기 전과 철회한 동안의 이벤트를 보내지 않는다. 다시 참여한 뒤에 생긴 이벤트부터 새 `participation_sequence`로 보낸다.
+- **계정 전환:** 로그아웃하거나 다른 계정으로 로그인하면 대기열을 버린다. 두 계정이 모두 참여 중이어도 같다. 로그아웃할 때 남은 이벤트를 보내려고 기다리지 않는다.
+- **저장하지 못한 철회:** 서버에는 아직 참여로 남아 있다. 실행 중에는 계정별로 기억해 두었다가 그 계정으로 다시 로그인하면 거절 상태로 시작하고 철회를 다시 보낸다. 게임을 완전히 끄면 이 기억도 사라지므로, 실패했을 때 화면에서 다시 시도하도록 알린다.
+- 서버에 저장된 원본은 어느 경우에도 바꾸지 않는다. 만료 시각은 ANA-31에서 정한다.
+
+#### 클라이언트가 보내는 이벤트
+
+LOG-01 §2~15 중 클라이언트가 맡는 것만 적는다. 나머지는 서버가 기록한다(ANA-06~13). `!`는 필수 값이고, `content_id`는 표시한 이벤트에서만 필수다.
+
+| LOG-01 | 이벤트 | `content_id` | `data` | 저장 테이블 |
+| --- | --- | --- | --- | --- |
+| §4 | `enhance_blocked` | | `reason!` | `game_events` |
+| §4, 14 | `mouse_enhance`, `keyboard_enhance` | | `interval_ms` | `game_events` |
+| §4 | `final_charge_start` | | | `game_events` |
+| §4, 14 | `final_charge_cancel`(한 번만 만든다) | | `duration_ms!` | `game_events` |
+| §5 | `inventory_open`, `inventory_close` | | 닫을 때 `duration_ms!` | `game_events` |
+| §7 | `shop_open`, `shop_close` | | `ether`, 닫을 때 `duration_ms!` | `game_events` |
+| §7 | `shop_exit_without_purchase` | | `duration_ms!` | `game_events` |
+| §12 | `codex_open`, `codex_close` | | 닫을 때 `duration_ms!` | `game_events` |
+| §12 | `codex_content_viewed` | 콘텐츠 | `duration_ms` | `game_events` |
+| §13 | `tutorial_start`, `tutorial_help_open` | | | `game_events` |
+| §13 | `tutorial_step_shown`, `tutorial_skip` | 단계 | | `game_events` |
+| §13 | `tutorial_step_completed` | 단계 | `duration_ms!` | `game_events` |
+| §13 | `tutorial_completed` | | `duration_ms!` | `game_events` |
+| §13 | `tutorial_invalid_input` | 단계 | `reason` | `game_events` |
+| §14 | `screen_open`, `screen_close` | 화면 | 닫을 때 `duration_ms!` | `game_events` |
+| §14 | `shortcut_used`, `presentation_skip` | 단축키, 연출 | | `game_events` |
+| §14 | `input_blocked` | | `reason!` | `game_events` |
+| §14 | `pause`, `resume` | | `reason`, `duration_ms` | `game_events` |
+| §14 | `return_title`, `browser_inactive`, `browser_active` | | `browser_active`에 `duration_ms` | `game_events` |
+| §15 | `session_refreshed`, `state_resynchronized`, `connection_lost` | | | `game_events` |
+| §15 | `connection_restored` | | `duration_ms` | `game_events` |
+| §15 | `save_version_conflict` | | `request_type!` | `game_events` |
+| §15 | `network_request`(전송 시도 하나에 한 건, `request_id` 필수) | | `request_type!`, `attempt_index!`, `sent_at!`, `is_success!`, `is_timeout!`, `retry_count!`, `received_at`, `latency_ms`, `response_code`, `input_block_ms`, `error_type` | `network_logs` |
+| §15 | `game_error` | | `error_system!`, `error_type!`, `game_state`, `current_level`, `response_code`, `network_state`, `previous_action`, `build_type` | `error_logs` |
+
+`request_sent`, `request_completed`, `request_failed`, `request_timeout`, `request_retried`는 따로 보내지 않고 `network_logs`에서 파생한다. `enhance_attempt`와 `final_attempt`는 `enhancement_logs`에서 파생하므로 클라이언트가 보내지 않는다.
 
 ## 4. 이벤트와 테이블
 
@@ -105,7 +177,7 @@
 
 ## 6. Unity와 검증 도구
 
-`UI/Analytics/`는 참여 안내와 설정을 표시한다. `Analytics/2.UseCase/`는 선택·전송 시점을 조율한다. `AnalyticsManager`가 참여 확인·대기열·수신 확인을 담당하고 `AnalyticsRepository`만 Supabase를 호출한다. 이벤트 규칙과 서버 DTO는 `4.Domain/`에서 분리한다. UniTask와 기존 Installer를 사용한다. 공통 통신 계층에서 측정값을 전달할 때 분석 전송은 제외한다.
+`UI/Analytics/`는 참여 안내와 설정을 표시한다. `Analytics/2.UseCase/`는 선택·전송 시점을 조율한다. `AnalyticsConsentManager`가 참여 상태를, `AnalyticsEventManager`가 대기열과 수신 확인을, `AnalyticsRequestManager`가 재전송을 담당하고 `AnalyticsRepository`만 Supabase를 호출한다. 이벤트 규칙과 서버 DTO는 `4.Domain/`에서 분리한다. UniTask와 기존 Installer를 사용한다. 공통 통신 계층에서 측정값을 전달할 때 분석 전송은 제외한다.
 
 분석 SQL은 관리자 범위에서 실행한다. QA-02 §4~5에 환경·제외 기준·1차 수치를 기록하고 §6~8에 재현 단계·S1~S5·개선 가설·변경 이력을 적는다. §9~12에는 2차 조건별 비교, 부작용, 최종 검증과 미해결 항목을 남긴다. 원본 양식은 보존한다.
 

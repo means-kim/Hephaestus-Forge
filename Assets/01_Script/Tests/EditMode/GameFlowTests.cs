@@ -130,10 +130,14 @@ public class GameFlowTests
             // 다른 행동 중에는 요청을 겹쳐 보내지 않는다.
             using (_status.LockInput())
             {
-                Assert.That(await check.ForRefreshAsync(), Is.False);
+                Assert.That(await check.ForRefreshAsync(), Is.Null);
             }
 
             Assert.That(_repository.Checked.Count, Is.EqualTo(2));
+
+            // 거절되면 안전하다고 보지 않는다.
+            _repository.IsCheckFailed = true;
+            Assert.That(await check.ForRefreshAsync(), Is.Null);
         });
     }
 
@@ -190,6 +194,7 @@ public class GameFlowTests
         }
 
         public bool IsLastChance { get; set; }
+        public bool IsCheckFailed { get; set; }
         public bool CanAbandon { get; set; }
         public List<RecoveryActionDto> Checked { get; } = new();
         public PlayTimeDto Abandoned { get; private set; }
@@ -199,8 +204,8 @@ public class GameFlowTests
             Checked.Add(action);
             return UniTask.FromResult(new RpcResponseDto<RecoveryCheckDto>
             {
-                Success = true,
-                Result = new RecoveryCheckDto { IsLastChance = IsLastChance }
+                Success = !IsCheckFailed,
+                Result = IsCheckFailed ? null : new RecoveryCheckDto { IsLastChance = IsLastChance }
             });
         }
 

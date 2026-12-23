@@ -17,7 +17,7 @@ public class AnalyticsConsentViewTests
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Analytics/AnalyticsConsent.prefab");
         _instance = Object.Instantiate(prefab);
         _repository = new FakeRepository();
-        var player = new PlayerStateDto { SessionId = "session", Analytics = new AnalyticsPreferenceDto() };
+        var player = new PlayerStateDto { SessionId = "session", Profile = new ProfileDto { LoginId = "tester" }, Analytics = new AnalyticsPreferenceDto() };
         _consent = new AnalyticsConsentManager(
             _repository, new AnalyticsRequestManager(_ => UniTask.CompletedTask), () => player);
         _consent.SignIn();
@@ -35,7 +35,7 @@ public class AnalyticsConsentViewTests
     public void 상세_보기만_열고_닫으면_선택_대기를_유지한다()
     {
         Assert.That(_view.gameObject.activeSelf, Is.False);
-        _view.Show();
+        _view.Show(false);
         Assert.That(Find("Card/Close").activeSelf, Is.False);
 
         Click("Card/Detail");
@@ -51,12 +51,12 @@ public class AnalyticsConsentViewTests
     [TestCase("Card/Decline", AnalyticsParticipation.Declined)]
     public void 고르면_저장하고_닫으며_설정에서는_현재_상태와_닫기를_보여_준다(string button, AnalyticsParticipation expected)
     {
-        _view.Show();
+        _view.Show(false);
         Click(button);
         Assert.That(_consent.Status, Is.EqualTo(expected));
         Assert.That(_view.gameObject.activeSelf, Is.False);
 
-        _view.Show();
+        _view.Show(true);
         Assert.That(GetText("Card/Status"), Is.EqualTo(AnalyticsText.GetStatus(expected)));
         Click("Card/Close");
         Assert.That(_view.gameObject.activeSelf, Is.False);
@@ -67,7 +67,7 @@ public class AnalyticsConsentViewTests
     public void 저장하지_못하면_알리고_닫을_수_있게_한다()
     {
         _repository.IsOffline = true;
-        _view.Show();
+        _view.Show(false);
         Click("Card/Accept");
         Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.Failed));
         Assert.That(Find("Card/Close").activeSelf, Is.True);
@@ -120,7 +120,11 @@ public class AnalyticsConsentViewTests
             return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
             {
                 Success = true,
-                Result = new AnalyticsPreferenceDto { ParticipationStatus = request.Payload.GetProperty("status").GetString() }
+                Result = new AnalyticsPreferenceDto
+                {
+                    ParticipationStatus = request.Payload.GetProperty("status").GetString(),
+                    NoticeVersion = request.Payload.GetProperty("notice_version").GetString()
+                }
             });
         }
     }
