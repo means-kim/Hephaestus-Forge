@@ -591,6 +591,78 @@ public class SellTests
         Assert.That(new CurrencyChange(summary.Changes[0]).Reason, Is.EqualTo(CurrencyReason.EquipmentSale));
     }
 
+    private sealed class MovingRelics : RelicManager
+    {
+        public MovingRelics(MasterDataManager master, RequestStatusManager status) : base(master, null, status) { }
+
+        public UniTaskCompletionSource<RpcResponseDto<MoveRelicResponseDto>> Reply { get; } = new();
+
+        protected override UniTask<RpcResponseDto<MoveRelicResponseDto>> SendMoveAsync(int from, int to) => Reply.Task;
+    }
+
+    [TestCase("success")]
+    [TestCase("rejected")]
+    [TestCase("restored")]
+    public void SalePriceRefreshesOnlyAfterRelicMoveApplies(string result)
+    {
+        var master = CreateMasterData();
+        var currency = new CurrencyManager(master);
+        var relics = new MovingRelics(master, _status);
+        currency.ApplyStateChanges(Parse(@"{""currency"":{""gold"":1000,""run_stats"":{},""lifetime_stats"":{}}}"));
+        var sell = new SellManager(null, master, _status, currency, _equipmentManager, relics, _buffManager, null, null);
+        var preview = new GetSalePreviewUseCase(sell, _equipmentManager, currency);
+        RelicChangesDto Layout(int slot) => new()
+        {
+            Relics = new[]
+            {
+                new UserRelicDto { RelicId = "R03", SlotIndex = 0 },
+                new UserRelicDto { RelicId = "R15", SlotIndex = slot }
+            }
+        };
+        relics.Apply(Layout(1));
+        _equipmentManager.ApplySnapshot(new EquipmentSnapshotDto
+        {
+            ActiveEquipment = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = 15 },
+            Storage = new List<EquipmentInstanceDto>()
+        });
+        long displayed = preview.Execute().Gold;
+        Assert.AreEqual(755, displayed);
+        int updates = 0;
+        preview.Changed += () =>
+        {
+            updates++;
+            displayed = preview.Execute().Gold;
+        };
+        var move = new MoveRelicUseCase(relics).ExecuteAsync(1, 3);
+        Assert.AreEqual(0, updates);
+        if (result == "restored")
+        {
+            relics.Apply(Layout(1));
+        }
+        var changes = JsonSerializer.SerializeToElement(new
+        {
+            relics = Layout(3).Relics,
+            enhance = new { preview = new { cost = 20 } }
+        });
+        if (result == "success")
+        {
+            // 공통 요청 관리자가 이동 응답을 반환하기 전에 강화 비용부터 갱신한다.
+            currency.SetEnhanceCost(changes.GetProperty("enhance").GetProperty("preview").GetProperty("cost").GetInt64(), false);
+            Assert.AreEqual(1, updates);
+            Assert.AreEqual(755, displayed);
+        }
+        relics.Reply.TrySetResult(new RpcResponseDto<MoveRelicResponseDto>
+        {
+            Success = result != "rejected",
+            StateChanges = changes
+        });
+        var response = move.GetAwaiter().GetResult();
+        Assert.AreEqual(result == "success", response?.Success == true);
+        Assert.AreEqual(result == "success" ? 656 : 755, preview.Execute().Gold);
+        Assert.AreEqual(preview.Execute().Gold, displayed);
+        Assert.AreEqual(result == "success" ? 2 : 0, updates);
+    }
+
     // SEL-EX-12, SEL-TC-24
     [Test]
     public void SaleAt995EtherShowsOnlyTheSixLostUnits()

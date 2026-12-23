@@ -14,7 +14,8 @@ public class GetSalePreviewUseCase
         _equipmentManager = equipmentManager;
         _currencyManager = currencyManager;
         _equipmentManager.Changed += Notify;
-        // 유물을 사거나 바꾸면 재화도 바뀌므로 판매 배율을 다시 읽는다.
+        // 이동 응답의 강화 비용 알림은 새 유물 배치가 적용되기 전에 온다.
+        _sellManager.RelicMoved += Notify;
         _currencyManager.Changed += Notify;
         _sellManager.StateChanged += _ => Notify();
     }

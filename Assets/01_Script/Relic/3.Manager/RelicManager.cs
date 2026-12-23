@@ -15,6 +15,8 @@ public class RelicManager
 
     public JsonElement EnhancePreview { get; private set; }
 
+    public event Action Moved;
+
     public RelicManager(MasterDataManager master, GameRequestManager requests, RequestStatusManager status)
     {
         _master = master;
@@ -55,6 +57,7 @@ public class RelicManager
                 return null;
             }
             Apply(response.StateChanges.Deserialize<RelicChangesDto>());
+            Moved?.Invoke();
         }
 
         return response;
