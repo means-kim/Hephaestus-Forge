@@ -1,0 +1,114 @@
+using System;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+
+// 서버의 회생 판정을 보관하고, 강화할 방법이 모두 사라지면 회차에서 나온다.
+public class GameFlowManager
+{
+    private const string StateKey = "flow";
+
+    // 골드가 비용의 이 배수 이상이면 유물을 바꿔 비용이 늘어도 강화할 수 있으므로 서버에 묻지 않는다.
+    private const int SafeCostMultiple = 10;
+
+    private readonly GameFlowRepository _repository;
+    private readonly RunManager _runManager;
+    private readonly RequestStatusManager _requestStatusManager;
+
+    // 마지막으로 받은 판정의 번호. 회차에서 나오면 기다리던 판정을 버린다.
+    private int _receivedId;
+
+    public GameFlowManager(
+        GameFlowRepository repository, GameRequestManager gameRequestManager, RunManager runManager,
+        RunStateManager runStateManager, RequestStatusManager requestStatusManager)
+    {
+        _repository = repository;
+        _runManager = runManager;
+        _requestStatusManager = requestStatusManager;
+        gameRequestManager.StateChangesReceived += Receive;
+        runStateManager.Restored += Receive;
+        runManager.Left += Clear;
+    }
+
+    // 판정이 바뀌면 알린다. 결과 연출이 끝난 뒤에 온다.
+    public event Action Changed;
+
+    // 회차 밖이거나 아직 받지 못했으면 null이다.
+    public RecoveryDto Recovery { get; private set; }
+
+    // 유물 구매나 상점 갱신으로 강화할 방법이 모두 사라질 수 있는지 확인한다.
+    public async UniTask<bool> IsLastChanceAsync(RecoveryActionDto action)
+    {
+        if (_requestStatusManager.IsInputLocked || IsSafe(action))
+        {
+            return false;
+        }
+
+        RpcResponseDto<RecoveryCheckDto> response = await _repository.CheckRecoveryAsync(action);
+        return response?.Result?.IsLastChance == true;
+    }
+
+    // 결과 화면이 생기기 전까지는 포기한 뒤 타이틀로 나간다.
+    public async UniTask<bool> AbandonAsync(PlayTimeDto playTime)
+    {
+        if (_requestStatusManager.IsInputLocked || Recovery?.IsRecoverable != true)
+        {
+            return false;
+        }
+
+        RpcResponseDto<RunEntryDto> response = await _repository.AbandonAsync(playTime);
+        if (response?.Success != true)
+        {
+            return false;
+        }
+
+        _runManager.Leave();
+        return true;
+    }
+
+    private bool IsSafe(RecoveryActionDto action)
+    {
+        if (Recovery?.IsReady != true)
+        {
+            return false;
+        }
+
+        // 갱신은 골드와 비용을 바꾸지 않는다.
+        return action.Type == RecoveryActionDto.RefreshShop || Recovery.Gold >= Recovery.Cost * SafeCostMultiple;
+    }
+
+    private void Receive(JsonElement stateChanges)
+    {
+        bool hasState = stateChanges.ValueKind == JsonValueKind.Object;
+        if (hasState && stateChanges.TryGetProperty(StateKey, out JsonElement flow))
+        {
+            ApplyAsync(flow.Deserialize<RecoveryDto>()).Forget();
+        }
+    }
+
+    private async UniTaskVoid ApplyAsync(RecoveryDto recovery)
+    {
+        int id = ++_receivedId;
+        // 응답을 받은 쪽이 연출을 시작하며 입력을 잠글 틈을 준다.
+        await UniTask.Yield();
+        await UniTask.WaitWhile(() => _requestStatusManager.IsInputLocked);
+        if (id != _receivedId)
+        {
+            return;
+        }
+
+        Recovery = recovery;
+        Changed?.Invoke();
+        // 게임 오버 연출과 결과 화면이 생기기 전까지는 타이틀로 나간다.
+        if (recovery.IsExhausted)
+        {
+            _runManager.Leave();
+        }
+    }
+
+    private void Clear()
+    {
+        _receivedId++;
+        Recovery = null;
+        Changed?.Invoke();
+    }
+}

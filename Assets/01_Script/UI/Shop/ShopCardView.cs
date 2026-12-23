@@ -21,8 +21,7 @@ public class ShopCardView : MonoBehaviour
     public void Show(ShopCard card)
     {
         var relic = card.Relic;
-        string synergy = card.Candidates.Length == 0 ? "" : "\n시너지 후보 " + string.Join(", ", card.Candidates);
-        _description.text = $"{relic.Name} · {relic.Price} 에테르\n{relic.EffectText}{synergy}";
+        _description.text = card.Description();
         _mini.text = card.Slot.IsPurchased ? "구매 완료" : (card.Slot.IsLocked ? "잠금 " : "") + relic.Name;
         _purchaseLabel.text = card.State switch
         {

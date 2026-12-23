@@ -7,6 +7,18 @@ public class ShopCard
     public RelicDto Relic { get; set; }
     public ShopPurchaseState State { get; private set; }
     public int Missing { get; private set; }
+
+    public string Description()
+    {
+        string price = $"{Relic.Price} 에테르";
+        if (State == ShopPurchaseState.InsufficientEther)
+        {
+            price = $"<color=#FF6666>{price}</color>";
+        }
+
+        string synergy = Candidates.Length == 0 ? "" : "\n시너지 후보 " + string.Join(", ", Candidates);
+        return $"{Relic.Name} · {price}\n{Relic.EffectText}{synergy}";
+    }
     public ShopReplacement[] Choices { get; set; } = Array.Empty<ShopReplacement>();
     public SynergyPreview Synergy { get; set; }
     public string[] Candidates { get; set; } = Array.Empty<string>();

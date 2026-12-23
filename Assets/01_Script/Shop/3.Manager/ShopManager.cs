@@ -131,39 +131,66 @@ public class ShopManager
 
     public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version, Func<ShopResponseDto, UniTask> play)
     {
-        return RunAsync(version, () => _repository.RefreshAsync(version), play);
+        UniTask PlayRefresh(ShopResponseDto result)
+        {
+            if (result != null)
+            {
+                var catalog = _master.Rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>);
+                ShopRefreshSummary.CountFresh(result, Snapshot.Slots, catalog);
+            }
+
+            return play(result);
+        }
+
+        return RunAsync(version, () => _repository.RefreshAsync(version), play == null ? null : PlayRefresh);
     }
 
     public UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot, Func<ShopResponseDto, UniTask> play)
     {
+        if (!IsOffered(slot))
+        {
+            return UniTask.FromResult<RpcResponseDto<ShopResponseDto>>(null);
+        }
+
         return RunAsync(version, () => _repository.ToggleAsync(version, slot), play);
+    }
+
+    private bool IsOffered(ShopSlotDto slot)
+    {
+        if (Snapshot == null || slot == null)
+        {
+            return false;
+        }
+
+        var current = Snapshot.Slots.FirstOrDefault(s => s.SlotIndex == slot.SlotIndex);
+        return current?.RelicId == slot.RelicId && current?.IsPurchased == false;
     }
 
     public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement replace,
         Func<ShopResponseDto, UniTask> play)
     {
+        if (!IsOffered(slot))
+        {
+            return UniTask.FromResult<RpcResponseDto<ShopResponseDto>>(null);
+        }
+
         if (replace != null && CanInteract)
         {
             // 인접 증폭까지 달라질 수 있으므로 선택한 칸 외의 이동도 다시 확인한다.
             var current = _relics.GetSlots().Summary(0).Slots;
-            if (!current.Select(Identity).SequenceEqual(replace.Move.Before.Slots.Select(Identity)))
+            if (!replace.Matches(current, _currency.Balance.Ether))
             {
                 Changed?.Invoke();
                 return UniTask.FromResult(new RpcResponseDto<ShopResponseDto>
                 {
                     ErrorCode = RpcErrorCode.InvalidRelic,
-                    Message = "유물 배치가 변경되었습니다. 교체 대상을 다시 선택하세요."
+                    Message = "유물 상태나 에테르 잔액이 변경되었습니다. 교체 대상을 다시 선택하세요."
                 });
             }
         }
 
         int? target = replace?.Move.Removed.SlotIndex;
         return RunAsync(version, () => _repository.PurchaseAsync(version, slot, target), play);
-    }
-
-    private static (int, string, string) Identity(UserRelicDto item)
-    {
-        return (item.SlotIndex, item.InstanceId, item.RelicId);
     }
 
     private ShopCard Card(ShopSlotDto slot, RelicDto relic, RelicSlots slots, bool owned, int ether, int combo)
