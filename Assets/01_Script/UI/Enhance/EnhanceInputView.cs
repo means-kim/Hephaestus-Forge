@@ -56,9 +56,20 @@ public class EnhanceInputView : MonoBehaviour
 
     private void OnPerformed(InputAction.CallbackContext context)
     {
+        CaptureInput(context.control.device is Pointer);
+    }
+
+    private void CaptureInput(bool pointer)
+    {
+        bool playing = _buffEffect != null && _buffEffect.IsPlaying;
+        // 입력 콜백과 Update 사이에 응답·쿨다운이 끝나도 대기 입력을 넘기지 않는다.
+        if (!playing && _enhanceUseCase?.CanReceiveInput != true)
+        {
+            return;
+        }
         // 연출의 마지막 Update가 먼저 실행되더라도 이 입력은 강화하지 않는다.
-        _pressedDuringEffect |= _buffEffect != null && _buffEffect.IsPlaying;
-        if (context.control.device is Pointer)
+        _pressedDuringEffect |= playing;
+        if (pointer)
         {
             _isPointerPressed = true;
         }
