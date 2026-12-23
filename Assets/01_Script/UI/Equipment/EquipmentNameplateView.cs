@@ -33,9 +33,13 @@ public class EquipmentNameplateView : MonoBehaviour
 
     private void Show(EquipmentDisplay display)
     {
-        gameObject.SetActive(display != null);
         if (display == null)
         {
+            gameObject.SetActive(false);
+            _nameText.text = "";
+            _levelText.text = "";
+            _gradeText.text = "";
+            _frame.sprite = null;
             return;
         }
 
@@ -47,5 +51,7 @@ public class EquipmentNameplateView : MonoBehaviour
         _gradeText.color = color;
         _frame.sprite = _catalog.GetFrame(display.FrameAssetKey);
         _frame.color = color;
+        // 이어하기로 다시 켜질 때도 이전 검의 이름과 테두리를 노출하지 않는다.
+        gameObject.SetActive(true);
     }
 }
