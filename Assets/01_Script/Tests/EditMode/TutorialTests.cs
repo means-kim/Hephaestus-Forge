@@ -141,4 +141,25 @@ public class TutorialTests
         _tutorial.Observe(TutorialTrigger.None, 99);
         CollectionAssert.AreEqual(Enumerable.Range(2, 13).Select(i => $"T{i:00}"), _tutorial.Changes(out _).Pending);
     }
+
+    [Test]
+    public void PauseDuringFirstGuideKeepsOtherInputBlockedAfterReturn()
+    {
+        _tutorial.Load(new TutorialHistoryDto());
+        var paused = _status.LockInput();
+        var clock = _buffs.PauseTimer();
+        Assert.IsFalse(_actions.CanStrike);
+        Assert.IsFalse(_actions.AllowsOtherInput);
+        // 정지 중 재동기화가 와도 안내와 버프 정지를 겹쳐 잡지 않는다.
+        _tutorial.Load(new TutorialHistoryDto());
+        paused.Dispose();
+        clock.Dispose();
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        Assert.IsTrue(_actions.CanStrike);
+        Assert.IsFalse(_actions.AllowsOtherInput);
+        _tutorial.FirstConfirmed();
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        Assert.IsTrue(_actions.AllowsOtherInput);
+        Assert.IsNull(_queue.Current);
+    }
 }
