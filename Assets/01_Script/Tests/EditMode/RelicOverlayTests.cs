@@ -1,9 +1,99 @@
+using System.Collections;
+using System.Reflection;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 public class RelicOverlayTests
 {
+    [UnityTest]
+    public IEnumerator ReplacingAcquiredInstanceRestoresSlotBeforeNextFrame() => WithOverlay(async (view, icon, copy, artwork) =>
+    {
+        var original = new UserRelicDto { RelicId = "R11", InstanceId = "old" };
+        view.RefreshOwner(original);
+        float alpha = artwork.alpha;
+        var pending = view.AcquireAsync(icon, Grade(), null, "custom-key");
+        view.RefreshOwner(new UserRelicDto { RelicId = "R11", InstanceId = "old" });
+        Assert.AreSame(icon, copy.sprite);
+        Assert.AreEqual(0f, artwork.alpha);
+
+        view.RefreshOwner(new UserRelicDto { RelicId = "R11", InstanceId = "new" });
+        Assert.IsNull(copy.sprite);
+        Assert.AreEqual(alpha, artwork.alpha);
+        Assert.IsTrue(await pending.SuppressCancellationThrow());
+    });
+
+    [UnityTest]
+    public IEnumerator MissingLayerAtAcquisitionEndCancelsHandoff() => WithOverlay(async (view, icon, copy, artwork) =>
+    {
+        var grade = Grade();
+        grade.AcquireDuration = 0.000001m;
+        float alpha = artwork.alpha;
+        var pending = view.AcquireAsync(icon, grade, null, "R11");
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(RelicEffectView).GetField("_shield", flags).SetValue(view, null);
+
+        Assert.IsTrue(await pending.SuppressCancellationThrow());
+        Assert.IsNull(copy.sprite);
+        Assert.AreEqual(alpha, artwork.alpha);
+    });
+
+    [UnityTest]
+    public IEnumerator LastProtectionSurvivesEmptySlotButNotItsNextOwner() => WithOverlay(async (view, icon, copy, artwork) =>
+    {
+        var changes = new RelicActionDto
+        {
+            Events = new[] { new RelicEventDto { SlotIndex = 0, RelicId = "R11", Type = "protect" } },
+            Removed = new[] { new RelicEventDto { SlotIndex = 0, RelicId = "R11", Reason = "depleted" } }
+        };
+        var cue = RelicEffectCue.ForSlot(changes, new EnhanceProtectionDto { RelicId = "R11", Type = "full" }, 0);
+        var status = new RequestStatusManager();
+        view.RefreshOwner(new UserRelicDto { RelicId = "R11", InstanceId = "old" });
+        float alpha = artwork.alpha;
+        var pending = view.PlayAsync(cue, icon, Grade(), null, "R11", status);
+        view.RefreshOwner(null);
+        Assert.IsTrue(status.IsInputLocked);
+        Assert.AreSame(icon, copy.sprite);
+
+        view.RefreshOwner(new UserRelicDto { RelicId = "R11", InstanceId = "new" });
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.AreEqual(alpha, artwork.alpha);
+        await pending;
+        Assert.IsFalse(copy.enabled);
+        Assert.IsNull(copy.sprite);
+    });
+
+    private static RelicGradeDto Grade() => new() { Grade = "rare", AcquireDuration = 0.5m, ColorHex = "#ffffff" };
+
+    private static IEnumerator WithOverlay(System.Func<RelicEffectView, Sprite, Image, CanvasGroup, UniTask> run)
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Relic/RelicBar.prefab");
+            var catalog = AssetDatabase.LoadAssetAtPath<RelicAssetCatalog>("Assets/07_Data/Relic/RelicAssetCatalog.asset");
+            var root = Object.Instantiate(prefab);
+            try
+            {
+                var view = root.GetComponentInChildren<RelicEffectView>(true);
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var type = typeof(RelicEffectView);
+                type.GetMethod("Awake", flags).Invoke(view, null);
+                var copy = (Image)type.GetField("_copy", flags).GetValue(view);
+                var artwork = (CanvasGroup)type.GetField("_slotArtwork", flags).GetValue(view);
+                Assert.IsTrue(view.isActiveAndEnabled);
+                Assert.Greater(artwork.alpha, 0f);
+                await run(view, catalog.GetIcon("R11"), copy, artwork);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        });
+    }
+
     [Test]
     public void DisablingIncompleteLayerReleasesOnlyItsProtectionLock()
     {
