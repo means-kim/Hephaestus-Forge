@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using Cysharp.Threading.Tasks;
 
 // 여러 기능의 상태가 함께 바뀌는 응답(강화, 판매)을 각 Manager에 나눠 반영한다. 강화 상태는 EnhanceManager가 따로 받는다.
 public class RunStateManager
@@ -35,6 +36,9 @@ public class RunStateManager
 
     // 이번 회차의 최고 강화 단계
     public int HighestLevel { get; private set; }
+
+    public UniTask<bool> SaveCodexAsync() =>
+        _codexManager?.SaveBeforeLeavingAsync() ?? UniTask.FromResult(true);
 
     // 새 게임과 이어하기에서 전체 상태를 반영한다. 성장 연출은 하지 않는다.
     public void Restore(JsonElement stateChanges)

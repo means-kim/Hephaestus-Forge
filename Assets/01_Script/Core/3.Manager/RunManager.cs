@@ -16,6 +16,7 @@ public class RunManager
     private static string _currentExecutionId;
     private readonly string _executionId = _currentExecutionId ??= Guid.NewGuid().ToString();
     private IDisposable _inputLock;
+    private IDisposable _syncLock;
     private IDisposable _timerPause;
 
 #if UNITY_EDITOR
@@ -48,6 +49,7 @@ public class RunManager
     public event Action Left;
 
     public bool IsPlaying => _inputLock == null;
+    public bool IsSynchronizing => _syncLock != null;
 
     // 저장을 복구했거나 복구할 수 없다는 안내를 보여 준다. 계속 진행해도 되면 true다. 화면이 없으면 비어 있다.
     public Func<RpcResponseDto<RunEntryDto>, UniTask<bool>> ConfirmRecovery { get; set; }
@@ -95,8 +97,12 @@ public class RunManager
         await EnterAsync(response);
     }
 
+    public UniTask<bool> SaveCodexAsync() => _runStateManager.SaveCodexAsync();
+
     public void Leave()
     {
+        _syncLock?.Dispose();
+        _syncLock = null;
         _runVersion.Clear();
         if (!IsPlaying)
         {
@@ -107,28 +113,50 @@ public class RunManager
         Left?.Invoke();
     }
 
-    // 화면이 서버 상태와 어긋났을 때 부른다. 회차가 이미 끝났으면 나간다.
+    // 통신 입력 잠금이 풀린 뒤에도 복구 확인과 상태 반영이 끝나기 전에는 계속할 수 없다.
     private async UniTask ReloadAsync()
     {
-        RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("sync", _executionId);
-        if (!response.Success)
+        if (!IsPlaying || IsSynchronizing)
         {
-            Leave();
             return;
         }
 
+        var sync = _syncLock = _requestStatusManager.LockInput();
         try
         {
+            var response = await _runRepository.LoadAsync("sync", _executionId);
+            if (_syncLock != sync)
+            {
+                return;
+            }
+            // 교체되거나 종료된 회차는 타이틀에서 다시 확인한다.
+            if (!response.Success || response.Result?.HasRunInProgress != true
+                || response.Result.Run.RunId != _runVersion.RunId)
+            {
+                Leave();
+                return;
+            }
             await ConfirmRecoveryAsync(response);
+            if (_syncLock == sync && response.SaveVersion >= _runVersion.SaveVersion)
+            {
+                await ApplyAsync(response, sync);
+            }
         }
         catch (RunRejectedException)
         {
-            // 안내를 보는 동안 로그아웃했다.
-            Leave();
-            return;
+            if (_syncLock == sync)
+            {
+                Leave();
+            }
         }
-
-        await ApplyAsync(response);
+        finally
+        {
+            if (_syncLock == sync)
+            {
+                _syncLock = null;
+                sync.Dispose();
+            }
+        }
     }
 
     private async UniTask EnterAsync(RpcResponseDto<RunEntryDto> response)
@@ -142,10 +170,14 @@ public class RunManager
         Entered?.Invoke();
     }
 
-    private async UniTask ApplyAsync(RpcResponseDto<RunEntryDto> response)
+    private async UniTask ApplyAsync(RpcResponseDto<RunEntryDto> response, IDisposable sync = null)
     {
         // 상태를 해석하려면 그 회차의 규칙이 먼저 있어야 한다.
         await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
+        if (sync != null && (_syncLock != sync || response.SaveVersion < _runVersion.SaveVersion))
+        {
+            return;
+        }
         SetVersion(response);
         Run = response.Result.Run;
         _enhanceManager.ApplyStateChanges(response.StateChanges);
