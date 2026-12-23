@@ -40,6 +40,8 @@ public class ShopPopupView : MonoBehaviour
     private int _combo;
 
     public event Action<long> Displayed;
+    internal bool SharedCancel { get; set; }
+    internal ShopEffectView Effects => _effects;
 
     public void BindMini(ShopMiniView[] slots, Func<string, Sprite> sprite, Func<string, RelicGradeDto> grade)
     {
@@ -63,7 +65,10 @@ public class ShopPopupView : MonoBehaviour
         _buy = buy;
         _toggle = toggle;
         _view.Changed += Redraw;
-        _cancel.action.performed += Cancel;
+        if (!SharedCancel)
+        {
+            _cancel.action.performed += Cancel;
+        }
         _refresh.onClick.AddListener(() => RefreshAsync().Forget());
         for (int i = 0; i < _cards.Length; ++i)
         {
@@ -101,12 +106,16 @@ public class ShopPopupView : MonoBehaviour
         CloseAsync().Forget();
     }
 
-    private void Cancel(InputAction.CallbackContext context)
+    private void Cancel(InputAction.CallbackContext context) => TryDismiss();
+
+    internal bool TryDismiss()
     {
-        if (_popup.activeSelf)
+        if (!_popup.activeSelf)
         {
-            Close();
+            return false;
         }
+        Close();
+        return true;
     }
 
     private async UniTask OpenAsync()
@@ -330,7 +339,10 @@ public class ShopPopupView : MonoBehaviour
         if (_view != null)
         {
             _view.Changed -= Redraw;
-            _cancel.action.performed -= Cancel;
+            if (!SharedCancel)
+            {
+                _cancel.action.performed -= Cancel;
+            }
         }
     }
 }

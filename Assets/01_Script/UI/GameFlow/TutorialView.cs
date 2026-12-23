@@ -48,6 +48,11 @@ public class TutorialView : MonoBehaviour
         _requests = requests;
         _target = target;
         _finalRates = finalRates;
+        ResetHistory();
+    }
+
+    internal void ResetHistory()
+    {
         _help = null;
         _queue = new TutorialDisplayQueue();
         Refresh();
