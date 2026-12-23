@@ -25,7 +25,8 @@ public class CodexCard
     public int? Highest { get; private set; }
 
     // 미발견 카드에는 원본 기획 JSON을 노출하지 않는다.
-    public static CodexCard Create(CodexItemDto item, CodexEntryDto entry, JsonElement source)
+    public static CodexCard Create(CodexItemDto item, CodexEntryDto entry, JsonElement source,
+        CodexItemDto[] categoryItems = null)
     {
         var card = new CodexCard
         {
@@ -39,14 +40,18 @@ public class CodexCard
             IsNew = entry?.IsNew == true,
             Registered = entry?.Status == "registered"
         };
+        // 장비는 발견 단계가 없다. 등록되지 않은 기록도 잠긴 카드로 취급한다.
+        if (item.Category == "equipment" && !card.Registered)
+        {
+            card.Discovered = false;
+            card.IsNew = false;
+            card.Clue = item.RequiredLevel.HasValue ? $"강화 +{item.RequiredLevel}" : null;
+            return card;
+        }
         if (entry == null)
         {
-            if (item.Category == "equipment" && item.RequiredLevel.HasValue)
-            {
-                card.Clue = $"강화 +{item.RequiredLevel}";
-            }
-            else if (item.Category == "synergy" && source.ValueKind == JsonValueKind.Object
-                && source.TryGetProperty("required_relic_ids", out var required))
+            bool synergy = item.Category == "synergy" && source.ValueKind == JsonValueKind.Object;
+            if (synergy && source.TryGetProperty("required_relic_ids", out var required))
             {
                 card.Clue = $"필요 유물 {required.GetArrayLength()}개";
             }
@@ -79,7 +84,10 @@ public class CodexCard
         card.Highest = entry.HighestLevel;
         if (item.Category == "equipment")
         {
-            card.Detail = $"+{item.RequiredLevel} · 시작 골드 +{item.StartGold}";
+            int? next = categoryItems?.Where(other => other.RequiredLevel > item.RequiredLevel)
+                .Min(other => other.RequiredLevel);
+            string range = next.HasValue ? $"+{item.RequiredLevel}~+{next.Value - 1}" : $"+{item.RequiredLevel}";
+            card.Detail = $"{GradeName(Text(source, "grade"))} · {range} · 시작 골드 +{item.StartGold}";
         }
         else if (item.Category == "synergy")
         {
@@ -164,8 +172,12 @@ public class CodexCard
         return grade switch
         {
             "common" => "일반",
+            "uncommon" => "고급",
             "rare" => "희귀",
+            "epic" => "영웅",
             "legendary" => "전설",
+            "mythic" => "신화",
+            "transcendent" => "초월",
             _ => "등급 미확인"
         };
     }

@@ -431,7 +431,7 @@ public class CodexManager
 
     private CodexCard Card(CodexItemDto item, CodexItemDto[] items, CodexEntryDto entry, JsonElement source)
     {
-        var card = CodexCard.Create(item, entry, source);
+        var card = CodexCard.Create(item, entry, source, items);
         if (entry == null)
         {
             return card;
