@@ -20,6 +20,7 @@ function server(root, api) {
         if (req.headers.host !== '127.0.0.1:18742' ||
             (req.headers.origin && req.headers.origin !== origin)) return stop(403)
         try {
+            if (req.method === 'GET' && req.url === '/auth/v1/user') return await api(req,res)
             if (req.method === 'POST' && req.headers.origin === origin &&
                 /^\/(auth\/v1\/|rest\/v1\/rpc\/)/.test(req.url)) return await api(req,res)
             if (!['GET','HEAD'].includes(req.method)) return stop(405)

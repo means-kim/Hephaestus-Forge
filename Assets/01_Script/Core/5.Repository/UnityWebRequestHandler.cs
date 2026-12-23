@@ -96,7 +96,12 @@ public class UnityWebRequestHandler : HttpMessageHandler
             Content = new ByteArrayContent(webRequest.downloadHandler.data ?? Array.Empty<byte>())
         };
 
-        foreach (var header in webRequest.GetResponseHeaders())
+        var headers = webRequest.GetResponseHeaders();
+        if (headers == null)
+        {
+            return response;
+        }
+        foreach (var header in headers)
         {
             if (!response.Headers.TryAddWithoutValidation(header.Key, header.Value))
             {
