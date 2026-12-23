@@ -16,6 +16,7 @@ public class RelicBarBinder : MonoBehaviour
     private GetShopViewUseCase _getShopViewUseCase;
     private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
+    private InputGate _inputGate;
     private EnhanceState _enhanceState;
     private bool _isSelling;
 
@@ -26,8 +27,10 @@ public class RelicBarBinder : MonoBehaviour
 
     public void Initialize(
         GetSalePreviewUseCase getSalePreviewUseCase, GetShopViewUseCase getShopViewUseCase,
-        GetEnhanceDisplayUseCase getEnhanceDisplayUseCase, PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
+        GetEnhanceDisplayUseCase getEnhanceDisplayUseCase, PlayEnhanceEffectUseCase playEnhanceEffectUseCase,
+        InputGate inputGate)
     {
+        _inputGate = inputGate;
         _getSalePreviewUseCase = getSalePreviewUseCase;
         _getShopViewUseCase = getShopViewUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
@@ -57,8 +60,7 @@ public class RelicBarBinder : MonoBehaviour
 
     private void OnPopupChanged(bool isOpen)
     {
-        _sellInputView.enabled = !isOpen;
-        _enhanceInputView.enabled = !isOpen;
+        _inputGate.Set(this, isOpen, _sellInputView, _enhanceInputView);
     }
 
     // 판매 확인과 연출 중에는 유물을 열거나 옮기지 못한다. 끝나면 소모된 유물을 반영한다.
@@ -71,7 +73,7 @@ public class RelicBarBinder : MonoBehaviour
         }
 
         _isSelling = isSelling;
-        _relicBarView.enabled = !isSelling;
+        _inputGate.Set(this, isSelling, _relicBarView);
         _canvasGroup.blocksRaycasts = !isSelling;
         if (!isSelling)
         {

@@ -3805,6 +3805,7 @@ MonoBehaviour:
   _analyticsFlushBinder: {fileID: 1889804739}
   _analyticsInputBinder: {fileID: 1889804740}
   _analyticsScreenBinder: {fileID: 1889804741}
+  _analyticsTutorialBinder: {fileID: 1889804742}
 --- !u!4 &381436559
 Transform:
   m_ObjectHideFlags: 0
@@ -24631,6 +24632,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b8ab7ba562dfb6cc3f203e3efd3bf9c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::AnalyticsScreenBinder
+--- !u!114 &1889804742 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5174839260173948216, guid: c42389a7ee426a0498f441b2f3b36766, type: 3}
+  m_PrefabInstance: {fileID: 1889804736}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef13831d6f25c111d1115233e8905108, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::AnalyticsTutorialBinder
 --- !u!114 &1889804738 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7270966945522739, guid: c42389a7ee426a0498f441b2f3b36766, type: 3}

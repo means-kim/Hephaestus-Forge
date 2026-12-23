@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Supabase;
 using UnityEngine;
@@ -47,9 +48,15 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private AnalyticsInputBinder _analyticsInputBinder;
     [SerializeField] private AnalyticsScreenBinder _analyticsScreenBinder;
 
-    // 화면 프리팹을 배치하기 전에는 비어 있다. 비어 있으면 회차가 끝난 뒤 타이틀로 나간다.
+    // 아래 화면은 프리팹을 배치하기 전에는 비어 있다. 결과나 엔딩이 비어 있으면 회차가 끝난 뒤 타이틀로 나간다.
     [SerializeField] private RunResultBinder _runResultBinder;
+    [SerializeField] private RunResultView _runResultView;
     [SerializeField] private EndingBinder _endingBinder;
+    [SerializeField] private EndingView _endingView;
+    [SerializeField] private TutorialBinder _tutorialBinder;
+    [SerializeField] private TutorialView _tutorialView;
+    [SerializeField] private AnalyticsTutorialBinder _analyticsTutorialBinder;
+    [SerializeField] private PauseRunBinder _pauseRunBinder;
 
     private void Awake()
     {
@@ -89,9 +96,13 @@ public class GameInstaller : MonoBehaviour
         var runManager = new RunManager(
             new RunRepository(gameRequestManager), runVersion, masterDataManager, gameRequestManager, requestStatusManager,
             buffManager, enhanceManager, runStateManager);
+        // 화면이 없어도 조건을 모아 저장하고, 화면을 배치하면 미뤄 둔 안내부터 보여 준다.
+        var tutorialManager = new TutorialManager(buffManager);
+        runStateManager.Restored += tutorialManager.Restore;
+        runManager.Left += tutorialManager.Leave;
         var playTimeManager = new PlayTimeManager(
             new PlayStateRepository(gameRequestManager), runManager, buffManager, requestStatusManager,
-            new PausableClock(getNowMs));
+            new PausableClock(getNowMs), tutorialManager);
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
         var runResultManager = new RunResultManager();
@@ -164,6 +175,8 @@ public class GameInstaller : MonoBehaviour
             enhanceManager, playTimeManager, playEnhanceEffectUseCase, showCurrencyChangesUseCase);
         var finalEnhanceUseCase = new FinalEnhanceUseCase(
             enhanceManager, playTimeManager, runManager, playEnhanceEffectUseCase);
+        var tutorialUseCase = new TutorialUseCase(tutorialManager, requestStatusManager);
+        new WatchTutorialUseCase(tutorialUseCase, playEnhanceEffectUseCase, playSaleEffectUseCase);
         var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
         var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
@@ -202,8 +215,9 @@ public class GameInstaller : MonoBehaviour
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,
             getRelicInfoUseCase.GetActiveSynergies);
+        var inputGate = new InputGate();
         _relicBarBinder.Initialize(
-            getSalePreviewUseCase, getShopViewUseCase, getEnhanceDisplayUseCase, playEnhanceEffectUseCase);
+            getSalePreviewUseCase, getShopViewUseCase, getEnhanceDisplayUseCase, playEnhanceEffectUseCase, inputGate);
         _synergyBinder.Initialize(
             getSynergyStatusUseCase, getRelicSummaryUseCase, getSynergyInfoUseCase, getRelicInfoUseCase,
             getEnhanceDisplayUseCase, playEnhanceEffectUseCase, _relicBarBinder);
@@ -235,15 +249,69 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
             watchRunUseCase, _endingBinder);
-        _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager));
+        // 계속하기 화면이 없으면 탭을 떠났다가 돌아올 수 없으므로 화면이 있을 때만 일시정지를 쓴다.
+        PauseRunManager pauseRunManager = null;
+        if (_pauseRunBinder != null)
+        {
+            HoldButtonView holdButton = _finalEnhancePanel.GetComponentInChildren<HoldButtonView>(true);
+            var holdCancelBinder = holdButton.gameObject.AddComponent<HoldCancelBinder>();
+            holdCancelBinder.Initialize(holdButton, () =>
+            {
+                holdButton.CancelHold();
+                recordFinalChargeUseCase.Cancel();
+            });
+            pauseRunManager = new PauseRunManager(
+                runManager, requestStatusManager, playTimeManager, holdCancelBinder.Cancel);
+            var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
+            _pauseRunBinder.Initialize(new PauseRunUseCase(
+                pauseRunManager, popupDismisser.DismissConfirmation, popupDismisser.DismissDetail,
+                _pauseRunBinder.TryDismissMenu));
+            new RecordPauseUseCase(
+                analyticsEventManager, analyticsConsentManager, runManager, pauseRunManager, getNowMs);
+        }
+
+        _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager, pauseRunManager));
+        if (_tutorialBinder != null)
+        {
+            var tutorialInputBinder = gameObject.AddComponent<TutorialInputBinder>();
+            tutorialInputBinder.Initialize(
+                tutorialUseCase, enhanceUseCase, inputGate, _sellInputView, _relicBarView);
+            var tutorialTargets = new TutorialTargets(new Dictionary<string, Component>
+            {
+                ["T01"] = _enhanceInfoView,
+                ["T02"] = _sellInputView,
+                ["T04"] = _sellInputView,
+                ["T06"] = _targetLevelPanel,
+                ["T08"] = _relicBarView,
+                ["T09"] = _relicBarView,
+                ["T10"] = _relicBarView,
+                ["T11"] = _enhanceInfoView,
+                ["T12"] = _buffBarView,
+                ["T14"] = _finalEnhancePanel
+            });
+            _tutorialBinder.Initialize(
+                tutorialUseCase, leaveRunUseCase, requestStatusManager, tutorialTargets.Find,
+                () => getEnhanceDisplayUseCase.Execute().Breakdown is { } breakdown
+                    ? EnhanceText.GetProbabilities(breakdown.Final, true)
+                    : "",
+                tutorialInputBinder.Strike);
+            _analyticsTutorialBinder.Initialize(
+                new RecordTutorialUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
+                tutorialUseCase, _tutorialView, leaveRunUseCase);
+        }
+
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
         _analyticsInputBinder.Initialize(
             new RecordEnhanceInputUseCase(analyticsEventManager, runManager, enhanceManager, getNowMs),
-            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager),
+            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager, tutorialManager),
             recordFinalChargeUseCase, _finalEnhancePanel);
         _analyticsScreenBinder.Initialize(
             new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
             _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
+        if (hasResultScreens)
+        {
+            _analyticsScreenBinder.AddEnding(_endingView, _runResultView, getRunResultUseCase);
+        }
     }
 }
