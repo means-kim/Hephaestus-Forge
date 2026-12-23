@@ -11,6 +11,9 @@ public class SaveExitChangesTests
     private TutorialManager _tutorial;
     private Saves _saves;
     private PauseRunManager _pause;
+    private CodexManager _book;
+    private UniTaskCompletionSource<bool> _bookReply;
+    private List<CodexProgressDto> _bookSaves;
 
     [SetUp]
     public void SetUp()
@@ -20,7 +23,25 @@ public class SaveExitChangesTests
         var buffs = new BuffManager(status, new BuffTimer(() => 0));
         var currency = new CurrencyManager(data);
         var equipment = new EquipmentManager(data);
-        var state = new RunStateManager(currency, equipment, null, null, buffs, null);
+        _bookSaves = new List<CodexProgressDto>();
+        _bookReply = new UniTaskCompletionSource<bool>();
+        var bookRepository = new CodexRepository(changes =>
+        {
+            _bookSaves.Add(changes);
+            return _bookReply.Task;
+        });
+        var bookData = new MasterDataManager(null, null, null);
+        var item = new BalanceRuleDto
+        {
+            SystemType = "codex",
+            ContentId = "codex_items",
+            RuleLevel = 1,
+            RuleData = JsonSerializer.Deserialize<JsonElement>(@"{""category"":""relic"",""content_id"":""R20""}")
+        };
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .SetValue(bookData, new BalanceRuleSet("test", new[] { item }));
+        _book = new CodexManager(bookData, bookRepository, buffs, status, null);
+        var state = new RunStateManager(currency, equipment, null, null, buffs, null, _book);
         var version = new RunVersion();
         _requests = new GameRequestManager(null, null, null, version);
         var enhance = new EnhanceManager(null, data, _requests, status, currency, equipment, buffs, null, state, () => 0);
@@ -33,6 +54,40 @@ public class SaveExitChangesTests
         _pause = new PauseRunManager(_runs, status, time, () => false);
         _runs.ResumeAsync().GetAwaiter().GetResult();
         _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+    }
+
+    [Test]
+    public void TitleWaitsForBookmarkAndReadConfirmationBeforeLeaving()
+    {
+        _book.Resume(new CodexStateDto
+        {
+            Growth = new CodexGrowthDto { Target = 55 },
+            LastCategory = "equipment",
+            Entries = new[] { new CodexEntryDto { Category = "relic", ContentId = "R20", IsNew = true } }
+        });
+        Assert.IsTrue(_book.Open());
+        _book.Display("relic");
+        _book.Close();
+        _pause.Pause();
+        var leaving = _pause.SaveAndLeaveAsync();
+        Assert.AreEqual(1, _bookSaves.Count);
+        Assert.AreEqual("relic", _bookSaves[0].LastCategory);
+        CollectionAssert.AreEqual(new[] { "R20" }, _bookSaves[0].Seen);
+        Assert.IsEmpty(_saves.Sent);
+        _bookReply.TrySetResult(false);
+        leaving.GetAwaiter().GetResult();
+        Assert.AreEqual(PauseState.Failed, _pause.State);
+        Assert.IsTrue(_runs.IsPlaying);
+        _bookReply = new UniTaskCompletionSource<bool>();
+        var retry = _pause.SaveAndLeaveAsync();
+        _bookReply.TrySetResult(true);
+        Assert.AreEqual(2, _bookSaves.Count);
+        Assert.AreEqual("relic", _bookSaves[1].LastCategory);
+        CollectionAssert.AreEqual(new[] { "R20" }, _bookSaves[1].Seen);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        _saves.First.TrySetResult(true);
+        retry.GetAwaiter().GetResult();
+        Assert.IsFalse(_runs.IsPlaying);
     }
 
     [TestCase("run", true)]

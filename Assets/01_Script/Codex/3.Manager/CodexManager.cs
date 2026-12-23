@@ -466,6 +466,24 @@ public class CodexManager
         return Page(card.Category, index / CodexPage.Size);
     }
 
+    public async UniTask<bool> SaveBeforeLeavingAsync()
+    {
+        if (!_progress.HasChanges)
+        {
+            return true;
+        }
+        var owner = _owner;
+        try
+        {
+            await FlushAsync();
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        return owner == _owner && owner == RequestContext?.Invoke() && !_progress.HasChanges;
+    }
+
     public UniTask FlushAsync()
     {
         if (_owner != RequestContext?.Invoke())

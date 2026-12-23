@@ -131,7 +131,16 @@ public class PauseRunManager
         }
         int generation = _generation;
         Set(PauseState.Saving);
-        bool saved = await _time.SaveAsync(suspend: true);
+        // Leave에서 회차 ID를 비우기 전에 읽음과 책갈피까지 확정한다.
+        bool saved = await _run.SaveCodexAsync();
+        if (_generation != generation || !_run.IsPlaying)
+        {
+            return;
+        }
+        if (saved)
+        {
+            saved = await _time.SaveAsync(suspend: true);
+        }
         if (_generation != generation || !_run.IsPlaying)
         {
             return;

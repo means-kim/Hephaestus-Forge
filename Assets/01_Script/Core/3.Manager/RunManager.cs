@@ -97,6 +97,8 @@ public class RunManager
         await EnterAsync(response);
     }
 
+    public UniTask<bool> SaveCodexAsync() => _runStateManager.SaveCodexAsync();
+
     public void Leave()
     {
         _syncLock?.Dispose();
