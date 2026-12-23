@@ -58,6 +58,9 @@
 | | 2 | `docs/task-audit` | 모든 `tasks.md`를 실제 코드, 시험, 서버 확인 기록과 대조한다. 확인까지 끝난 항목만 체크하고, 나머지는 남은 확인을 한 줄로 적는다. 끝나면 기능별 완료 수와 남은 이유를 `docs/parallel/progress.md`에 정리 |
 | `codex-stage2` | 1 | `fix/webgl-requests` | WebGL 빌드에서 필드가 사라질 수 있는 익명 요청 두 곳(`EndingProgressRepository.SaveAsync`, `GameFlowRepository.ConfirmResultAsync`)을 보존되는 DTO로 바꾼다. 같은 방식이 다른 Repository에도 있는지 찾는다 |
 | | 2 | `test/session-guard` | 이전 회차, 로그아웃, 계정 전환 뒤 늦게 온 응답이 상점·보관함·도감·유물 상태를 덮지 않는지 시험하고 고친다 |
+| | 3 | `feat/content-events` | 1과 2는 끝났다(#177, #181). 도감에서 카드를 고른 것과 도움말을 다시 연 것을 알리는 이벤트를 만든다. #178에서 `claude-analytics`가 요청한 것이고, 기록 연결은 그 세션이 한다. 이벤트 이름과 인자를 PR에 적는다 |
+| | 4 | `fix/content-teardown` | 상점, 보관함, 도감, 튜토리얼, 일시정지 화면을 연출 도중에 닫거나 씬을 끝내도 파괴된 참조에 접근하지 않고, 입력 잠금과 색·크기·위치가 원래대로 돌아오는지 시험하고 고친다. 다시 열 때 이벤트가 두 번 연결되지 않는지도 본다 |
+| | 5 | `test/content-chain` | CDX-29의 상점 쪽 순서: 구매 → 유물 → 시너지 → 도감 → 상점 복귀. 연출이 겹치거나 빠지지 않고, 중간에 건너뛰거나 닫아도 상점으로 돌아오는지 화면 코드 수준에서 시험한다. 한 판 전체의 거래 순서는 `codex-flow`의 `test/full-run`이 맡으니 겹치지 않게 한다 |
 | `codex-forge` | 1 | `feat/game-feel-hit` | #164의 판매 시험 실패 수정 |
 | | 2 | `fix/effect-teardown` | 플레이를 끝낼 때 `EnhanceResultEffectView`가 파괴된 참조에 접근하는 오류(#94 댓글) 수정. 담당 폴더의 다른 화면도 종료 순서와 관계없이 정리되는지 확인 |
 | `codex-flow` | 1 | `test/full-run` | 가짜 서버로 한 판 전체를 잇는 시험: 시작 → 강화 → 판매 → 구매 → +99 → 최종 도전 → 엔딩 → 결과 → 재도전. 게임 오버, 포기, 중간 이탈 뒤 복귀도 포함. 찾은 문제는 담당 세션에 알린다 |
