@@ -29,11 +29,16 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private AudioClip _category;
     [SerializeField] private AudioClip _complete;
     private int _sequence;
+    private Color _glowColor;
 
     public Func<string, Sprite> ResolveIcon { get; set; }
 
     private void Awake()
     {
+        if (_entryGlow != null)
+        {
+            _glowColor = _entryGlow.color;
+        }
         _book.updateMode = AnimatorUpdateMode.UnscaledTime;
         var main = _sparks.main;
         main.useUnscaledTime = true;
@@ -89,7 +94,7 @@ public class CodexPresentationView : MonoBehaviour
             int count = Math.Min(Math.Min(_badges.Length, _icons.Length), item.RegisteredIds.Length);
             int visible = 0;
             double start = Time.unscaledTimeAsDouble;
-            while (sequence == _sequence)
+            while (sequence == _sequence && _panel != null)
             {
                 float fraction = (float)((Time.unscaledTimeAsDouble - start) / item.Seconds);
                 if (fraction >= 1)
@@ -100,6 +105,11 @@ public class CodexPresentationView : MonoBehaviour
                 while (visible < count && visible <= fraction * count * 2)
                 {
                     string id = item.RegisteredIds[visible];
+                    if (_badges[visible] == null || _icons[visible] == null)
+                    {
+                        visible++;
+                        continue;
+                    }
                     _badges[visible].text = id;
                     _badges[visible].gameObject.SetActive(true);
                     _icons[visible].sprite = ResolveIcon?.Invoke(id);
@@ -162,17 +172,33 @@ public class CodexPresentationView : MonoBehaviour
 
     private void Hide()
     {
-        _panel.alpha = 0;
+        if (_panel != null)
+        {
+            _panel.alpha = 0;
+            _panel.blocksRaycasts = false;
+        }
         if (_entryGlow != null)
         {
             _entryGlow.enabled = false;
+            _entryGlow.color = _glowColor;
         }
-        _panel.blocksRaycasts = false;
-        _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        _audio.Stop();
-        _audio.clip = null;
-        _book.enabled = false;
-        _shade.SetActive(false);
+        if (_sparks != null)
+        {
+            _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+        if (_audio != null)
+        {
+            _audio.Stop();
+            _audio.clip = null;
+        }
+        if (_book != null)
+        {
+            _book.enabled = false;
+        }
+        if (_shade != null)
+        {
+            _shade.SetActive(false);
+        }
         if (_goldCover != null)
         {
             _goldCover.SetActive(false);
@@ -209,13 +235,19 @@ public class CodexPresentationView : MonoBehaviour
 
         foreach (var badge in _badges)
         {
-            badge.gameObject.SetActive(false);
+            if (badge != null)
+            {
+                badge.gameObject.SetActive(false);
+            }
         }
 
         foreach (var icon in _icons)
         {
-            icon.enabled = false;
-            icon.sprite = null;
+            if (icon != null)
+            {
+                icon.enabled = false;
+                icon.sprite = null;
+            }
         }
     }
 

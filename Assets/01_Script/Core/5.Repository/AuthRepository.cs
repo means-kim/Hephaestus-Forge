@@ -19,7 +19,7 @@ public class AuthRepository
     }
 
     // 인증 세션이 끝나는 시각. 로그인하지 않았으면 null이다.
-    public DateTime? SessionExpiresAt
+    public virtual DateTime? SessionExpiresAt
     {
         get
         {
@@ -40,7 +40,7 @@ public class AuthRepository
         return CallAsync(() => _client.Auth.SignUp(authIdentifier, password, options));
     }
 
-    public async UniTask SignOutAsync()
+    public virtual async UniTask SignOutAsync()
     {
         try
         {

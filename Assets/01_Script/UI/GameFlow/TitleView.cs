@@ -120,8 +120,14 @@ public class TitleView : MonoBehaviour
     {
         _restoreExitNotice?.Invoke();
         _restoreExitNotice = null;
-        _menu.interactable = !show;
-        _confirmation.SetActive(show);
+        if (_menu != null)
+        {
+            _menu.interactable = !show;
+        }
+        if (_confirmation != null)
+        {
+            _confirmation.SetActive(show);
+        }
     }
 
     private void RequestExit(RuntimePlatform platform)
@@ -148,11 +154,26 @@ public class TitleView : MonoBehaviour
         Vector2 position = button.anchoredPosition;
         _restoreExitNotice = () =>
         {
-            heading.text = title;
-            warning.text = message;
-            label.text = cancel;
-            button.anchoredPosition = position;
-            _confirm.gameObject.SetActive(true);
+            if (heading != null)
+            {
+                heading.text = title;
+            }
+            if (warning != null)
+            {
+                warning.text = message;
+            }
+            if (label != null)
+            {
+                label.text = cancel;
+            }
+            if (button != null)
+            {
+                button.anchoredPosition = position;
+            }
+            if (_confirm != null)
+            {
+                _confirm.gameObject.SetActive(true);
+            }
         };
         heading.text = "게임 종료";
         warning.text = "게임을 종료하려면 브라우저에서 이 탭을 닫아 주세요.";
@@ -243,7 +264,18 @@ public class TitleView : MonoBehaviour
             _backdrop.anchoredPosition = _origin;
         }
         _time = 0f;
-        _hammer.localRotation = _rest;
+        if (_hammer != null)
+        {
+            _hammer.localRotation = _rest;
+        }
+        if (_strike != null)
+        {
+            _strike.Stop();
+        }
+        if (_sparks != null)
+        {
+            _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
         ConfirmReplacement(false);
     }
 }

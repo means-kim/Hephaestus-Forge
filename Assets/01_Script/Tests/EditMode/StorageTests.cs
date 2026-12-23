@@ -52,6 +52,8 @@ public class StorageTests
     [TestCase("cancel")]
     [TestCase("reload")]
     [TestCase("afterSend")]
+    [TestCase("logout")]
+    [TestCase("switchAfterSend")]
     [TestCase("request")]
     [TestCase("B04")]
     [TestCase("B07")]
@@ -75,6 +77,8 @@ public class StorageTests
         var repository = new DelayedSwapRepository();
         var manager = new StorageManager(repository, master, equipment, buffs, sell, shop, null, null, null, status);
         var swap = new SwapEquipmentUseCase(manager);
+        string session = "current";
+        manager.RequestContext = () => (session, "run");
         var target = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), SlotIndex = 2, StoredOrder = 0, CurrentLevel = 2 };
         var snapshot = new EquipmentSnapshotDto
         {
@@ -129,8 +133,12 @@ public class StorageTests
             status.Begin();
         }
 
+        if (reason == "logout")
+        {
+            session = null;
+        }
         choice.TrySetResult(reason != "cancel");
-        bool sent = reason == "afterSend";
+        bool sent = reason is "afterSend" or "switchAfterSend";
         Assert.AreEqual(sent ? 1 : 0, repository.Calls);
         if (sent)
         {
@@ -140,8 +148,15 @@ public class StorageTests
             Assert.AreEqual(1, confirmations);
             Assert.AreEqual(1, repository.Calls);
             var previous = JsonSerializer.SerializeToElement(snapshot);
-            snapshot.ActiveEquipment.InstanceId = Guid.NewGuid();
-            equipment.ApplySnapshot(snapshot);
+            if (reason == "switchAfterSend")
+            {
+                session = "other";
+            }
+            else
+            {
+                snapshot.ActiveEquipment.InstanceId = Guid.NewGuid();
+                equipment.ApplySnapshot(snapshot);
+            }
             using (status.LockInput())
             {
                 repository.Reply.TrySetResult(new RpcResponseDto<StorageResponseDto>

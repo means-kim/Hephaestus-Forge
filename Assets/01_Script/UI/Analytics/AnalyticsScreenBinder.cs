@@ -9,6 +9,9 @@ public class AnalyticsScreenBinder : MonoBehaviour
     private RecordScreenUseCase _recordScreenUseCase;
     private EndingView _endingView;
     private EndingSequence.Phase _endingPhase = EndingSequence.Phase.Done;
+    private RecordContentUseCase _recordContentUseCase;
+    private StorageSlotBarView _storageBarView;
+    private bool _isStorageOpen;
 
     public void Initialize(
         RecordScreenUseCase recordScreenUseCase, RelicBarView relicBarView, SellConfirmPopup sellConfirmPopup,
@@ -37,8 +40,20 @@ public class AnalyticsScreenBinder : MonoBehaviour
         Add("run_result", () => runResultView.isActiveAndEnabled && getRunResultUseCase.Execute()?.CanChoose == true);
     }
 
+    // 상점, 보관함, 도감의 체류를 남긴다. 보관함 화면이 없으면 null을 넘긴다.
+    public void AddContent(RecordContentUseCase recordContentUseCase, StorageSlotBarView storageBarView)
+    {
+        _recordContentUseCase = recordContentUseCase;
+        _storageBarView = storageBarView;
+        if (_storageBarView != null)
+        {
+            _storageBarView.Opened += OpenStorage;
+        }
+    }
+
     private void Update()
     {
+        UpdateContent();
         // 엔딩 화면이 중간에 꺼지면 Finished가 오지 않는다.
         if (_endingView != null && !_endingView.isActiveAndEnabled)
         {
@@ -60,11 +75,33 @@ public class AnalyticsScreenBinder : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_storageBarView != null)
+        {
+            _storageBarView.Opened -= OpenStorage;
+        }
+
         if (_endingView != null)
         {
             _endingView.Entered -= SetEndingPhase;
             _endingView.Finished -= FinishEnding;
         }
+    }
+
+    private void OpenStorage()
+    {
+        _isStorageOpen = true;
+    }
+
+    // 보관함은 열릴 때만 알린다. 드래그와 바로 보관도 조작을 막으므로 연 뒤에만 막힘이 풀린 것을 닫힘으로 본다.
+    private void UpdateContent()
+    {
+        _isStorageOpen = _isStorageOpen && _storageBarView != null;
+        if (_isStorageOpen)
+        {
+            _isStorageOpen = _storageBarView.BlocksGameplay;
+        }
+
+        _recordContentUseCase?.Update(_isStorageOpen);
     }
 
     private void SetEndingPhase(EndingSequence.Phase phase)
