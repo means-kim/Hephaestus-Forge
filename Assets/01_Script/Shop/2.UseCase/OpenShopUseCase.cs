@@ -22,6 +22,12 @@ public class OpenShopUseCase
         _shop.DetachView();
     }
 
+    // 팝업에 표시한 상품 버전을 확인한 것으로 저장한다.
+    public void MarkSeen(long version)
+    {
+        _shop.MarkSeen(version);
+    }
+
     public UniTask<bool> ExecuteAsync(bool open)
     {
         return UniTask.FromResult(_shop.SetOpen(open));
