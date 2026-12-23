@@ -184,11 +184,6 @@ public class StorageManager
             _relics.Apply(changes.Deserialize<RelicChangesDto>());
         }
 
-        if (changes.TryGetProperty("shop", out JsonElement shop))
-        {
-            _shop.Restore(shop.Deserialize<ShopStateDto>());
-        }
-
         _synergy.ApplyPending(changes.GetProperty("synergy").GetProperty("pending").Deserialize<PendingEffectDto[]>());
         _buffs.ApplyStateChanges(changes);
         _currency.ApplyStateChanges(changes);
@@ -201,5 +196,10 @@ public class StorageManager
 
         EnhanceChanged?.Invoke(enhance);
         _equipment.ApplyStateChanges(changes);
+        // 상점 변경 알림에서 판매 후 잔액과 새 장비로 구매 가능 여부를 계산한다.
+        if (changes.TryGetProperty("shop", out JsonElement shop))
+        {
+            _shop.Restore(shop.Deserialize<ShopStateDto>());
+        }
     }
 }
