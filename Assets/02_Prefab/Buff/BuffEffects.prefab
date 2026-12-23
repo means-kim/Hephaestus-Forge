@@ -21895,42 +21895,42 @@ MonoBehaviour:
   _styles:
   - Id: B01
     Energy: {fileID: 21300000, guid: f7e81265d5b1eef4aab77f83b6ef72ca, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: 8216f8fbe6457fa4aa3cf7576e915fed, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B02
     Energy: {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: dd93e1c9d1210c54795ce3fa9a10bfad, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B03
     Energy: {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: ef6a4f19b89d9f641bece8071d37dabc, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B04
     Energy: {fileID: 21300000, guid: 24ac0bf64ad74e145af2804355ab8a09, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: 7a49f732072cae545908d87bbaf28ff0, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B05
     Energy: {fileID: 21300000, guid: ad4db007098d46140a27f72c4ab3bb15, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: 0b85c65e4120d284d96f75f9a3b3e112, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B06
     Energy: {fileID: 21300000, guid: 215d52032b744ba46bff2aff9b16085b, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: 3c44bd4ffb6d3544aa92264cf9d9de03, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B07
     Energy: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: cd3657e5d2174f4459cef0d73bae4a85, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   - Id: B08
     Energy: {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
-    Acquire: {fileID: 0}
+    Acquire: {fileID: 8300000, guid: c112feb889011444c8689b96fe3eec0b, type: 3}
     Consume: {fileID: 0}
     End: {fileID: 0}
   _anvil: {fileID: 0}
