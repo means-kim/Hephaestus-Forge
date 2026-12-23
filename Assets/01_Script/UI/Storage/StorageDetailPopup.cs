@@ -65,5 +65,11 @@ public class StorageDetailPopup : MonoBehaviour
         _selectAll.interactable = view.Slots.BulkCandidates.Any();
         _swap.interactable = ids.Count == 1 && view.Slots.CanStore;
         _sell.interactable = preview != null && preview.ConfirmLevel != SaleConfirmLevel.Blocked;
+        if (!string.IsNullOrEmpty(Message))
+        {
+            _description.text = Message + "\n" + _description.text;
+        }
     }
+
+    internal string Message { private get; set; }
 }

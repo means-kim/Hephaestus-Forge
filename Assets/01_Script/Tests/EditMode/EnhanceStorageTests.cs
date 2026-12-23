@@ -1825,6 +1825,61 @@ public class EnhanceStorageTests
         Assert.IsFalse(_storage.Busy);
     }
 
+    [Test]
+    public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
+    {
+        Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
+        var root = new UnityEngine.GameObject("FullSaleCancelTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            UnityEngine.GameObject Child(string name)
+            {
+                var child = new UnityEngine.GameObject(name, typeof(UnityEngine.RectTransform));
+                child.transform.SetParent(root.transform);
+                return child;
+            }
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var full = Child("Full").AddComponent<StorageFullPopup>();
+            var surface = new UnityEngine.GameObject("Surface", typeof(UnityEngine.RectTransform));
+            surface.transform.SetParent(full.transform);
+            var notice = Child("Notice").AddComponent<TMPro.TextMeshProUGUI>();
+            var text = Child("Text").AddComponent<TMPro.TextMeshProUGUI>();
+            var sale = Child("Sale").AddComponent<SellConfirmPopup>();
+            foreach (string key in new[] { "_equipmentText", "_rewardText", "_lostEffectText", "_questionText" })
+            {
+                Set(sale, key, text);
+            }
+            Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
+            Set(bar, "_combined", new SellAndStoreUseCase(_storage, null));
+            Set(bar, "_full", full);
+            Set(bar, "_salePopup", sale);
+            Set(bar, "_notice", notice);
+            Set(bar, "_selected", 4);
+            object Call(string name, params object[] args) => typeof(StorageSlotBarView).GetMethod(name, Fields).Invoke(bar, args);
+            object Get(string name) => typeof(StorageSlotBarView).GetField(name, Fields).GetValue(bar);
+
+            ((UniTask)Call("ExecuteAsync", StorageAction.ShowUnavailable, 4)).GetAwaiter().GetResult();
+            Assert.AreEqual(notice.text, Get("_message"));
+
+            // 부모가 꺼져 있어 확인창은 열리는 즉시 취소로 응답한다.
+            ((UniTask)Call("SellAndStoreAsync")).GetAwaiter().GetResult();
+            Assert.AreEqual(0, _exchange.StoreCalls);
+            Assert.AreEqual(4, Get("_selected"));
+            Assert.IsNull(Get("_message"));
+            Assert.AreEqual("교체하거나 판매할 장비를 선택하세요.", notice.text);
+            Assert.IsTrue(surface.GetComponent<UnityEngine.CanvasGroup>().blocksRaycasts);
+            Assert.IsFalse(bar.BlocksGameplay);
+            Assert.IsFalse(_status.IsInputLocked);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void RejectedSlotDropRestoresImageAndReleasesOnlyDragLock(bool occupied)
