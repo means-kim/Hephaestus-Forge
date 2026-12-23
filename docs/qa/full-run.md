@@ -41,11 +41,19 @@ visual은 EventSystem에서 버튼 중앙을 Raycast하고 OpenSignUpButton과 B
 | 본편 | `qa4-storyReload.txt` 본편 7.862초에 재로드 → `qa4-storylogin.txt` 모의 인증 → `qa4-storyagain.txt`에서 등록 55·클리어 1 유지 | `qa4-second-order.txt` 첫 표본은 본편 7.162초·MU06 7.15초였다. 20:34:04 load_game부터 20:34:24 단계 갱신까지 20초여서 claude-verify와 본편 처음부터 재생으로 판정했다. 첫 7초 화면은 미관측이다. 10.005·13.075·16.007초에 독백 세 문장이 순서대로 나타났고 마지막은 ‘자네’와 ‘손’ 두 곳을 강조했다. `qa4-storykey-frames.txt`의 15.858초 Space로 건너뛰지 않았고 19.997초 다음 프레임에 크레딧으로 넘어갔다 |
 | 크레딧 | `qa4-creditReload.txt` 크레딧 3.035초에 재로드, reused 확인 | `qa4-creditafter.txt`의 20:36:30 load_game에서 등록 55·클리어 1 유지. `qa4-credittrack-order.txt` 첫 연출은 본편 없이 Credits 0초, MU07 0.02초였다. `qa4-creditkey-frames.txt`의 1.338초 Space 뒤에도 재생됐다 |
 
-**판정 보류** · `qa4-result.txt`는 결과 화면이 아니라 비포커스 상태인 크레딧 3.446초다. `qa4-checkcred.txt`에서도 비포커스로 5.852초에 멈췄다. 자연 복귀 후 결과·미확인 결과 재로드·새 회차 재화를 대조한다. 4차 실제 청취와 브라우저 동작은 미확인이다. `GameFeelView`의 `_hit`·`_flash`·`_particles`가 모두 fileID 0이며 `pool=false`, `alive=0`은 활성 풀 회수 근거가 아니다.
+**판정 보류** · `qa4-result.txt`는 결과 화면이 아니라 비포커스 상태인 크레딧 3.446초다. `qa4-checkcred.txt`에서도 비포커스로 5.852초에 멈췄다. `qa4-last.txt`도 63770 프레임에서 같은 상태였고 `qa4-end.txt`에서 Play가 종료됐다. 다음 격리 실행에서 결과 화면·미확인 결과 재로드·새 회차 재화를 대조한다. 4차 실제 청취와 브라우저 동작은 미확인이다. `GameFeelView`의 `_hit`·`_flash`·`_particles`가 모두 fileID 0이며 `pool=false`, `alive=0`은 활성 풀 회수 근거가 아니다.
 
 [독립 검토](claude-play-review.md)와 같은 기준으로 등록 55·클리어 1 유지를 확인했다. 분석 이벤트 누계는 보상 횟수에 사용하지 않는다. KPI의 [#348](https://github.com/means-kim/Hephaestus-Forge/pull/348) PGlite 비교값은 새 회차 5,000G·8에테르·무료 갱신 2회다. 별도 모의 조건의 비교값으로만 사용한다.
 
 캡처 SHA-256 앞 12자리 · `qa4-stow.png` `19D19D254FE2`, `qa4-stowafter.png` `B69BB356366F`, `qa4-cancel.png` `013E85563BA0`, `qa4-birth.png` `30D9AAC91FE6`, `qa4-detail.png` `1557EBA29839`, `qa4-badge55.png` `DF4B6735B66D`, `qa4-all55.png` `9235DD175DC5`, `qa4-firstline.png` `AD89676A2D4A`, `qa4-storyReload.png` `7782AB8AAFAA`, `qa4-storyagain.png` `EEDE42CA17D6`, `qa4-againline.png` `11478B63C24E`, `qa4-creditmid.png` `989D92769AB7`, `qa4-creditReload.png` `89CFFBA710D2`
+
+### QA10 미충족 · 최종 타격 전 결과 노출
+
+[독립 검토 #361의 CPR-16](https://github.com/means-kim/Hephaestus-Forge/pull/361)을 `qa4-win-times.txt`와 `qa4-win-events.txt`로 대조했다. 홀드 완료는 15811 프레임(1.892초), 첫 hit 재생은 15898 프레임(2.865초)이다. 그 사이 15842·15868·15897 프레임에 요청한 캡처에서 이미 ‘초심 +100’과 바뀐 검이 보였다. 마지막 표본은 타격음 시작보다 한 프레임 앞이다. 첫 성공에서 SE29가 끝까지 유지돼도 세 결과의 첫 1초가 같아야 한다는 기준은 충족하지 못한다.
+
+forge에 수정 요청이 전달됐다. 수정 후보에서 `final-success`·`final-protect`·`final-destroy`의 홀드 완료 후 0.2초·0.5초와 결과 공개 직전의 이름·단계·검·유물 칸을 비교한다. 공통 1초가 끝나기 전에는 결과를 드러내지 않아야 한다.
+
+캡처 SHA-256 앞 12자리 · `qa4-win0.png` `000C8173E333`, `qa4-win1.png` `0F3BB8E52542`, `qa4-win2.png` `6601AF538026`
 
 ### 기존 근거로 줄인 재검증 범위
 
@@ -330,8 +338,8 @@ visual에 두 해상도의 기록과 구간별 재개 요청을 전달했다. �
 | QA07 | 중첩 없음. GameFeelTests | 중첩 미도달. `_flash` 미연결 | +49 검·최고 +49에서 대성공 +3. 콤보 48 → 50과 49 → 51을 구분한다. 확대·섬광 각 한 번, 슬롯·알림 전부 표시 | flow·visual |
 | QA08 | ClearAfterTradeResumeAndRetry 거래·복귀. EnhanceStorageTests·SellTests | 판매·구매·이동·보관, 이전 하단 직접 교체, 후속 상세 취소·교체와 만석 교체, 판매 후 보관·5개 일괄과 자동 판매 1회 관찰 | 4→5칸 경고, 무료 교체, 연속 판매, 상한·0 보상·재전송, 취소·실수령·B02 복원과 입자 중복 확인 | stage2·forge |
 | QA09 | 최고 단계와 활성 검 구분. RunManagerTests·ForgeMotionTests | +15 → 판매 후 +0 → +22 표본. 배경 유지·검 주변 효과 변화 관찰. 다중 돌파 시간 미확인 | +13→26 뒤 자동 판매·하락·교체·복귀. 최고 배경 유지, 오라만 현재 검 추종 | flow·forge |
-| QA10 | +99 중단·성공·방어·파괴 후 장비와 입력 상태. HoldButtonViewTests·FinalChallengeSequenceTests | 3차 성공 두 번에서 SE29 조기 종료. 4차 첫 성공 1.014초, 방어 뒤 성공은 미확인 | 홀드 도중 이탈 후 복귀. 소모·자동 시도 0, 새 홀드 필요. 성공·방어·파괴 첫 1초 동일, 방어 2.5초·파괴 3초 | flow·forge·save |
-| QA11 | ClearAfterTradeResumeAndRetry·QuitBeforeStoryReturnsToTitleAfterClear. 일반 엔딩 응답 유실은 EditMode 통과. 도감 완료는 신호 대역. EndingVisualTests·CodexTests | 4차 상세 해제 → 전체 완성 5초 → 본편 재로드·세 문장·두 강조 확인. 크레딧 0초 재개 확인. 결과 대기 | 초심 7초 → 입력 해제 후 상세 확인 → 동시 완성 5초 한 번 → 본편 20초 → 자동 크레딧 → 결과. 각 구간 중단 후 위 복귀 기준과 비교, 보상 재지급 0 | flow·stage2·save |
+| QA10 | +99 중단·성공·방어·파괴 후 장비와 입력 상태. HoldButtonViewTests·FinalChallengeSequenceTests | **미충족** · 4차 첫 성공 SE29 소스 1.014초. 타격 전 +100과 변경된 검이 노출됐다(CPR-16) | 홀드 도중 이탈 후 복귀. 소모·자동 시도 0, 새 홀드 필요. 성공·방어·파괴 첫 1초 동일, 방어 2.5초·파괴 3초 | flow·forge·save |
+| QA11 | ClearAfterTradeResumeAndRetry·QuitBeforeStoryReturnsToTitleAfterClear. 일반 엔딩 응답 유실은 EditMode 통과. 도감 완료는 신호 대역. EndingVisualTests·CodexTests | 4차 상세 해제 → 전체 완성 5초 → 본편 재로드·세 문장·두 강조 확인. 크레딧 0초 재개 확인. 4차 결과 미도달 | 초심 7초 → 입력 해제 후 상세 확인 → 동시 완성 5초 한 번 → 본편 20초 → 자동 크레딧 → 결과. 각 구간 중단 후 위 복귀 기준과 비교, 보상 재지급 0 | flow·stage2·save |
 | QA12 | 회생 불가·포기·게임 오버 중단·응답 유실 후 타이틀 확인. RecoveryVisualTests | 소진 결과·재도전, 회생 구매 후 강화·포기 확인. Esc 중첩 수정 후 재검증 필요 | 회생 가능·불가·포기 비교. 불가만 3초 차단, 포기 직행, 재도전 승인 후 재점화 | flow |
 | QA13 | 미포함 | 플랫폼별 실측 없음 | PC·모바일·웹 동일 60초 강화·판매 입력. 효과량과 프레임 시간·GC·풀 최고치 기록 | flow·visual |
 | QA14 | [#204](https://github.com/means-kim/Hephaestus-Forge/pull/204) 임시 Canvas 104/104 재사용 | 성공 효과·HUD 일부 관찰. 승인 효과 마지막 컷·경계 미확인 | 변경된 실제 화면에서 마지막 컷·피벗·행 순서·가림과 셰이더 경계 확인. 미승인 마스크 별도 보류 | visual |
