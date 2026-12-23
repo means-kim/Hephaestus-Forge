@@ -1,11 +1,62 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 
 public class SaveRequestLifecycleTests
 {
+    // #257의 도감 저장 역순 도착을 클라이언트에서 재현한다.
+    [UnityTest]
+    public IEnumerator LateUnauthorizedCannotResendOlderBookmark() => UniTask.ToCoroutine(async () =>
+    {
+        var manager = new RequestManager(new RequestStatusManager());
+        var auth = new AuthManager(new Session(), null, manager);
+        typeof(AuthManager).GetProperty(nameof(AuthManager.Player))
+            .SetValue(auth, new PlayerStateDto { SessionId = "same" });
+        var rpc = new BookmarkRpc();
+        var version = new RunVersion();
+        version.Start("run", 7);
+        var saves = CodexRepository.FromPlayState(new PlayStateRepository(
+            new GameRequestManager(rpc, auth, manager, version)));
+        Assert.IsFalse(await saves.SaveAsync(new CodexProgressDto { LastCategory = "equipment" }));
+        Assert.IsTrue(await saves.SaveAsync(new CodexProgressDto { LastCategory = "relic" }));
+        Assert.AreEqual(2, rpc.Sent.Count);
+
+        // 인증 서버를 호출하지 않고 이미 진행 중인 갱신의 완료 시점만 제어한다.
+        var refresh = new UniTaskCompletionSource();
+        typeof(AuthManager).GetField("_refreshing", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(auth, refresh.Task);
+        rpc.First.TrySetException(new RequestFailedException(RequestFailure.Unauthorized, null));
+        refresh.TrySetResult();
+        await UniTask.Yield();
+        CollectionAssert.AreEqual(new[] { "equipment", "relic" }, rpc.Sent);
+    });
+
+    private sealed class BookmarkRpc : GameRpcRepository
+    {
+        public BookmarkRpc() : base(null)
+        {
+        }
+
+        public List<string> Sent { get; } = new();
+        public UniTaskCompletionSource<RpcResponseDto<JsonElement>> First { get; } = new();
+
+        public override UniTask<RpcResponseDto<T>> CallAsync<T>(string rpcName, RpcRequestDto request)
+        {
+            Assert.AreEqual("update_play_state", rpcName);
+            Sent.Add(request.Payload.GetProperty("codex").GetProperty("last_category").GetString());
+            if (Sent.Count == 1)
+            {
+                return (UniTask<RpcResponseDto<T>>)(object)First.Task;
+            }
+            return UniTask.FromResult(new RpcResponseDto<T> { Success = true, RequestId = request.RequestId });
+        }
+    }
+
     [UnityTest]
     public IEnumerator ExpiredAttemptsCannotUnlockNextRequest() => UniTask.ToCoroutine(async () =>
     {
