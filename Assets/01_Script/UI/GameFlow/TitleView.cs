@@ -33,6 +33,7 @@ public class TitleView : MonoBehaviour
     private float _time;
     private Action _restoreExitNotice;
     private readonly MenuSelection _selection = new();
+    private bool _consentOpen;
 
     public event Action StartRequested;
     public event Action ResumeRequested;
@@ -95,9 +96,30 @@ public class TitleView : MonoBehaviour
         _exit.navigation = navigation;
         ((RectTransform)_exit.transform).anchoredPosition = new Vector2(hasSave ? 354f : 177f, 0f);
         ApplyLogo(codexComplete);
+        SelectFirst();
+    }
+
+    public void SetConsentOpen(bool open)
+    {
+        if (_consentOpen == open)
+        {
+            return;
+        }
+        _consentOpen = open;
+        // 로그인 조회와 동의 저장은 어느 쪽이 먼저 끝날지 모른다.
+        // 열 때 기존 선택을 취소하고, 닫을 때 이미 표시된 메뉴만 복원한다.
+        ConfirmReplacement(false);
+        if (!open)
+        {
+            SelectFirst();
+        }
+    }
+
+    private void SelectFirst()
+    {
         if (_menu.interactable)
         {
-            _selection.Change(transform, hasSave ? _resume : _start);
+            _selection.Change(transform, _resume.gameObject.activeSelf ? _resume : _start);
         }
     }
 
@@ -133,7 +155,10 @@ public class TitleView : MonoBehaviour
         if (_menu != null)
         {
             // 로그인 배경으로만 열린 타이틀은 키보드 제출도 받지 않는다.
-            _menu.interactable = !show && _menu.blocksRaycasts;
+            bool visible = isActiveAndEnabled && _menu.isActiveAndEnabled;
+            bool ready = visible && _menu.blocksRaycasts;
+            bool blocked = _consentOpen || show;
+            _menu.interactable = ready && !blocked;
         }
         if (_confirmation != null)
         {
