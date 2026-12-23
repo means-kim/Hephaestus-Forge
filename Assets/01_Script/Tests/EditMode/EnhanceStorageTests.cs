@@ -960,6 +960,78 @@ public class EnhanceStorageTests
         Assert.AreEqual(items[1].InstanceId, _storage.Slots[1].InstanceId);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void EscapeClosesBookBeforeUnderlyingMenu(bool shop)
+    {
+        ResumeWithShop();
+        var book = new CodexManager(_master, null, _buffs, _status, null);
+        book.Resume(new CodexStateDto
+        {
+            Entries = Array.Empty<CodexEntryDto>(),
+            Growth = new CodexGrowthDto { Target = 55 }
+        });
+        var root = new UnityEngine.GameObject("MenuEscape");
+        root.SetActive(false);
+        try
+        {
+            void Set(object owner, string key, object value)
+            {
+                const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+                owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            }
+
+            var menus = root.AddComponent<PauseRunBinder>();
+            var codex = root.AddComponent<CodexBinder>();
+            var view = root.AddComponent<CodexView>();
+            var open = new OpenCodexUseCase(book);
+            Set(codex, "_open", open);
+            Set(view, "_open", open);
+            Set(codex, "_book", view);
+            Set(menus, "_codex", codex);
+            var store = root.AddComponent<ShopBinder>();
+            var storage = root.AddComponent<StorageBinder>();
+            Set(menus, "_shop", store);
+            Set(menus, "_storage", storage);
+            if (shop)
+            {
+                Assert.IsTrue(_shop.SetOpen(true));
+                var popup = root.AddComponent<ShopPopupView>();
+                var panel = new UnityEngine.GameObject("Shop");
+                panel.transform.SetParent(root.transform);
+                Set(popup, "_popup", panel);
+                Set(popup, "_popupOpen", true);
+                Set(popup, "_open", new OpenShopUseCase(_shop));
+                Set(popup, "_replace", root.AddComponent<ShopReplaceView>());
+                Set(store, "_popup", popup);
+                Set(store, "_displayed", new Action<long>(_ => { }));
+            }
+            else
+            {
+                var bar = root.AddComponent<StorageSlotBarView>();
+                Set(storage, "_bar", bar);
+                Set(storage, "_tutorial", new TutorialUseCase(new TutorialManager(_buffs), _status));
+                Set(bar, "_slots", Array.Empty<StorageSlotView>());
+                Set(bar, "_bulk", new BulkSellUseCase(_sell, _equipment, null));
+                Set(bar, "_pause", _storage.Pause());
+            }
+
+            Assert.IsTrue(book.Open());
+            Assert.IsTrue(menus.TryDismissMenu());
+            Assert.IsFalse(book.IsOpen);
+            Assert.IsFalse(_status.IsInputLocked);
+            Assert.IsTrue(shop ? _shop.CanInteract : storage.BlocksGameplay);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+            Assert.IsTrue(menus.TryDismissMenu());
+            Assert.IsFalse(_buffs.IsTimerPaused);
+            Assert.IsFalse(menus.TryDismissMenu());
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void ReturningTabCancelsActiveSaleWithoutDismissingUnderlyingMenu()
     {
