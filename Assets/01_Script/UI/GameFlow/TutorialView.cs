@@ -27,6 +27,7 @@ public class TutorialView : MonoBehaviour
     public event Action StrikeRequested;
     public event Action<string> Completed;
     public event Action Skipped;
+    public event Action HelpOpened;
     public bool RequiresFirstStrike => _queue.Mandatory;
 
     private void Awake()
@@ -87,10 +88,11 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
-        if (TutorialCopy.Get(id).Line != null)
+        if (_help != id && TutorialCopy.Get(id).Line != null)
         {
             _help = id;
             Refresh();
+            HelpOpened?.Invoke();
         }
     }
 
