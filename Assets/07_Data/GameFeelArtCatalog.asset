@@ -37,6 +37,49 @@ MonoBehaviour:
     Frames:
     - {fileID: 21300000, guid: ee13524ee2a238642b747f52db37006f, type: 3}
     Clip: {fileID: 0}
+  - Id: FX21
+    Frames:
+    - {fileID: 21300000, guid: 6674a800f74b53b43a4c1f2a9036044a, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX22
+    Frames:
+    - {fileID: 21300000, guid: a3a3bd0fc742726429e02b23e4a0b101, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX23
+    Frames:
+    - {fileID: 21300000, guid: d9320f8bbca0ece4f8ef0f9d9b762be6, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX24
+    Frames:
+    - {fileID: 21300000, guid: 0dce07c5d25a7c944b493fe5b0cbf132, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX25
+    Frames:
+    - {fileID: 21300000, guid: 575c97bab7dd63f4e959f26869d550b2, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX26
+    Frames:
+    - {fileID: 21300000, guid: 0351701330be9324298c3767aaa38471, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX27
+    Frames:
+    - {fileID: 21300000, guid: 711761b53bf5d98439be10f8724b2672, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX28
+    Frames:
+    - {fileID: 21300000, guid: 50d3ba16899a6654fb2dba18c1af3821, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX29
+    Frames:
+    - {fileID: -319778812, guid: 761290a792a77cb488d74f40c0cd750b, type: 3}
+    - {fileID: -53423249, guid: 761290a792a77cb488d74f40c0cd750b, type: 3}
+    - {fileID: 522414193, guid: 761290a792a77cb488d74f40c0cd750b, type: 3}
+    - {fileID: 1005263624, guid: 761290a792a77cb488d74f40c0cd750b, type: 3}
+    Clip: {fileID: 0}
+  - Id: FX30
+    Frames:
+    - {fileID: 21300000, guid: 22990b47ac279714399fa6b87409e041, type: 3}
+    Clip: {fileID: 0}
   - Id: SS05
     Frames:
     - {fileID: -1963904264, guid: 4c92a1fef6271bb4ca4790635bf2af06, type: 3}
