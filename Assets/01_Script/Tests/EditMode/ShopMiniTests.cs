@@ -2,6 +2,35 @@ using NUnit.Framework;
 
 public class ShopMiniTests
 {
+    // SHP-TC-63, 65~67. 잠금은 가격과 구매 조건을 바꾸지 않는다.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MiniAndPopupAgreeOnShortageAndClearItAfterPayment(bool locked)
+    {
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto { IsLocked = locked },
+            Relic = new RelicDto { Name = "시험", Price = 8, EffectText = "성공 확률 +5%p" }
+        };
+        var grade = new RelicGradeDto { Name = "희귀", ColorHex = "#3456AB" };
+        card.Evaluate(false, true, 3);
+        var poor = new ShopMiniOffer(card, grade, false);
+        Assert.AreEqual(5, card.Missing);
+        Assert.AreEqual("<color=#FF6666>8 에테르</color>", poor.Label);
+        StringAssert.Contains(poor.Label, poor.Tooltip);
+        StringAssert.Contains(card.Relic.EffectText, poor.Tooltip);
+        Assert.AreEqual(grade.ColorHex, poor.Border);
+
+        card.Evaluate(false, true, 8);
+        var ready = new ShopMiniOffer(card, grade, false);
+        Assert.AreEqual("8 에테르", ready.Label);
+        StringAssert.DoesNotContain("<color", ready.Tooltip);
+        Assert.AreEqual(0, card.Missing);
+        card.Slot.IsPurchased = true;
+        card.Evaluate(false, true, 0);
+        Assert.AreEqual("구매 완료", new ShopMiniOffer(card, grade, false).Label);
+    }
+
     [Test]
     public void OnlyChangedOffersPulseAndOnlyVisibleProductsAreRead()
     {
