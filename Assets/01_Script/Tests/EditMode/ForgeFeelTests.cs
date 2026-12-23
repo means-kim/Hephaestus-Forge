@@ -83,6 +83,10 @@ public class ForgeFeelTests
         Assert.AreEqual(0, sale.SoldSlots[1]);
         Assert.AreEqual((0, 6), sale.ParticleLimits(5));
         Assert.AreEqual(12L, sale.Changes[1].Current);
+        var repeated = new SaleSummary(response, balance, new[] { (a, 3), (a, 3), (b, 0) });
+        Assert.AreEqual(2, repeated.SoldSlots.Length);
+        Assert.AreEqual(0, repeated.SoldSlots[1]);
+        Assert.AreEqual(0, new SaleSummary(response, balance).SoldSlots.Length);
         response.TotalEther = 0;
         Assert.AreEqual((0, 0), new SaleSummary(response, balance).ParticleLimits());
         response.TotalGold = 1;

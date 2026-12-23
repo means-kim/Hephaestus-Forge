@@ -312,6 +312,10 @@ public class EnhanceTests
             catalog.LoadEnhancementSounds();
             AssertClip(catalog.StrikeSound, "SE01_Hammer_01");
             AssertClip(catalog.Get(plan).Sound, file);
+            var playback = catalog.Resolve(plan);
+            Assert.AreSame(playback.Effect, catalog.Resolve(plan).Effect);
+            Assert.AreSame(catalog.Get(plan).Sound, playback.Sound);
+            Assert.AreEqual(catalog.Get(plan).Seconds, playback.Seconds);
             if (result.IsDestroyed)
             {
                 var guarded = Result("destroy", 10, 10);
@@ -479,6 +483,33 @@ public class EnhanceTests
             Assert.IsTrue(playback.Reveal(last, catalog, played.Add));
             Assert.IsFalse(playback.Reveal(last, catalog, played.Add));
             Assert.That(played, Is.EqualTo(new[] { catalog.StrikeSound }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
+    public void GuaranteedSoundDoesNotChangeSharedSuccessRow()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            var serialized = new SerializedObject(catalog);
+            serialized.FindProperty("_guaranteedSound").objectReferenceValue = catalog.StrikeSound;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var success = Plan(Result("success", 10, 11));
+            var original = catalog.Resolve(success);
+            var guaranteed = Result("success", 10, 11);
+            guaranteed.IsTutorialAdjusted = true;
+            var special = catalog.Resolve(Plan(guaranteed));
+            Assert.AreSame(original.Effect, special.Effect);
+            Assert.AreSame(catalog.StrikeSound, special.Sound);
+            Assert.AreSame(original.Sound, catalog.Resolve(success).Sound);
+            Assert.AreEqual(original.Seconds, special.Seconds);
         }
         finally
         {

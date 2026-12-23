@@ -15,6 +15,13 @@ public class BuffVisualCatalog : ScriptableObject
 
     public Sprite Get(string key)
     {
-        return Array.Find(_entries, item => item.Key == key)?.Sprite;
+        foreach (Entry entry in _entries)
+        {
+            if (entry.Key == key)
+            {
+                return entry.Sprite;
+            }
+        }
+        return null;
     }
 }

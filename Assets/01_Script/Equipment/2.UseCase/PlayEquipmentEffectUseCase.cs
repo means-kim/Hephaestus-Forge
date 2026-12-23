@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Cysharp.Threading.Tasks;
 
 // 강화·판매·보관함이 정한 장비 연출을 화면에 요청하고 끝날 때까지 기다린다.
@@ -48,8 +47,13 @@ public class PlayEquipmentEffectUseCase
 
         if (Requested != null)
         {
-            await UniTask.WhenAll(Requested.GetInvocationList()
-                .Cast<Func<EquipmentEffect, UniTask>>().Select(play => play(effect)));
+            Delegate[] handlers = Requested.GetInvocationList();
+            var plays = new UniTask[handlers.Length];
+            for (int i = 0; i < handlers.Length; i++)
+            {
+                plays[i] = ((Func<EquipmentEffect, UniTask>)handlers[i])(effect);
+            }
+            await UniTask.WhenAll(plays);
         }
 
         if (effect == EquipmentEffect.FinalEvolution)

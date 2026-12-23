@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using Cysharp.Threading.Tasks;
 
 // 강화 결과의 타격, 결과, 특수 구간, 장비, 판매 연출을 순서대로 화면에 요청한다.
@@ -95,25 +93,40 @@ public class PlayEnhanceEffectUseCase
     {
         if (requested != null)
         {
-            await UniTask.WhenAll(requested.GetInvocationList()
-                .Cast<Func<EnhancePresentationPlan, UniTask>>().Select(play => play(plan)));
+            Delegate[] handlers = requested.GetInvocationList();
+            if (handlers.Length == 1)
+            {
+                await requested(plan);
+                return;
+            }
+
+            var plays = new UniTask[handlers.Length];
+            for (int i = 0; i < handlers.Length; i++)
+            {
+                plays[i] = ((Func<EnhancePresentationPlan, UniTask>)handlers[i])(plan);
+            }
+            await UniTask.WhenAll(plays);
         }
     }
 
     private void ShowCurrencyChanges(EnhanceResultDto result)
     {
-        var changes = new List<CurrencyChangeDto>();
+        int count = (result.ActualCost > 0 ? 1 : 0) + (result.RefundGold > 0 ? 1 : 0);
+        if (count == 0)
+        {
+            return;
+        }
+        var changes = new CurrencyChangeDto[count];
         if (result.ActualCost > 0)
         {
-            changes.Add(CreateChange("enhancement_cost", -result.ActualCost));
+            changes[0] = CreateChange("enhancement_cost", -result.ActualCost);
         }
-
         if (result.RefundGold > 0)
         {
-            changes.Add(CreateChange("great_success_refund", result.RefundGold));
+            changes[count - 1] = CreateChange("great_success_refund", result.RefundGold);
         }
 
-        _showCurrencyChangesUseCase.Execute(changes.ToArray());
+        _showCurrencyChangesUseCase.Execute(changes);
     }
 
     private CurrencyChangeDto CreateChange(string reason, long amount)
