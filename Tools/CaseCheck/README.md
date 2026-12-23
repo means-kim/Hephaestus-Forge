@@ -8,6 +8,7 @@ npm.cmd install --prefix $dir --ignore-scripts --no-audit --no-fund @electric-sq
 $env:NODE_PATH = Join-Path $dir 'node_modules'
 node Tools/CaseCheck/run.cjs enhance
 node Tools/CaseCheck/run.cjs currency
+node Tools/CaseCheck/run.cjs shop
 ```
 
 기능명은 [판정표](../../docs/qa/cases/) 파일 이름에서 확장자를 뺀 값이다. 기본 실행은 표의 재현 여부까지 검사한다. 근거를 바꾼 뒤에는 기능명 다음에 `--write`를 붙여 표를 다시 만들고 차이를 확인한다. 누락·중복 ID, 비교 실패, 판정표 불일치 또는 60초 이상 실행은 실패다. 미확인은 통과 건수에 넣지 않는다.
@@ -18,6 +19,7 @@ node Tools/CaseCheck/run.cjs currency
 - 통과는 적힌 조건과 판정 범위에 한한다. 화면·실서버가 필요한 항목은 부분 결과가 있어도 미확인이다. 조건과 기대값은 원본의 표를 읽으며 확정안이 바뀐 경우 원본 값을 병기한다.
 - REL·SYN 원본은 별도 ID가 없어 예외 표와 QA 목록 각각 위에서부터 EX-01, TC-01로 번호를 붙였다. ‘예’는 해당 질문에서 설명한 동작이 기대값이라는 뜻이다.
 - BUF는 원문 §22 순서로 TC-01~54, 확정본 인터뷰 절 번호로 I-01~11을 사용한다.
+- SHP는 원문 §21 예외 27개와 §23 질문 83개에 각각 EX와 TC 번호를 붙였다. 질문의 ‘예’는 해당 동작을 뜻한다. 추첨 경계와 반복 상한은 메모리 DB에서 등급 난수와 정렬 시드만 고정해 검사한다. 복원은 새 실행 ID로 `load_game`을 호출한 결과이며, 실제 프로세스 종료나 화면은 검증하지 않는다.
 
 ## 모의 플레이
 

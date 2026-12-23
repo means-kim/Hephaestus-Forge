@@ -8,7 +8,7 @@ const root = path.resolve(__dirname,'../..')
 const read = file => fs.readFileSync(path.join(root,file),'utf8').replaceAll('\r','')
 const name = process.argv[2]
 const write = process.argv.includes('--write')
-const labels = {enhance:'ENH',currency:'CUR',equipment:'EQ',sell:'SEL',relic:'REL','relic-synergy':'SYN',buff:'BUF'}
+const labels = {enhance:'ENH',currency:'CUR',equipment:'EQ',sell:'SEL',relic:'REL','relic-synergy':'SYN',buff:'BUF',shop:'SHP'}
 const feature = id => 'docs/features/'+id+(id.includes('/')?'':'/')
 const json = value => JSON.stringify(value)
 const pretty = v => typeof v === 'string' ? v : json(v)
@@ -45,6 +45,12 @@ async function main() {
     if(name==='relic' || name==='relic-synergy') {
         section(name==='relic'?27:20,'EX',/^\| /,2)
         section(name==='relic'?29:22,'TC',/^- \[ \]/)
+    }
+    if(name==='shop') {
+        section(21,'EX',/^\| /,2)
+        assert.equal(cases.size,27)
+        section(23,'TC',/^- \[ \]/)
+        assert.equal(cases.size,110)
     }
     if(name==='buff') {
         section(22,'TC',/^- \[ \]/)
