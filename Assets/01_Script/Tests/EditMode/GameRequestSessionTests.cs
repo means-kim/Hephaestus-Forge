@@ -56,6 +56,29 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 회차를_교체한_뒤_온_거절은_새_회차를_다시_불러오지_않는다(
+        [Values(RpcErrorCode.VersionConflict, RpcErrorCode.SaveFailed)] string errorCode) => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<bool> request = SendAsync();
+        _version.Start("run-new", 1);
+        _rpc.Complete(errorCode);
+
+        Assert.That(await request, Is.False);
+        Assert.That((_version.RunId, _version.SaveVersion), Is.EqualTo(("run-new", 1L)));
+        Assert.That((_interrupted, _reloaded, _changed), Is.EqualTo((0, 0, 0)));
+    });
+
+    [UnityTest]
+    public IEnumerator 현재_회차의_버전_충돌은_한_번_다시_불러온다() => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<bool> request = SendAsync();
+        _rpc.Complete(RpcErrorCode.VersionConflict);
+
+        Assert.That(await request, Is.True);
+        Assert.That((_interrupted, _reloaded, _changed), Is.EqualTo((0, 1, 0)));
+    });
+
+    [UnityTest]
     public IEnumerator 계정을_바꾼_뒤_온_회차_응답은_포기한_요청이_된다() => UniTask.ToCoroutine(async () =>
     {
         UniTask<RpcResponseDto<JsonElement>> request = _requests.EnterAsync<JsonElement>("load_game", null, null, null);
