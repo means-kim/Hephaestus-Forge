@@ -458,6 +458,35 @@ public class AnalyticsQueueTests
     }
 
     [Test]
+    public void 게임_응답으로_서른_건이_되어_분석만_인증_거절돼도_확정된_게임_저장은_유지한다()
+    {
+        var rpc = new FakeRpcRepository { Late = new UniTaskCompletionSource<RpcResponseDto<AnalyticsReceiptDto>>() };
+        var status = new RequestStatusManager();
+        AuthManager auth = Connect(rpc, status);
+        var version = new RunVersion();
+        version.Start("run", 1);
+        var game = new GameRequestManager(rpc, auth, new RequestManager(status), version);
+        var network = new AnalyticsNetworkManager(_events, _consent, status, () => 0, () => DateTime.UtcNow);
+        game.AttemptStarted = network.StartAttempt;
+        int interruptions = 0;
+        game.Interrupted += () => interruptions++;
+
+        Record(29);
+        Assert.That(game.SendAsync<JsonElement>("enhance_equipment", null).GetAwaiter().GetResult().Success, Is.True);
+        Assert.That(Events(rpc.Batches.Single()).Last().GetProperty("event_type").GetString(), Is.EqualTo("network_request"));
+        Record(1);
+        rpc.Late.TrySetResult(new RpcResponseDto<AnalyticsReceiptDto> { ErrorCode = RpcErrorCode.AuthRequired });
+        Assert.That(_consent.IsCollecting, Is.False);
+        Assert.That(_events.WaitingCount, Is.Zero);
+        Assert.That(game.SendBackgroundAsync("update_play_state", null).GetAwaiter().GetResult(), Is.True);
+        Assert.That((version.RunId, version.SaveVersion), Is.EqualTo(("run", (long?)2)));
+        Assert.That(status.IsInputLocked, Is.False);
+        Assert.That(auth.Player, Is.SameAs(_player));
+        Assert.That(interruptions, Is.Zero);
+        Assert.That(rpc.Batches.Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public void 분석이_재시도를_기다려도_게임_저장과_버전_갱신은_끝난다()
     {
         var rpc = new FakeRpcRepository { Failure = RequestFailure.Transient };
