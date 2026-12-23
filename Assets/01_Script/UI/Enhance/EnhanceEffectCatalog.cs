@@ -95,20 +95,37 @@ public class EnhanceEffectCatalog : ScriptableObject
         return clip != null ? clip : _comboEntry;
     }
 
+    // 편집 도구에서 수정할 때만 재생용 사본을 만든다.
     public EnhanceEffect Get(EnhancePresentationPlan plan)
     {
-        if (plan.Impact == EnhanceImpact.Protection)
+        var playback = Resolve(plan);
+        if (playback.Seconds == playback.Effect.Seconds && playback.Sound == playback.Effect.Sound)
         {
-            return _protection;
+            return playback.Effect;
+        }
+        return playback.Effect.WithPlayback(playback.Seconds, playback.Sound);
+    }
+
+    // 재생 중에는 원본을 바꾸지 않고 시간과 음원만 값으로 전달한다.
+    public (EnhanceEffect Effect, float Seconds, AudioClip Sound) Resolve(EnhancePresentationPlan plan)
+    {
+        EnhanceImpact impact = plan.Impact;
+        if (impact == EnhanceImpact.Protection)
+        {
+            return (_protection, _protection.Seconds, _protection.Sound);
         }
 
-        var result = _results.First(effect => effect.Type == plan.ResultType);
-        return plan.Impact switch
+        foreach (EnhanceEffect effect in _results)
         {
-            EnhanceImpact.GreatSuccess => result.WithPlayback(0.5f, result.Sound),
-            EnhanceImpact.Guaranteed when _guaranteedSound != null => result.WithPlayback(result.Seconds, _guaranteedSound),
-            _ => result
-        };
+            if (effect.Type != plan.ResultType)
+            {
+                continue;
+            }
+            float seconds = impact == EnhanceImpact.GreatSuccess ? 0.5f : effect.Seconds;
+            bool guaranteed = impact == EnhanceImpact.Guaranteed && _guaranteedSound != null;
+            return (effect, seconds, guaranteed ? _guaranteedSound : effect.Sound);
+        }
+        throw new InvalidOperationException($"강화 연출 누락: {plan.ResultType}");
     }
 
 #if UNITY_EDITOR

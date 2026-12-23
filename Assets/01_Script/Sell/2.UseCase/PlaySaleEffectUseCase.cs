@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Cysharp.Threading.Tasks;
 
 // 판매 결과의 재화 알림, 금화 연출과 신규 장비 연출을 함께 재생한다. 자동 판매도 이것을 쓴다.
@@ -25,13 +24,22 @@ public class PlaySaleEffectUseCase
     public async UniTask ExecuteAsync(SaleSummary summary)
     {
         _showCurrencyChangesUseCase.Execute(summary.Changes);
-        var plays = (Requested?.GetInvocationList() ?? Array.Empty<Delegate>())
-            .Cast<Func<SaleSummary, UniTask>>().Select(play => play(summary)).ToList();
-        if (summary.HasNewEquipment)
+        Delegate[] handlers = Requested?.GetInvocationList() ?? Array.Empty<Delegate>();
+        int count = handlers.Length + (summary.HasNewEquipment ? 1 : 0);
+        if (count == 0)
         {
-            plays.Add(_playEquipmentEffectUseCase.ExecuteAsync(EquipmentEffect.NewEquipmentAfterSale));
+            return;
         }
 
+        var plays = new UniTask[count];
+        for (int i = 0; i < handlers.Length; i++)
+        {
+            plays[i] = ((Func<SaleSummary, UniTask>)handlers[i])(summary);
+        }
+        if (summary.HasNewEquipment)
+        {
+            plays[handlers.Length] = _playEquipmentEffectUseCase.ExecuteAsync(EquipmentEffect.NewEquipmentAfterSale);
+        }
         await UniTask.WhenAll(plays);
     }
 }

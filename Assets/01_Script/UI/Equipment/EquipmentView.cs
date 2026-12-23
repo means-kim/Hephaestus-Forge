@@ -12,7 +12,12 @@ public class EquipmentView : MonoBehaviour
 
     private GetActiveEquipmentDisplayUseCase _getActiveEquipmentDisplayUseCase;
     private (string AssetKey, EquipmentGrade Grade) _shown;
+    // 같은 프리팹을 쓰는 외형은 한 인스턴스를 공유한다. 보이지 않는 종류는 비활성 상태로 둔다.
+    private SpriteRenderer _auraSource;
     private SpriteRenderer _aura;
+    private ParticleSystem _particleSource;
+    private Transform _distortionSource;
+    private Transform _distortion;
     private ParticleSystem _particles;
     private float _density;
     private System.Guid? _owner;
@@ -42,7 +47,7 @@ public class EquipmentView : MonoBehaviour
         float gloss = Mathf.Pow(Mathf.Max(0, Mathf.Cos(phase)), 12) * intensity;
         float light = 1 + 0.12f * gloss;
         _body.color = new Color(light, light, light, 1);
-        if (_aura != null && _nearTransition)
+        if (_nearTransition && _aura != null)
         {
             Color color = _aura.color;
             color.a = _brightness * (1 - 0.2f * intensity * Mathf.Abs(Mathf.Sin(phase)));
@@ -88,12 +93,12 @@ public class EquipmentView : MonoBehaviour
 
         _body.transform.localScale = Vector3.one * display.Scale;
         _nearTransition = display.NearTransition;
-        if (_particles != null)
+        if (_particles != null && _particles.gameObject.activeSelf)
         {
             ParticleSystem.EmissionModule emission = _particles.emission;
             emission.rateOverTimeMultiplier = _density * Mathf.Clamp01(display.Emission * AlphaPerEmission);
         }
-        if (_aura != null)
+        if (_aura != null && _aura.gameObject.activeSelf)
         {
             color.a = Mathf.Clamp01(display.Emission * AlphaPerEmission);
             _aura.color = color;
@@ -104,47 +109,52 @@ public class EquipmentView : MonoBehaviour
 
     private void ReplaceVisual(EquipmentDisplay display, Color color)
     {
-        _aura = null;
-        _particles = null;
-        foreach (Transform child in _effectRoot)
-        {
-            Destroy(child.gameObject);
-        }
-
         EquipmentVisualCatalog.EquipmentVisual visual = _catalog.GetEquipment(display.AssetKey);
         _body.sprite = visual?.Sprite;
-        if (display.Grade == EquipmentGrade.Transcendent)
+        bool distortion = display.Grade == EquipmentGrade.Transcendent;
+        bool glow = display.HasAura && !distortion;
+        Transform ring = distortion && _catalog.DistortionPrefab != null ? _catalog.DistortionPrefab.transform : null;
+        Reuse(ref _distortion, ref _distortionSource, ring);
+        Reuse(ref _aura, ref _auraSource, glow ? visual?.AuraPrefab : null);
+        if (_particles != null)
         {
-            if (_catalog.DistortionPrefab != null)
-            {
-                Instantiate(_catalog.DistortionPrefab, _effectRoot);
-            }
+            _particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
-        else if (display.HasAura)
+        if (Reuse(ref _particles, ref _particleSource, glow ? visual?.ParticlePrefab : null))
         {
-            ShowAura(visual, color);
+            // 새 인스턴스에서만 기준치를 읽어 배율이 교체마다 누적되지 않게 한다.
+            _density = _particles.emission.rateOverTimeMultiplier;
+        }
+
+        if (_particles != null && _particles.gameObject.activeSelf)
+        {
+            ParticleSystem.MainModule particle = _particles.main;
+            particle.startColor = color;
         }
     }
 
-    private void ShowAura(EquipmentVisualCatalog.EquipmentVisual visual, Color color)
+    private bool Reuse<T>(ref T instance, ref T source, T prefab) where T : Component
     {
-        if (visual == null)
+        if (instance != null)
         {
-            return;
+            instance.gameObject.SetActive(false);
+        }
+        if (prefab == null)
+        {
+            return false;
+        }
+        if (source == prefab && instance != null)
+        {
+            instance.gameObject.SetActive(true);
+            return false;
         }
 
-        if (visual.AuraPrefab != null)
+        if (instance != null)
         {
-            _aura = Instantiate(visual.AuraPrefab, _effectRoot);
+            Destroy(instance.gameObject);
         }
-
-        if (visual.ParticlePrefab == null)
-        {
-            return;
-        }
-        _particles = Instantiate(visual.ParticlePrefab, _effectRoot);
-        _density = _particles.emission.rateOverTimeMultiplier;
-        ParticleSystem.MainModule particle = _particles.main;
-        particle.startColor = color;
+        source = prefab;
+        instance = Instantiate(prefab, _effectRoot);
+        return true;
     }
 }

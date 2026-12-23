@@ -156,7 +156,15 @@ public class BuffEffectView : MonoBehaviour
 
     private void Spawn(BuffEventDto item, Vector3 from, Vector3 to, float delay)
     {
-        Style style = Array.Find(_styles, entry => entry.Id == item.BuffId);
+        Style style = null;
+        foreach (Style entry in _styles)
+        {
+            if (entry.Id == item.BuffId)
+            {
+                style = entry;
+                break;
+            }
+        }
         AudioClip clip = item.Type switch
         {
             "acquire" => style?.Acquire,

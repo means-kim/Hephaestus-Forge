@@ -55,7 +55,7 @@ public class EnhanceSoundPlayback
         }
 
         _last = _strike;
-        PlayOnce(catalog.Get(plan).Sound, play);
+        PlayOnce(catalog.Resolve(plan).Sound, play);
         PlayOnce(catalog.GetComboSound(plan.EntryTier), play);
         return true;
     }

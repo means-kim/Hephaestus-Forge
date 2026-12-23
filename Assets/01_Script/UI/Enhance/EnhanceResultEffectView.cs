@@ -45,6 +45,8 @@ public class EnhanceResultEffectView : MonoBehaviour
     private Vector3 _shakeOrigin;
     private int _playCount;
     private readonly EnhanceSoundPlayback _sounds = new();
+    private System.Action _stop;
+    private System.Action<AudioClip> _play;
 
     // 엔딩 회상용. 회차와 첫 타격 여부는 연결부에서 관리한다.
     public event System.Action<AudioClip, float> StrikePlayed;
@@ -57,6 +59,8 @@ public class EnhanceResultEffectView : MonoBehaviour
             Unsubscribe();
         }
 
+        _stop = StopSound;
+        _play = PlaySound;
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.ResultRequested += Play;
         _playEnhanceEffectUseCase.StrikeRequested += BeginSwing;
@@ -108,7 +112,7 @@ public class EnhanceResultEffectView : MonoBehaviour
                 _playCount++;
                 Hide();
             }
-            _sounds.BeginSwing(plan, _catalog, StopSound, PlaySound);
+            _sounds.BeginSwing(plan, _catalog, _stop, _play);
         }
     }
 
@@ -150,29 +154,31 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Play(EnhancePresentationPlan plan)
     {
-        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, PlaySound))
+        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, _play))
         {
             // 최종 도전의 반동과 문구는 전용 화면이 맡고 타격음은 그대로 둔다.
             if (!plan.Result.IsFinal)
             {
-                PlayAsync(plan, _catalog.Get(plan)).Forget();
+                var playback = _catalog.Resolve(plan);
+                PlayAsync(plan, playback.Effect, playback.Seconds).Forget();
             }
         }
     }
 
-    private async UniTaskVoid PlayAsync(EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect)
+    private async UniTaskVoid PlayAsync(
+        EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect, float seconds)
     {
         // 재생 중에 다음 결과가 나오면 앞의 연출은 멈춘다.
         int playId = ++_playCount;
         float power = 1 + (ComboGain * Mathf.Min(4, plan.ComboEffectTier));
-        float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : effect.Seconds;
+        float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : seconds;
         Hide();
         Prepare(plan, effect, power);
-        for (float elapsed = 0; elapsed < Mathf.Max(effect.Seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
+        for (float elapsed = 0; elapsed < Mathf.Max(seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
         {
-            if (elapsed < effect.Seconds)
+            if (elapsed < seconds)
             {
-                Pose(effect, power, elapsed / effect.Seconds);
+                Pose(effect, power, elapsed / seconds);
             }
             else
             {
