@@ -14,6 +14,12 @@ public class BuffUseCase
 
     public event Action Changed;
 
+    public event Action<IReadOnlyList<BuffEventDto>> Released
+    {
+        add => _buffManager.Released += value;
+        remove => _buffManager.Released -= value;
+    }
+
     public IReadOnlyList<BuffStateDto> Buffs => _buffManager.Buffs;
 
     public double RemainingMs => _buffManager.RemainingMs;

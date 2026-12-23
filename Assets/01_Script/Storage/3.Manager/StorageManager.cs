@@ -312,6 +312,7 @@ public class StorageManager
 
                 var snapshot = ReadTransfer(response, slots, index, action);
                 Apply(response.StateChanges, snapshot);
+                _buffs.NotifyReleased(response.Result.BuffEvents);
                 await play(response.Result);
             }
 
