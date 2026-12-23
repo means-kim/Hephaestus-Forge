@@ -1,5 +1,7 @@
 # 버프 시스템 구현 작업
 
+[12월 23일 결정](../../parallel/approved-scope-1223.md) · BUF-35는 #268 원본을 직접 병합하지 않는다. 서버가 presentation_state를 제공하기 전에는 시청 정보를 계정 메모리에만 둔다.
+
 > [진행 현황](../../parallel/progress.md) · 고유 ID별로 한 번 집계한다. 확인 기록은 당시의 검증 범위이며, 추가 확인과 보류 조건은 해당 항목을 닫기 전에 대조한다.
 
 > [SYS-12 확정본](../data-save/spec-fixed.md) · [DB-01](../data-save/db-fixed.md) · [API-01](../data-save/api-fixed.md) · [LOG-01](../analytics/spec-fixed.md)

@@ -1,0 +1,85 @@
+-- CDX-14 / API-01 §1. 20261223220000의 공개 RPC 서명과 복구·중단 처리를 유지한다.
+-- 읽음과 표지는 기존 _handle_update_play_state에서 합친다. 책갈피 재방문은 새 ID다.
+-- 원복 시 20261223220000의 update_play_state 정의와 권한만 복구하고 확정 이력은 보존한다.
+create or replace function public.update_play_state(p_request_id uuid, p_run_id uuid, p_session_id uuid, p_expected_version bigint, p_payload jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_player_id uuid := auth.uid();
+  v_code text;
+  v_version bigint;
+  v_before public.game_saves;
+  v_previous public.processed_requests;
+  v_fingerprint text;
+  v_response jsonb;
+begin
+  perform 1 from public.profiles p where p.player_id = v_player_id for update;
+  v_code := public._session_error(p_session_id);
+  if v_code is not null then
+    return public._error_response(p_request_id, v_code, null);
+  end if;
+
+  -- 세션 교체 후에도 확정 결과를 찾되 소유자·종류·회차가 다르면 반환하지 않는다.
+  select * into v_previous from public.processed_requests where request_id = p_request_id;
+  if found and (v_previous.player_id, v_previous.request_type, v_previous.run_id)
+      is distinct from (v_player_id, 'update_play_state'::text, p_run_id) then
+    return public._error_response(p_request_id, 'REQUEST_CONFLICT', null);
+  end if;
+
+  -- 책갈피를 뺀 재전송도 본문 충돌로 거절한다. 읽음만 보내는 새 요청은 적재하지 않는다.
+  if v_previous.request_id is not null or p_payload #>> '{codex,last_category}' is not null then
+    v_fingerprint := encode(sha256(convert_to(
+      jsonb_build_array('update_play_state', p_run_id, p_expected_version, p_payload)::text, 'utf8')), 'hex');
+    if v_previous.request_id is not null then
+      if v_previous.request_fingerprint = v_fingerprint then
+        return v_previous.response_data;
+      end if;
+      return public._error_response(p_request_id, 'REQUEST_CONFLICT', null);
+    end if;
+  end if;
+
+  select * into v_before from public.game_saves where player_id=v_player_id for update;
+  if found and not public._save_valid(v_before) then
+    return public._save_failure(p_request_id,v_before.save_version,'reload_required');
+  end if;
+  begin
+    if num_nulls(p_request_id, p_run_id, p_payload) > 0 then
+      raise exception 'INVALID_REQUEST';
+    end if;
+    perform public._handle_update_play_state(v_player_id, p_run_id, p_payload);
+    select g.save_version into v_version from public.game_saves g where g.player_id = v_player_id;
+    v_response := jsonb_build_object('success', true, 'request_id', p_request_id, 'save_version', v_version,
+      'result', '{}'::jsonb, 'state_changes', '{}'::jsonb, 'error_code', null, 'message', null);
+    if v_fingerprint is not null then
+      insert into public.processed_requests
+        (request_id, player_id, run_id, request_type, request_fingerprint, response_data, save_version)
+        values (p_request_id, v_player_id, p_run_id, 'update_play_state', v_fingerprint, v_response, v_version)
+        on conflict (request_id) do nothing;
+      -- 다른 계정과 동시에 같은 ID를 쓴 경우 내부 저장도 함께 되돌린다.
+      if not found then raise exception 'REQUEST_CONFLICT'; end if;
+    end if;
+  exception when sqlstate 'P0001' then
+    v_code := sqlerrm;
+    select g.save_version into v_version from public.game_saves g where g.player_id = v_player_id;
+    -- 공개 코드가 아니면 예상하지 못한 오류다.
+    if public._error_message(v_code) is null then
+      raise;
+    end if;
+  end;
+
+  update public.active_sessions a set last_active_at = now() where a.player_id = v_player_id;
+  if v_code is not null then
+    return public._error_response(p_request_id, v_code, v_version);
+  end if;
+  -- 버전을 올리지 않는 B02 시간·읽음 저장도 직전 백업으로 되돌리면 안 된다.
+  update public.save_backups b set confirmed_hash=public._save_hash(g)
+    from public.game_saves g where g.player_id=v_player_id and b.player_id=g.player_id and b.run_id=g.run_id
+      and (g.destruction_buffs,g.shop_state,g.play_state) is distinct from
+          (v_before.destruction_buffs,v_before.shop_state,v_before.play_state);
+  -- 중단 표시는 저장 성공 뒤에만 본다. 요청 ID는 내부 저장 함수에 전달되지 않는다.
+  if p_payload -> 'suspend' = 'true'::jsonb then
+    perform public._log_suspend(v_player_id, p_run_id, p_request_id, p_payload);
+  end if;
+  return v_response;
+end $$;
+revoke all on function public.update_play_state(uuid,uuid,uuid,bigint,jsonb) from public,anon;
+grant execute on function public.update_play_state(uuid,uuid,uuid,bigint,jsonb) to authenticated;
