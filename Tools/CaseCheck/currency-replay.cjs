@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict')
 const {randomUUID:id}=require('node:crypto')
 
-module.exports=({exec,rows,one,prepare,request,save,snapshot,level,reconnect,shop,enhance,draw,chooseRoll})=>{
+module.exports=({exec,rows,one,prepare,request,save,snapshot,level,reconnect,shop,equip,enhance,draw,chooseRoll})=>{
     async function settle(send,expected=null){
         const response=await send()
         assert.deepEqual([response.success,response.error_code],[expected===null,expected])
@@ -134,5 +134,82 @@ module.exports=({exec,rows,one,prepare,request,save,snapshot,level,reconnect,sho
         await buy.replay()
         assert.deepEqual(await balance(),next)
     }
-    return [paidChargeRollback,chargedReplacement]
+    // SEL-EX-02·EQ-TC-28. PGlite 한 연결에서 같은 버전의 두 요청을 양쪽 순서로 처리한다.
+    async function inheritedOrder(sellFirst){
+        await level(80,10000000)
+        for(const [slot,relic] of ['R08','R14','R17'].entries()) await equip(relic,slot,1)
+        await enhance('destroy')
+        await reconnect()
+        const before=await save()
+        const active=before.equipment_state.instance_id
+        const pending=g=>g.pending_effects.filter(x=>x.effect_id==='SB04').length
+        assert.deepEqual([before.current_level,before.equipment_state.initial_level,pending(before)],[40,40,1])
+        const sell=await prepare('sell_equipment',{equipment_id:active})
+        const hit=await prepare('enhance_equipment',await payload())
+        const winner=await settle(sellFirst?sell:hit)
+        const committed=await save()
+        const stale=await settle(sellFirst?hit:sell,'VERSION_CONFLICT')
+        assert.deepEqual(await save(),committed)
+        assert.deepEqual([committed.save_version,pending(committed),committed.current_ether,
+            committed.shop_state.shop_version],[before.save_version+1,0,before.current_ether,before.shop_state.shop_version])
+        const r=winner.response.result
+        if(sellFirst){
+            assert.deepEqual([r.total_gold,r.total_ether,r.is_shop_refreshed,committed.current_gold,
+                committed.current_level,committed.equipment_state.instance_id],[0,0,false,before.current_gold,0,r.new_equipment_id])
+            assert.notEqual(r.new_equipment_id,active)
+        }else{
+            assert.deepEqual([r.final_result,r.synergy_changes.consumed,committed.equipment_state.instance_id,
+                committed.current_gold],['great_success',['SB04'],active,before.current_gold-r.actual_cost+r.refund_gold])
+            assert(committed.current_level>40)
+        }
+        await reconnect()
+        await stale.replay()
+        await winner.replay()
+        const restored=await save()
+        assert.deepEqual([restored.equipment_state,restored.current_gold,pending(restored)],
+            [committed.equipment_state,committed.current_gold,0])
+        assert.deepEqual(await one(`select jsonb_build_array(
+            (select count(*) from sale_logs),(select count(*) from enhancement_logs),
+            (select count(*) from currency_logs where change_type='sale'))`),[Number(sellFirst),sellFirst?1:2,0])
+    }
+    // SEL-TC-41·EQ-TC-37의 경고 UI는 제외하고 판매 확정과 최종 강화가 같은 +99를 지목한다.
+    async function finalOrder(sellFirst){
+        await level(98,100000000)
+        await enhance('success')
+        const g=await save()
+        const equipment_id=g.equipment_state.instance_id
+        assert.equal(g.play_state.paused_equipment_id,equipment_id)
+        const sell=await prepare('sell_equipment',{equipment_id})
+        const final=await prepare('enhance_final',{equipment_id,attempt_id:id(),buff_timer:null})
+        if(!sellFirst) await draw(.18,.22)
+        const winner=await settle(sellFirst?sell:final)
+        const committed=await save()
+        const stale=await settle(sellFirst?final:sell,'VERSION_CONFLICT')
+        assert.deepEqual(await save(),committed)
+        assert.equal(committed.save_version,g.save_version+1)
+        const r=winner.response.result
+        if(sellFirst){
+            assert(r.total_gold>0)
+            assert.deepEqual([committed.current_level,committed.current_gold,committed.current_ether,
+                committed.shop_state.shop_version,committed.equipment_state.instance_id],
+                [0,g.current_gold+r.total_gold,17,g.shop_state.shop_version+1,r.new_equipment_id])
+            assert.notEqual(r.new_equipment_id,equipment_id)
+            await reconnect()
+        }else{
+            assert.deepEqual([r.is_cleared,committed.current_level,committed.current_gold,committed.current_ether,
+                committed.shop_state.shop_version],[true,100,g.current_gold,g.current_ether,g.shop_state.shop_version])
+            await request('start_game',{execution_id:id()},{load:true})
+        }
+        await winner.replay()
+        await stale.replay()
+        assert.deepEqual(await one(`select jsonb_build_array(total_clears,(select count(*) from sale_logs),
+            (select count(*) from enhancement_logs where is_final),
+            (select count(*) from currency_logs where change_type='sale'))
+            from player_statistics`),sellFirst?[0,1,0,2]:[1,0,1,0])
+    }
+    return [paidChargeRollback,chargedReplacement,
+        function finalSaleFirst(){return finalOrder(true)},
+        function finalHitFirst(){return finalOrder(false)},
+        function inheritedSaleFirst(){return inheritedOrder(true)},
+        function inheritedHitFirst(){return inheritedOrder(false)}]
 }

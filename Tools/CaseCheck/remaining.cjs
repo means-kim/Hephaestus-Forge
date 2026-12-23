@@ -785,7 +785,7 @@ async function main(){
         shop,equip,pause,enhance})
     const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events,chooseRoll})
     const currency=require('./currency-replay.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,
-        shop,enhance,draw,chooseRoll})
+        shop,equip,enhance,draw,chooseRoll})
     const tests=[...currency,...sales,...trades,hitBefore,hitAfter,finalCompletion,endingCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
