@@ -7368,6 +7368,7 @@ GameObject:
   - component: {fileID: 564144871}
   - component: {fileID: 564144870}
   - component: {fileID: 564144869}
+  - component: {fileID: 7470200050000100}
   m_Layer: 5
   m_Name: EquipmentNameplateView
   m_TagString: Untagged
@@ -9444,6 +9445,7 @@ GameObject:
   - component: {fileID: 682475756}
   - component: {fileID: 682475758}
   - component: {fileID: 682475757}
+  - component: {fileID: 7470200050000101}
   m_Layer: 5
   m_Name: SellPanel
   m_TagString: Untagged
@@ -17472,6 +17474,7 @@ GameObject:
   - component: {fileID: 999464200}
   - component: {fileID: 999464199}
   - component: {fileID: 999464201}
+  - component: {fileID: 7470200050000102}
   m_Layer: 5
   m_Name: EnhanceInfoView
   m_TagString: Untagged
@@ -26438,11 +26441,14 @@ MonoBehaviour:
   _forge: {fileID: 1892217684}
   _sword: {fileID: 999277902}
   _line: {fileID: 479109916}
-  _panels: []
+  _panels:
+  - {fileID: 7470200050000100}
+  - {fileID: 7470200050000101}
+  - {fileID: 7470200050000102}
   _sparks: {fileID: 0}
   _impact: {fileID: 0}
-  _frame: {fileID: 0}
-  _iron: {fileID: 0}
+  _frame: {fileID: 2086096485}
+  _iron: {fileID: 7470200050000110}
 --- !u!1 &1817693692
 GameObject:
   m_ObjectHideFlags: 0
@@ -27364,6 +27370,53 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef13831d6f25c111d1115233e8905108, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::AnalyticsTutorialBinder
+--- !u!225 &7470200050000100
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 564144867}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!225 &7470200050000101
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 682475755}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!225 &7470200050000102
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 999464197}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &7470200050000110 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6964264782533647365, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+  m_PrefabInstance: {fileID: 1892217678}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
 --- !u!1001 &1892217678
 PrefabInstance:
   m_ObjectHideFlags: 0
