@@ -565,18 +565,18 @@ SQL은 `20261222202000_buff_enhance_link.sql`, `20261222202100_enhance_transacti
 
 | RPC | payload |
 | --- | --- |
-| `enhance_equipment` | `equipment_id`, `buff_timer` |
+| `enhance_equipment` | `equipment_id`, `buff_timer`, `play_time` |
 | `enhance_final` | `equipment_id`, `attempt_id`, `buff_timer`, `play_time` |
 | `update_target_level` | `target_level`, `is_enabled`. 끌 때만 `target_level`에 null을 쓸 수 있다. |
 
 - `buff_timer`는 `{"instance_id", "elapsed_ms"}`이고 B02가 없으면 null이다.
-- `play_time`은 홀드를 끝낸 순간의 플레이 시간 누계다. 성공하면 같은 거래에서 클리어를 마감하고 `result.run_result`를 더한다. [게임 진행 ADR](../game-flow/adr.md)의 "종료와 결과 확인"을 따른다.
+- `play_time`은 입력을 접수한 순간의 플레이 시간 누계다. 이 강화로 게임 오버가 되면 그 시간으로 마감한다. 최종 강화가 성공하면 같은 거래에서 클리어를 마감하고 `result.run_result`를 더한다. [게임 진행 ADR](../game-flow/adr.md)의 "종료와 결과 확인"을 따른다.
 - `result_type`은 `initial_result`와 `final_result`로 나눴다. `final_result`는 방어하면 `protected`, R19가 하락으로 바꾸면 `replaced_drop`이다.
 - 실제 파괴의 `level_after`는 파괴 직전 단계다. 새 장비는 `new_equipment_id`와 `state_changes`로 확인한다.
 - `relic_events`와 `synergy_events`는 `relic_changes{changed, removed, events}`와 `synergy_changes{consumed, granted}`로 보낸다.
 - `auto_action.type`은 `stored`, `sold`, `paused`다. `sold`에는 `_sell_core`의 결과가 `sale`로 들어 있다.
 - `_enhance_state(p_user)`가 `state_changes.enhance` 전체를 만든다. 다른 기능은 일부 값만 보내도 된다. 화면은 받은 값만 덮어쓴다.
-- 서버의 `ENHANCE_COOLDOWN`은 앞 성공에서 0.1초가 지나지 않았을 때만 낸다. 통신 지연의 차이로 정상 입력을 막지 않기 위해서다.
+- 서버의 `ENHANCE_COOLDOWN`은 최근 0.5초 안의 성공이 5회 이상일 때만 낸다(평균 0.1초). 앞 요청이 늦게 도착하면 한 번의 간격은 0.1초보다도 짧아져, 직전 성공 하나만 보면 정상 입력을 드물게 막는다(PR #40).
 - 회생 판정, 회차 마감, 최초 무료 성공(T01)은 게임 진행 작업에서 더한다.
 
 ## 구현 계약 (강화 화면)

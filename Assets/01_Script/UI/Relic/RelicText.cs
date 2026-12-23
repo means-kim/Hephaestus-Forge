@@ -2,6 +2,11 @@ using System.Linq;
 
 public static class RelicText
 {
+    public static string IconFallback(UserRelicDto item, bool hasIcon)
+    {
+        return item == null ? "—" : hasIcon ? "" : item.RelicId;
+    }
+
     public static string Counter(UserRelicDto item)
     {
         if (item?.MaxUses != null)

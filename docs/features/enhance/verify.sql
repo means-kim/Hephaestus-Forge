@@ -54,8 +54,12 @@ declare
   u uuid; run_key uuid := gen_random_uuid(); sid uuid := gen_random_uuid(); req uuid := gen_random_uuid();
   v jsonb; r jsonb; s public.game_saves; b jsonb; n int; ver bigint; eq jsonb; again jsonb;
 begin
-  select p.player_id into u from public.profiles p where not exists (select from public.game_runs g where g.player_id = p.player_id) limit 1 for update skip locked;
-  if u is null then raise exception 'NEED_UNUSED_TEST_PROFILE'; end if;
+  -- 거래 안에만 있는 임시 계정을 쓴다. 다른 세션이 쓰는 테스트 계정이나 실제 유저의 행을 건드리지 않는다.
+  u := gen_random_uuid();
+  insert into auth.users (id, email) values (u, 'rollback@hephaestus.invalid');
+  insert into public.profiles (player_id, login_id) values (u, 'Rollback1');
+  insert into public.player_progress (player_id) values (u) on conflict do nothing;
+  insert into public.player_statistics (player_id) values (u) on conflict do nothing;
   delete from public.codex_entries where player_id = u;
   delete from public.player_progress where player_id = u;
   insert into public.player_progress (player_id) values (u);
@@ -252,9 +256,15 @@ begin
   again := public.enhance_equipment(req, run_key, sid, ver, jsonb_build_object('equipment_id', eq, 'buff_timer', null));
   select * into s from public.game_saves where player_id = u;
   perform pg_temp.ok(v ->> 'success' = 'true' and v = again and s.current_level = 11 and s.save_version = ver + 1, 'IDEMPOTENT', v);
-  again := public.enhance_equipment(gen_random_uuid(), run_key, sid, ver + 1, jsonb_build_object('equipment_id', eq, 'buff_timer', null));
+  -- 통신 지연으로 바로 붙어 도착한 다음 요청은 받는다. 0.5초 안의 성공이 5회면 막는다.
+  for n in 1..4 loop
+    again := public.enhance_equipment(gen_random_uuid(), run_key, sid, ver + n, jsonb_build_object('equipment_id', eq, 'buff_timer', null));
+    perform pg_temp.ok(again ->> 'success' = 'true', 'NEAR' || n, again);
+  end loop;
+  perform pg_temp.ok(again #> '{state_changes,flow}' = public._flow_evaluate(u), 'FLOW_SHORTCUT', again #> '{state_changes,flow}');
+  again := public.enhance_equipment(gen_random_uuid(), run_key, sid, ver + 5, jsonb_build_object('equipment_id', eq, 'buff_timer', null));
   perform pg_temp.ok(again ->> 'error_code' = 'ENHANCE_COOLDOWN', 'COOLDOWN', again);
-  again := public.enhance_equipment(gen_random_uuid(), run_key, sid, ver + 1, '{"equipment_id":"x"}');
+  again := public.enhance_equipment(gen_random_uuid(), run_key, sid, ver + 5, '{"equipment_id":"x"}');
   perform pg_temp.ok(again ->> 'error_code' = 'INVALID_REQUEST', 'BAD_ID', again);
 
   perform pg_temp.ok(not exists (select from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like '\_enhance\_%' or p.proname like '\_handle\_%' or p.proname like '\_buff\_%')
