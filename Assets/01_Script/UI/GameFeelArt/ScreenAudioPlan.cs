@@ -8,6 +8,7 @@ public static class ScreenAudioPlan
     private const string Gold = "SFX/Economy/SE16_Gold";
     private const string Forge = Prefab + "GameFlow/ForgeMusic.prefab";
     private const string Title = Prefab + "GameFlow/Title.prefab";
+    private const string Enhance = "Assets/07_Data/Enhance/EnhanceEffectCatalog.asset";
 
     private static readonly string[] Music =
     {
@@ -21,6 +22,20 @@ public static class ScreenAudioPlan
         {
             yield return new AudioBinding(Prefab + "Currency/CurrencyHud.prefab", typeof(CurrencyNoticeView),
                 "_goldGainSound", Gold, source: true);
+
+            // 겹침 조건이 미정인 보조음은 전용 필드만 채운다. 기본음 및 변형 슬롯은 유지한다.
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_strikeEdge", "SFX/Enhancement/SE01_L1_Edge");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_strikeAnvil", "SFX/Enhancement/SE01_L2_Anvil");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_strikeBody", "SFX/Enhancement/SE01_L3_Body");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_strikeOvertone", "SFX/Enhancement/SE01_L4_Overtone");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_strikeDivine", "SFX/Enhancement/SE01_L5_Divine");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_strikeFate", "SFX/Enhancement/SE01_L6_Fate");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_successBloom", "SFX/Enhancement/SE02_L1_Bloom");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_breakShards", "SFX/Enhancement/SE07_L1_Shards");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_breakRupture", "SFX/Enhancement/SE07_L2_Rupture");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_comboChain", "SFX/Combo/SE10_L1_Chain");
+            yield return new AudioBinding(Enhance, typeof(EnhanceEffectCatalog), "_comboEnd", "SFX/Combo/SE11_ComboEnd");
+
             for (int i = 0; i < Music.Length; i++)
             {
                 yield return new AudioBinding(Forge, typeof(ForgeMusicView),

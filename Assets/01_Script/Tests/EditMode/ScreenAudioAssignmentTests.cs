@@ -41,6 +41,37 @@ public class ScreenAudioAssignmentTests
     }
 
     [Test]
+    public void MissingOrRepeatedMusicSourceIsReportedBySlot()
+    {
+        var layers = ScreenAudioPlan.Bindings.Where(b => b.Field == "_layers").OrderBy(b => b.Index).ToArray();
+        var original = AssetDatabase.LoadAssetAtPath<GameObject>(layers[0].Path);
+        var root = Object.Instantiate(original);
+        try
+        {
+            var view = root.GetComponentInChildren<ForgeMusicView>(true);
+            using var data = new SerializedObject(view);
+            var slots = data.FindProperty("_layers");
+            var first = slots.GetArrayElementAtIndex(0).objectReferenceValue;
+            Assert.IsNotNull(first);
+            Assert.IsEmpty(layers[0].Errors(view, true));
+
+            slots.GetArrayElementAtIndex(1).objectReferenceValue = null;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            Assert.IsEmpty(layers[1].Errors(view, false));
+            StringAssert.Contains("_layers[1]", layers[1].Errors(view, true).Single());
+
+            slots.GetArrayElementAtIndex(1).objectReferenceValue = first;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            StringAssert.Contains("MU02_02_Bass", layers[1].Errors(view, false).Single());
+            Assert.IsEmpty(layers[0].Errors(view, true));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void GoldSourceChecksDetectMissingWrongAndAutoplayWithoutModifyingTheObject()
     {
         var binding = ScreenAudioPlan.Bindings.Single(b => b.Owner == typeof(CurrencyNoticeView));
