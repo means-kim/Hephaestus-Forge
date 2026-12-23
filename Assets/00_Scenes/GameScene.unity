@@ -23960,6 +23960,18 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+      - m_Target: {fileID: 389894263}
+        m_TargetAssemblyTypeName: PauseRunBinder, HephaestusForge
+        m_MethodName: PlaySettingsOpened
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1582100111
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28983,6 +28995,7 @@ MonoBehaviour:
   _particles: {fileID: 0}
   _audio: {fileID: 0}
   _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
+  _record: {fileID: 8300000, guid: 73f6c07a66ccdf840848af300426dc96, type: 3}
 --- !u!114 &163143440
 MonoBehaviour:
   m_ObjectHideFlags: 0

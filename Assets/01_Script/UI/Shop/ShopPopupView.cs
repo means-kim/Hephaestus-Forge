@@ -162,6 +162,10 @@ public class ShopPopupView : MonoBehaviour
         _volume = _music.volume;
         _music.volume *= 0.5f;
         _popup.SetActive(true);
+        if (_effects != null)
+        {
+            _effects.PlayOpen();
+        }
     }
 
     private void HidePopup()
@@ -336,7 +340,21 @@ public class ShopPopupView : MonoBehaviour
     {
         if (!_replace.gameObject.activeSelf)
         {
-            ShowResult(await _toggle.ExecuteAsync(_data.Version, _data.Cards[index].Slot));
+            var slot = _data.Cards[index].Slot;
+            bool wasLocked = slot.IsLocked;
+            ShowResult(await _toggle.ExecuteAsync(_data.Version, slot, _ =>
+            {
+                // 성공 콜백은 상태와 카드가 반영된 뒤 호출된다. 자동 해제된 다른 칸은 세지 않는다.
+                if (this != null && _effects != null && _data != null)
+                {
+                    var current = _data.Cards[index].Slot;
+                    if (current.RelicId == slot.RelicId && current.IsLocked != wasLocked)
+                    {
+                        _effects.PlayLock(current.IsLocked);
+                    }
+                }
+                return UniTask.CompletedTask;
+            }));
         }
     }
 

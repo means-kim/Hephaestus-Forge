@@ -3324,6 +3324,7 @@ MonoBehaviour:
   _frame: {fileID: 3045389485820819553}
   _label: {fileID: 6855181004133251001}
   _highlight: {fileID: 4139702874461819203}
+  _check: {fileID: 0}
 --- !u!1 &2164205611711381565
 GameObject:
   m_ObjectHideFlags: 0
@@ -3465,6 +3466,7 @@ MonoBehaviour:
   _frame: {fileID: 8215403067527759465}
   _label: {fileID: 3443291067214643668}
   _highlight: {fileID: 2425799045171601876}
+  _check: {fileID: 0}
 --- !u!1 &2190575027393104627
 GameObject:
   m_ObjectHideFlags: 0
@@ -3727,6 +3729,7 @@ MonoBehaviour:
   _frame: {fileID: 8380081660752604134}
   _label: {fileID: 7041821771183144243}
   _highlight: {fileID: 2875126573905928514}
+  _check: {fileID: 0}
 --- !u!1 &2425799045171601876
 GameObject:
   m_ObjectHideFlags: 0
@@ -4184,6 +4187,7 @@ MonoBehaviour:
   _frame: {fileID: 2307482173038486717}
   _label: {fileID: 1657045610336954902}
   _highlight: {fileID: 87149581551515296}
+  _check: {fileID: 0}
 --- !u!1 &2760320193492175471
 GameObject:
   m_ObjectHideFlags: 0
@@ -4726,6 +4730,7 @@ MonoBehaviour:
   _frame: {fileID: 9212842010066352683}
   _label: {fileID: 3330451943219299329}
   _highlight: {fileID: 3917659906936994639}
+  _check: {fileID: 0}
 --- !u!114 &6158573765392108529
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5698,6 +5703,7 @@ MonoBehaviour:
   _frame: {fileID: 4277380019107379686}
   _label: {fileID: 895712714153421880}
   _highlight: {fileID: 8304018179011747517}
+  _check: {fileID: 0}
 --- !u!114 &8827517571448253120
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6250,6 +6256,7 @@ MonoBehaviour:
   _frame: {fileID: 6043217181476129747}
   _label: {fileID: 1784217609697107691}
   _highlight: {fileID: 7861461262257791549}
+  _check: {fileID: 0}
 --- !u!1 &3517542419305006721
 GameObject:
   m_ObjectHideFlags: 0
@@ -6528,6 +6535,7 @@ MonoBehaviour:
   _frame: {fileID: 8045886869262837547}
   _label: {fileID: 8341982687962035216}
   _highlight: {fileID: 8548338800070102102}
+  _check: {fileID: 0}
 --- !u!1 &3917659906936994639
 GameObject:
   m_ObjectHideFlags: 0
@@ -7282,6 +7290,7 @@ MonoBehaviour:
   _frame: {fileID: 6974544597921917767}
   _label: {fileID: 8136753740633268580}
   _highlight: {fileID: 7357090444202805641}
+  _check: {fileID: 0}
 --- !u!1 &4484688009306247954
 GameObject:
   m_ObjectHideFlags: 0
@@ -8970,6 +8979,7 @@ MonoBehaviour:
   _frame: {fileID: 3473754699329836863}
   _label: {fileID: 4663601791890689561}
   _highlight: {fileID: 9007917948315928569}
+  _check: {fileID: 0}
 --- !u!114 &8471705882991128595
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9910,6 +9920,7 @@ MonoBehaviour:
   _frame: {fileID: 7853383272702613244}
   _label: {fileID: 2479746275321888308}
   _highlight: {fileID: 2539806470697057955}
+  _check: {fileID: 0}
 --- !u!114 &4683343320199855899
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10367,6 +10378,7 @@ MonoBehaviour:
   _frame: {fileID: 8517655032946384834}
   _label: {fileID: 5946835736160102915}
   _highlight: {fileID: 4484688009306247954}
+  _check: {fileID: 0}
 --- !u!1 &7357090444202805641
 GameObject:
   m_ObjectHideFlags: 0
@@ -10584,6 +10596,7 @@ MonoBehaviour:
   _frame: {fileID: 66893136453382771}
   _label: {fileID: 9003083213846196961}
   _highlight: {fileID: 5168576320110579140}
+  _check: {fileID: 0}
 --- !u!114 &6697321461719175479
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11200,6 +11213,7 @@ MonoBehaviour:
   _frame: {fileID: 8807972751004089572}
   _label: {fileID: 9020566782963636369}
   _highlight: {fileID: 927703273210004017}
+  _check: {fileID: 0}
 --- !u!1 &7678432820847515436
 GameObject:
   m_ObjectHideFlags: 0
@@ -11710,6 +11724,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f25837216a1d96478dc29b4c8997682, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::StorageSlotBarView
+  _panelOpenSound: {fileID: 8300000, guid: 952d49be51dc5ee4faa975978c733186, type: 3}
+  _chestCloseSound: {fileID: 8300000, guid: 14fde06245f26d54fa80b3dca2645cd6, type: 3}
+  _storeSound: {fileID: 8300000, guid: b87dea40c35621e45bcea9c62a80f3f2, type: 3}
+  _returnSound: {fileID: 8300000, guid: 9bbb8c6f7b391c645b62b92f0af593ae, type: 3}
+  _glintSound: {fileID: 8300000, guid: 0cbba33819bf04e40ae3a7de9ece7525, type: 3}
+  _effects: {fileID: 0}
   _slots:
   - {fileID: 4044492950937924916}
   - {fileID: 3320599547070810618}
@@ -12384,6 +12404,7 @@ MonoBehaviour:
   _frame: {fileID: 2237148973773431760}
   _label: {fileID: 7533266865017705419}
   _highlight: {fileID: 7050511943551497342}
+  _check: {fileID: 0}
 --- !u!1 &8795785824070624859
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,6 +1,6 @@
 # 음원 연결표
 
-2026-12-23 `main`의 커밋 `3100220`에 아래 강화·콤보 음원 5개를 연결한 뒤 [음원 폴더](../../Assets/05_Audio/)의 WAV 72개를 대조했다. 모두 48 kHz다. 길이와 채널은 WAV 헤더를 기준으로 적었다.
+2026-12-23 `main`의 `10614ac` 기준 [음원 폴더](../../Assets/05_Audio/)의 WAV 108개를 대조했다. 모두 48 kHz다. 길이와 채널은 WAV 헤더를 기준으로 적었다.
 
 | 구분 | 등록 | 연결 | 미연결 |
 | --- | ---: | ---: | ---: |
@@ -11,9 +11,31 @@
 | 조작·도감 | 9 | 2 | 7 |
 | 금화·상점 | 8 | 0 | 8 |
 | 보관함 | 5 | 0 | 5 |
-| 합계 | 72 | 18 | 54 |
+| 타이틀·게임오버·대사 | 6 | 0 | 6 |
+| 유물 | 30 | 0 | 30 |
+| 합계 | 108 | 18 | 90 |
 
-**연결**은 씬·프리팹·카탈로그에서 WAV의 GUID를 참조한다는 뜻이다. **빈칸**은 기존 필드에 지정할 수 있다. **후보**는 기존 음원과의 선택이나 배치 결정이 필요하다. **추가 필요**는 전용 재생 경로가 없다. 16:20 묶음에서는 새로 연결한 SE05·06·08·09·10을 확인했다. 임시 씬의 플레이 모드에서 합성 결과별로 `EnhanceSoundPlayback`이 선택한 클립과 중복 호출 차단을 확인했다. 각 클립을 `PlayOneShot`으로 재생해 5개 모두 `GetOutputData`의 신호를 확인했다. 실제 게임 내 음량 균형은 미확인이다. 전체 EditMode 시험은 1,004개 모두 통과했다.
+**연결**은 위 기준 커밋의 씬·프리팹·카탈로그에 해당 WAV의 GUID가 있다는 뜻이다. 한 파일을 여러 곳에서 써도 한 번만 센다. **할당 예정**은 [#217](https://github.com/means-kim/Hephaestus-Forge/pull/217)의 일괄 도구 대상, **씬**은 통합 담당자의 별도 연결 대상이다. **필드만**은 일괄 지정 대상이지만 재생 조건 또는 호출 연결이 남았다. **후보**와 **보류**는 일괄 도구에서 제외한다.
+
+## 할당과 확인 순서
+
+1. 통합 담당자가 #217·#221·#225·#228을 모아 컴파일한다. 프리팹은 `Assets/02_Prefab/` 아래의 Currency/CurrencyHud, GameFlow/ForgeMusic·Title·PauseRun, Shop/Shop, Storage/Storage 총 6개다. 강화 카탈로그를 합쳐 48종을 검사한다. 기존 리라 1종을 포함하며 타이틀 버튼 6곳의 반복 참조는 한 번만 센다.
+2. `Tools/Hephaestus Forge/Screen Audio`의 1 Check Sources and Fields → 2 Assign Screen Audio → 3 Check Assigned Audio 순서로 실행한다. 다른 클립이 들어 있거나 필드가 없으면 저장 전에 멈춘다. 2를 다시 실행해 소스나 파일 변경이 늘지 않는지 확인한다.
+3. `claude-stage2`가 씬의 SE25를 지정하고 판매 SE16과 함께 4 Check Loaded GameScene으로 확인한다. 전체 EditMode 외에 `ScreenAudioAssignmentTests.AllScreenAudioReferencesMatch`도 직접 선택한다. 실제 재생은 화면 확인이 허용된 뒤 확인한다.
+
+16:45 배정에서 `codex-visual`은 코드와 음원 목록을 대조했다. 이 세션에서는 새 할당과 청취를 실행하지 않았다. 아래 필드명은 통합 예정 코드를 포함한다. 16:20 묶음에서는 새로 연결한 SE05·06·08·09·10을 확인했다. 임시 씬의 플레이 모드에서 합성 결과별로 `EnhanceSoundPlayback`이 선택한 클립과 중복 호출 차단을 확인했다. 각 클립을 `PlayOneShot`으로 재생해 5개 모두 `GetOutputData`의 신호를 확인했다. 실제 게임 내 음량 균형은 미확인이다. 전체 EditMode 시험은 1,004개 모두 통과했다.
+
+## 사용자 결정이 필요한 음원
+
+| 대상 | 결정할 내용 | 결정 전 동작 |
+| --- | --- | --- |
+| 강화·콤보 보조음 10개 | SE01 L1~6, SE02 L1, SE07 L1~2, SE10 L1의 동시 재생 조건, 시점과 음량 | [#225](https://github.com/means-kim/Hephaestus-Forge/pull/225)의 전용 필드만 할당한다. 기존 타격 0.08초를 유지한다 |
+| SE03 실패음 | 현재 01을 유지할지, 기본 파일 또는 02~04로 교체할지 | 01 유지 |
+| MU03_03·04 | 여덟 단계 밖에서 사용할 장면 또는 대체곡 여부 | 두 곡 모두 제외. 나머지 8곡의 배치는 확정 |
+| 대장간 환경음 | BG별 반복음 조합·음량과 교차 감쇠, AM05·06·08에 대응하는 냉각·사슬·담금질 시점 | 반복은 아래 임시안으로 청취 확인. 세 단발음은 호출 전까지 무음 |
+| 타이틀 버튼 | 6개 중 나무·종이 재질을 쓸 버튼 | 모두 기존 금속 클릭 유지 |
+| MU05·VO01 | 게임오버와 결과 화면 중 음악 시작·종료 위치, 대사음의 적용 화면·간격·변형 선택 | 이번 할당 제외 |
+| SE21 | 유물별 A~E 계열 대응, 공통·계열 대표음 선택과 R01~20 보조음을 겹칠 조건 | 개별 음원으로 등급별 획득음을 덮지 않는다 |
 
 ## 강화 결과와 타격
 
@@ -31,26 +53,26 @@
 | `SE05_Slip.wav` | 0.23초 | 연결 | `_results[3].Sound` · Slip. 미끄러짐 |
 | `SE06_Crack.wav` | 0.28초 | 연결 | `_results[4].Sound` · GreatFailure. 대실패 균열 |
 | `SE07_Break.wav` | 0.70초 | 연결 | `_results[5].Sound` · Destruction. 실제 파괴 |
-| `SE07_L1_Shards.wav` | 0.38초 | 추가 필요 | 실제 파괴의 파편 분리 시점에 쓸 보조음 |
-| `SE07_L2_Rupture.wav` | 0.48초 | 추가 필요 | 실제 파괴의 파열 시점에 쓸 보조음. 현재 Destruction은 한 칸이므로 두 보조음을 기본음 위에 자동으로 겹치지 않는다 |
+| `SE07_L1_Shards.wav` | 0.38초 | 필드만 | `_breakShards` · 실제 파괴의 파편 분리 시점에 쓸 보조음 |
+| `SE07_L2_Rupture.wav` | 0.48초 | 필드만 | `_breakRupture` · 실제 파괴의 파열 시점에 쓸 보조음 |
 | `SE08_Shield.wav` | 0.38초 | 연결 | `_protection.Sound`. 보호·대체 시 한 번만 재생하고 유물 슬롯에서 중복 재생하지 않는다 |
 | `SE09_Guarantee.wav` | 0.50초 | 연결 | `_guaranteedSound`. 보장 효과가 적용된 일반 성공만 별도 분기. 공용 Success 행에 넣으면 모든 성공에 재생된다 |
 
-[카탈로그 코드](../../Assets/01_Script/UI/Enhance/EnhanceEffectCatalog.cs)의 `Assign Enhancement Sounds`는 타격 5개, 휘두르기, 성공·대성공·파괴까지 9개만 지정한다. 실패음과 이번에 연결한 5개는 자동 지정 범위 밖이다. `EnhanceResultEffectView._audioSource`에서 `PlayOneShot`을 사용하므로 소스의 clip에 다시 넣지 않는다. 타격 시점은 현행 0.08초를 유지한다.
+[카탈로그 코드](../../Assets/01_Script/UI/Enhance/EnhanceEffectCatalog.cs)의 `Assign Enhancement Sounds`는 타격 5개, 휘두르기, 성공·대성공·파괴까지 9개만 지정한다. 이 메뉴는 실패음과 16:20에 연결한 5개를 지정하지 않는다. `EnhanceResultEffectView._audioSource`에서 `PlayOneShot`을 사용하므로 소스의 clip에 다시 넣지 않는다. 타격 시점은 현행 0.08초를 유지한다.
 
 ### 타격·성공 보조음
 
-같은 폴더의 모노 음원이다. 기본 타격음을 무작위로 대체하는 변형 목록과 분리해 겹쳐 재생할 조건과 음량을 정해야 한다.
+같은 폴더의 모노 음원이다. 아래 필드는 모두 `EnhanceEffectCatalog`에 있다. 무작위 타격 변형과 분리해 겹쳐 재생할 조건과 음량을 정해야 한다.
 
 | 파일 | 길이 | 상태 | 용도 |
 | --- | ---: | --- | --- |
-| `SE01_L1_Edge.wav` | 0.10초 | 추가 필요 | 타격의 첫 소리 |
-| `SE01_L2_Anvil.wav` | 0.18초 | 추가 필요 | 모루 울림 |
-| `SE01_L3_Body.wav` | 0.12초 | 추가 필요 | 타격의 무게감 |
-| `SE01_L4_Overtone.wav` | 0.20초 | 추가 필요 | 배음 |
-| `SE01_L5_Divine.wav` | 0.25초 | 추가 필요 | 신성 효과 |
-| `SE01_L6_Fate.wav` | 0.23초 | 추가 필요 | 운명 효과 |
-| `SE02_L1_Bloom.wav` | 0.18초 | 추가 필요 | 성공의 잔향 |
+| `SE01_L1_Edge.wav` | 0.10초 | 필드만 | `_strikeEdge` · 타격의 첫 소리 |
+| `SE01_L2_Anvil.wav` | 0.18초 | 필드만 | `_strikeAnvil` · 모루 울림 |
+| `SE01_L3_Body.wav` | 0.12초 | 필드만 | `_strikeBody` · 타격의 무게감 |
+| `SE01_L4_Overtone.wav` | 0.20초 | 필드만 | `_strikeOvertone` · 배음 |
+| `SE01_L5_Divine.wav` | 0.25초 | 필드만 | `_strikeDivine` · 신성 효과 |
+| `SE01_L6_Fate.wav` | 0.23초 | 필드만 | `_strikeFate` · 운명 효과 |
+| `SE02_L1_Bloom.wav` | 0.18초 | 필드만 | `_successBloom` · 성공의 잔향 |
 
 ## 콤보·기록·성장
 
@@ -59,46 +81,46 @@
 | 파일 | 길이 | 상태 | 필드 또는 필요한 동작 |
 | --- | ---: | --- | --- |
 | `Combo/SE10_Combo.wav` | 0.15초 | 연결 | `EnhanceEffectCatalog._comboEntry`. `GetComboSound`에서 단계별 전용음이 없을 때 사용 |
-| `Combo/SE10_L1_Chain.wav` | 0.16초 | 추가 필요 | 콤보 진입에 겹쳐 재생할 조건 |
-| `Combo/SE11_ComboEnd.wav` | 0.18초 | 추가 필요 | 콤보 종료 판정과 단발 재생 |
-| `Special/SE25_Reward.wav` | 0.55초 | 추가 필요 | 최고 기록 달성 시 재생 |
-| `Special/SE27_Upgrade.wav` | 0.85초 | 추가 필요 | 대장간 성장 시 재생 |
+| `Combo/SE10_L1_Chain.wav` | 0.16초 | 필드만 | `EnhanceEffectCatalog._comboChain` · 콤보 진입 보조음 |
+| `Combo/SE11_ComboEnd.wav` | 0.18초 | 할당 예정 | `EnhanceEffectCatalog._comboEnd` · 일반 강화에서 `BreakCombo`가 참일 때 결과음 뒤 한 번. S06 잔여·교체·복원은 제외 |
+| `Special/SE25_Reward.wav` | 0.55초 | 씬 | `GameFeelView._record` · `GameFeelEvent.Record`가 있는 공통 타격 종료 후 한 번 |
+| `Special/SE27_Upgrade.wav` | 0.85초 | 할당 예정 | `ForgeMusicView._upgrade` · 성장으로 BG02~07에 진입할 때 한 번. 복원 제외 |
 
 ## 대장간 음악
 
 `BGM/Layers/`의 스테레오 10곡은 각 60초다. [ForgeMusic.prefab](../../Assets/02_Prefab/GameFlow/ForgeMusic.prefab)의 `ForgeMusicView._layers`에는 AudioSource를 넣고 해당 소스의 clip에 WAV를 지정한다. Play On Awake는 끈다.
 
-[회차 성장 단계](../features/game-flow/spec-original.md)와 [ForgeMusicMix](../../Assets/01_Script/UI/GameFlow/ForgeMusicMix.cs)는 8단계다. 현재 리라만 연결되어 있다. **아래 2~8단계는 파일 번호순 배치안**이며 악기별 단계는 확정 전이다. 추가로 두 곡을 쓸 경우 기존 단계의 대체곡인지 별도 조건에서 쓰는지 먼저 정한다.
+[회차 성장 단계](../features/game-flow/spec-original.md)와 [ForgeMusicMix](../../Assets/01_Script/UI/GameFlow/ForgeMusicMix.cs)는 8단계다. 사용자가 아래 8곡의 배치를 확정했다. 연결 상태는 표 상단의 `main` 기준이다. `claude-stage2`가 할당 도구를 실행하면 1단계 리라를 유지하고 2~8단계의 빈칸에 첫 소스의 설정을 복사해 각 곡을 지정한다. 반복을 켜고 Play On Awake를 끈다. 이미 채운 칸에는 소스를 추가하지 않는다.
 
-| 파일 | 상태 | 위치 또는 제안 |
-| --- | --- | --- |
-| `MU02_01_Lyre.wav` | 연결 | `_layers[0]` · 1단계 +0, 리라 |
-| `MU02_02_Bass.wav` | 후보 | `_layers[1]` · 2단계 +5, 저음 |
-| `MU02_03_Pulse.wav` | 후보 | `_layers[2]` · 3단계 +15, 박동 |
-| `MU02_04_String.wav` | 후보 | `_layers[3]` · 4단계 +30, 현악 |
-| `MU02_05_Depth.wav` | 후보 | `_layers[4]` · 5단계 +50, 저음 보강 |
-| `MU02_06_Variation.wav` | 후보 | `_layers[5]` · 6단계 +75, 변주 |
-| `MU03_01_Brass.wav` | 후보 | `_layers[6]` · 7단계 +99, 금관 |
-| `MU03_02_Choir.wav` | 후보 | `_layers[7]` · 8단계 +100, 합창 |
-| `MU03_03_Fate.wav` | 후보 | 후반부 대체곡 검토. 현재 9번째 칸은 없다 |
-| `MU03_04_Risk.wav` | 후보 | 긴장 구간용 대체곡 검토. 현재 10번째 칸은 없다 |
+| 파일 | 배치 상태 | 연결 상태 | 슬롯과 성장 단계 |
+| --- | --- | --- | --- |
+| `MU02_01_Lyre.wav` | 확정 | 연결 | `_layers[0]` · 1단계 +0, 리라 |
+| `MU02_02_Bass.wav` | 확정 | 할당 예정 | `_layers[1]` · 2단계 +5, 저음 |
+| `MU02_03_Pulse.wav` | 확정 | 할당 예정 | `_layers[2]` · 3단계 +15, 박동 |
+| `MU02_04_String.wav` | 확정 | 할당 예정 | `_layers[3]` · 4단계 +30, 현악 |
+| `MU02_05_Depth.wav` | 확정 | 할당 예정 | `_layers[4]` · 5단계 +50, 저음 보강 |
+| `MU02_06_Variation.wav` | 확정 | 할당 예정 | `_layers[5]` · 6단계 +75, 변주 |
+| `MU03_01_Brass.wav` | 확정 | 할당 예정 | `_layers[6]` · 7단계 +99, 금관 |
+| `MU03_02_Choir.wav` | 확정 | 할당 예정 | `_layers[7]` · 8단계 +100, 합창 |
+| `MU03_03_Fate.wav` | 보류 | 미연결 | 용도 결정 전까지 제외 |
+| `MU03_04_Risk.wav` | 보류 | 미연결 | 용도 결정 전까지 제외 |
 
 [ForgeMusicView](../../Assets/01_Script/UI/GameFlow/ForgeMusicView.cs)는 같은 DSP 시각에 모든 고유 클립을 예약하고, 단계가 오르면 앞 단계의 악기를 유지하며 0.72초 동안 음량을 바꾼다. 빈칸을 당겨 채우거나 같은 곡을 복제하지 않는다. 재생 확인 때는 60초 반복 경계, 성장·복귀 시 박자와 합산 음량, 최종 도전 진입과 회차 종료 시 감쇠·정지를 살핀다.
 
 ## 대장간 환경음
 
-`Ambience/` 8개 모두 **추가 필요**다. 아래는 파일명과 대장간 연출을 대조한 제안이다. 음악의 빈칸은 성장 단계에 따라 누적 반복되므로 환경음용 소스를 분리한다. 반복음은 회차 진입·복귀 때 확정된 배경에 맞추고 퇴장·비활성화 때 정지한다. 단발음은 해당 동작이 실제로 일어날 때만 재생한다.
+`Ambience/` 8개는 `ForgeMusicView`에 지정한다. [#221](https://github.com/means-kim/Hephaestus-Forge/pull/221)은 음악과 별개로 반복·단발 소스를 만들고, 복원 시 단발음을 생략한다. 최종 도전·게임오버·회차 퇴장·비활성화 때 정지한다. 아래 반복 배치와 0.72초 교차 감쇠는 청취 전 임시안이다.
 
-| 파일 | 길이 | 방식 | 연결할 동작 제안 |
+| 파일 | 길이 | 상태 | 방식·필드·호출 조건 |
 | --- | ---: | --- | --- |
-| `AM01_FireLoop.wav` | 24초 | 스테레오 반복 | 기본 대장간 화로. 화덕이 약해질 때 함께 감쇠 |
-| `AM02_Ember.wav` | 0.60초 | 모노 단발 | 불씨가 튀는 순간. 개별 입자마다 재생하지 않는다 |
-| `AM03_Bellows.wav` | 1.40초 | 모노 단발 | 풀무질로 화덕 불꽃이 커질 때 |
-| `AM04_Lava.wav` | 25초 | 스테레오 반복 | 용암이 흐르는 배경. 화로와의 음량 균형 확인 |
-| `AM05_Cool.wav` | 0.54초 | 모노 단발 | 가열 후 열기가 식는 전환 |
-| `AM06_Chain.wav` | 0.91초 | 모노 단발 | 대장간 사슬 장식이 움직일 때. 유물 R19 발동과 구분 |
-| `AM07_Sanctum.wav` | 24초 | 스테레오 반복 | 신성한 대장간 배경으로 전환할 때 기존 환경음과 교차 감쇠 |
-| `AM08_Quench.wav` | 0.64초 | 모노 단발 | 담금질 접촉 순간. 일반 타격음과 분리 |
+| `AM01_FireLoop.wav` | 24초 | 할당 예정 | 스테레오 반복 `_fireLoop` · BG01~03 |
+| `AM02_Ember.wav` | 0.60초 | 할당 예정 | 모노 단발 `_ember` · 성장으로 BG02 진입 시 `PlayEmber()` |
+| `AM03_Bellows.wav` | 1.40초 | 할당 예정 | 모노 단발 `_bellows` · 성장으로 BG03 진입 시 `PlayBellows()` |
+| `AM04_Lava.wav` | 25초 | 할당 예정 | 스테레오 반복 `_lavaLoop` · BG05 |
+| `AM05_Cool.wav` | 0.54초 | 필드만 | 모노 단발 `_cool` · 냉각 시 `PlayCool()` 호출 필요 |
+| `AM06_Chain.wav` | 0.91초 | 필드만 | 모노 단발 `_chain` · 장식 사슬 동작 시 `PlayChain()` 호출 필요 |
+| `AM07_Sanctum.wav` | 24초 | 할당 예정 | 스테레오 반복 `_sanctumLoop` · BG04·06·07. BG08은 무음 |
+| `AM08_Quench.wav` | 0.64초 | 필드만 | 모노 단발 `_quench` · 담금질 시 `PlayQuench()` 호출 필요 |
 
 ## 조작과 도감
 
@@ -107,38 +129,73 @@
 | 파일 | 길이 | 상태 | 위치 또는 제안 |
 | --- | ---: | --- | --- |
 | `UI/SE12_Click.wav` | 0.09초 | 연결 | `GameFlow/Title.prefab`의 `TitleButtonFeedback._metal` 6곳이 소스 하나를 공유한다. 왼쪽 버튼을 누를 때 한 번만 재생 |
-| `UI/SE12_02_Wood.wav` | 0.09초 | 추가 필요 | 나무 버튼 누름. 금속 클릭음과 하나만 선택 |
-| `UI/SE12_03_Paper.wav` | 0.09초 | 추가 필요 | 종이 탭 누름. 책장 넘김이 재생되는 동작은 제외 |
-| `UI/SE12_04_Hover.wav` | 0.06초 | 추가 필요 | 타이틀·상점 버튼에 포인터가 진입할 때 한 번 |
-| `UI/SE13_Deny.wav` | 0.13초 | 추가 필요 | 조작 거절. 회생 안내용 경고와 구분 |
-| `UI/SE14_02_Gear.wav` | 0.18초 | 추가 필요 | 설정 창 열기 |
-| `UI/SE14_03_Pause.wav` | 0.22초 | 추가 필요 | 일시정지 진입 |
-| `UI/SE14_04_Confirm.wav` | 0.12초 | 추가 필요 | 확인 창에서 선택 확정. 기본 클릭음과 중복 재생하지 않는다 |
+| `UI/SE12_02_Wood.wav` | 0.09초 | 할당 예정 | `TitleButtonFeedback._wood` · 6곳. `_surface`가 Wood일 때만 사용 |
+| `UI/SE12_03_Paper.wav` | 0.09초 | 할당 예정 | `TitleButtonFeedback._paper` · 6곳. `_surface`가 Paper일 때만 사용 |
+| `UI/SE12_04_Hover.wav` | 0.06초 | 할당 예정 | `TitleButtonFeedback._hoverSound` · 6곳. 포인터 진입 한 번. `_metal` 소스로 재생 |
+| `UI/SE13_Deny.wav` | 0.13초 | 할당 예정 | `PauseRunView._denySound` · 다른 입력 잠금으로 직접 누른 일시정지 버튼이 거절된 경우. 요청 실패와 회생 경고 제외 |
+| `UI/SE14_02_Gear.wav` | 0.18초 | 필드만 | `PauseRunView._settingsSound` · 설정 창의 닫힘 → 열림에서 `PauseRunBinder.PlaySettingsOpened()` 호출 필요. 최초 동의 안내 제외 |
+| `UI/SE14_03_Pause.wav` | 0.22초 | 할당 예정 | `PauseRunView._pauseSound` · 버튼·ESC로 직접 일시정지에 진입한 때. 탭 복귀 제외 |
+| `UI/SE14_04_Confirm.wav` | 0.12초 | 할당 예정 | `PauseRunView._confirmSound` · 저장 없이 나가기 확정 |
 | `Codex/SE15_Book.wav` | 0.24초 | 연결 | `Codex/Codex.prefab`의 `CodexPageEffectsView._turnSound`. 책장 넘김을 등록·완성음과 구분 |
 
 ## 금화와 상점
 
-`SFX/` 아래의 모노 음원이다. [판매 화면](../../Assets/01_Script/UI/Sell/SellEffectView.cs)은 금화 이동을 시작할 때 소스를 재생한다. [상점](../../Assets/01_Script/UI/Shop/ShopPopupView.cs)의 `_music`은 음악용이므로 조작 효과음은 별도 소스가 필요하다.
+`SFX/` 아래의 모노 음원이다. [판매 화면](../../Assets/01_Script/UI/Sell/SellEffectView.cs)은 금화 이동을 시작할 때 소스를 재생한다. [상점](../../Assets/01_Script/UI/Shop/ShopPopupView.cs)의 `_music`은 음악용이다. [#228](https://github.com/means-kim/Hephaestus-Forge/pull/228)에서 상점·보관함·일시정지 효과음은 화면별로 소스를 생성해 재사용한다.
 
 | 파일 | 길이 | 상태 | 위치 또는 제안 |
 | --- | ---: | --- | --- |
-| `Economy/SE16_Gold.wav` | 0.24초 | 빈칸 | #204에서 `claude-stage2`에 씬 연결 요청. `SellEffectView._sound`가 가리키는 AudioSource의 clip. `summary.Gold > 0`인 판매만 재생한다. 판매 외 골드 획득은 재화 HUD에서 실제 증가분에만 별도로 적용하고 판매와 중복하지 않는다 |
-| `Shop/SE14_05_Shop.wav` | 0.25초 | 추가 필요 | `ShopPopupView.ShowPopup`에서 상점이 열린 순간. 상품 목록을 다시 그릴 때는 제외 |
-| `Shop/SE18_Buy.wav` | 0.19초 | 추가 필요 | `ShopEffectView.PurchaseAsync`의 확정 구매 연출 시작. 교체 확인과 취소는 제외 |
-| `Shop/SE19_Refresh.wav` | 0.34초 | 추가 필요 | `ShopEffectView.RefreshAsync`에서 무료·유료 갱신이 확정되면 한 번 |
-| `Shop/SE20_Lock.wav` | 0.16초 | 추가 필요 | `ShopPopupView.ToggleAsync`의 성공 응답에서 해당 슬롯이 잠긴 경우 |
-| `Shop/SE20_02_Unlock.wav` | 0.16초 | 추가 필요 | 같은 경로에서 잠금이 풀린 경우. 실패·상태 복원은 제외 |
-| `Shop/SE36_Reveal.wav` | 0.38초 | 추가 필요 | 새로 생성된 전설 카드 공개 순간. 유지한 잠금 상품은 제외 |
-| `Shop/SE36_03_Triple.wav` | 0.72초 | 추가 필요 | [상점 기준](../features/shop/spec-fixed.md)에 따라 새 전설 3개가 동시에 등장할 때 한 번. 개별 공개음과 구분 |
+| `Economy/SE16_Gold.wav` | 0.24초 | 할당 예정 | `CurrencyHud.prefab`의 `CurrencyNoticeView._goldGainSound.clip` · `MotionRequested`로 받은 비판매 골드 실수령 증가만 재생. 소비·복원·에테르·실수령 0은 제외. 판매 3종은 [#218](https://github.com/means-kim/Hephaestus-Forge/pull/218)에서 `SellEffectView._sound.clip`에 별도로 연결했다. `summary.Gold > 0`일 때만 재생 |
+| `Shop/SE14_05_Shop.wav` | 0.25초 | 할당 예정 | `ShopEffectView._shopOpenSound` · 상점 열림 한 번. 목록 복원 제외 |
+| `Shop/SE18_Buy.wav` | 0.19초 | 할당 예정 | `ShopEffectView._buySound` · 구매 확정 후 한 번. 교체 확인·취소 제외 |
+| `Shop/SE19_Refresh.wav` | 0.34초 | 할당 예정 | `ShopEffectView._refreshSound` · 무료·유료 갱신 성공 후 한 번 |
+| `Shop/SE20_Lock.wav` | 0.16초 | 할당 예정 | `ShopEffectView._lockSound` · 선택 칸 잠금 성공 |
+| `Shop/SE20_02_Unlock.wav` | 0.16초 | 할당 예정 | `ShopEffectView._unlockSound` · 선택 칸 잠금 해제 성공 |
+| `Shop/SE36_Reveal.wav` | 0.38초 | 할당 예정 | `ShopEffectView._revealSound` · 신규 전설 카드 앞면 공개마다 한 번. 잠금 유지 상품 제외 |
+| `Shop/SE36_03_Triple.wav` | 0.72초 | 할당 예정 | `ShopEffectView._tripleSound` · [상점 기준](../features/shop/spec-fixed.md)에 따른 새 전설 3개 동시 등장 시 개별음 대신 한 번 |
 
 ## 보관함
 
-`SFX/Storage/`의 모노 5개 모두 **추가 필요**다. [StorageSlotBarView](../../Assets/01_Script/UI/Storage/StorageSlotBarView.cs)의 열림·닫힘과 성공한 이동을 구분한다. 보관·교체 시점은 [보관함 명세](../features/storage/spec-original.md)를 따른다.
+`SFX/Storage/`의 모노 5개를 `Storage.prefab`에 지정한다. [StorageSlotBarView](../../Assets/01_Script/UI/Storage/StorageSlotBarView.cs)의 열림·닫힘과 성공한 이동을 구분한다. 보관·교체 시점은 [보관함 명세](../features/storage/spec-original.md)를 따른다.
 
-| 파일 | 길이 | 연결할 동작 제안 |
-| --- | ---: | --- |
-| `SE14_Panel.wav` | 0.19초 | `Toggle`에서 상세 창을 열고 `Opened`를 알릴 때 |
-| `SE14_01C_ChestClose.wav` | 0.20초 | 열린 상세 창을 사용자가 닫을 때. 초기화·회차 종료는 제외 |
-| `SE33_Store.wav` | 0.16초 | `PlayAsync`에서 보관 성공 후 장비가 슬롯에 도착할 때 |
-| `SE34_Return.wav` | 0.20초 | 교체 성공 후 돌아온 장비가 모루와 부딪힐 때 |
-| `SE35_Glint.wav` | 0.24초 | 이동 완료 슬롯의 광택 강조 후보. 슬롯 목록을 다시 그릴 때마다 반복하지 않는다 |
+보관·교체는 기존 연출 길이를 넘기지 않고 중단하면 대기 중인 도착음을 취소한다. 실패와 복원은 제외한다.
+
+| 파일 | 길이 | 상태 | 필드·재생 조건 |
+| --- | ---: | --- | --- |
+| `SE14_Panel.wav` | 0.19초 | 할당 예정 | `StorageSlotBarView._panelOpenSound` · 사용자가 상세 창을 열 때 |
+| `SE14_01C_ChestClose.wav` | 0.20초 | 할당 예정 | `StorageSlotBarView._chestCloseSound` · 열린 상세 창을 직접 닫을 때 |
+| `SE33_Store.wav` | 0.16초 | 할당 예정 | `StorageSlotBarView._storeSound` · 보관 성공 후 0.15초 |
+| `SE34_Return.wav` | 0.20초 | 할당 예정 | `StorageSlotBarView._returnSound` · 교체 성공 후 0.20초 |
+| `SE35_Glint.wav` | 0.24초 | 할당 예정 | `StorageSlotBarView._glintSound` · 칸 이동 성공 후 연출 종료 시점 |
+
+## 타이틀·게임오버·대사
+
+`23c26e4`에서 추가됐다. 이번 화면 일괄 할당에서는 제외했다.
+
+| 파일 | 길이 | 상태 | 채널·연결 위치 |
+| --- | ---: | --- | --- |
+| `BGM/MU01_Title.wav` | 40초 | 후보 | 스테레오. `TitleView._music` 전용 소스의 clip. 반복과 종료 처리 확인 |
+| `BGM/MU05_Over.wav` | 12초 | 보류 | 스테레오. `GameOverView._music`은 기존 음악을 감쇠한다. 이 곡의 시작 위치를 정한 뒤 별도 재생 경로 필요 |
+| `SFX/Special/SE31_Out.wav` | 2초 | 후보 | 모노. `GameOverView._extinguish`의 clip. 회생 불가 시 화덕 소멸 |
+| `Voice/VO01_Hephaestus_01.wav`, `Voice/VO01_Hephaestus_02.wav`, `Voice/VO01_Hephaestus_03.wav` | 각 0.085초 | 보류 | 모노. 대사 화면별 발음 간격과 변형 선택 규칙 필요 |
+
+## 유물
+
+`10614ac`에서 추가된 `SFX/Relic/`의 모노 30개다. 이번 일괄 할당에서는 제외했다. [RelicEffectView](../../Assets/01_Script/UI/Relic/RelicEffectView.cs)의 `Accent`는 [카탈로그](../../Assets/01_Script/UI/Relic/RelicAssetCatalog.cs)의 개별 소리가 있으면 획득과 발동 양쪽에서 기본음 대신 그 소리만 쓴다. 개별 보조음을 일괄 지정하면 등급별 획득음까지 대체된다. 대표음 1개와 보조음 1개 상한은 [게임필 원문 §12](../features/game-feel/spec-original.md)를 따른다.
+
+| 파일 | 길이 | 상태 | 용도·연결 후보 |
+| --- | ---: | --- | --- |
+| `SE21_Relic.wav` | 0.28초 | 후보 | 공통 발동 `_trigger`. 보호 결과 SE08과의 중복 제외 |
+| `SE21_A_Luck.wav` | 0.24초 | 보류 | 행운 계열 |
+| `SE21_B_Trade.wav` | 0.20초 | 보류 | 거래 계열 |
+| `SE21_C_Guard.wav` | 0.22초 | 보류 | 보호 계열 |
+| `SE21_D_Fire.wav` | 0.26초 | 보류 | 불 계열 |
+| `SE21_E_Time.wav` | 0.22초 | 보류 | 시간 계열 |
+| `SE21_R01_Accent.wav`, `SE21_R02_Accent.wav`, `SE21_R03_Accent.wav`, `SE21_R04_Accent.wav` | 각 0.20초 | 보류 | R01~R04 개별 발동 보조음 |
+| `SE21_R05_Accent.wav`, `SE21_R06_Accent.wav`, `SE21_R07_Accent.wav`, `SE21_R08_Accent.wav` | 각 0.20초 | 보류 | R05~R08 개별 발동 보조음 |
+| `SE21_R09_Accent.wav`, `SE21_R10_Accent.wav`, `SE21_R11_Accent.wav`, `SE21_R12_Accent.wav` | 각 0.20초 | 보류 | R09~R12 개별 발동 보조음 |
+| `SE21_R13_Accent.wav`, `SE21_R14_Accent.wav`, `SE21_R15_Accent.wav`, `SE21_R16_Accent.wav` | 각 0.20초 | 보류 | R13~R16 개별 발동 보조음 |
+| `SE21_R17_Accent.wav`, `SE21_R18_Accent.wav`, `SE21_R19_Accent.wav`, `SE21_R20_Accent.wav` | 각 0.42초 | 보류 | R17~R20 개별 발동 보조음 |
+| `SE37_01_Common.wav` | 0.25초 | 후보 | 일반 획득 `_common` |
+| `SE37_02_Rare.wav` | 0.39초 | 후보 | 희귀 획득 `_rare` |
+| `SE37_03_Legend.wav` | 0.60초 | 후보 | 전설 획득 `_legendary` |
+| `SE38_Dissolve.wav` | 0.29초 | 후보 | 소진 `_deplete` |

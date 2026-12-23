@@ -202,6 +202,55 @@ public class RunManagerTests
         Assert.That(_stages, Is.EqualTo(new[] { (3, false), (4, true) }));
     }
 
+    [Test]
+    public void 대장간_음악은_여덟_단계를_누적하고_하락해도_회차_최고_단계를_유지한다()
+    {
+        var stages = new GetForgeStageUseCase(_runStateManager);
+        var mix = new ForgeMusicMix();
+        int starts = 0;
+        stages.Changed += (stage, animate) =>
+        {
+            if (mix.Show(stage, animate))
+            {
+                starts++;
+            }
+        };
+
+        int[] levels = { 0, 5, 15, 30, 50, 75, 99, 100 };
+        _runStateManager.Restore(Progress(1, 0));
+        for (int stage = 2; stage <= levels.Length; stage++)
+        {
+            int highest = levels[stage - 1];
+            _runStateManager.Apply(Progress(stage, highest));
+            mix.Advance(0.36f);
+            Assert.That(mix.Level(stage - 1), Is.EqualTo(0.5f));
+            for (int slot = 0; slot < stage - 1; slot++)
+            {
+                Assert.That(mix.Level(slot), Is.EqualTo(1));
+            }
+
+            // 하락 응답에 낮은 배경 단계가 와도 진행 중인 페이드가 되돌아가지 않는다.
+            if (highest < 100)
+            {
+                _runStateManager.Apply(Progress(1, highest));
+            }
+            mix.Advance(0.36f);
+            for (int slot = 0; slot < levels.Length; slot++)
+            {
+                Assert.That(mix.Level(slot), Is.EqualTo(slot < stage ? 1 : 0));
+            }
+        }
+        Assert.That(starts, Is.EqualTo(1));
+
+        // 새 회차에서는 이전 회차의 최고 단계를 물려받지 않는다.
+        _runStateManager.Restore(Progress(1, 0));
+        Assert.That(mix.Level(0), Is.EqualTo(1));
+        Assert.That(mix.Level(1), Is.Zero);
+
+        static JsonElement Progress(int stage, int highest) =>
+            Parse($@"{{""run"":{{""forge_stage"":{stage},""highest_level"":{highest}}}}}");
+    }
+
     private static RunResultDto Finished(string id)
     {
         return new RunResultDto

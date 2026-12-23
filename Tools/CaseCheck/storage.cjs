@@ -26,7 +26,7 @@ module.exports = async ctx => {
     unknown('EX21 TC55','이어하기 응답은 대조했으나 실제 연출 중 강제 종료 미확인')
     unknown('TC30 TC31','전체 선택 버튼과 빈칸 제외 화면 확인 필요')
     unknown('TC38 TC39 TC40 TC42 TC43 TC44','Unity 드래그와 취소·입력 확인 필요')
-    unknown('TC41','MOVE에서 내부 슬롯 교환과 콤보 유지 확인, 공개 요청과 드래그 미연결')
+    unknown('TC41','move_storage_slot의 교환·재전송과 새 실행 2회 복원 확인, 실제 드래그 미확인')
     unknown('TC45 TC46 TC47 TC48 TC49 TC50 TC51 TC52','Unity 연출 시간과 입력·음향 확인 필요')
 
     const {save,prep,go,target,error}=await require('./play.cjs')(ctx)
@@ -133,6 +133,15 @@ module.exports = async ctx => {
     check('TC36','만석 판매 후 보관 재전송, 새 UUID·보관 위치·활성 ID 일치·총 버전 증가',
         [!ids(prior).includes(issued),final.storage[1].instance_id===stored,
             final.active_equipment.instance_id===issued,(await save()).save_version-version],[true,true,true,1])
+    const move={from_slot:0,to_slot:1,source_equipment_id:full[0],target_equipment_id:stored}
+    const moved=await request('move_storage_slot',move,{replay:true})
+    const positions=[stored,full[0],...full.slice(2)]
+    assert.deepEqual(moved.state_changes.storage.map(x=>x.instance_id),positions)
+    for(let i=0;i<2;i++){
+        const again=await resume()
+        assert.deepEqual(again.storage.map(x=>x.instance_id),positions)
+        assert.equal(again.active_equipment.instance_id,issued)
+    }
     assert.deepEqual((await restart()).storage,[null,null,null,null,null])
     await exec('rollback')
 }

@@ -86,3 +86,14 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   _comboEntry: {fileID: 8300000, guid: d33be6a67dfa754488e4055a76640ce5, type: 3}
+  _comboEnd: {fileID: 8300000, guid: 20294e778a3598d498a77bf208df2e2e, type: 3}
+  _strikeEdge: {fileID: 8300000, guid: 784a57bb410b18a4f88cec16b89c5847, type: 3}
+  _strikeAnvil: {fileID: 8300000, guid: fa87da7c249586a48897849b241f6e4a, type: 3}
+  _strikeBody: {fileID: 8300000, guid: b0c3fcedcf86ac1408b86ce08ca6b63b, type: 3}
+  _strikeOvertone: {fileID: 8300000, guid: 36de43eee7b0bbe46b0b6740ee01c6cd, type: 3}
+  _strikeDivine: {fileID: 8300000, guid: 70126516a66a727418388fcdb2fbf2c6, type: 3}
+  _strikeFate: {fileID: 8300000, guid: 3e78e8d1142c60d4b8a8f68df630dfe4, type: 3}
+  _successBloom: {fileID: 8300000, guid: ec5c820777ce5334fa4700985281a1f4, type: 3}
+  _breakShards: {fileID: 8300000, guid: d498b81553e4c434d83d72b4e0cb1c2e, type: 3}
+  _breakRupture: {fileID: 8300000, guid: 9bdaead3edcbacc4ea4cf9b5fff629dd, type: 3}
+  _comboChain: {fileID: 8300000, guid: d458b7d50f573ce43ad73a042cefdb9c, type: 3}
