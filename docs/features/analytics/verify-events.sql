@@ -5,20 +5,16 @@ declare
   v jsonb; base jsonb; batch jsonb; bad record; save_before jsonb; play_before jsonb; logs_before bigint; requests_before bigint;
   g public.game_events; n public.network_logs; x public.error_logs; analytics_id uuid; i integer;
 begin
-  -- 실제 유저는 고르지 않는다. 테스트 계정이거나 플레이 기록이 없는 계정만 쓴다. 진행 중인 회차가 있으면 교체한다.
-  select p.player_id, cur.run_id into u, run_key from public.profiles p join public.player_progress a using (player_id) join public.player_statistics b using (player_id)
-    join public.analytics_preferences c using (player_id)
-    left join public.game_runs cur on cur.player_id = p.player_id and cur.status = 'in_progress'
-    where p.login_id ilike 'coretest%' or not exists (select from public.game_runs r where r.player_id = p.player_id) limit 1;
-  select p.player_id, cur.run_id into other, other_run from public.profiles p
-    left join public.game_runs cur on cur.player_id = p.player_id and cur.status = 'in_progress'
-    where p.player_id <> u and (p.login_id ilike 'coretest%' or not exists (select from public.game_runs r where r.player_id = p.player_id)) limit 1;
-  if u is null or other is null then raise exception 'NEED_TWO_TEST_PROFILES'; end if;
-  run_key := public._handle_start_game(u, run_key, jsonb_build_object('execution_id', gen_random_uuid())) #>> '{result,run,run_id}';
-  if other_run is null then
-    insert into public.game_runs (player_id, game_version_id, balance_version_id, initial_state)
-      select other, r.game_version_id, r.balance_version_id, '{}' from public.game_runs r where r.run_id = run_key returning run_id into other_run;
-  end if;
+  -- 거래 안에만 있는 임시 계정을 쓴다. 다른 세션이 쓰는 테스트 계정이나 실제 유저의 행을 건드리지 않는다.
+  u := gen_random_uuid(); other := gen_random_uuid();
+  insert into auth.users (id, email) values (u, 'rollback1@hephaestus.invalid'), (other, 'rollback2@hephaestus.invalid');
+  insert into public.profiles (player_id, login_id) values (u, 'Rollback1'), (other, 'Rollback2');
+  insert into public.player_progress (player_id) values (u) on conflict do nothing;
+  insert into public.player_statistics (player_id) values (u) on conflict do nothing;
+  insert into public.analytics_preferences (player_id) values (u) on conflict do nothing;
+  run_key := public._handle_start_game(u, null, jsonb_build_object('execution_id', gen_random_uuid())) #>> '{result,run,run_id}';
+  insert into public.game_runs (player_id, game_version_id, balance_version_id, initial_state)
+    select other, r.game_version_id, r.balance_version_id, '{}' from public.game_runs r where r.run_id = run_key returning run_id into other_run;
   update public.game_runs r set is_test = true where r.run_id = run_key;
   insert into auth.sessions (id, user_id, created_at) values (s, u, now()), (s2, u, now());
   insert into public.active_sessions (player_id, session_id) values (u, s) on conflict (player_id) do update set session_id = excluded.session_id;
@@ -27,8 +23,8 @@ begin
   select p.analytics_player_id into analytics_id from public.profiles p where p.player_id = u;
   select to_jsonb(a) into save_before from public.game_saves a where a.player_id = u;
   select to_jsonb(a) into play_before from public.game_runs a where a.run_id = run_key;
-  select count(*) into requests_before from public.processed_requests;
-  select (select count(*) from public.game_events) + (select count(*) from public.network_logs) + (select count(*) from public.error_logs) into logs_before;
+  select count(*) into requests_before from public.processed_requests a where a.player_id = u;
+  select (select count(*) from public.game_events a where a.analytics_player_id = analytics_id) + (select count(*) from public.network_logs a where a.analytics_player_id = analytics_id) + (select count(*) from public.error_logs a where a.analytics_player_id = analytics_id) into logs_before;
   base := jsonb_build_object('event_type', 'inventory_close', 'event_sequence', 1, 'occurred_at', '2026-12-23T01:02:03.456Z', 'run_id', run_key,
     'elapsed_ms', 9000, 'active_ms', 8000, 'content_id', null, 'request_id', null, 'data', '{"duration_ms":1500}'::jsonb);
   batch := jsonb_build_object('participation_sequence', 0, 'events', jsonb_build_array(base || jsonb_build_object('event_id', gen_random_uuid())));
@@ -43,7 +39,7 @@ begin
   update public.analytics_preferences set participation_status = 'declined', notice_version = '2026-12-23', selected_at = now() where player_id = u;
   v := public.submit_events(gen_random_uuid(), null, s, null, batch);
   if v ->> 'error_code' is distinct from 'ACCESS_DENIED' then raise exception 'FAIL DECLINED %', v; end if;
-  if (select count(*) from public.game_events) + (select count(*) from public.network_logs) + (select count(*) from public.error_logs) <> logs_before then raise exception 'FAIL SAVED_WITHOUT_CONSENT'; end if;
+  if (select count(*) from public.game_events a where a.analytics_player_id = analytics_id) + (select count(*) from public.network_logs a where a.analytics_player_id = analytics_id) + (select count(*) from public.error_logs a where a.analytics_player_id = analytics_id) <> logs_before then raise exception 'FAIL SAVED_WITHOUT_CONSENT'; end if;
 
   -- 참여하면 한 번만 저장하고, 분석용 ID와 테스트 여부는 서버 값으로 채운다. 클라이언트 출처로 남긴다.
   update public.analytics_preferences set participation_status = 'accepted' where player_id = u;
@@ -131,7 +127,7 @@ begin
 
   -- 게임 저장, 회차, 요청 기록은 바뀌지 않는다.
   if (select to_jsonb(a) from public.game_saves a where a.player_id = u) <> save_before or (select to_jsonb(a) from public.game_runs a where a.run_id = run_key) <> play_before
-    or (select count(*) from public.processed_requests) <> requests_before then raise exception 'FAIL GAME_TOUCHED'; end if;
+    or (select count(*) from public.processed_requests a where a.player_id = u) <> requests_before then raise exception 'FAIL GAME_TOUCHED'; end if;
 
   -- 원본은 직접 읽거나 고칠 수 없고, 외부에서는 공개 RPC만 부를 수 있다.
   if exists (select from unnest(array['enhancement_logs', 'sale_logs', 'currency_logs', 'destruction_logs', 'game_events', 'network_logs', 'error_logs']) t, unnest(array['anon', 'authenticated']) r
