@@ -27,6 +27,7 @@ public sealed class FullRunTests
     private SynergyManager _synergy;
     private CurrencyManager _currency;
     private ShopManager _shop;
+    private CodexManager _codex;
     private SellManager _sell;
     private EnhanceManager _enhance;
     private int _over;
@@ -46,8 +47,9 @@ public sealed class FullRunTests
         _currency = new CurrencyManager(master);
         _relics = new RelicManager(master, null, _status);
         _synergy = new SynergyManager(master, _relics);
-        _shop = new ShopManager(new Store(_save), master, _status, _currency, _relics, _synergy, _buffs);
-        _state = new RunStateManager(_currency, _equipment, _relics, _synergy, _buffs, _shop);
+        _codex = save.Codex == null ? null : new CodexManager(master, null, _buffs, _status, null, _relics);
+        _shop = new ShopManager(new Store(_save), master, _status, _currency, _relics, _synergy, _buffs, _codex);
+        _state = new RunStateManager(_currency, _equipment, _relics, _synergy, _buffs, _shop, _codex);
         _sell = new SellManager(null, master, _status, _currency, _equipment, _relics, _buffs, _shop, _state);
         _storage = new StorageManager(new Exchange(_save), master, _equipment, _buffs, _sell, _shop,
             _currency, _relics, _synergy, _status);
@@ -69,6 +71,44 @@ public sealed class FullRunTests
         };
         _runs.Left += () => _left++;
     }
+
+    [UnityTest]
+    public IEnumerator StaleReplacementReturnsToUpdatedRun() => UniTask.ToCoroutine(async () =>
+    {
+        await _runs.StartAsync();
+        await WaitForReadyAsync();
+        await HitAsync();
+        string id = _runs.Run.RunId;
+        Guid sword = _equipment.Active.InstanceId;
+        _runs.Leave();
+        await RestartAsync(id, true);
+        long? checkedVersion = _runs.Saved.SaveVersion;
+
+        // 타이틀 조회 뒤 같은 검의 다음 강화가 서버에서 확정됐다.
+        _save.Level = _save.Highest = 2;
+        _save.Version++;
+        try
+        {
+            await _runs.StartAsync();
+            Assert.Fail("낡은 저장 버전으로 기존 회차를 교체했습니다.");
+        }
+        catch (RunRejectedException)
+        {
+            Assert.IsFalse(_runs.IsPlaying);
+            Assert.IsNull(_results.Current);
+        }
+
+        Assert.IsTrue((await _runs.CheckAsync()).HasRunInProgress);
+        Assert.AreEqual(checkedVersion + 1, _runs.Saved.SaveVersion);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        Assert.AreEqual(1, _save.Starts);
+        Assert.AreEqual(id, _runs.Run.RunId);
+        Assert.AreEqual(sword, _equipment.Active.InstanceId);
+        Assert.AreEqual(2, _equipment.Active.CurrentLevel);
+        await HitAsync();
+        Assert.AreEqual(3, _equipment.Active.CurrentLevel);
+    });
 
     [UnityTest]
     public IEnumerator ClearAfterTradeResumeAndRetry() => UniTask.ToCoroutine(async () =>
@@ -532,6 +572,97 @@ public sealed class FullRunTests
     }
 
     [UnityTest]
+    public IEnumerator SpentCodexRefreshReturnsOnlyOnRetry() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Codex = new CodexStateDto
+        {
+            Growth = new CodexGrowthDto
+            {
+                Registered = 20,
+                Target = 55,
+                CompletedCategories = new[] { "relic" },
+                FreeRefreshMax = 1
+            },
+            Entries = Enumerable.Range(1, 20).Select(i => new CodexEntryDto
+            {
+                Category = "relic",
+                ContentId = $"R{i:00}",
+                Status = "registered",
+                IsNew = i == 20
+            }).ToArray()
+        };
+        Initialize(_save);
+        await _runs.StartAsync();
+        await WaitForReadyAsync();
+        string id = _runs.Run.RunId;
+        Assert.AreEqual(1, _shop.Snapshot.FreeRefreshRemaining);
+        Assert.IsTrue(_shop.SetOpen(true));
+        Assert.IsTrue((await _shop.RefreshAsync(_shop.Snapshot.ShopVersion, null)).Success);
+        Assert.IsTrue(_shop.SetOpen(false));
+        Assert.Zero(_shop.Snapshot.FreeRefreshRemaining);
+        await HitAsync();
+        _runs.Leave();
+
+        _save.Recovery = "recoverable";
+        await RestartAsync(id, true);
+        await _runs.ResumeAsync();
+        await UniTask.DelayFrame(4);
+        Assert.AreEqual(1, _equipment.Active.CurrentLevel);
+        Assert.AreEqual(1, _codex.Unread);
+        Assert.AreEqual(1, _codex.Growth.FreeRefreshMax);
+        Assert.Zero(_shop.Snapshot.FreeRefreshRemaining);
+        Assert.IsTrue(await _flow.AbandonAsync(new PlayTimeDto()));
+        await RetryAsync(id, "abandoned");
+        Assert.AreEqual(20, _codex.Growth.Registered);
+        Assert.AreEqual(1, _codex.Unread);
+        Assert.AreEqual(1, _shop.Snapshot.FreeRefreshRemaining);
+    });
+
+    [UnityTest]
+    public IEnumerator CompletedSpecialBlessingSurvivesRetry() => UniTask.ToCoroutine(async () =>
+    {
+        _buffs.Presentation.BeginAccount();
+        var view = new BuffUseCase(_buffs);
+        _save.Start();
+        string id = _save.Id;
+
+        async UniTask BreakFinalAsync(bool repeat)
+        {
+            _save.Level = _save.Highest = 99;
+            _save.Final = FinalOutcome.Destruction;
+            _save.SpecialAward = true;
+            await _runs.ResumeAsync();
+            await WaitForReadyAsync();
+            var broken = await _enhance.EnhanceFinalAsync(Guid.NewGuid(), null, Ignore, Ignore);
+            var result = broken.Result;
+            Assert.IsTrue(result.IsDestroyed);
+            bool normal = false, special = false;
+            view.ReadPresentation(ref normal, ref special);
+            Assert.IsFalse(normal);
+            var plan = new BuffEffectPlan(result.BuffEvents.Count(e => e.Type == "acquire"),
+                result.IsDestroyed, result.IsFinal, normal, special, result.InheritedLevel.HasValue);
+            Assert.AreEqual(repeat, plan.CanSkip);
+            // 화면이 끝까지 재생된 경우에만 보내는 완료 신호를 대신한다.
+            if (!repeat)
+            {
+                view.CompletePresentation(view.PresentationSession, plan.Special);
+            }
+        }
+
+        await BreakFinalAsync(false);
+        _runs.Leave();
+        _save.Recovery = "recoverable";
+        await _runs.ResumeAsync();
+        await UniTask.DelayFrame(4);
+        Assert.IsTrue(await _flow.AbandonAsync(new PlayTimeDto()));
+        await RetryAsync(id, "abandoned");
+        _runs.Leave();
+        await BreakFinalAsync(true);
+        Assert.AreNotEqual(id, _runs.Run.RunId);
+        Assert.IsTrue(_buffs.Presentation.Changes().Special);
+    });
+
+    [UnityTest]
     public IEnumerator ExhaustionEndsOnce() => EndRun(false);
 
     [UnityTest]
@@ -750,6 +881,11 @@ public sealed class FullRunTests
         public EquipmentInstanceDto[] Storage;
         public int Ether;
         public bool Bought;
+        public bool SpecialAward;
+        public CodexStateDto Codex;
+        public int FreeRefresh;
+        public int ShopVersion;
+        public long Version = 1;
         public double Clock;
         public string Recovery;
         public bool LoseAbandonReply;
@@ -767,7 +903,9 @@ public sealed class FullRunTests
             Final = FinalOutcome.Clear;
             InheritanceOwner = null;
             Storage = new EquipmentInstanceDto[5];
-            Bought = false;
+            Bought = SpecialAward = false;
+            ShopVersion = 1;
+            FreeRefresh = Codex?.Growth.FreeRefreshMax ?? 0;
             Recovery = "ready";
             Confirmed = LoseAbandonReply = false;
             Result = null;
@@ -808,7 +946,9 @@ public sealed class FullRunTests
         {
             var shop = new ShopStateDto
             {
-                ShopVersion = Bought ? 2 : 1,
+                ShopVersion = this.ShopVersion,
+                FreeRefreshRemaining = FreeRefresh,
+                FreeRefreshGrantedMax = Codex?.Growth.FreeRefreshMax ?? 0,
                 Slots = Enumerable.Range(0, 3).Select(i => new ShopSlotDto
                 {
                     SlotIndex = i,
@@ -818,6 +958,7 @@ public sealed class FullRunTests
             };
             var state = new
             {
+                codex = Codex,
                 storage = Storage,
                 relics = Relics(),
                 synergy_records = Array.Empty<object>(),
@@ -862,7 +1003,7 @@ public sealed class FullRunTests
             return UniTask.FromResult(new RpcResponseDto<T>
             {
                 Success = true,
-                SaveVersion = 1,
+                SaveVersion = Version,
                 Result = result,
                 StateChanges = JsonSerializer.SerializeToElement(state),
                 RunResult = Confirmed ? null : Result
@@ -885,6 +1026,15 @@ public sealed class FullRunTests
 
         public override UniTask<RpcResponseDto<RunEntryDto>> StartAsync(string executionId, RunVersion replaced)
         {
+            if (replaced != null && replaced.SaveVersion != _save.Version)
+            {
+                Assert.AreEqual(_save.Id, replaced.RunId);
+                return UniTask.FromResult(new RpcResponseDto<RunEntryDto>
+                {
+                    Success = false,
+                    ErrorCode = RpcErrorCode.VersionConflict
+                });
+            }
             _save.Start();
             return Entry();
         }
@@ -986,6 +1136,9 @@ public sealed class FullRunTests
                 IsDestroyed = broken,
                 NewEquipmentId = broken ? _save.Sword : (Guid?)null,
                 InheritedLevel = broken ? 49 : (int?)null,
+                BuffEvents = broken && _save.SpecialAward
+                    ? new[] { new BuffEventDto { Type = "acquire", BuffId = "B01", Level = 1 } }
+                    : Array.Empty<BuffEventDto>(),
                 Evolution = new EnhanceEvolutionDto { FirstReachedIndices = Array.Empty<int>() },
                 Special = new EnhanceSpecialDto { Boundaries = Array.Empty<int>() }
             });
@@ -1039,11 +1192,21 @@ public sealed class FullRunTests
         private readonly Save _save;
         public Store(Save save) : base(null) => _save = save;
 
+        public override UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version)
+        {
+            Assert.AreEqual(1, version);
+            Assert.AreEqual(1, _save.FreeRefresh);
+            _save.FreeRefresh--;
+            _save.ShopVersion++;
+            return _save.Reply(new ShopResponseDto());
+        }
+
         public override UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, int? replace)
         {
             Assert.AreEqual(1, version);
             Assert.AreEqual(3, _save.Ether);
             _save.Bought = true;
+            _save.ShopVersion++;
             _save.Ether = 2;
             return _save.Reply(new ShopResponseDto { RelicId = slot.RelicId, Price = 1, EtherDelta = -1 });
         }
