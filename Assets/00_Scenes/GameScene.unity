@@ -4579,6 +4579,7 @@ MonoBehaviour:
   _relicTarget: {fileID: 1502421822}
   _shopTarget: {fileID: 439638417}
   _storageTarget: {fileID: 376688926}
+  _targetButton: {fileID: 1534373912}
   _codexTarget: {fileID: 1835363362}
   _contentIcons:
     _equipments: {fileID: 11400000, guid: a9685c7a6685cf7488cec3210e60b011, type: 2}
