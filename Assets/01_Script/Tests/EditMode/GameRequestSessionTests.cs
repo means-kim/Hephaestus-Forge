@@ -72,6 +72,52 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 인증_저장소의_갱신이나_로그아웃_중에는_새_인증을_시작하지_않는다(
+        [Values] bool logout, [Values] bool registration) => UniTask.ToCoroutine(async () =>
+    {
+        UniTask signOut = UniTask.CompletedTask;
+        UniTask<bool> request = UniTask.FromResult(false);
+        if (logout)
+        {
+            _authRepository.SignOutPending = new UniTaskCompletionSource();
+            signOut = _auth.SignOutAsync();
+        }
+        else
+        {
+            request = SendAsync();
+            _rpc.Unauthorized();
+        }
+
+        try
+        {
+            if (registration)
+            {
+                await _auth.SignUpAsync("case02", "test");
+            }
+            else
+            {
+                await _auth.SignInAsync("case02", "test");
+            }
+            Assert.Fail("이전 인증 작업이 끝나기 전에 인증을 시작했습니다.");
+        }
+        catch (RequestFailedException error)
+        {
+            Assert.AreEqual(RequestFailure.Transient, error.Failure);
+        }
+        if (logout)
+        {
+            _authRepository.SignOutPending.TrySetResult();
+            await signOut;
+        }
+        else
+        {
+            _authRepository.RefreshPending.TrySetResult();
+            _rpc.Complete(null);
+            Assert.IsTrue(await request);
+        }
+    });
+
+    [UnityTest]
     public IEnumerator 계정_변경_뒤_이전_요청을_갱신하거나_다시_보내지_않는다([Values] bool manual) => UniTask.ToCoroutine(async () =>
     {
         UniTask<bool> pending = SendAsync();

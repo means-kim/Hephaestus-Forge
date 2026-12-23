@@ -13,6 +13,7 @@ public class AuthManager
 
     // 제한 시간이 지나 화면은 풀렸지만 아직 끝나지 않은 로그인도 포함한다.
     private bool _isAuthenticating;
+    private int _pendingSignOuts;
     private UniTask _refreshing;
     private PlayerStateDto _refreshOwner;
 
@@ -52,8 +53,17 @@ public class AuthManager
         {
             await RequestManager.LimitAsync(RequestPolicy.AuthLimit, async () =>
             {
-                await _authRepository.SignOutAsync();
-                return true;
+                // 화면 제한 시간이 끝나도 SDK가 뒤늦게 현재 세션을 지울 수 있다.
+                _pendingSignOuts++;
+                try
+                {
+                    await _authRepository.SignOutAsync();
+                    return true;
+                }
+                finally
+                {
+                    _pendingSignOuts--;
+                }
             });
         }
         catch (RequestFailedException)
@@ -152,7 +162,7 @@ public class AuthManager
     private async UniTask StartSessionAsync(Func<UniTask> authenticate)
     {
         // 앞선 로그인이 늦게 끝나면 새 세션을 덮어쓰므로 완전히 끝날 때까지 받지 않는다.
-        if (_isAuthenticating)
+        if (_isAuthenticating || _pendingSignOuts > 0 || _refreshing.Status == UniTaskStatus.Pending)
         {
             throw new RequestFailedException(RequestFailure.Transient, null);
         }
