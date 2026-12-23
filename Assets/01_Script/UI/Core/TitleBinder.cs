@@ -21,7 +21,9 @@ public class TitleBinder : MonoBehaviour
     public event Action NewRunStarted;
 
     // 메뉴가 열려 있고 처리 중인 선택이 없다.
-    public bool IsMenuReady => _menu.blocksRaycasts && !_isBusy;
+    public bool IsMenuReady => _menu.blocksRaycasts && _menu.interactable && !_isBusy;
+
+    public void SetConsentOpen(bool open) => _titleView.SetConsentOpen(open);
 
     public void Initialize(
         CheckRunUseCase checkRunUseCase, StartRunUseCase startRunUseCase, ContinueRunUseCase continueRunUseCase,
