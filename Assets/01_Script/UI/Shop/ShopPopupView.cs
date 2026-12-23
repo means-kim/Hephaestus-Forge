@@ -174,9 +174,28 @@ public class ShopPopupView : MonoBehaviour
             _music.SetShopOpen(true);
         }
         _popup.SetActive(true);
+        if (_popup.activeInHierarchy)
+        {
+            WatchPopupAsync().Forget();
+        }
         if (_effects != null)
         {
             _effects.PlayOpen();
+        }
+    }
+
+    // 팝업만 꺼지면 상점 버튼과 연출 컴포넌트는 계속 활성 상태다.
+    private async UniTask WatchPopupAsync()
+    {
+        await _popup.GetAsyncDisableTrigger().OnDisableAsync();
+        // 일반 닫기는 먼저 _popupOpen을 내린다. 루트 비활성화는 OnDisable에서 처리한다.
+        if (this == null || !_popupOpen)
+        {
+            return;
+        }
+        if (isActiveAndEnabled)
+        {
+            ResetPopup();
         }
     }
 
@@ -198,7 +217,7 @@ public class ShopPopupView : MonoBehaviour
             _replace.gameObject.SetActive(false);
         }
 
-        if (_popup != null)
+        if (_popup != null && _popup.activeSelf)
         {
             _popup.SetActive(false);
         }

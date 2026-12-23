@@ -34,6 +34,11 @@ public class ShopEffectView : MonoBehaviour
 
     private void Awake()
     {
+        // 뒤집는 카드 개별 배율은 ShopFlipView가, 전체 카드 묶음은 애니메이터가 복원한다.
+        if (_animator != null)
+        {
+            _animator.writeDefaultValuesOnDisable = true;
+        }
         if (_goldRing != null)
         {
             _goldRing.enabled = false;
