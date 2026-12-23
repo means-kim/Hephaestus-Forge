@@ -54,6 +54,18 @@ begin
     or v#>'{state_changes,active_equipment}' is distinct from good.equipment_state
     or public.load_game(req,null,s,null,p) is distinct from v
     or (select x from public.save_backups x where player_id=u) is distinct from b then raise exception 'FAIL RESTORE'; end if;
+  -- 강화 직전의 정상 장비라도 이미 확정한 레벨과 영구 진행을 취소하면 안 된다.
+  req:=gen_random_uuid();
+  v:=public.enhance_equipment(req,r,s,good.save_version+1,
+    jsonb_build_object('equipment_id',good.equipment_state->'instance_id','buff_timer',null));
+  if v->>'success' is distinct from 'true' then raise exception 'FAIL HIT %',v->>'error_code'; end if;
+  select * into strict b from public.save_backups where player_id=u;
+  update public.game_saves set equipment_state=equipment_state||'{"equipment_id":"EQ-999"}' where player_id=u returning * into bad;
+  if public.load_game(gen_random_uuid(),null,s,null,p)#>>'{state_changes,save_recovery}' is distinct from 'unavailable'
+    or (select x from public.save_backups x where player_id=u) is distinct from b
+    or (select g from public.game_saves g where player_id=u) is distinct from bad
+    or (select response_data from public.processed_requests where request_id=req) is distinct from v
+    or public._enhance_is_first(u) then raise exception 'FAIL REWIND'; end if;
   if exists(select from pg_proc f where f.pronamespace='public'::regnamespace and left(proname,6)='_save_'
     and (has_function_privilege('anon',f.oid,'execute') or has_function_privilege('authenticated',f.oid,'execute')))
     then raise exception 'FAIL GRANTS'; end if;
