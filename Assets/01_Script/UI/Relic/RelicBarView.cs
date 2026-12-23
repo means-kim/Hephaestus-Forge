@@ -106,7 +106,7 @@ public class RelicBarView : MonoBehaviour
     {
         _purchaseVersion++;
         InvalidateLayout();
-        Close();
+        TryDismissManagement();
         if (_slots == null)
         {
             return;
@@ -315,9 +315,8 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
-        if (IsOpen)
+        if (TryDismissManagement())
         {
-            Close();
             return;
         }
 
@@ -341,14 +340,17 @@ public class RelicBarView : MonoBehaviour
         }
     }
 
-    private void Close()
+    public bool TryDismissManagement()
     {
-        if (_popup != null && IsOpen)
+        if (_popup == null || !IsOpen)
         {
-            CancelDrag(_pointer);
-            _popup.SetActive(false);
-            PopupChanged?.Invoke(false);
+            return false;
         }
+
+        CancelDrag(_pointer);
+        _popup.SetActive(false);
+        PopupChanged?.Invoke(false);
+        return true;
     }
 
     public void Hover(int index)
