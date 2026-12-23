@@ -28,6 +28,7 @@ public class RecordContentUseCase
         _getNowMs = getNowMs;
         _consentManager.Changed += Forget;
         _eventManager.ReturningToTitle += () => Update(false);
+        _shopManager.StateChanged += OnShopStateChanged;
     }
 
     // 프레임마다 받는다. 회차에서 나오면 화면이 아직 정리되지 않았어도 닫힌 것으로 본다.
@@ -53,6 +54,15 @@ public class RecordContentUseCase
     public void ViewCodexContent(string contentId)
     {
         _eventManager.Record(AnalyticsEventType.CodexContentViewed, contentId, null, null);
+    }
+
+    // 한 프레임 안의 닫기와 재진입도 구분한다. 교체 확인과 연출은 같은 방문에 속한다.
+    private void OnShopStateChanged(ShopState state)
+    {
+        if (_runManager.IsPlaying)
+        {
+            UpdateShop(state != ShopState.Closed);
+        }
     }
 
     private void UpdateShop(bool isOpen)

@@ -104,6 +104,32 @@ public class AnalyticsContentTests
     }
 
     [Test]
+    public void 교체_확인_취소는_방문을_유지하고_같은_프레임의_상점_재진입은_나눈다()
+    {
+        Assert.That(_shop.SetOpen(true), Is.True);
+        _content.Update(false);
+        _nowMs = 100;
+        bool approved = _shop.ApproveAsync(1, () => UniTask.FromResult<bool?>(true),
+            () => UniTask.FromResult(false)).GetAwaiter().GetResult();
+        Assert.That(approved, Is.False);
+        _nowMs = 500;
+        Assert.That(_shop.SetOpen(false), Is.True);
+        Assert.That(_shop.SetOpen(true), Is.True);
+        _content.Update(false);
+        _shop.Restore(Shop(2, 3));
+        _nowMs = 800;
+        _shop.SetOpen(false);
+        _content.Update(false);
+
+        Assert.That(Flush(), Is.EqualTo(new[]
+        {
+            @"shop_open {""ether"":4}", @"shop_close {""duration_ms"":500,""ether"":4}",
+            @"shop_exit_without_purchase {""duration_ms"":500}",
+            @"shop_open {""ether"":4}", @"shop_close {""duration_ms"":300,""ether"":4}"
+        }));
+    }
+
+    [Test]
     public void 확인과_요청으로_입력이_막힌_동안에도_한_번_머문_것으로_센다()
     {
         _shop.SetOpen(true);
