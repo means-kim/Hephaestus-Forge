@@ -1451,13 +1451,27 @@ public class EnhanceStorageTests
             var pointer = Activator.CreateInstance(pointerType, new object[] { null });
             pointerType.GetProperty("position").SetValue(pointer, new UnityEngine.Vector2(30, 40));
             var press = typeof(StorageDragController).GetMethod("OnInitializePotentialDrag");
+            var click = pointerType.GetProperty("eligibleForClick");
+            var buttonType = pointerType.GetProperty("button");
+            void Button(string name) => buttonType.SetValue(pointer, Enum.Parse(buttonType.PropertyType, name));
             using (input.LockDragInput())
             {
+                click.SetValue(pointer, true);
                 press.Invoke(drag, new[] { pointer });
+                Assert.AreEqual(true, click.GetValue(pointer), "활성 장비의 축복 건너뛰기 클릭을 보존한다.");
+                Set(drag, "_point", DragPoint.StorageSlot);
+                press.Invoke(drag, new[] { pointer });
+                Assert.AreEqual(false, click.GetValue(pointer));
+                Set(drag, "_point", DragPoint.ActiveEquipment);
             }
             move.Invoke(drag, new[] { pointer });
             Assert.IsFalse(bar.BlocksGameplay, "잠금 중 누른 입력은 해제 후 재생하지 않는다.");
 
+            Button("Right");
+            press.Invoke(drag, new[] { pointer });
+            move.Invoke(drag, new[] { pointer });
+            Assert.IsFalse(bar.BlocksGameplay);
+            Button("Left");
             press.Invoke(drag, new[] { pointer });
             Restore(15, new EquipmentInstanceDto[5]);
             move.Invoke(drag, new[] { pointer });
@@ -1471,6 +1485,10 @@ public class EnhanceStorageTests
             Assert.IsTrue(bar.BlocksGameplay);
             AssertBlocked();
             Assert.IsFalse(image.blocksRaycasts);
+            Button("Middle");
+            typeof(StorageDragController).GetMethod("OnEndDrag").Invoke(drag, new[] { pointer });
+            Assert.IsFalse(image.blocksRaycasts, "같은 포인터의 다른 버튼으로 드롭하지 않는다.");
+            Button("Left");
             Assert.IsFalse(bar.BeginDrag(DragPoint.ActiveEquipment, -1, null));
             if (cancelFirst)
             {

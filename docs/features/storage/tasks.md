@@ -36,6 +36,8 @@
 - [x] STO-09 일부. 잠금 중 누르거나 복원 전에 누른 드래그와 시작 거절 후 재입력을 차단했다. 빈 단축키 참조를 건너뛴다. 기존 잠금·슬롯 확인·탭 복귀 시험 6건은 독립 .NET에서 통과했다. `RestoreCancelsDragWithoutWaitingForPointerUp`에 잠금 해제·복원 후 이동, 드래그 중 숫자키 처리와 Tab 충돌을 추가했다. Unity 실행과 실제 포인터·키 입력은 미확인이다.
   - **남은 확인** 씬 배치 후 숫자키 1~5와 Tab으로 빈칸·점유칸 동작을 확인한다.
 - [ ] STO-10 `StorageDragController`와 `DragDropResolver`에 원본 §9.1의 출발·도착 조합을 적용한다. 유효하지 않은 드롭은 원위치로 복귀하고 RPC를 보내지 않는다.
+- [x] STO-09·10 입력 충돌. GameScene의 활성 장비는 `EquipmentClickView`와 드래그를 함께 사용한다. 슬롯 0~4는 Storage.prefab, 활성 장비와 모루는 씬에서 같은 보관함을 참조한다. 실제 컨트롤러와 모의 포인터로 우클릭 드래그 시작·왼쪽 드래그 중 가운데 버튼 종료·축복 건너뛰기 클릭 차단을 재현했다. 수정 후 버튼 구분과 취소 후 재입력 등 6개 검사가 통과했다. `RestoreCancelsDragWithoutWaitingForPointerUp` 확장분은 컴파일만 확인했다.
+- STO-11 화면 확인 대기. Storage.prefab의 `StorageSlotBarView._effects`가 비어 있고 GameScene 재정의가 없어 4/5 → 5/5 경고와 교체 화살표 연결을 visual에 전달했다. 슬롯 반동 경로는 별도다. 실제 드래그 중 Tab·숫자키 → Esc → 놓기에서 원위치·거래 0회·다음 드래그 가능 여부를 확인해야 한다.
   - **남은 확인** 실제 드래그 출발·도착 조합과 탭 이탈 취소를 확인한다.
 - [ ] STO-11 `StoreEquipmentUseCase`, `SwapEquipmentUseCase`, `MoveStorageSlotUseCase`를 연결한다. 교체 전 확인 팝업을 띄우고 보관 0.2초·교체 0.3초 연출 및 응답 대기 중 중복 입력을 막는다. 기존 확인창에는 실제 사라질 B04·B07만 안내한다. 보관함 이용·확인·연출 중 B02를 정지한다.
   - **남은 확인** 보관·교체·이동의 실제 입력과 귀속 경고, 서버 거절 뒤 위치를 대조한다.
