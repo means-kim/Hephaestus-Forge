@@ -379,6 +379,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::CurrencyNoticeView
   _noticeText: {fileID: 8431622942458555779}
+  _goldIcon: {fileID: 8532530718917503405}
+  _etherIcon: {fileID: 8838096663165095886}
 --- !u!1 &5216343032540746786
 GameObject:
   m_ObjectHideFlags: 0
