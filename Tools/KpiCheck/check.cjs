@@ -10,6 +10,7 @@ function sql(file) {
     assert(reports.includes(file), reports.join(', '))
     const parts = ['sample.sql']
     if (['24-ending.sql','25-return.sql'].includes(file)) parts.push('period.sql')
+    if (file.startsWith('26-') || file === '27-stability.sql') parts.push('requests.sql')
     return [...parts, file].map(name => read(sqlDir + name)).join('\n')
 }
 
@@ -33,6 +34,17 @@ async function check() {
             await db.exec(read(migrations + file)).catch(e => { throw Error(file + ': ' + e.message) })
         }
         console.log(files.length, 'migrations')
+        // 가짜 회차를 만들기 전에 모든 보고서를 읽기 전용으로도 실행한다.
+        await db.exec('begin read only')
+        for (const file of reports) {
+            const statement = sql(file)
+            const params = Math.max(0, ...[...statement.matchAll(/\$(\d+)/g)].map(m => Number(m[1])))
+            const { rows } = await db.query(statement, Array(params).fill(null))
+            if (file === '21-samples.sql') assert.equal(Number(rows[0].events), 0)
+            else assert.equal(rows.length, 0, file)
+        }
+        await db.exec('rollback')
+        console.log(reports.length, 'read-only reports OK')
         await db.exec(read('Tools/KpiCheck/fixtures.sql'))
         const tested = new Set()
         async function query(file, params = []) {
