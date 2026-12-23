@@ -286,7 +286,7 @@ public class BuffEffectView : MonoBehaviour
         {
             return;
         }
-        float delta = Time.unscaledDeltaTime;
+        float delta = BuffEffectClock.Limit(Time.unscaledDeltaTime);
         UpdateReaction(delta);
         if (_debrisOnly)
         {
