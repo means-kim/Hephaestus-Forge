@@ -1830,6 +1830,84 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void CancelledBulkSaleKeepsRackHighlightsAndAcceptsInput()
+    {
+        Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
+        var root = new UnityEngine.GameObject("BulkSaleCancelTest");
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            UnityEngine.GameObject Child(string name, UnityEngine.Transform parent, bool active = true)
+            {
+                var child = new UnityEngine.GameObject(name, typeof(UnityEngine.RectTransform));
+                child.SetActive(active);
+                child.transform.SetParent(parent);
+                return child;
+            }
+            StorageSlotView Slot(int index)
+            {
+                var slot = Child("Slot" + index, root.transform).AddComponent<StorageSlotView>();
+                var image = slot.gameObject.AddComponent<UnityEngine.UI.Image>();
+                Set(slot, "_icon", image);
+                Set(slot, "_frame", image);
+                Set(slot, "_label", Child("Label", slot.transform).AddComponent<TMPro.TextMeshProUGUI>());
+                Set(slot, "_highlight", Child("Highlight", slot.transform, false));
+                Set(slot, "_check", Child("Check", slot.transform, false));
+                return slot;
+            }
+            bool[] Shown(StorageSlotView[] views, string child) =>
+                views.Select(view => view.transform.Find(child).gameObject.activeSelf).ToArray();
+
+            var closed = Child("Closed", root.transform, false);
+            var text = Child("Text", root.transform).AddComponent<TMPro.TextMeshProUGUI>();
+            var sale = Child("Sale", closed.transform).AddComponent<SellConfirmPopup>();
+            foreach (string key in new[] { "_equipmentText", "_rewardText", "_lostEffectText", "_questionText" })
+            {
+                Set(sale, key, text);
+            }
+            var slots = Enumerable.Range(0, 5).Select(Slot).ToArray();
+            var full = Child("Full", root.transform, false).AddComponent<StorageFullPopup>();
+            var bulk = new BulkSellUseCase(_sell, _equipment, null);
+            var bar = root.AddComponent<StorageSlotBarView>();
+            Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
+            Set(bar, "_bulk", bulk);
+            Set(bar, "_slots", slots);
+            Set(bar, "_full", full);
+            Set(bar, "_detail", Child("Detail", root.transform, false).AddComponent<StorageDetailPopup>());
+            Set(bar, "_salePopup", sale);
+            Set(bar, "_sprite", (Func<string, UnityEngine.Sprite>)(_ => null));
+            object Call(string name, params object[] args) => typeof(StorageSlotBarView).GetMethod(name, Fields).Invoke(bar, args);
+
+            Call("Select", 1);
+            Call("Select", 3);
+            var expected = new[] { false, true, false, true, false };
+            CollectionAssert.AreEqual(expected, Shown(slots, "Highlight"));
+
+            // 닫힌 부모 아래의 확인창은 열리는 즉시 취소로 응답한다.
+            ((UniTask)Call("SellAsync")).GetAwaiter().GetResult();
+            Assert.AreEqual(2, bulk.SelectedIds.Count);
+            CollectionAssert.AreEqual(expected, Shown(slots, "Highlight"));
+            CollectionAssert.AreEqual(new bool[5], Shown(slots, "Check"));
+            Assert.IsFalse(bar.BlocksGameplay);
+            Assert.IsFalse(_status.IsInputLocked);
+            Call("Select", 3);
+            CollectionAssert.AreEqual(new[] { false, true, false, false, false }, Shown(slots, "Highlight"));
+
+            Set(full, "_slots", slots);
+            var button = Child("Button", root.transform).AddComponent<UnityEngine.UI.Button>();
+            Set(full, "_swap", button);
+            Set(full, "_sellAndStore", button);
+            full.Render(_storage.View, 4, null, _ => null);
+            CollectionAssert.AreEqual(new[] { false, false, false, false, true }, Shown(slots, "Check"));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
     {
         Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
