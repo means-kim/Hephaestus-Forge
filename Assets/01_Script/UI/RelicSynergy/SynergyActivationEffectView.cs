@@ -18,6 +18,7 @@ public class SynergyActivationEffectView : MonoBehaviour
     [SerializeField] private CanvasGroup _overlay;
     [SerializeField] private TMP_Text _heading;
     [SerializeField] private SynergyBadgeView[] _badges;
+    [SerializeField] private RectTransform _slotRoot;
     [SerializeField] private Image[] _slotGlows;
     [SerializeField] private Image _wave;
     [SerializeField] private AudioSource _audio;
@@ -99,6 +100,15 @@ public class SynergyActivationEffectView : MonoBehaviour
                 _badges[i].Show(catalog, rule, false);
             }
 
+            // RelicSlotView.Index와 같은 형제 순서로 연결선 양 끝을 맞춘다.
+            if (_slotRoot != null)
+            {
+                int count = Mathf.Min(_slotRoot.childCount, _slotGlows.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    _slotGlows[i].rectTransform.position = _slotRoot.GetChild(i).position;
+                }
+            }
             PrepareLinks(rules.Length * 2);
             int link = 0;
             foreach (var rule in rules)
