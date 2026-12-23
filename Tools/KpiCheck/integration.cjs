@@ -14,9 +14,13 @@ function report(file, p) {
 }
 const session = "(auth.jwt()->>'session_id')::uuid"
 const execution_id = randomUUID()
-async function rpc(name, payload, req=randomUUID(), state={}) {
+async function callRpc(name, payload, req=randomUUID(), state={}) {
     const { response } = await first(`select public.${name}($1,$2,${session},$3,$4) as response`,
         [req,state.run_id??null,state.save_version??null,JSON.stringify(payload)])
+    return response
+}
+async function rpc(name, payload, req, state) {
+    const response=await callRpc(name,payload,req,state)
     assert(response.success,name+' '+response.error_code)
     return response
 }
@@ -70,6 +74,32 @@ async function client(run_id,request,saveId) {
     send(saveId,'update_play_state',1,3000,3100)
     for(let i=0;i<2;i++) await rpc('submit_events',{participation_sequence:0,events})
 }
+async function reconnect(period) {
+    const next=randomUUID()
+    const check={mode:'check',execution_id:next}
+    const resume={mode:'resume',execution_id:next}
+    const checkId=randomUUID()
+    const resumeId=randomUUID()
+    const checked=await rpc('load_game',check,checkId)
+    // 같은 ID로 확인을 재개로 바꾸면 거절해야 한다. 아직 정상 재개는 없다.
+    const conflict=await callRpc('load_game',resume,checkId)
+    assert.deepEqual([conflict.success,conflict.error_code],[false,'REQUEST_CONFLICT'])
+    const sample=async ()=>(await report('21-samples.sql')).find(r=>r.scope==='total' && r.sample==='observed')
+    const before=await sample()
+    assert.deepEqual([before.runs,+before.resumes,+before.interruptions],[2,0,1])
+    const resumed=await rpc('load_game',resume,resumeId)
+    const once=await sample()
+    assert.deepEqual([once.people,once.runs,+once.resumes,+once.interruptions],[1,2,1,1])
+    // 재개 후 늦게 도착한 확인과 재개 재전송은 기존 응답만 반환한다.
+    assert.deepEqual(await rpc('load_game',check,checkId),checked)
+    assert.deepEqual(await rpc('load_game',resume,resumeId),resumed)
+    assert.deepEqual(await sample(),once)
+    const [stop]=await report('25-return.sql',period)
+    assert.deepEqual([stop.estimated30,stop.stopped30,stop.base30,stop.pending30,stop.stopped_pct],
+        [1,0,0,0,null])
+    const recovery=(await report('24-recovery.sql')).find(r=>r.scope==='all' && r.pct===100)
+    assert.deepEqual([recovery.destructions,recovery.interrupted,recovery.retried],[1,1,0])
+}
 async function play() {
     const {since,until}=await first("select now()-interval '1 hour' as since,now()+interval '5 minutes' as until")
     const period=[since,until,until]
@@ -91,9 +121,15 @@ async function play() {
     // 재접속으로 감지한 중단은 확정 30초 분모에 넣지 않는다. 복구 시험은 재접속 이전부터 계속한다.
     await db.exec('savepoint reconnect')
     await rpc('load_game',{mode:'resume',execution_id:randomUUID()})
-    const [stop]=await report('25-return.sql',period)
-    assert.deepEqual([stop.estimated30,stop.stopped30,stop.base30,stop.pending30],[1,0,0,0])
+    const [direct]=await report('25-return.sql',period)
+    assert.deepEqual([direct.estimated30,direct.stopped30,direct.base30,direct.pending30],[1,0,0,0])
+    await db.exec('rollback to reconnect')
+    await reconnect(period)
     await db.exec('rollback to reconnect; release reconnect')
+    const [restored]=await report('25-return.sql',period)
+    assert.deepEqual([restored.estimated30,restored.stopped30,restored.base30],[0,0,1])
+    assert.notEqual(restored.stopped_pct,null)
+    assert.equal(+restored.stopped_pct,0)
     await save(b,70,40)
     await hit(48)
     await save(b,90,50)
