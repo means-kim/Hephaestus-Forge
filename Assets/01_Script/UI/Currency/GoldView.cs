@@ -12,6 +12,7 @@ public class GoldView : MonoBehaviour
 
     [SerializeField] private TMP_Text _goldText;
     [SerializeField] private Image _icon;
+    [SerializeField] private CommonUiCatalog _catalog;
     [SerializeField] private GameObject _warningIcon;
 
     // 재화 원문 §9.5의 제안 색상. 무료 상태의 골드 글자는 §9.4에 따라 기본 색상이다.
@@ -23,6 +24,22 @@ public class GoldView : MonoBehaviour
     private GetCurrencyDisplayUseCase _getCurrencyDisplayUseCase;
     private ShowCurrencyChangesUseCase _showCurrencyChangesUseCase;
     private float _bounceRemaining;
+    private Vector3 _rest;
+
+    private void Awake()
+    {
+        _rest = _icon.transform.localScale;
+        if (_catalog != null)
+        {
+            _catalog.Apply(_icon, CommonUiArt.Gold);
+        }
+    }
+
+    private void OnDisable()
+    {
+        _bounceRemaining = 0;
+        _icon.transform.localScale = _rest;
+    }
 
     public void Initialize(
         GetCurrencyDisplayUseCase getCurrencyDisplayUseCase, ShowCurrencyChangesUseCase showCurrencyChangesUseCase)
@@ -45,7 +62,7 @@ public class GoldView : MonoBehaviour
         {
             _bounceRemaining = Mathf.Max(0, _bounceRemaining - Time.unscaledDeltaTime);
             float wave = Mathf.Sin(_bounceRemaining / BounceSeconds * Mathf.PI);
-            _icon.transform.localScale = Vector3.one * (1 + (BounceScale * wave));
+            _icon.transform.localScale = _rest * (1 + (BounceScale * wave));
         }
     }
 

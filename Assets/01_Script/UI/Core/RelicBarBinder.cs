@@ -1,8 +1,9 @@
+using System;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 유물 화면과 판매·강화 입력이 서로를 막게 하고, 유물이 바뀌면 화면을 다시 그린다.
+// 유물 화면과 판매·강화 입력이 서로를 막게 하고, 유물이 바뀌면 화면을 다시 그리고 발동을 재생한다.
 public class RelicBarBinder : MonoBehaviour
 {
     [SerializeField] private RelicBarView _relicBarView;
@@ -14,21 +15,27 @@ public class RelicBarBinder : MonoBehaviour
     private GetSalePreviewUseCase _getSalePreviewUseCase;
     private GetShopViewUseCase _getShopViewUseCase;
     private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
+    private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private EnhanceState _enhanceState;
     private bool _isSelling;
+
+    // 장착 유물이나 콤보가 바뀌어 화면을 다시 그렸다.
+    public event Action Refreshed;
 
     public InputAction OpenAction => _openAction.action;
 
     public void Initialize(
         GetSalePreviewUseCase getSalePreviewUseCase, GetShopViewUseCase getShopViewUseCase,
-        GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
+        GetEnhanceDisplayUseCase getEnhanceDisplayUseCase, PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
         _getSalePreviewUseCase = getSalePreviewUseCase;
         _getShopViewUseCase = getShopViewUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
+        _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _getSalePreviewUseCase.Changed += OnSaleChanged;
         _getShopViewUseCase.Changed += Refresh;
         _getEnhanceDisplayUseCase.Changed += OnEnhanceChanged;
+        _playEnhanceEffectUseCase.ResultRequested += _relicBarView.PlayResult;
         _relicBarView.PopupChanged += OnPopupChanged;
         OpenAction.Enable();
     }
@@ -43,6 +50,7 @@ public class RelicBarBinder : MonoBehaviour
         _getSalePreviewUseCase.Changed -= OnSaleChanged;
         _getShopViewUseCase.Changed -= Refresh;
         _getEnhanceDisplayUseCase.Changed -= OnEnhanceChanged;
+        _playEnhanceEffectUseCase.ResultRequested -= _relicBarView.PlayResult;
         _relicBarView.PopupChanged -= OnPopupChanged;
         OpenAction.Disable();
     }
@@ -86,5 +94,6 @@ public class RelicBarBinder : MonoBehaviour
     private void Refresh()
     {
         _relicBarView.RefreshAsync(_getEnhanceDisplayUseCase.Execute().Combo).Forget();
+        Refreshed?.Invoke();
     }
 }

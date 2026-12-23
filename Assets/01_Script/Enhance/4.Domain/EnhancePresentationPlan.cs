@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 // 강화 결과를 화면이 재생할 연출로 바꾼다.
 public class EnhancePresentationPlan
 {
     private const string Stored = "stored";
     private const string Sold = "sold";
+    private const string ComboKeepSynergy = "S06";
 
     public EnhancePresentationPlan(EnhanceResultDto result, EquipmentEvolutionDiff diff, int comboTier)
     {
@@ -19,6 +22,7 @@ public class EnhancePresentationPlan
         IsAutoStored = result.AutoAction?.Type == Stored;
         AutoSale = result.AutoAction?.Type == Sold ? result.AutoAction.Sale : null;
         EquipmentEffect = GetEquipmentEffect(diff);
+        TriggeredSynergyIds = GetTriggeredSynergyIds().Distinct().ToList();
     }
 
     public EnhanceResultDto Result { get; }
@@ -42,6 +46,9 @@ public class EnhancePresentationPlan
     // 자동 판매 뒤의 새 장비 연출은 판매 연출이 재생한다.
     public EquipmentEffect EquipmentEffect { get; }
 
+    // 이번 강화에서 실제로 발동한 시너지. 늘 적용되는 능력치는 넣지 않는다.
+    public IReadOnlyList<string> TriggeredSynergyIds { get; }
+
     // 10단위, 외형 진화, 최종 진화 연출
     public bool IsSpecial => HasSpecialBeforeStrike || HasSpecialOnReveal || IsEvolving;
 
@@ -61,6 +68,20 @@ public class EnhancePresentationPlan
         return AutoSale != null
             ? EquipmentEffect.None
             : diff.GetEffect(Result.Evolution.FirstReachedIndices, Result.Special.Boundaries);
+    }
+
+    private IEnumerable<string> GetTriggeredSynergyIds()
+    {
+        foreach (PendingEffectDto effect in Result.SynergyChanges?.Granted ?? Array.Empty<PendingEffectDto>())
+        {
+            yield return effect.SourceSynergyId;
+        }
+
+        // 일반 실패에도 콤보가 남는 것은 영원의 망치질뿐이다.
+        if (ResultType == EnhanceResultType.Failure && Result.NewCombo > 0)
+        {
+            yield return ComboKeepSynergy;
+        }
     }
 
     private static EnhanceResultType GetResultType(string value)

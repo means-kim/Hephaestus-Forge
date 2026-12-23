@@ -1,0 +1,75 @@
+using UnityEngine;
+
+public class EndingSequence
+{
+    public enum Phase { Birth, Detail, Codex, Story, Credits, Done }
+
+    public Phase Current { get; private set; }
+    public float Age { get; private set; }
+    public bool Released { get; private set; }
+    public float CodexSeconds { get; }
+    public float CreditSeconds { get; private set; } = 20;
+
+    public EndingSequence(Phase start, bool category, bool full)
+    {
+        Current = start;
+        CodexSeconds = full ? 5 : category ? 3 : 0;
+    }
+
+    public void MeasureCredits(float height, float viewport)
+    {
+        // 긴 명단은 한 화면을 통과할 시간을 최소 6초 보장한다.
+        CreditSeconds = Mathf.Max(20, 6 * (1 + (height / Mathf.Max(1, viewport))));
+    }
+
+    public void Tick(float delta)
+    {
+        Age += delta;
+        switch (Current)
+        {
+            case Phase.Birth when Age >= 7:
+                Enter(Phase.Detail);
+                break;
+            case Phase.Codex when Age >= CodexSeconds:
+                Enter(Phase.Story);
+                break;
+            case Phase.Story when Age >= 20:
+                Enter(Phase.Credits);
+                break;
+            case Phase.Credits when Age >= CreditSeconds:
+                Enter(Phase.Done);
+                break;
+        }
+    }
+
+    public void ReadInput(bool held, bool pressed)
+    {
+        if (Current != Phase.Detail)
+        {
+            return;
+        }
+        if (!Released)
+        {
+            Released = !held && !pressed;
+            return;
+        }
+        if (pressed)
+        {
+            Enter(CodexSeconds > 0 ? Phase.Codex : Phase.Story);
+        }
+    }
+
+    public static int StoryLine(float seconds) => seconds switch
+    {
+        < 8 => (int)(seconds / 2),
+        < 10 => -1,
+        < 19 => 4 + (int)((seconds - 10) / 3),
+        _ => -1
+    };
+
+    private void Enter(Phase next)
+    {
+        Current = next;
+        Age = 0;
+    }
+}

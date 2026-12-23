@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 
 // 로그인한 계정의 분석 참여 상태를 관리한다.
@@ -9,6 +10,10 @@ public class AnalyticsConsentManager
     private readonly AnalyticsRepository _repository;
     private readonly AnalyticsRequestManager _requestManager;
     private readonly Func<PlayerStateDto> _getPlayer;
+
+    // 거절했지만 아직 서버에 저장하지 못한 계정. 실행 중에만 기억하고 어디에도 보내지 않는다.
+    private readonly HashSet<string> _unsavedDeclines = new();
+    private string _loginId;
     private int _sequence;
 
     public AnalyticsConsentManager(
@@ -40,6 +45,14 @@ public class AnalyticsConsentManager
         SignOut();
         PlayerStateDto player = _getPlayer();
         SessionId = player.SessionId;
+        _loginId = player.Profile.LoginId;
+        // 서버에는 아직 참여로 남아 있으므로 그 값을 쓰지 않고 거절을 다시 보낸다.
+        if (_unsavedDeclines.Contains(_loginId))
+        {
+            ChooseAsync(false).Forget();
+            return;
+        }
+
         SetStatus(AnalyticsPreference.Parse(player.Analytics));
     }
 
@@ -71,8 +84,14 @@ public class AnalyticsConsentManager
             return true;
         }
 
-        if (!isAccepted)
+        string loginId = _loginId;
+        if (isAccepted)
         {
+            _unsavedDeclines.Remove(loginId);
+        }
+        else
+        {
+            _unsavedDeclines.Add(loginId);
             SetStatus(AnalyticsParticipation.Declined);
         }
 
@@ -89,6 +108,7 @@ public class AnalyticsConsentManager
             return false;
         }
 
+        _unsavedDeclines.Remove(loginId);
         SavedSequence = sequence;
         SetStatus(AnalyticsPreference.Parse(response.Result));
         return true;

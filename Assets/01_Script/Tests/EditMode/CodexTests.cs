@@ -71,6 +71,46 @@ public class CodexTests
             .GetSetMethod(true).Invoke(_master, new object[] { new BalanceRuleSet("0.1.0", rows) });
     }
 
+    [Test]
+    public void LoreIsVisibleOnlyAfterRegistrationForAllItems()
+    {
+        string path = Path.Combine(Application.dataPath, "../supabase/migrations/20261223120000_codex_lore.sql");
+        string json = File.ReadAllText(path).Split(new[] { "$lore$" }, StringSplitOptions.None)[1];
+        var rows = JsonSerializer.Deserialize<JsonElement[]>(json).ToDictionary(row => row.GetProperty("id").GetString());
+        CollectionAssert.AreEquivalent(_items.Select(item => item.ContentId), rows.Keys);
+        Assert.AreEqual(55, rows.Count);
+        var source = JsonSerializer.SerializeToElement(new
+        {
+            name = "이름",
+            grade = "common",
+            price = 1,
+            lore = "이전 설명",
+            effect_text = "효과"
+        });
+        foreach (var rule in _items)
+        {
+            var row = rows[rule.ContentId];
+            var item = row.Deserialize<CodexItemDto>();
+            item.ContentId = rule.ContentId;
+            item.Category = rule.Category;
+            string hint = row.GetProperty("hint").GetString();
+            foreach (var entry in new[] { null, new CodexEntryDto { Status = "discovered" } })
+            {
+                var hidden = CodexCard.Create(item, entry, source);
+                Assert.IsNull(hidden.Description, rule.ContentId);
+                Assert.IsNull(hidden.Quote, rule.ContentId);
+                Assert.AreEqual(hint, hidden.DetailText(), rule.ContentId);
+            }
+
+            var registered = CodexCard.Create(item, new CodexEntryDto { Status = "registered" }, source);
+            string text = registered.DetailText();
+            StringAssert.Contains(row.GetProperty("description").GetString(), text);
+            StringAssert.Contains(row.GetProperty("quote").GetString() + "\n— 헤파이스토스", text);
+            StringAssert.Contains(hint, text);
+            StringAssert.DoesNotContain("이전 설명", text);
+        }
+    }
+
     [TestCase("equipment", "EQ-", 21, 2)]
     [TestCase("relic", "R", 20, 2)]
     [TestCase("synergy", "S", 6, 1)]
@@ -550,6 +590,189 @@ public class CodexTests
         Assert.IsFalse(clock.IsPaused);
         Assert.IsFalse(buffs.IsTimerPaused);
         Assert.IsFalse(manager.Completing);
+    }
+
+    [TestCase(false, 1000, 4000)]
+    [TestCase(true, 3000, 5000)]
+    public void DestructionBuffOnlyPausesForCompletion(bool completes, int duration, int remaining)
+    {
+        double now = 0;
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => now));
+        buffs.ApplyStateChanges(JsonSerializer.SerializeToElement(new
+        {
+            buffs = new[] { new { source_id = "B02", instance_id = Guid.NewGuid(), duration_ms = 5000, remaining_ms = 5000 } }
+        }));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        manager.Restore(State());
+        var finish = new UniTaskCompletionSource();
+        CodexPresentation shown = null;
+        var play = new PlayCodexEventsUseCase(manager, item =>
+        {
+            shown = item;
+            return finish.Task;
+        });
+        var events = new[]
+        {
+            new CodexEventDto { RegisteredIds = new[] { "B01" } },
+            new CodexEventDto
+            {
+                RegisteredIds = new[] { "B02" },
+                CompletedCategories = completes ? new[] { "buff" } : Array.Empty<string>()
+            }
+        };
+        var pending = play.ExecuteAsync(JsonSerializer.SerializeToElement(events));
+        CollectionAssert.AreEqual(new[] { "B01", "B02" }, shown.RegisteredIds);
+        Assert.AreEqual(duration, shown.Seconds * 1000);
+        Assert.AreEqual(completes, status.IsInputLocked);
+        now += duration;
+        Assert.AreEqual(remaining, buffs.RemainingMs);
+        finish.TrySetResult();
+        pending.GetAwaiter().GetResult();
+        now += 250;
+        Assert.AreEqual(remaining - 250, buffs.RemainingMs);
+        Assert.IsFalse(status.IsInputLocked);
+    }
+
+    [TestCase("B01", 10, 13)]
+    [TestCase("B03", 5, 6)]
+    [TestCase("B05", 2, 3)]
+    [TestCase("B06", 4, 5)]
+    [TestCase("B08", 8, 10)]
+    public void GrowthRoundsUsesWithoutChangingBaseRules(string id, int uses, int expected)
+    {
+        var level = new CodexBuffLevelDto { BuffId = id, Uses = uses, EffectValue = 0.2m };
+        var preview = level.ForGrowth(0.25m);
+        Assert.AreEqual(expected, preview.Uses);
+        Assert.AreEqual(0.2m, preview.EffectValue);
+        Assert.AreEqual(uses, level.Uses);
+        Assert.AreEqual(uses, level.ForGrowth(0).Uses);
+    }
+
+    [Test]
+    public void BuffPageUsesOneGrowthSnapshotAndPreservesAcquiredLevels()
+    {
+        var rules = _master.Rules.GetAll("codex", "codex_config")
+            .Concat(_master.Rules.GetAll("codex", "codex_items")).ToList();
+        var entries = new List<CodexEntryDto>();
+        for (int i = 1; i <= 8; i++)
+        {
+            string id = $"B{i:00}";
+            entries.Add(new CodexEntryDto
+            {
+                Category = "buff",
+                ContentId = id,
+                Status = "registered",
+                AcquiredLevels = new[] { 5 },
+                HighestLevel = 5
+            });
+            rules.Add(new BalanceRuleDto
+            {
+                SystemType = "buff",
+                ContentId = "buff_definitions",
+                RuleLevel = i,
+                RuleData = JsonSerializer.SerializeToElement(new { buff_id = id, name = id })
+            });
+            var level = new CodexBuffLevelDto { BuffId = id, Level = 5 };
+            switch (id)
+            {
+                case "B02":
+                    level.DurationMs = 15000;
+                    break;
+                case "B04":
+                    level.EffectValue = 0.70m;
+                    break;
+                case "B07":
+                    level.EffectValue = 3;
+                    break;
+                default:
+                    level.Uses = 5;
+                    break;
+            }
+
+            rules.Add(new BalanceRuleDto
+            {
+                SystemType = "buff",
+                ContentId = "buff_levels",
+                RuleLevel = i * 10 + 5,
+                RuleData = JsonSerializer.SerializeToElement(level)
+            });
+        }
+
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .SetValue(master, new BalanceRuleSet("0.1.0", rules));
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        var state = new CodexStateDto
+        {
+            Entries = entries.ToArray(),
+            Growth = new CodexGrowthDto { Registered = 8, Target = 55, BuffBonus = 0.25m }
+        };
+        manager.Resume(state);
+        var page = manager.Page("buff", 0);
+        Assert.IsTrue(page.AllBuffLevels);
+        Assert.AreEqual(8, page.Growth.Registered);
+        Assert.AreEqual(15, page.Percent);
+        foreach (var card in page.Cards)
+        {
+            CollectionAssert.AreEqual(new[] { 5 }, card.Levels);
+            Assert.AreEqual(5, card.Highest);
+            var level = card.BuffLevels.Single();
+            switch (card.ContentId)
+            {
+                case "B02":
+                    Assert.AreEqual(18750, level.DurationMs);
+                    break;
+                case "B04":
+                    Assert.AreEqual(0.70m, level.EffectValue);
+                    break;
+                case "B07":
+                    Assert.AreEqual(3m, level.EffectValue);
+                    break;
+                default:
+                    Assert.AreEqual(6, level.Uses);
+                    break;
+            }
+        }
+
+        Assert.AreEqual(18750, manager.Page("buff", 0).Cards[1].BuffLevels.Single().DurationMs);
+        Assert.AreEqual(0.25m, manager.Growth.BuffBonus);
+    }
+
+    [Test]
+    public void ReopeningRestoresCoverBookmarkAndOnlyUnconfirmedReads()
+    {
+        var status = new RequestStatusManager();
+        var sent = new List<CodexProgressDto>();
+        var saves = new CodexRepository(delta =>
+        {
+            sent.Add(delta);
+            return UniTask.FromResult(sent.Count > 1);
+        });
+        var manager = new CodexManager(_master, saves, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        var open = new OpenCodexUseCase(manager);
+        var enter = new EnterCodexCategoryUseCase(manager);
+        manager.Resume(State());
+        Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
+        Assert.AreEqual(1.5f, open.CoverSeconds);
+        Assert.IsFalse(open.CoverSeen);
+        open.MarkCover();
+        enter.Display("relic");
+        open.Close();
+        enter.FlushAsync().GetAwaiter().GetResult();
+        manager.Resume(State());
+        Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
+        Assert.IsTrue(open.CoverSeen);
+        Assert.AreEqual("relic", open.LastCategory);
+        Assert.AreEqual(1, manager.Unread);
+        open.Close();
+        enter.FlushAsync().GetAwaiter().GetResult();
+        enter.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(2, sent.Count);
+        Assert.IsTrue(sent[1].CoverSeen);
+        Assert.AreEqual("relic", sent[1].LastCategory);
+        CollectionAssert.AreEqual(new[] { "R20" }, sent[1].Seen);
     }
 
     private class ProgressSaves : PlayStateRepository

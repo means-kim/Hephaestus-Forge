@@ -217,6 +217,85 @@ public class AnalyticsEventTests
         Assert.That(_consent.IsCollecting, Is.True);
     }
 
+    [Test]
+    public void 대기_중에_철회하면_버리고_다시_참여해도_보내지_않는다()
+    {
+        SignIn("accepted");
+        Record(29);
+        Choose(false);
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+        Record(30);
+        Flush();
+        Assert.That(_repository.Sent, Is.Empty);
+
+        Choose(true);
+        Record(1);
+        Flush();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 1 }));
+        Assert.That(Sequences(0), Is.EqualTo(new[] { 30 }));
+        Assert.That(ParticipationSequence(0), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void 전송_중에_철회하면_늦은_응답을_쓰지_않고_다시_보내지_않는다()
+    {
+        SignIn("accepted");
+        UniTaskCompletionSource<bool> gate = _repository.HoldEvents();
+        _repository.IsOffline = true;
+        Record(35);
+        Choose(false);
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+
+        _repository.Gate = null;
+        gate.TrySetResult(true);
+        Assert.That(_repository.Sent.Count, Is.EqualTo(1));
+        Assert.That(_delays, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void 전송_중에_철회하고_다시_참여하면_새_이벤트만_새_순번으로_보낸다()
+    {
+        SignIn("accepted");
+        _repository.Statuses.Enqueue(_ => "retry");
+        UniTaskCompletionSource<bool> gate = _repository.HoldEvents();
+        Record(30);
+        Choose(false);
+        Choose(true);
+        Record(30);
+
+        // 이전 묶음이 모두 일시 실패로 돌아와도 대기열에 되돌리지 않는다.
+        _repository.Gate = null;
+        gate.TrySetResult(true);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 30 }));
+        Assert.That(Sequences(1), Is.EqualTo(Enumerable.Range(31, 30)));
+        Assert.That(ParticipationSequence(0), Is.EqualTo(0));
+        Assert.That(ParticipationSequence(1), Is.EqualTo(2));
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 계정이_바뀌면_이전_계정의_이벤트를_보내지_않는다(bool signsOut)
+    {
+        SignIn("accepted");
+        _repository.IsOffline = true;
+        Record(35);
+        if (signsOut)
+        {
+            _consent.SignOut();
+        }
+
+        _repository.IsOffline = false;
+        _repository.Sent.Clear();
+        SignIn("accepted", "session-2", "tester2");
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+        Record(1);
+        Flush();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 1 }));
+        Assert.That(Sequences(0), Is.EqualTo(new[] { 36 }));
+        Assert.That(_repository.Sent[0].SessionId, Is.EqualTo("session-2"));
+    }
+
     // 서버의 허용 목록과 어긋나면 이벤트가 조용히 버려지므로 SQL과 직접 비교한다.
     [Test]
     public void 이벤트_종류와_상세_필드가_서버의_허용_목록과_같다()
@@ -234,13 +313,13 @@ public class AnalyticsEventTests
         Assert.That(clientFields, Is.EquivalentTo(serverFields));
     }
 
-    private void SignIn(string status, string sessionId = "session-1")
+    private void SignIn(string status, string sessionId = "session-1", string loginId = "tester1")
     {
         _player = new PlayerStateDto
         {
             SessionId = sessionId,
-            Profile = new ProfileDto { LoginId = "tester1" },
-            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status }
+            Profile = new ProfileDto { LoginId = loginId },
+            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = AnalyticsPreference.NoticeVersion }
         };
         _consent.SignIn();
     }
@@ -256,6 +335,16 @@ public class AnalyticsEventTests
     private void Flush()
     {
         _events.FlushAsync().GetAwaiter().GetResult();
+    }
+
+    private void Choose(bool isAccepted)
+    {
+        Assert.That(_consent.ChooseAsync(isAccepted).GetAwaiter().GetResult(), Is.True);
+    }
+
+    private int ParticipationSequence(int index)
+    {
+        return _repository.Sent[index].Payload.GetProperty("participation_sequence").GetInt32();
     }
 
     private JsonElement[] Events(int index)
@@ -296,7 +385,7 @@ public class AnalyticsEventTests
             return new RpcResponseDto<AnalyticsPreferenceDto>
             {
                 Success = true,
-                Result = new AnalyticsPreferenceDto { ParticipationStatus = status }
+                Result = new AnalyticsPreferenceDto { ParticipationStatus = status, NoticeVersion = AnalyticsPreference.NoticeVersion }
             };
         }
 

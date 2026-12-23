@@ -15,7 +15,7 @@ public class ShopRepository
         return _requests.SendAsync<ShopResponseDto>("refresh_shop", new Dictionary<string, long> { { "shop_version", version } });
     }
 
-    public UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot)
+    public virtual UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot)
     {
         return _requests.SendAsync<ShopResponseDto>("toggle_shop_lock", Product(version, slot));
     }

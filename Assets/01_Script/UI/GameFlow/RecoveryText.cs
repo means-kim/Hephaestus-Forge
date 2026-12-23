@@ -1,0 +1,35 @@
+public static class RecoveryText
+{
+    public static string Advice(RecoveryDto state, string relicName)
+    {
+        string warning = state.IsChance ? "확률에 따른 회생 · 성공이 보장되지 않네.\n" : "";
+        var action = state.FirstAction;
+        string slot = action?.SlotIndex is int i ? $"{i + 1}번 칸" : "";
+        string target = slot == "" ? "현재 장비" : $"보관함 {slot} 장비";
+        string cost = action?.EtherCost is int ether ? $" (에테르 {ether})" : "";
+        string replace = action?.ReplaceRelicSlot is int r ? $"유물 {r + 1}번 칸을 교체해 " : "";
+        string gain = action?.GoldGain is long gold ? $" (+{gold:N0} G)" : "";
+        string name = relicName ?? action?.RelicId;
+        return warning + (action?.Type switch
+        {
+            RecoveryActionDto.StoreEquipment => $"현재 장비를 보관함 {slot}에 맡겨 보게.",
+            RecoveryActionDto.SwapEquipment => $"보관함 {slot}의 장비로 바꿔 보게.",
+            RecoveryActionDto.SellEquipment => $"{target}를 팔아 보게.{gain}",
+            RecoveryActionDto.MoveRelic => $"{name}의 위치를 옮겨 보게.",
+            RecoveryActionDto.PurchaseRelic => $"{replace}상점 {slot}의 {name} 구매를 검토해 보게.{cost}",
+            RecoveryActionDto.RefreshShop => $"상점 상품을 갱신해 보게.{cost}",
+            _ => "아직 방법이 있을지 모르네. 보관함과 상점을 살펴보게."
+        });
+    }
+
+    public static string Farewell(int bestLevel) => bestLevel switch
+    {
+        < 5 => "누구에게나 첫 망치질은 어려운 법일세.",
+        < 15 => "제법 가능성이 보이는군. 다시 한번 두드려 보게.",
+        < 30 => "강철을 다루는 법을 조금씩 알아가고 있군.",
+        < 50 => "자네의 손은 이미 처음과는 달라졌을 걸세.",
+        < 75 => "전설을 벼려낸 자가 이 정도로 물러서겠는가?",
+        < 99 => "신의 영역까지 닿은 인간이라니, 정말 대단하군.",
+        _ => "단 한 번의 망치질이 남았었지. 다음에는 어떤 결과가 기다리고 있을까?"
+    };
+}
