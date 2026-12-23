@@ -65,8 +65,8 @@ begin
   insert into public.player_progress (player_id, tutorial_state) values (u, '{"completed": ["T01"]}');
   insert into public.game_versions (version_id, schema_version, description) values (run_key::text, 1, 'enhance test');
   insert into public.game_runs (player_id, run_id, game_version_id, balance_version_id, initial_state, is_test) values (u, run_key, run_key::text, '0.1.0', '{}', true);
-  insert into public.game_saves (player_id, run_id, schema_version, game_state, current_gold, current_ether, current_level, highest_level, equipment_state, shop_state)
-    values (u, run_key, 1, 'playing', 1000, 0, 0, 0, '{}', '{}');
+  insert into public.game_saves (player_id, run_id, schema_version, game_state, current_gold, current_ether, current_level, highest_level, equipment_state, shop_state, play_state)
+    values (u, run_key, 1, 'playing', 1000, 0, 0, 0, '{}', '{}', jsonb_build_object('execution_id', gen_random_uuid()));
   perform public._equipment_create(u); perform public._enhance_init_run(u); perform public._shop_generate(u, 'initial', true);
 
   -- 실제 추첨의 분포
