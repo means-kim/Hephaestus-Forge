@@ -75,7 +75,7 @@ public class RelicDragResponseTests
 
         animation.TrySetResult();
         Assert.Catch<OperationCanceledException>(() => task.GetAwaiter().GetResult());
-        Assert.IsZero(callbacks);
+        Assert.That(callbacks, Is.Zero);
     }
 
     [Test]
