@@ -8,6 +8,7 @@ public readonly struct SynergyActivationFrame
     public float Title { get; }
     public bool AccentStarted { get; }
     public bool AccentFinished { get; }
+    public float SealPulse { get; }
 
     public SynergyActivationFrame(float elapsed, float duration)
     {
@@ -20,5 +21,8 @@ public readonly struct SynergyActivationFrame
         Title = Mathf.InverseLerp(0.45f, 0.75f, time) * fade;
         AccentStarted = time >= 0.55f;
         AccentFinished = time >= 1.1f;
+        SealPulse = AccentStarted && !AccentFinished
+            ? Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.55f, 1.1f, time))
+            : 0f;
     }
 }

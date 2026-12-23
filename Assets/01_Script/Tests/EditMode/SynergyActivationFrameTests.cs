@@ -119,14 +119,17 @@ public class SynergyActivationFrameTests
         var title = new SynergyActivationFrame(duration / 3f, duration);
         Assert.That(title.Title, Is.Positive);
         Assert.That(title.AccentStarted, Is.False);
+        Assert.That(title.SealPulse, Is.Zero);
 
         var peak = new SynergyActivationFrame(duration * 0.6f, duration);
         Assert.That(peak.Title, Is.EqualTo(1f));
         Assert.That(peak.AccentStarted, Is.True);
         Assert.That(peak.AccentFinished, Is.False);
+        Assert.That(peak.SealPulse, Is.Positive);
 
         var fade = new SynergyActivationFrame(duration * 0.8f, duration);
         Assert.That(fade.AccentFinished, Is.True);
+        Assert.That(fade.SealPulse, Is.Zero);
         Assert.That(fade.Title, Is.InRange(0.01f, 0.99f));
         Assert.That(fade.Overlay, Is.EqualTo(1f));
 
