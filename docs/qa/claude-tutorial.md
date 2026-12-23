@@ -25,8 +25,21 @@ FLW-34·35·50의 화면 부분을 점검한 기록이다. 기준은 `855384a9`,
 
 1. `tutorialTargets` 목록에 `[TutorialView.PauseTarget] = _pauseRunBinder == null ? null : _pauseRunBinder.PauseButton`을 넣는다.
 2. `PauseRunUseCase`의 마지막 콜백을 `() => (_tutorialBinder != null && _tutorialBinder.TryDismissHelp()) || _pauseRunBinder.TryDismissMenu()`로 바꾼다. ESC가 열린 도움말을 먼저 닫는다.
+3. T06의 강조 대상 `_targetLevelPanel`은 안내가 뜰 때 닫혀 있어 강조 틀이 나오지 않는다. 목표 단계 창을 여는 `EnhanceInfoView/TargetButton`으로 바꾼다.
 
-## 남은 구현 (codex-visual)
+## 화면 요청 (codex-visual)
+
+**안내 창 위치** — `Tutorial.prefab`의 `Panel` Anchored Position X를 0에서 **340**으로 바꾼다. codex-stage2가 전달한 1440×1080 캡처 `local-store.png`에서 창(왼쪽 308, 위 653)이 보관함 슬롯 3~5(아래 약 680)를 가린다. 1920×1080에서도 창 왼쪽 480이 보관함 오른쪽 약 680보다 왼쪽이라 겹친다. 아래는 캡처와 프리팹 값으로 계산한 결과이며 화면 확인이 필요하다.
+
+| 해상도 | 보관함 오른쪽 | 옮긴 창의 좌우 | 여유 |
+| --- | ---: | ---: | --- |
+| 1440×1080 | 590 | 599~1430 | 왼쪽 9, 화면 끝까지 10 |
+| 1920×1080 | 약 680 | 820~1780 | 왼쪽 140, 화면 끝까지 140 |
+
+높이는 그대로다. 위의 상점 축소 상품, 아래의 판매 영역과 세로로 겹치지 않는다.
+
+**도움말 버튼**
+
 
 시스템별 도움말 버튼이 씬과 프리팹에 하나도 없다. `TutorialView.ShowHelp`를 부르는 곳은 시험뿐이다. 버튼의 `OnClick`에 `TutorialView.ShowHelp`와 안내 번호를 지정하면 코드 추가 없이 동작한다. 판매 T02, 보관함 T05, 상점 T07, 유물 T08, 버프 T12가 후보이며 위치는 정해지지 않았다. 도감은 열람 중 입력이 잠기므로 책 바깥에 두어야 한다.
 
