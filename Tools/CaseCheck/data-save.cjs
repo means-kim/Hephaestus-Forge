@@ -53,6 +53,8 @@ async function main(){
         await verify(db,'game-flow/verify-play-state','PLAY')
         await verify(db,'game-flow/verify-finish','FINISH')
         await verify(db,'codex/verify','CODEX')
+        await verify(db,'data-save/verify-recovery','SAVE_RECOVERY')
+        await verify(db,'data-save/verify-reset','SAVE_RESET')
         await require('./save-probes.cjs')({db,check,unknown})
     } finally {await db.close()}
     unknown(1,'예약 도메인 가입과 로그인','ID와 비밀번호로 가입 성공','실제 Auth와 비밀번호 처리 필요')
@@ -65,7 +67,7 @@ async function main(){
     known(15,'game-flow/verify','FAIL RESTART','새 실행 ID에서 파괴 버프만 제거','파괴 버프 0건, restarted')
     known(16,'game-flow/verify','FAIL SAME_EXECUTION','같은 실행 ID 재개 시 파괴 버프 유지','파괴 버프 1건, 제거 이벤트 없음')
     unknown(17,'일시 장애와 필수 저장 실패','1·2·4초 후 재시도, 실패 시 진행 중지와 수동 재시도·타이틀 제공','실제 통신과 클라이언트 시계 필요')
-    unknown(23,'경고와 3초 홀드 후 전체 초기화','계정 유지, 진행 초기화와 세션·백업 무효화','초기화 RPC와 실제 계정 유지 미확인')
+    unknown(23,'경고와 3초 홀드 후 전체 초기화','계정 유지, 진행 초기화와 세션·백업 무효화','SAVE_RESET_OK에서 모의 계정 유지와 초기화 확인. 실제 인증·경고·3초 홀드 미확인')
     for(let i=1;i<=24;i++) assert(results.has(key(i)),key(i))
     assert.equal(results.size,39)
     const body=['# SAV-29 · CDX-22 저장과 복구 대조','',
