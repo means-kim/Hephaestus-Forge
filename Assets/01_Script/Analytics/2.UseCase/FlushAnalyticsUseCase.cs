@@ -4,6 +4,8 @@ using Cysharp.Threading.Tasks;
 public class FlushAnalyticsUseCase
 {
     private readonly AnalyticsEventManager _eventManager;
+    // 계정이나 동의가 바뀌어도 탭은 그대로 이탈 중이다. 이전 참여자의 시각만 버린다.
+    private bool _isAway;
     private double? _awayMs;
 
     public FlushAnalyticsUseCase(AnalyticsEventManager eventManager)
@@ -20,16 +22,22 @@ public class FlushAnalyticsUseCase
     // 포커스와 일시정지가 함께 알려도 한 번만 남긴다.
     public void SetAway(bool isAway, double nowMs)
     {
-        if (isAway == _awayMs.HasValue)
+        if (isAway == _isAway)
         {
             return;
         }
 
+        _isAway = isAway;
         if (isAway)
         {
             _awayMs = nowMs;
             _eventManager.Record(AnalyticsEventType.BrowserInactive, null, null, null);
             Execute();
+            return;
+        }
+
+        if (!_awayMs.HasValue)
+        {
             return;
         }
 

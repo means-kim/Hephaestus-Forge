@@ -36,6 +36,37 @@ public class AnalyticsQueueTests
         _consent.SignIn();
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 탭을_떠난_채_계정이나_동의가_바뀌면_겹친_이탈_신호는_새_방문이_아니다(bool switchAccount)
+    {
+        var flush = new FlushAnalyticsUseCase(_events);
+        flush.SetAway(true, 1000);
+        Assert.That(_repository.Sent.Count, Is.EqualTo(1));
+        if (switchAccount)
+        {
+            _player.SessionId = "next";
+            _player.Profile.LoginId = "other";
+            _consent.SignIn();
+        }
+        else
+        {
+            Choose(false);
+            Choose(true);
+        }
+
+        flush.SetAway(true, 1100);
+        flush.SetAway(false, 2000);
+        flush.SetAway(true, 3000);
+        flush.SetAway(false, 3500);
+        Flush();
+
+        JsonElement[] events = _repository.Sent.Skip(1).SelectMany(Events).ToArray();
+        Assert.That(events.Select(item => item.GetProperty("event_type").GetString()),
+            Is.EqualTo(new[] { "browser_inactive", "browser_active" }));
+        Assert.That(events.Last().GetProperty("data").GetProperty("duration_ms").GetInt64(), Is.EqualTo(500));
+    }
+
     [Test]
     public void 보내는_동안_한도를_넘으면_기다리던_것만_버리고_일시_실패는_맨_앞으로_돌아온다()
     {
