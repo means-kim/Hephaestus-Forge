@@ -1,0 +1,193 @@
+using System;
+using Cysharp.Threading.Tasks;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class RecoveryView : MonoBehaviour
+{
+    [SerializeField] private GameObject _notice;
+    [SerializeField] private TMP_Text _shortage;
+    [SerializeField] private TMP_Text _advice;
+    [SerializeField] private GameObject _confirmation;
+    [SerializeField] private Button _giveUp;
+    [SerializeField] private Button _yes;
+    [SerializeField] private Button _no;
+    [SerializeField] private RectTransform _goldWrapper;
+    [SerializeField] private CanvasGroup _flame;
+    [SerializeField] private CanvasGroup _storageGlow;
+    [SerializeField] private CanvasGroup _saleGlow;
+    [SerializeField] private CanvasGroup _shopGlow;
+    [SerializeField] private CanvasGroup _relicGlow;
+    [SerializeField] private AudioSource _warning;
+
+    private GetRecoveryUseCase _get;
+    private AbandonRunUseCase _abandon;
+    private RequestStatusManager _requests;
+    private Func<string, string> _name;
+    private RecoveryDto _current;
+    private CanvasGroup _glow;
+    private Vector2 _rest;
+    private float _age;
+    private float _heat;
+    private bool _busy;
+
+    public event Action Abandoned;
+
+    public void Initialize(GetRecoveryUseCase get, AbandonRunUseCase abandon,
+        RequestStatusManager requests, Func<string, string> relicName)
+    {
+        if (_get != null)
+        {
+            _get.Changed -= Refresh;
+        }
+        _get = get;
+        _abandon = abandon;
+        _requests = requests;
+        _name = relicName;
+        _get.Changed += Refresh;
+        Refresh();
+    }
+
+    private void Awake()
+    {
+        _giveUp.onClick.AddListener(Ask);
+        _yes.onClick.AddListener(Confirm);
+        _no.onClick.AddListener(Cancel);
+    }
+
+    private void OnEnable() => Refresh();
+
+    private void OnDestroy()
+    {
+        if (_get != null)
+        {
+            _get.Changed -= Refresh;
+        }
+        _giveUp.onClick.RemoveListener(Ask);
+        _yes.onClick.RemoveListener(Confirm);
+        _no.onClick.RemoveListener(Cancel);
+    }
+
+    private void OnDisable() => Clear();
+
+    private void Clear()
+    {
+        _confirmation.SetActive(false);
+        if (_current != null)
+        {
+            _goldWrapper.anchoredPosition = _rest;
+            _flame.alpha = _heat;
+            _current = null;
+        }
+        _storageGlow.alpha = _saleGlow.alpha = _shopGlow.alpha = _relicGlow.alpha = 0;
+        _glow = null;
+        _notice.SetActive(false);
+    }
+
+    private void Refresh()
+    {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+        var next = _get?.Execute();
+        if (_current != null && ReferenceEquals(next, _current))
+        {
+            return;
+        }
+        Clear();
+        if (next == null)
+        {
+            return;
+        }
+        _current = next;
+        _rest = _goldWrapper.anchoredPosition;
+        _heat = _flame.alpha;
+        _flame.alpha *= 0.4f;
+        _notice.SetActive(true);
+        _shortage.text = $"<color=#FF675C>강화 비용 부족 · {next.Shortage:N0} G</color>";
+        var action = next.FirstAction;
+        _advice.text = RecoveryText.Advice(next, action?.RelicId == null ? null : _name?.Invoke(action.RelicId));
+        _glow = action?.Type switch
+        {
+            RecoveryActionDto.StoreEquipment or RecoveryActionDto.SwapEquipment => _storageGlow,
+            RecoveryActionDto.SellEquipment => action.SlotIndex.HasValue ? _storageGlow : _saleGlow,
+            RecoveryActionDto.PurchaseRelic or RecoveryActionDto.RefreshShop => _shopGlow,
+            RecoveryActionDto.MoveRelic => _relicGlow,
+            _ => null
+        };
+        Warn();
+    }
+
+    public void Warn()
+    {
+        if (_current == null)
+        {
+            return;
+        }
+        _age = 0;
+        _warning?.Play();
+    }
+
+    private void Update()
+    {
+        if (_current == null)
+        {
+            return;
+        }
+        _age += Time.unscaledDeltaTime;
+        if (_glow != null)
+        {
+            _glow.alpha = 0.7f + (0.3f * Mathf.Cos(_age * 6));
+        }
+        float shake = Mathf.Max(0, 1 - (_age / 0.35f)) * Mathf.Sin(_age * 85);
+        _goldWrapper.anchoredPosition = _rest + (Vector2.right * (shake * 9));
+    }
+
+    private bool CanChoose() => _current != null && InputAvailable();
+
+    private bool InputAvailable() => !_busy && !_requests.IsInputLocked;
+
+    private void Ask()
+    {
+        if (CanChoose())
+        {
+            _confirmation.SetActive(true);
+        }
+    }
+
+    private void Cancel()
+    {
+        if (CanChoose())
+        {
+            _confirmation.SetActive(false);
+        }
+    }
+
+    private void Confirm()
+    {
+        if (CanChoose() && _confirmation.activeInHierarchy)
+        {
+            SubmitAsync().Forget();
+        }
+    }
+
+    private async UniTask SubmitAsync()
+    {
+        _busy = true;
+        try
+        {
+            bool accepted = await _abandon.ExecuteAsync();
+            if (this != null && accepted)
+            {
+                _confirmation.SetActive(false);
+                Abandoned?.Invoke();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
