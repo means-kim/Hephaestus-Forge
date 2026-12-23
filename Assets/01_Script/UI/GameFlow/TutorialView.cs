@@ -24,6 +24,8 @@ public class TutorialView : MonoBehaviour
     private RequestStatusManager _requests;
     private Func<string, RectTransform> _target;
     private Func<string> _finalRates;
+    private string _rates;
+    private double _nextFinalRead;
     private string _help;
     private string _id;
     private Vector3 _framePosition;
@@ -37,6 +39,8 @@ public class TutorialView : MonoBehaviour
     public event Action<string> Completed;
     public event Action Skipped;
     public event Action HelpOpened;
+    // 도움말을 뺀 자동 안내 중 지금 보이는 단계다.
+    public string Current => _queue.Current;
     public bool RequiresFirstStrike => _queue.Mandatory;
 
     private void Awake()
@@ -183,6 +187,7 @@ public class TutorialView : MonoBehaviour
     public void Refresh()
     {
         RestoreHighlight();
+        ReadFinal();
         _id = _help ?? _queue.Current;
         if (_panel == null || _frame == null)
         {
@@ -209,6 +214,23 @@ public class TutorialView : MonoBehaviour
         ShowFinalRates();
     }
 
+    // 이전 회차에서 남은 T14가 +0 화면에 뜨지 않게 한다. 바뀌었으면 true다.
+    private bool ReadFinal()
+    {
+        if (!_queue.HasFinal && _help != "T14")
+        {
+            return false;
+        }
+        _rates = _finalRates();
+        bool ready = !string.IsNullOrEmpty(_rates);
+        if (_queue.FinalReady == ready)
+        {
+            return false;
+        }
+        _queue.SetFinalReady(ready);
+        return true;
+    }
+
     // 안내를 읽는 동안에도 유물 구매나 버프 만료로 확률이 바뀐다. 최종 강화 화면과 같은 값을 유지한다.
     private void ShowFinalRates()
     {
@@ -217,8 +239,7 @@ public class TutorialView : MonoBehaviour
             return;
         }
         string hint = TutorialCopy.Get(_id).Hint;
-        string rates = _finalRates();
-        _hint.text = string.IsNullOrEmpty(rates) ? hint : $"{hint}\n{rates}";
+        _hint.text = string.IsNullOrEmpty(_rates) ? hint : $"{hint}\n{_rates}";
     }
 
     // 유물 안내(T08~T10)는 상점이나 유물 창 위에 뜬다. 세로 중앙은 구매 버튼과 창 닫기 버튼 사이다.
@@ -258,6 +279,15 @@ public class TutorialView : MonoBehaviour
 
     private void LateUpdate()
     {
+        // 숨어 있는 동안에는 0.25초마다, 보이는 동안에는 매 프레임 확률을 읽는다.
+        if (_id == "T14" || Time.unscaledTimeAsDouble >= _nextFinalRead)
+        {
+            _nextFinalRead = Time.unscaledTimeAsDouble + 0.25;
+            if (ReadFinal())
+            {
+                Refresh();
+            }
+        }
         if (_id == null || _frame == null)
         {
             return;
