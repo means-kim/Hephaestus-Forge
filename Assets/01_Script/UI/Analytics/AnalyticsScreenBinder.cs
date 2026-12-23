@@ -62,8 +62,8 @@ public class AnalyticsScreenBinder : MonoBehaviour
     private void Update()
     {
         UpdateContent();
-        // 엔딩 화면이 중간에 꺼지면 Finished가 오지 않는다.
-        if (_endingView != null && !_endingView.isActiveAndEnabled)
+        // 결과를 복원하며 Stop을 호출하면 화면이 활성 상태여도 Finished가 오지 않는다.
+        if (_endingView != null && (!_endingView.isActiveAndEnabled || !_endingView.IsPlaying))
         {
             FinishEnding();
         }
