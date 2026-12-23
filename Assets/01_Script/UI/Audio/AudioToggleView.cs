@@ -20,8 +20,20 @@ public sealed class AudioToggleView : MonoBehaviour
         _music.onValueChanged.AddListener(SetMusic);
         _effects.onValueChanged.AddListener(SetEffects);
         _ambience.onValueChanged.AddListener(SetAmbience);
+        Connect(_music, null, _effects);
+        Connect(_effects, _music, _ambience);
+        Connect(_ambience, _effects, null);
         _preferences.Changed += Draw;
         Draw();
+    }
+
+    private void Connect(Toggle toggle, Toggle left, Toggle right)
+    {
+        toggle.gameObject.AddComponent<AudioToggleNavigation>().Connect(left, right, transform.parent);
+        if (toggle.targetGraphic != null)
+        {
+            toggle.gameObject.AddComponent<AudioToggleFocus>().Connect(toggle.targetGraphic);
+        }
     }
 
     private void SetMusic(bool enabled) => _preferences.Set(AudioChannel.Music, enabled);
