@@ -159,6 +159,48 @@ public class ForgeMotionTests
         Assert.IsNull(ended.GetValue(impact));
     }
 
+    [TestCase(0f)]
+    [TestCase(0.7f)]
+    [TestCase(0.8f)]
+    [TestCase(0.9f)]
+    public void FinalHammerOwnsPoseAndLeavesNoQueuedSwing(float age)
+    {
+        const System.Reflection.BindingFlags Flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var impact = _frame.gameObject.AddComponent<FinalImpactView>();
+        var anvil = _frame.Find("Anvil");
+        var scale = anvil.localScale;
+        var type = typeof(FinalImpactView);
+        var strike = type.GetField("_strike", Flags);
+        strike.SetValue(impact, System.Activator.CreateInstance(strike.FieldType));
+        type.GetField("_hammer", Flags).SetValue(impact, _hammer);
+        type.GetField("_rest", Flags).SetValue(impact, _rest);
+        type.GetField("_anvil", Flags).SetValue(impact, anvil);
+        type.GetField("_anvilScale", Flags).SetValue(impact, scale);
+        typeof(ForgeStageView).GetField("_finalImpact", Flags).SetValue(_view, impact);
+        void Draw(float time) => type.GetMethod("DrawStrike", Flags).Invoke(impact, new object[] { time });
+
+        Draw(0);
+        _view.Strike();
+        if (age > 0)
+        {
+            Draw(age);
+            var pose = _hammer.localRotation;
+            Assert.AreNotEqual(_rest, pose);
+            Advance(0.1f);
+            Assert.AreEqual(pose, _hammer.localRotation);
+            Assert.AreEqual(scale * 1.15f, anvil.localScale);
+        }
+        strike.SetValue(impact, null);
+        Draw(1);
+        Advance(0.1f);
+        Assert.AreEqual(_rest, _hammer.localRotation);
+        Assert.AreEqual(scale, anvil.localScale);
+        _view.Strike();
+        Advance(0.1f);
+        Assert.AreNotEqual(_rest, _hammer.localRotation);
+    }
+
     [Test]
     public void DisableClearsGrowthAndStrike()
     {

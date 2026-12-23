@@ -130,6 +130,11 @@ public class ForgeStageView : MonoBehaviour
 
     public void Strike()
     {
+        // 최종 타격이 같은 프레임에 취소돼도 일반 망치질이 뒤늦게 시작되면 안 된다.
+        if (_finalImpact != null && _finalImpact.IsStriking)
+        {
+            return;
+        }
         if (isActiveAndEnabled)
         {
             _swing = 0f;
@@ -147,12 +152,11 @@ public class ForgeStageView : MonoBehaviour
 
     private void Advance(float delta)
     {
-        // HammerView와 최종 타격의 구독 순서와 무관하게 일반 망치가 먼저 닿지 않게 한다.
+        // 일반 타격의 시간만 정리한다. 공유 망치의 자세와 복원은 FinalImpactView가 맡는다.
         if (_finalImpact != null && _finalImpact.IsStriking)
         {
             _swing = SwingDuration;
             _impact = ImpactDuration;
-            _hammer.localRotation = _rest;
             ApplyFrame();
             return;
         }
