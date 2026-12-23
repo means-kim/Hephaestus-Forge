@@ -11,7 +11,7 @@ public class SellRepository
         _gameRequestManager = gameRequestManager;
     }
 
-    public UniTask<RpcResponseDto<SellResponseDto>> SellAsync(Guid equipmentId)
+    public virtual UniTask<RpcResponseDto<SellResponseDto>> SellAsync(Guid equipmentId)
     {
         return _gameRequestManager.SendAsync<SellResponseDto>(
             "sell_equipment", new Dictionary<string, Guid> { { "equipment_id", equipmentId } });
