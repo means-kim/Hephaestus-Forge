@@ -121,7 +121,7 @@ public class StorageSlotBarView : MonoBehaviour
         return true;
     }
 
-    public bool Drop(DragPoint start, int from, DragPoint end, int to)
+    public async UniTask<bool> DropAsync(DragPoint start, int from, DragPoint end, int to)
     {
         if (_dragSnapshot == null || _dragInput == null || _dragSource != start || _dragIndex != from)
         {
@@ -153,13 +153,23 @@ public class StorageSlotBarView : MonoBehaviour
 
         if (action == StorageAction.MoveSlot)
         {
-            bool sent = _move.Execute(from, to);
-            if (!sent)
+            var drag = _dragSnapshot;
+            _busy = true;
+            try
             {
-                _notice.text = "슬롯 이동은 아직 지원하지 않습니다.";
+                var response = await _move.ExecuteAsync(from, to, PlayAsync);
+                Report(response);
+                return response?.Success == true;
             }
-
-            return sent;
+            finally
+            {
+                _busy = false;
+                // 성공·재동기화 때는 Changed가 이미 드래그를 정리했다. 거절 시 복귀가 끝날 때까지 잠근다.
+                if (_dragSnapshot == drag)
+                {
+                    _dragInput = _input.LockDragInput();
+                }
+            }
         }
 
         ExecuteAsync(action, end == DragPoint.Anvil ? from : to).Forget();
