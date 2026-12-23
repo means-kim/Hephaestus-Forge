@@ -143,14 +143,22 @@ public class AnalyticsContentTests
     }
 
     [Test]
-    public void 도감을_연_시간을_남긴다()
+    public void 도감을_닫고_같은_프레임에_다시_열면_체류를_나눠_센다()
     {
         Assert.That(_codex.Open(), Is.True);
         _content.Update(false);
         _nowMs = 2500;
         _codex.Close();
+        Assert.That(_codex.Open(), Is.True);
         _content.Update(false);
-        Assert.That(Flush(), Is.EqualTo(new[] { "codex_open {}", @"codex_close {""duration_ms"":2500}" }));
+        _nowMs += 300;
+        _codex.Close();
+        _content.Update(false);
+        Assert.That(Flush(), Is.EqualTo(new[]
+        {
+            "codex_open {}", @"codex_close {""duration_ms"":2500}",
+            "codex_open {}", @"codex_close {""duration_ms"":300}"
+        }));
     }
 
     [Test]
