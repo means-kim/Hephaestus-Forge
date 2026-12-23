@@ -27,6 +27,7 @@ public class RecordContentUseCase
         _codexManager = codexManager;
         _getNowMs = getNowMs;
         _consentManager.Changed += Forget;
+        _eventManager.ReturningToTitle += () => Update(false);
     }
 
     // 프레임마다 받는다. 회차에서 나오면 화면이 아직 정리되지 않았어도 닫힌 것으로 본다.

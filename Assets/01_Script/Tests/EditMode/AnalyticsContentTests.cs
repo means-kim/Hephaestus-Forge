@@ -23,6 +23,7 @@ public class AnalyticsContentTests
     private FakeAnalyticsRepository _analyticsRepository;
     private AnalyticsConsentManager _consent;
     private FlushAnalyticsUseCase _flush;
+    private RecordScreenUseCase _screen;
     private RecordContentUseCase _content;
 
     [SetUp]
@@ -53,6 +54,7 @@ public class AnalyticsContentTests
         var events = new AnalyticsEventManager(
             _analyticsRepository, analyticsRequests, _consent, () => null, () => new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc));
         _flush = new FlushAnalyticsUseCase(events);
+        _screen = new RecordScreenUseCase(events, _consent, () => _nowMs);
         _content = new RecordContentUseCase(events, _consent, _runManager, _shop, _currency, _codex, () => _nowMs);
         SignIn("accepted");
         _runManager.ResumeAsync().GetAwaiter().GetResult();
@@ -119,15 +121,24 @@ public class AnalyticsContentTests
     [Test]
     public void 회차가_끊겨_닫히면_머문_시간만_남긴다()
     {
+        _runManager.Left += _flush.ReturnToTitle;
         _shop.SetOpen(true);
         _content.Update(true);
+        _nowMs = 100;
+        _screen.Open("target_level");
         _nowMs = 700;
         _runManager.Leave();
+        _runManager.Leave();
+        Assert.That(_analyticsRepository.Sent.Count, Is.EqualTo(1));
+        _nowMs = 900;
         _content.Update(true);
-        Assert.That(Flush(), Is.EqualTo(new[]
+        _screen.Close("target_level");
+        string[] events = Flush();
+        Assert.That(_analyticsRepository.Sent.Count, Is.EqualTo(1));
+        Assert.That(events, Is.EqualTo(new[]
         {
-            @"shop_open {""ether"":4}", "inventory_open {}", @"shop_close {""duration_ms"":700,""ether"":4}",
-            @"inventory_close {""duration_ms"":700}"
+            @"shop_open {""ether"":4}", "inventory_open {}", "screen_open {}", @"screen_close {""duration_ms"":600}",
+            @"shop_close {""duration_ms"":700,""ether"":4}", @"inventory_close {""duration_ms"":700}", "return_title {}"
         }));
     }
 
