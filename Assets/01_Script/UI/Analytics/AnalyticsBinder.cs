@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 로그인과 로그아웃을 분석 참여에 알리고, 아직 고르지 않은 계정에 안내를 연다.
+// 로그인과 로그아웃을 분석 참여에 알리고, 아직 고르지 않았거나 수집 항목이 바뀐 계정에 안내를 연다.
 public class AnalyticsBinder : MonoBehaviour
 {
     [SerializeField] private AnalyticsConsentView _consentView;
@@ -20,7 +20,7 @@ public class AnalyticsBinder : MonoBehaviour
     // 타이틀의 설정 버튼이 부른다.
     public void OpenSettings()
     {
-        _consentView.Show();
+        _consentView.Show(true);
     }
 
     private void OnDestroy()
@@ -39,7 +39,7 @@ public class AnalyticsBinder : MonoBehaviour
         _consentUseCase.SignIn();
         if (_consentUseCase.Status == AnalyticsParticipation.Pending)
         {
-            _consentView.Show();
+            _consentView.Show(false);
         }
     }
 

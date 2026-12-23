@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using Supabase;
 using UnityEngine;
 
@@ -35,6 +36,8 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private FinalEnhancePanel _finalEnhancePanel;
     [SerializeField] private TitleBinder _titleBinder;
     [SerializeField] private PlayTimeBinder _playTimeBinder;
+    [SerializeField] private AnalyticsBinder _analyticsBinder;
+    [SerializeField] private AnalyticsFlushBinder _analyticsFlushBinder;
 
     private void Awake()
     {
@@ -79,6 +82,15 @@ public class GameInstaller : MonoBehaviour
             new PausableClock(getNowMs));
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
+        // 게임 요청과 줄을 나눠 보내므로 분석이 느리거나 실패해도 게임을 막지 않는다.
+        var analyticsRepository = new AnalyticsRepository(gameRpcRepository, authManager);
+        var analyticsRequestManager = new AnalyticsRequestManager(delay => UniTask.Delay(delay, DelayType.Realtime));
+        var analyticsConsentManager = new AnalyticsConsentManager(
+            analyticsRepository, analyticsRequestManager, () => authManager.Player);
+        var analyticsEventManager = new AnalyticsEventManager(
+            analyticsRepository, analyticsRequestManager, analyticsConsentManager,
+            () => runManager.IsPlaying ? new AnalyticsRunContext(runManager.Run.RunId, playTimeManager.Current) : null,
+            () => DateTime.UtcNow);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -132,6 +144,8 @@ public class GameInstaller : MonoBehaviour
         var getRecoveryUseCase = new GetRecoveryUseCase(gameFlowManager);
         var abandonRunUseCase = new AbandonRunUseCase(gameFlowManager, playTimeManager);
         var checkLastChanceUseCase = new CheckLastChanceUseCase(gameFlowManager);
+        // 화면별 이벤트를 연결할 때(ANA-15) 넘긴다.
+        var recordAnalyticsEventUseCase = new RecordAnalyticsEventUseCase(analyticsEventManager);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
@@ -169,5 +183,7 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             new CheckRunUseCase(runManager), new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase);
         _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager));
+        _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
+        _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
     }
 }

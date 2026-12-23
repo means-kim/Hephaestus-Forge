@@ -1,4 +1,4 @@
-// 분석 참여 안내 문구. 내용을 바꾸면 AnalyticsPreference.NoticeVersion도 바꾼다.
+// 분석 참여 안내 문구. 내용을 바꾸면 AnalyticsPreference.NoticeVersion도, 수집 항목을 바꾸면 ItemsVersion도 바꾼다.
 public static class AnalyticsText
 {
     public const string Title = "플레이 데이터 수집에 참여하시겠습니까?";

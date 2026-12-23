@@ -32,6 +32,35 @@ async function main() {
         cases.set(key,{id,scenario,want})
     }
 
+    // 번호가 없는 원본은 절 안의 등장 순서를 그대로 쓴다.
+    function section(n,kind,pattern,skip=0) {
+        const text=original.split('# '+n+'. ')[1].split('\n# ')[0]
+        text.split('\n').filter(l=>pattern.test(l)).slice(skip).forEach((line,index)=>{
+            const num=String(index+1).padStart(2,'0')
+            const id=labels[name]+'-'+kind+'-'+num
+            const [,condition,result]=line.split('|').map(v=>v.trim())
+            cases.set(kind+num,{id,scenario:condition??line.slice(6),want:result??'예'})
+        })
+    }
+    if(name==='relic' || name==='relic-synergy') {
+        section(name==='relic'?27:20,'EX',/^\| /,2)
+        section(name==='relic'?29:22,'TC',/^- \[ \]/)
+    }
+    if(name==='buff') {
+        section(22,'TC',/^- \[ \]/)
+        assert.equal(cases.size,54)
+        const fixed = read(feature(name)+'spec-fixed.md')
+        const expectations=['일반 B05 성공계 100%, SB04·최종에서는 미소모','실제 골드 지불만 적립',
+            '재실행 시 B만 제거, SB·R12 유지','확률이 바뀐 효과만 소모','B05는 SB01 사용, SB04는 SB01·SB03 보존',
+            '단계·콤보 유지, R07 증가 없음, 한 번 소모','대기 중 정지, 접수 시 효과 고정','같은 실행 유지, 재실행 시 B만 제거, 새 회차 B·SB 초기화',
+            '일반·특별 첫 시청 별도, 이후 스킵 가능','P0~P2 설계·구현 범위 확인','슬롯 표시 규칙과 도감 중 타이머 정지']
+        for(const [,n,title] of fixed.matchAll(/^## (\d+)\. (.+)$/gm)) {
+            if(+n>11) continue
+            const num=n.padStart(2,'0')
+            cases.set('I'+num,{id:'BUF-I-'+num,scenario:title,want:expectations[n-1]+' (§'+n+')'})
+        }
+        assert.equal(cases.size,65)
+    }
     function record(ids,actual,verdict,change) {
         for (const key of ids.split(' ')) {
             assert(cases.has(key) && !checked.has(key),key)
@@ -53,7 +82,7 @@ async function main() {
             await exec(source)
             throw Error('missing rollback')
         } catch(e) {
-            if (e.message!==end+' rollback') throw e
+            if (e.message!==end+' rollback'+(file==='relic'?' (v3)':'')) throw e
         } finally { await exec('rollback') }
         evidence.set(file,source)
         console.log(file,end)
