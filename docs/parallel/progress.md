@@ -38,7 +38,7 @@
 | [판매](../features/sell/tasks.md) | 12 / 15 | 3 | 80.0% | forge SEL-13 귀속 효과 소멸 경고와 취소 후 보존, SEL-14 일괄 제외 |
 | [보관함](../features/storage/tasks.md) | 7 / 14 | 7 | 50.0% | stage2 STO-10 드래그 출발·도착 조합과 취소 시 원위치 |
 | [상점](../features/shop/tasks.md) | 11 / 18 | 7 | 61.1% | stage2 SHP-16 교체와 시너지 미리보기, SHP-17 잠긴 전설 제외 |
-| [유물](../features/relic/tasks.md) | 15 / 17 | 2 | 88.2% | REL-16 드래그·툴팁·소진 표시, REL-19 화면 17건·재시작 2건 |
+| [유물](../features/relic/tasks.md) | 15 / 17 | 2 | 88.2% | REL-16 툴팁·동시 발동, REL-19 교체 정보 미흡 및 미확인 5건 |
 | [유물 시너지](../features/relic-synergy/tasks.md) | 11 / 16 | 5 | 68.8% | visual SYN-15 이중 완성, 첫 획득·이전 회차·재활성 시간 구분 |
 | [버프](../features/buff/tasks.md) | 8 / 23 | 15 | 34.8% | forge BUF-32 획득·발동·종료 음원과 입자, B02 거래 중 정지 |
 | [도감](../features/codex/tasks.md) | 9 / 27 | 18 | 33.3% | stage2 CDX-29 동시 완성 연출 2초 지점에서 이탈 후 남은 3초와 본편 1회 확인 |
