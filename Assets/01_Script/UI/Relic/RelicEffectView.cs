@@ -171,6 +171,8 @@ public class RelicEffectView : MonoBehaviour
         }
     }
 
+    public event System.Action<AudioDuckCause> DuckRequested;
+
     public async UniTask AcquireAsync(Sprite icon, RelicGradeDto grade, RelicAssetCatalog catalog, string key)
     {
         if (!isActiveAndEnabled || _moving == null)
@@ -182,6 +184,11 @@ public class RelicEffectView : MonoBehaviour
         // 에셋 키가 아닌 슬롯의 유물과 인스턴스로 획득 도중의 교체를 구분한다.
         _playing = _ownerRelicId;
         bool legendary = grade.Grade == "legendary";
+        // 전용음이 나오는 0.25초보다 먼저 암전 시작에 맞춰 배경음을 낮춘다.
+        if (legendary && grade.AcquireDuration > 0 && HasLayer())
+        {
+            DuckRequested?.Invoke(AudioDuckCause.LegendaryRelic);
+        }
         AudioClip clip = grade.Grade switch
         {
             "legendary" => _legendary,
