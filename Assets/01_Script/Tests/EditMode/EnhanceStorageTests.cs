@@ -1010,6 +1010,15 @@ public class EnhanceStorageTests
 
             int equipmentPlays = 0;
             int handoffs = 0;
+            var strike = new UniTaskCompletionSource<bool>();
+            int strikes = 0;
+            play.StrikeRequested += _ => strikes++;
+            play.WaitForFinalStrikeAsync = plan =>
+            {
+                Assert.AreEqual(1, strikes);
+                Assert.AreSame(result, plan.Result);
+                return strike.Task;
+            };
             var pending = new UniTaskCompletionSource();
             effects.Requested += _ =>
             {
@@ -1026,7 +1035,17 @@ public class EnhanceStorageTests
             nowMs = 2500;
             var final = new FinalEnhanceUseCase(_enhance, time, runs, play);
             UniTask attempt = final.ExecuteAsync();
+            Assert.AreEqual(1, strikes);
+            Assert.AreEqual(99, _equipment.Active.CurrentLevel);
+            Assert.AreEqual(_active, _equipment.Active.InstanceId);
+            Assert.AreEqual(0, revealed);
+            Assert.AreEqual(0, handoffs);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+            strike.TrySetResult(true);
             await UniTask.WaitUntil(() => handoffs > 0).Timeout(TimeSpan.FromSeconds(5));
+            Assert.AreEqual(after, _equipment.Active.InstanceId);
+            Assert.AreEqual(destroyed ? 49 : level, _equipment.Active.CurrentLevel);
             Assert.AreEqual(0, left);
             Assert.IsFalse(final.CanExecute);
             Assert.AreEqual(UniTaskStatus.Pending, attempt.Status);
@@ -1039,6 +1058,37 @@ public class EnhanceStorageTests
             Assert.AreEqual(isCleared ? 1 : 0, left);
             Assert.AreEqual(!isCleared, runs.IsPlaying);
         });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 최종_타격_중_계정이나_검이_바뀌면_이전_성공으로_회차를_끝내지_않는다(bool account)
+    {
+        var slots = new EquipmentInstanceDto[5];
+        Restore(99, slots);
+        _response.Final = Success(99, null, Changes(_active, 100, slots));
+        _response.Final.Result.IsFinal = true;
+        _response.Final.Result.IsCleared = true;
+        var strike = new UniTaskCompletionSource<bool>();
+        var play = new PlayEnhanceEffectUseCase(_enhance, null, _sell, null, null, null);
+        play.WaitForFinalStrikeAsync = _ => strike.Task;
+        int revealed = 0;
+        play.ResultRequested += _ => revealed++;
+        var attempt = _enhance.EnhanceFinalAsync(Guid.NewGuid(), null, play.StrikeAsync, play.RevealAsync);
+        Assert.AreEqual(UniTaskStatus.Pending, attempt.Status);
+        Guid current = account ? _active : Guid.NewGuid();
+        if (account)
+        {
+            _buffs.Presentation.BeginAccount();
+        }
+        _equipment.ApplyStateChanges(JsonSerializer.SerializeToElement(Changes(current, 99, slots)));
+        strike.TrySetResult(true);
+        Assert.IsNull(attempt.GetAwaiter().GetResult());
+        Assert.AreEqual(current, _equipment.Active.InstanceId);
+        Assert.AreEqual(99, _equipment.Active.CurrentLevel);
+        Assert.AreEqual(0, revealed);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
     [Test]
