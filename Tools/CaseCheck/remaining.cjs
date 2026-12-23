@@ -501,6 +501,31 @@ async function lost(name,payload,options){
         assert.deepEqual(await snapshot(),before,name+' replay changed data')
     }
 }
+// QA02 전송 전 차단은 DB 호출이 없다. 실제로 도착한 요청과 처리 후 재전송만 비교한다.
+async function hitDelivery(retry){
+    await level(40,1000000)
+    const before=await save()
+    const equipment_id=before.equipment_state.instance_id
+    const send=await prepare('enhance_equipment',{equipment_id,buff_timer:null})
+    await chooseRoll('success')
+    const first=await send()
+    assert(first.success,first.error_code)
+    assert.deepEqual([first.result.level_after,first.result.actual_cost],[41,453])
+    if(retry){
+        const committed=await snapshot()
+        assert.deepEqual(await send(),first)
+        assert.deepEqual(await snapshot(),committed)
+    }
+    const after=await save()
+    assert.deepEqual([after.run_id,after.equipment_state.instance_id,after.current_level,after.current_gold,
+        after.save_version],[before.run_id,equipment_id,41,999547,before.save_version+1])
+    assert.deepEqual(await one(`select jsonb_build_array(
+        (select count(*) from processed_requests where request_type='enhance_equipment'),
+        (select count(*) from enhancement_logs),amount_before,delta_amount,amount_after)
+        from currency_logs where change_type='enhance' and currency_type='gold'`),[1,1,1000000,-453,999547])
+}
+async function hitBefore(){await hitDelivery(false)}
+async function hitAfter(){await hitDelivery(true)}
 async function spentSale(){
     await level(50,1000,995)
     const retry=await lost('sell_equipment',{equipment_id:(await save()).equipment_state.instance_id})
@@ -705,7 +730,7 @@ async function main(){
     const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,
         shop,equip,pause,enhance})
     const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events,chooseRoll})
-    const tests=[...sales,...trades,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
+    const tests=[...sales,...trades,hitBefore,hitAfter,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]

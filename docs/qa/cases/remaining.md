@@ -2,6 +2,12 @@
 
 2026-12-23 · `main` 86a5cd8 · Node.js 24 · PGlite 0.6.4 · 마이그레이션 62개 · [실행 준비](../../../Tools/CaseCheck/README.md)
 
+## QA02 +40 강화 요청 도달 전후 · 2026-12-23
+
+visual은 `72d1cd62`의 [모의 조건](../claude-play-review.md) 중 `qa02-before`에서 전송 전 DROP 4회 뒤 재시도로 +40 → +41, 999,547G를 관찰했다. 전송 전 차단은 DB에 도달하지 않는다. 아래 첫 조건은 도달한 한 건만 실행했다. 차단 횟수는 이 시험에서 측정한 값이 아니다.
+
+`node Tools/CaseCheck/remaining.cjs hitBefore hitAfter`로 기본 63개 PGlite에서 두 조건을 대조하고 롤백했다. 두 번째 조건은 처리 후 응답만 유실된 상황으로 같은 요청 ID와 저장 버전을 다시 보냈다. 최초 응답과 일치했고 13개 표가 변하지 않았다. 두 조건 모두 장비 ID 유지, +41, 저장 버전 +1, 처리 기록·강화 기록·골드 차감 각 1건, 1,000,000 − 453 = 999,547G였다. `qa02-after`의 실제 Play 입력·재전송 및 타격음은 이 결과로 판정하지 않는다.
+
 ## QA08 목표 자동 판매와 +99 정지 · 2026-12-23
 
 visual 인계 기준 `72d1cd62` 격리 Play의 [#313 모의 조건](../claude-play-review.md)은 `qa3-autoinput/autoret/batch/targetinput/target99.txt`에 해당한다. 아래 결과는 화면 관찰을 받아 동일한 마이그레이션 63개로 별도 대조한 것이다. 기존 [강화 표](enhance.md)의 만석 자동 판매와 +99 정지에 이어하기 이후의 지연 재전송을 추가했다.
