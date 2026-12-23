@@ -43,7 +43,9 @@
 - [ ] STO-12 `StorageFullPopup`에 교체·판매 후 보관·취소를 구성한다. `SellAndStoreUseCase`는 판매 확인 등급을 조회한 뒤 `store_equipment` 한 번만 호출한다.
   - **남은 확인** 만석에서 교체·판매 후 보관·취소를 누르고 실패 시 화면 복원을 확인한다.
   - [x] QA08 만석 경유 교체. 같은 격리 후보에서 Store 5/5 → Slot0 → Swap → 중앙 Accept가 Full보다 먼저 적중했다(정렬 3 > 2). `swap_equipment` 응답 누계 1 → 2, 활성·첫 칸 +1 ID 교환, 904G·0 에테르 유지와 창 닫힘을 확인했다. 근거는 visual의 `Logs/visual-play/qa2-fullswap.txt`다. 판매 후 보관과 일괄 판매는 별도 경로다.
+  - [x] QA08 5번 판매 후 보관. #293·302 전 `7ced9867` 격리 Play 1440×1080에서 5/5 → Slot4 → SellAndStore 후 활성 +1이 5번으로 이동하고 새 검 +0, 904 → 915G, `store_equipment` 응답 누계 5 → 6을 관찰했다. 포커스 복귀 후 계속 → 저장 → 같은 Play에서 이어하기 뒤 회차·활성·5번 ID와 915G·0 에테르 유지. 근거는 visual의 `qa2-sellconfirm.txt`, `qa2-sellresume.txt`다.
 - [ ] STO-13 개별·일괄 판매는 판매 UseCase를 재사용한다. 전체 선택에서 빈 슬롯과 99강을 제외하고 개별 99강 판매는 특별 경고를 거친다.
+  - [x] QA08 저단계 일괄 판매. 같은 후보의 `qa2-all.png`에서 +1 네 개와 +2 한 개의 선택 합계 67G, `qa2-bulk.png`에서 915 → 982G와 빈칸 5개, `qa2-shop.txt`에서 `sell_equipment_batch` 응답 1건을 확인했다. 전송 횟수는 미측정이다. 사라질 귀속 효과가 없는 +0~49는 확인창 없이 판매한다. +50~98 포함 또는 귀속 효과가 사라지는 조건에서 취소와 재입력은 실제 Play 미확인이다. 선택 테두리와 글자 겹침은 visual에 전달했다.
   - **남은 확인** 전체 선택과 +99 개별 판매 경고를 실제 슬롯에서 확인한다.
 
 ## 완료 확인
