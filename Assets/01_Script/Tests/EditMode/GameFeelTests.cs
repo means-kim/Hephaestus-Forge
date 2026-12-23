@@ -221,6 +221,56 @@ public class GameFeelTests
         CollectionAssert.AreEqual(new[] { GameFeelEvent.Blessing, GameFeelEvent.FullCodex }, destroyed.FollowUps);
     }
 
+    [TestCase(true, true, 10, true)]
+    [TestCase(false, true, 10, true)]
+    [TestCase(true, false, 10, false)]
+    [TestCase(true, true, 9, false)]
+    public void FinalHitTailSurvivesOnlyCompletedClear(bool record, bool leave, int frames, bool expected)
+    {
+        var root = new UnityEngine.GameObject("FinalHitTail");
+        try
+        {
+            var view = root.AddComponent<GameFeelView>();
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            feel.BeginRun("final");
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var keep = typeof(GameFeelView).GetMethod("KeepClearAudio", Flags);
+            bool? retained = null;
+            // 화면이 종료 신호를 처리하기 직전의 판단을 확인한다. EditMode에서는 실제 재생 시간을 재지 않는다.
+            feel.Cancelled += () => retained = (bool)keep.Invoke(view, null);
+            view.Initialize(feel);
+            var events = GameFeelEvent.Final | GameFeelEvent.Birth;
+            if (record)
+            {
+                events |= GameFeelEvent.Record;
+            }
+            var input = new GameFeelInput("final", "hit", GameFeelResult.Success, events);
+            Assert.IsTrue(feel.PlayAsync(input).GetAwaiter().GetResult());
+            var advance = typeof(GameFeelView).GetMethod("Advance", Flags);
+            advance.Invoke(view, new object[] { 0f, true });
+            for (int i = 0; i < frames; i++)
+            {
+                advance.Invoke(view, new object[] { 0.1f, true });
+            }
+            if (leave)
+            {
+                feel.EndRun();
+            }
+            else
+            {
+                feel.Cancel();
+            }
+            Assert.AreEqual(expected, retained);
+            feel.BeginRun("next");
+            Assert.AreEqual(false, retained);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void PendingRecordWaitsForVisibleTimeAndCannotCrossRuns()
     {
