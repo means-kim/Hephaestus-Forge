@@ -11,7 +11,7 @@ public class StorageRepository
         _requests = requests;
     }
 
-    public UniTask<RpcResponseDto<StorageResponseDto>> StoreAsync(Guid active, int slot, Guid? sell)
+    public virtual UniTask<RpcResponseDto<StorageResponseDto>> StoreAsync(Guid active, int slot, Guid? sell)
     {
         var payload = Payload(active, slot);
         if (sell.HasValue)

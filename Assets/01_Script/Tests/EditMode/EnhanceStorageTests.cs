@@ -19,6 +19,7 @@ public class EnhanceStorageTests
     private SellManager _sell;
     private EnhanceManager _enhance;
     private StorageManager _storage;
+    private CurrencyManager _currency;
     private Enhancement _response;
     private Exchange _exchange;
     private RunStateManager _runState;
@@ -59,6 +60,7 @@ public class EnhanceStorageTests
         _equipment = new EquipmentManager(master);
         _buffs = new BuffManager(_status, new BuffTimer(() => _nowMs));
         var currency = new CurrencyManager(master);
+        _currency = currency;
         var relics = new RelicManager(master, null, _status);
         var synergy = new SynergyManager(master, relics);
         _shop = new ShopManager(null, master, _status, currency, relics, synergy, _buffs);
@@ -590,10 +592,86 @@ public class EnhanceStorageTests
         Assert.IsNull(_storage.SwapAsync(1, null, null).GetAwaiter().GetResult());
         confirm.TrySetResult(false);
         Assert.IsNull(pending.GetAwaiter().GetResult());
+        Assert.AreEqual(0, _exchange.StoreCalls);
         CollectionAssert.AreEqual(items.Select(x => x.InstanceId), _storage.Slots.BulkCandidates);
         Assert.AreEqual(_active, _equipment.Active.InstanceId);
         Assert.IsTrue(_storage.Available);
         Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement()
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        var sold = items[2].InstanceId;
+        var next = Guid.NewGuid();
+        items[2] = Item(_active, 15, 2);
+        var changes = Changes(next, 0, items);
+        changes["currency"] = new { gold = 39405, ether = 8, run_stats = new { }, lifetime_stats = new { } };
+        changes["shop"] = new ShopStateDto
+        {
+            ShopVersion = 2,
+            HasNew = true,
+            Slots = Enumerable.Range(0, 3).Select(i => new ShopSlotDto { SlotIndex = i, RelicId = $"R0{i + 1}" }).ToArray()
+        };
+        _exchange.Changes = JsonSerializer.SerializeToElement(changes);
+        int notices = 0;
+        _shop.Changed += () =>
+        {
+            notices++;
+            Assert.AreEqual(8, _currency.Balance.Ether);
+            Assert.AreEqual(39405, _currency.Balance.Gold);
+            Assert.AreEqual(next, _equipment.Active.InstanceId);
+            Assert.AreEqual(_active, _storage.Slots[2].InstanceId);
+        };
+        var animation = new UniTaskCompletionSource();
+        var pending = _storage.SellAndStoreAsync(2, _ => UniTask.FromResult(true), _ => animation.Task);
+        AssertBlocked();
+        Assert.AreEqual(1, notices);
+        Assert.AreEqual(sold, _exchange.Sold);
+        Assert.AreEqual(_active, _exchange.Stored);
+        Assert.IsNull(_storage.StoreAsync(1, null).GetAwaiter().GetResult());
+        animation.TrySetResult();
+        Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+        Assert.AreEqual(1, _exchange.StoreCalls);
+        Assert.IsTrue(_storage.Available);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void StoreDoesNotApplySaleOrConsumeCurrency(bool accepted)
+    {
+        Restore(15, new EquipmentInstanceDto[5]);
+        _currency.ApplySnapshot(new CurrencySnapshotDto
+        {
+            Gold = 1000,
+            Ether = 2,
+            RunStats = new CurrencyRunStatsDto(),
+            LifetimeStats = new CurrencyLifetimeStatsDto()
+        });
+        var before = _currency.Balance;
+        var next = Guid.NewGuid();
+        var slots = new EquipmentInstanceDto[5];
+        slots[3] = Item(_active, 15, 3);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(next, 0, slots));
+        _exchange.Reject = !accepted;
+        int plays = 0;
+        var reply = _storage.StoreAsync(3, result =>
+        {
+            plays++;
+            Assert.AreEqual(3, result.SlotIndex);
+            return UniTask.CompletedTask;
+        }).GetAwaiter().GetResult();
+        Assert.AreEqual(accepted, reply.Success);
+        Assert.AreEqual(accepted ? 1 : 0, plays);
+        Assert.AreEqual(accepted ? next : _active, _equipment.Active.InstanceId);
+        Assert.AreEqual(accepted ? _active : (Guid?)null, _storage.Slots[3]?.InstanceId);
+        Assert.AreEqual(1, _exchange.StoreCalls);
+        Assert.IsNull(_exchange.Sold);
+        Assert.AreSame(before, _currency.Balance);
+        Assert.IsTrue(_storage.Available);
     }
 
     [Test]
@@ -872,6 +950,28 @@ public class EnhanceStorageTests
         }
 
         public JsonElement Changes { get; set; }
+        public int StoreCalls { get; private set; }
+        public Guid Stored { get; private set; }
+        public Guid? Sold { get; private set; }
+        public bool Reject { get; set; }
+
+        public override UniTask<RpcResponseDto<StorageResponseDto>> StoreAsync(Guid active, int slot, Guid? sell)
+        {
+            StoreCalls++;
+            Stored = active;
+            Sold = sell;
+            if (Reject)
+            {
+                return UniTask.FromResult(new RpcResponseDto<StorageResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
+            }
+            _enhance.ApplyStateChanges(Changes);
+            return UniTask.FromResult(new RpcResponseDto<StorageResponseDto>
+            {
+                Success = true,
+                StateChanges = Changes,
+                Result = new StorageResponseDto { Action = sell.HasValue ? "sell_and_store" : "store", SlotIndex = slot }
+            });
+        }
 
         public override UniTask<RpcResponseDto<StorageResponseDto>> SwapAsync(Guid target, int slot)
         {
