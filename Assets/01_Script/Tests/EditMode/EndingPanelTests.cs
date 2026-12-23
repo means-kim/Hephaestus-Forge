@@ -210,8 +210,11 @@ public class EndingPanelTests
         }
     }
 
-    [Test]
-    public void BirthOpensOneDetailAndWaitsForCodex()
+    [TestCase("등록", false)]
+    [TestCase("등록", true)]
+    [TestCase("취소", true)]
+    [TestCase("실패", true)]
+    public void BirthOpensOneDetailAndWaitsForCodex(string outcome, bool away)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
         var instance = Object.Instantiate(prefab);
@@ -244,7 +247,38 @@ public class EndingPanelTests
             show.Invoke(view, null);
             Assert.IsTrue(requests.IsInputLocked);
             CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Codex }, phases);
-            done.TrySetResult();
+            var overlay = instance.transform.Find("Overlay");
+            Assert.IsTrue(overlay.Find("Blocker").gameObject.activeInHierarchy);
+            Assert.IsTrue(overlay.Find("Music").gameObject.activeInHierarchy);
+            Assert.IsFalse(overlay.Find("Story").gameObject.activeInHierarchy);
+            void Focus(bool active) => typeof(EndingView).GetMethod("OnApplicationFocus", Flags).Invoke(view, new object[] { active });
+            void Frame() => typeof(EndingView).GetMethod("Advance", Flags).Invoke(view, new object[] { 0.1f, true });
+            if (away)
+            {
+                Focus(false);
+            }
+            switch (outcome)
+            {
+                case "취소":
+                    done.TrySetCanceled();
+                    break;
+                case "실패":
+                    UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, "초심 도감 표시 실패. 엔딩을 계속합니다. (InvalidOperationException)");
+                    done.TrySetException(new System.InvalidOperationException());
+                    break;
+                default:
+                    done.TrySetResult();
+                    break;
+            }
+            if (away)
+            {
+                Frame();
+                Assert.Zero(sequence.Age);
+                Focus(true);
+            }
+            Frame();
+            Assert.Greater(sequence.Age, 0);
+            Assert.IsTrue(overlay.Find("Story").gameObject.activeInHierarchy);
             CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Codex, Phase.Story }, phases);
             view.Stop();
             Assert.IsFalse(requests.IsInputLocked);
@@ -297,7 +331,7 @@ public class EndingPanelTests
                 typeof(EndingView).GetMethod("ShowPhase", Flags).Invoke(view, null);
                 Assert.IsFalse(overlay.Find("Detail").gameObject.activeSelf);
                 Assert.IsFalse(overlay.Find("Completion").gameObject.activeSelf);
-                Assert.IsFalse(overlay.gameObject.activeSelf);
+                Assert.IsTrue(overlay.gameObject.activeSelf);
                 Assert.AreEqual(1, completions);
             }
 
