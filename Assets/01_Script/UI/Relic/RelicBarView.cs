@@ -35,6 +35,7 @@ public class RelicBarView : MonoBehaviour
     private int _combo;
     private bool _pending;
     private int _layoutVersion;
+    private int _purchaseVersion;
     private int _previewVersion;
     private RelicSlotView[] _views;
 
@@ -54,6 +55,7 @@ public class RelicBarView : MonoBehaviour
     {
         if (_status != null)
         {
+            _purchaseVersion++;
             InvalidateLayout();
             Close();
             _state = null;
@@ -91,6 +93,7 @@ public class RelicBarView : MonoBehaviour
 
     private void OnDisable()
     {
+        _purchaseVersion++;
         InvalidateLayout();
         Close();
     }
@@ -175,6 +178,7 @@ public class RelicBarView : MonoBehaviour
 
     public UniTask AcquireAsync(ShopResponseDto result)
     {
+        int version = ++_purchaseVersion;
         var effect = Views.FirstOrDefault(slot => slot.Index == result.RelicSlot)?.Effects;
         if (effect == null || !isActiveAndEnabled)
         {
@@ -182,7 +186,18 @@ public class RelicBarView : MonoBehaviour
         }
 
         var info = _definition(result.RelicId);
-        return effect.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
+        var animation = effect.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
+        return AwaitAcquisitionAsync(version, animation);
+    }
+
+    private async UniTask AwaitAcquisitionAsync(int version, UniTask animation)
+    {
+        await animation;
+        // 다른 슬롯의 구매가 먼저 시작돼도 이전 구매가 시너지로 넘어가지 않게 한다.
+        if (version != _purchaseVersion)
+        {
+            throw new OperationCanceledException();
+        }
     }
 
     public void PlayResult(EnhancePresentationPlan plan)

@@ -48,6 +48,36 @@ public class RelicDragResponseTests
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(_root);
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void InterruptedAcquisitionCannotHandOffToSynergyOrCodex(bool reopen)
+    {
+        var animation = new UniTaskCompletionSource();
+        var purchase = new ShopResponseDto
+        {
+            Synergy = new SynergyChangeDto { Activated = new[] { new SynergyActivationDto { SynergyId = "S01" } } },
+            CodexEvents = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>("[{}]")
+        };
+        var wait = typeof(RelicBarView).GetMethod("AwaitAcquisitionAsync", Private);
+        int callbacks = 0;
+        var task = ShopEffectView.PlayPurchaseAsync(purchase,
+            _ => (UniTask)wait.Invoke(_bar, new object[] { Get<int>("_purchaseVersion"), animation.Task }),
+            _ => { callbacks++; return UniTask.CompletedTask; },
+            _ => { callbacks++; return UniTask.CompletedTask; });
+        if (reopen)
+        {
+            typeof(RelicBarView).GetMethod("OnDisable", Private).Invoke(_bar, null);
+        }
+        else
+        {
+            _bar.AcquireAsync(new ShopResponseDto { RelicSlot = -1 }).GetAwaiter().GetResult();
+        }
+
+        animation.TrySetResult();
+        Assert.Catch<OperationCanceledException>(() => task.GetAwaiter().GetResult());
+        Assert.IsZero(callbacks);
+    }
+
     [Test]
     public void LockImmediatelyBeforeDropClearsPreviewWithoutSending()
     {

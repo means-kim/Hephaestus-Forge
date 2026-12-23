@@ -123,6 +123,10 @@ public class RelicEffectView : MonoBehaviour
                 Accent(catalog, key, clip);
             }
         });
+        if (version != _version)
+        {
+            throw new System.OperationCanceledException();
+        }
         Finish(version);
     }
 
