@@ -32,21 +32,38 @@ public class EndingView : MonoBehaviour
     private Phase? _shownPhase;
     private bool _clicked;
     private bool _paused;
+    private bool _focused = true;
+    private bool Hidden => _paused || !_focused;
 
     private void OnApplicationPause(bool paused)
     {
         _paused = paused;
-        if (paused)
-        {
-            SuspendInput();
-        }
+        RefreshVisibility();
     }
 
     private void OnApplicationFocus(bool focused)
     {
-        if (!focused)
+        _focused = focused;
+        RefreshVisibility();
+    }
+
+    private void RefreshVisibility()
+    {
+        if (_sequence == null)
+        {
+            return;
+        }
+        if (Hidden)
         {
             SuspendInput();
+        }
+        if (_sequence.Current == Phase.Credits)
+        {
+            EndingBirthView.SetPaused(_creditsMusic, Hidden);
+        }
+        else if (_birth != null)
+        {
+            _birth.SetAudioPaused(Hidden);
         }
     }
 
@@ -118,7 +135,7 @@ public class EndingView : MonoBehaviour
         {
             return;
         }
-        if (!_sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !_paused))
+        if (!_sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !Hidden))
         {
             // 숨겨진 상세 화면의 클릭을 복귀 후 계속하기로 소비하지 않는다.
             _clicked = false;
@@ -241,6 +258,11 @@ public class EndingView : MonoBehaviour
                 }
                 _credits.Begin(_sequence);
                 break;
+        }
+        // 도감 완료나 복구 응답으로 숨겨진 탭에서 새 음악이 시작될 수도 있다.
+        if (Hidden)
+        {
+            RefreshVisibility();
         }
         Draw();
         Entered?.Invoke(phase);
