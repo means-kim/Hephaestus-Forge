@@ -16,6 +16,7 @@ public class CodexManager
     private readonly Func<IDisposable> _pausePlay;
     private IDisposable _buffPause;
     private IDisposable _playPause;
+    private IDisposable _readingLock;
     private CodexStateDto _state;
     private readonly RelicManager _relics;
     private UniTaskCompletionSource _saving;
@@ -77,6 +78,7 @@ public class CodexManager
             return;
         }
 
+        using var input = _status.LockInput();
         using var timer = _buffs.PauseTimer();
         using var play = _pausePlay?.Invoke();
         var finished = new UniTaskCompletionSource();
@@ -126,6 +128,7 @@ public class CodexManager
 
         _playPause = _pausePlay?.Invoke();
         _buffPause = _buffs.PauseTimer();
+        _readingLock = _status.LockInput();
         try
         {
             OpenChanged?.Invoke(true);
@@ -147,10 +150,13 @@ public class CodexManager
 
         var buff = _buffPause;
         var play = _playPause;
+        var input = _readingLock;
         _buffPause = null;
         _playPause = null;
+        _readingLock = null;
         try
         {
+            using (input)
             using (buff)
             {
                 play?.Dispose();

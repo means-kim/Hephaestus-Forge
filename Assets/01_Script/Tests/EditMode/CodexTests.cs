@@ -217,6 +217,42 @@ public class CodexTests
     }
 
     [Test]
+    public void FailedPlayStateSaveRetainsReadsAndRetriesWithLatestBookmark()
+    {
+        var status = new RequestStatusManager();
+        var saves = new ProgressSaves();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, CodexRepository.FromPlayState(saves), buffs, status, null);
+        manager.Resume(State());
+        Assert.IsTrue(manager.Open());
+        manager.MarkCover();
+        manager.Display("relic");
+        manager.FlushAsync().GetAwaiter().GetResult();
+        manager.Close();
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(buffs.IsTimerPaused);
+
+        // 서버에 남아 있던 응답이 와도 실패한 읽음 표시를 되돌리지 않는다.
+        manager.Restore(State());
+        Assert.AreEqual(1, manager.Unread);
+        Assert.IsTrue(manager.CoverSeen);
+        Assert.AreEqual("relic", manager.LastCategory);
+        Assert.IsTrue(manager.Open());
+        manager.Display("synergy");
+        manager.Close();
+        manager.FlushAsync().GetAwaiter().GetResult();
+        manager.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(2, saves.Sent.Count);
+        CollectionAssert.AreEqual(new[] { "R20" }, saves.Sent[0].Codex.Seen);
+        var retry = saves.Sent[1];
+        CollectionAssert.AreEquivalent(new[] { "R20", "S01" }, retry.Codex.Seen);
+        Assert.AreEqual("synergy", retry.Codex.LastCategory);
+        Assert.IsTrue(retry.Codex.CoverSeen);
+        Assert.IsNull(retry.PlayTime);
+        Assert.IsNull(retry.BuffTimer);
+    }
+
+    [Test]
     public void LostResponseRetriesOnlyWithinOriginalAccount()
     {
         int attempts = 0;
@@ -367,6 +403,7 @@ public class CodexTests
         Assert.AreEqual(UniTaskStatus.Succeeded, task.Status);
         task.GetAwaiter().GetResult();
         Assert.AreEqual(1f, shown.Single().Seconds);
+        Assert.IsFalse(status.IsInputLocked);
         Assert.IsFalse(buffs.IsTimerPaused);
         finish.TrySetResult();
     }
@@ -385,6 +422,7 @@ public class CodexTests
         {
             count++;
             Assert.AreEqual(5f, p.Seconds);
+            Assert.IsTrue(status.IsInputLocked);
             Assert.AreEqual(2, p.Categories.Length);
             Assert.IsTrue(buffs.IsTimerPaused);
             return UniTask.FromException(new InvalidOperationException());
@@ -393,6 +431,7 @@ public class CodexTests
         play.ExecuteAsync(events).GetAwaiter().GetResult();
         Assert.AreEqual(1, count);
         Assert.IsFalse(manager.Completing);
+        Assert.IsFalse(status.IsInputLocked);
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
@@ -458,6 +497,7 @@ public class CodexTests
             }
         };
         Assert.Throws<InvalidOperationException>(() => manager.Open());
+        Assert.IsFalse(status.IsInputLocked);
         Assert.IsFalse(manager.IsOpen);
         Assert.IsFalse(clock.IsPaused);
         Assert.IsFalse(buffs.IsTimerPaused);
@@ -510,6 +550,21 @@ public class CodexTests
         Assert.IsFalse(clock.IsPaused);
         Assert.IsFalse(buffs.IsTimerPaused);
         Assert.IsFalse(manager.Completing);
+    }
+
+    private class ProgressSaves : PlayStateRepository
+    {
+        public ProgressSaves() : base(null)
+        {
+        }
+
+        public List<PlayStateDto> Sent { get; } = new();
+
+        public override UniTask<bool> SaveAsync(PlayStateDto state)
+        {
+            Sent.Add(state);
+            return UniTask.FromResult(Sent.Count > 1);
+        }
     }
 
     private static CodexStateDto State()
