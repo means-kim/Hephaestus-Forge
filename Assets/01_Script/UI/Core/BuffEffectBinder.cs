@@ -8,6 +8,7 @@ public class BuffEffectBinder : MonoBehaviour
 {
     // 특별 연출에서 원래 장비가 갈라져 부서지기 시작하는 시각. BuffDestructionView와 같다.
     private const float SplitSeconds = 0.45f;
+    private const float MaxFrameSeconds = 0.1f;
 
     [SerializeField] private BuffEffectView _buffEffectView;
     [SerializeField] private AccountView _accountView;
@@ -19,6 +20,7 @@ public class BuffEffectBinder : MonoBehaviour
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
     private GetActiveEquipmentDisplayUseCase _getActiveEquipmentDisplayUseCase;
     private FinalImpactView _finalImpactView;
+    private LeaveRunUseCase _leaveRunUseCase;
 
     // 끝까지 본 연출만 건너뛸 수 있다. 서버에 저장하기 전까지는 이 실행 동안만 기억한다.
     private bool _hasSeenNormal;
@@ -29,16 +31,19 @@ public class BuffEffectBinder : MonoBehaviour
     public void Initialize(
         BuffUseCase buffUseCase, RequestStatusManager requestStatusManager,
         PlayEnhanceEffectUseCase playEnhanceEffectUseCase, PlayEquipmentEffectUseCase playEquipmentEffectUseCase,
-        GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase, FinalImpactView finalImpactView)
+        GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase, FinalImpactView finalImpactView,
+        LeaveRunUseCase leaveRunUseCase)
     {
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _getActiveEquipmentDisplayUseCase = getActiveEquipmentDisplayUseCase;
         _finalImpactView = finalImpactView;
+        _leaveRunUseCase = leaveRunUseCase;
         _playEnhanceEffectUseCase.BuffRequested += PlayAsync;
         _buffEffectView.Watched += Remember;
         _buffEffectView.SpecialSkipped += EndFinalImpact;
         _accountView.SignedOut += Forget;
+        _leaveRunUseCase.Left += StopEffects;
         _buffEffectView.Initialize(buffUseCase, requestStatusManager);
         _brokenEquipment.enabled = false;
     }
@@ -54,6 +59,7 @@ public class BuffEffectBinder : MonoBehaviour
         _buffEffectView.Watched -= Remember;
         _buffEffectView.SpecialSkipped -= EndFinalImpact;
         _accountView.SignedOut -= Forget;
+        _leaveRunUseCase.Left -= StopEffects;
     }
 
     private async UniTask PlayAsync(EnhancePresentationPlan plan)
@@ -117,8 +123,14 @@ public class BuffEffectBinder : MonoBehaviour
 
     private async UniTaskVoid HideBrokenAsync()
     {
-        await UniTask.Delay(
-            TimeSpan.FromSeconds(SplitSeconds), DelayType.Realtime, cancellationToken: destroyCancellationToken);
+        // 파괴 화면처럼 앱이 멈춘 시간과 복귀 첫 프레임의 긴 시간은 세지 않는다.
+        float age = 0;
+        while (age < SplitSeconds)
+        {
+            await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
+            age += Application.isFocused ? Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) : 0;
+        }
+
         _brokenEquipment.enabled = false;
     }
 
@@ -126,6 +138,13 @@ public class BuffEffectBinder : MonoBehaviour
     {
         _hasSeenNormal |= !isSpecial;
         _hasSeenSpecial |= isSpecial;
+    }
+
+    // 꺼질 때 남은 연출과 입력 잠금을 정리한다. 다음 회차를 위해 바로 다시 켠다.
+    private void StopEffects()
+    {
+        _buffEffectView.enabled = false;
+        _buffEffectView.enabled = true;
     }
 
     // 시청 기록은 계정마다 다르다.

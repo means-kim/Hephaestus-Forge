@@ -250,7 +250,7 @@ public class GameInstaller : MonoBehaviour
         _buffBarView.Initialize(buffUseCase, getBuffInfoUseCase.GetName, getBuffInfoUseCase.GetEffect);
         _buffEffectBinder.Initialize(
             buffUseCase, requestStatusManager, playEnhanceEffectUseCase, playEquipmentEffectUseCase,
-            getActiveEquipmentDisplayUseCase, _finalImpactView);
+            getActiveEquipmentDisplayUseCase, _finalImpactView, leaveRunUseCase);
         if (_finalImpactView != null)
         {
             _finalImpactView.Initialize(
