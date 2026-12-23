@@ -1107,8 +1107,14 @@ public class EnhanceStorageTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement()
+    [TestCase("valid")]
+    [TestCase("slot")]
+    [TestCase("stored")]
+    [TestCase("action")]
+    [TestCase("snapshot")]
+    [TestCase("missingSale")]
+    [TestCase("wrongSale")]
+    public void SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement(string outcome)
     {
         var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
         Restore(15, items);
@@ -1124,6 +1130,38 @@ public class EnhanceStorageTests
             Slots = Enumerable.Range(0, 3).Select(i => new ShopSlotDto { SlotIndex = i, RelicId = $"R0{i + 1}" }).ToArray()
         };
         _exchange.Changes = JsonSerializer.SerializeToElement(changes);
+        if (outcome != "valid")
+        {
+            var balance = _currency.Balance;
+            var before = _shop.Snapshot;
+            _exchange.StoreResult = new StorageResponseDto
+            {
+                Action = outcome == "action" ? "swap" : "sell_and_store",
+                StoredEquipmentId = outcome == "stored" ? sold : _active,
+                SlotIndex = outcome == "slot" ? 5 : 2,
+                NewEquipmentId = outcome == "snapshot" ? sold : next,
+                Sale = outcome == "missingSale" ? null : new SellResponseDto
+                {
+                    SaleType = "stored",
+                    Sold = new[] { new SoldItemDto { EquipmentId = outcome == "wrongSale" ? _active : sold } }
+                }
+            };
+            int plays = 0;
+            var invalid = _storage.SellAndStoreAsync(2, _ => UniTask.FromResult(true), _ =>
+            {
+                plays++;
+                return UniTask.CompletedTask;
+            });
+            Assert.Throws<JsonException>(() => invalid.GetAwaiter().GetResult());
+            Assert.AreEqual(0, plays);
+            Assert.AreSame(balance, _currency.Balance);
+            Assert.AreSame(before, _shop.Snapshot);
+            Assert.AreEqual(_active, _equipment.Active.InstanceId);
+            Assert.AreEqual(sold, _storage.Slots[2].InstanceId);
+            Assert.IsTrue(_storage.Available);
+            Assert.IsFalse(_buffs.IsTimerPaused);
+            return;
+        }
         int notices = 0;
         _shop.Changed += () =>
         {
@@ -1710,6 +1748,7 @@ public class EnhanceStorageTests
             return MoveReply.Task;
         }
         public Guid Stored { get; private set; }
+        public StorageResponseDto StoreResult { get; set; }
         public Guid? Sold { get; private set; }
         public bool Reject { get; set; }
 
@@ -1727,7 +1766,18 @@ public class EnhanceStorageTests
             {
                 Success = true,
                 StateChanges = Changes,
-                Result = new StorageResponseDto { Action = sell.HasValue ? "sell_and_store" : "store", SlotIndex = slot }
+                Result = StoreResult ?? new StorageResponseDto
+                {
+                    Action = sell.HasValue ? "sell_and_store" : "store",
+                    SlotIndex = slot,
+                    StoredEquipmentId = active,
+                    Sale = sell.HasValue ? new SellResponseDto
+                    {
+                        SaleType = "stored",
+                        Sold = new[] { new SoldItemDto { EquipmentId = sell.Value } }
+                    } : null,
+                    NewEquipmentId = Changes.GetProperty("active_equipment").GetProperty("instance_id").GetGuid()
+                }
             });
         }
 
@@ -1739,7 +1789,12 @@ public class EnhanceStorageTests
             {
                 Success = true,
                 StateChanges = Changes,
-                Result = new StorageResponseDto { Action = "swap", SlotIndex = slot }
+                Result = new StorageResponseDto
+                {
+                    Action = "swap",
+                    SlotIndex = slot,
+                    StoredEquipmentId = Changes.GetProperty("storage")[slot].GetProperty("instance_id").GetGuid()
+                }
             });
         }
     }
