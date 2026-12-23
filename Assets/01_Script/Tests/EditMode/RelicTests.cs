@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -222,6 +223,90 @@ public class RelicTests
         Assert.Throws<ArgumentException>(() => Slots(Item(1, 0), Item(2, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Slots(Item(1, 5)));
         Assert.Throws<ArgumentException>(() => Slots(Item(1, 0)).Move(1, 2, 0));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void MoveAppliesLayoutAndPreviewOnlyOnSuccess(bool success)
+    {
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).SetValue(master, _rules);
+        var status = new RequestStatusManager();
+        var manager = new Moves(master, status);
+        var move = new MoveRelicUseCase(manager);
+        manager.Apply(new RelicChangesDto
+        {
+            Relics = new[] { Item(2, 0), Item(15, 1) },
+            Enhance = JsonSerializer.SerializeToElement(new { preview = new { cost = 7 } })
+        });
+        using (status.LockInput())
+        {
+            Assert.IsNull(move.ExecuteAsync(1, 3).GetAwaiter().GetResult());
+        }
+        Assert.IsNull(move.ExecuteAsync(1, 1).GetAwaiter().GetResult());
+        Assert.IsNull(move.ExecuteAsync(2, 3).GetAwaiter().GetResult());
+        Assert.IsNull(move.ExecuteAsync(1, 5).GetAwaiter().GetResult());
+        Assert.AreEqual(0, manager.Calls);
+        manager.Reply = new RpcResponseDto<MoveRelicResponseDto>
+        {
+            Success = success,
+            StateChanges = JsonSerializer.SerializeToElement(new RelicChangesDto
+            {
+                Relics = new[] { Item(2, 0), Item(15, 3) },
+                Enhance = JsonSerializer.SerializeToElement(new { preview = new { cost = 9 } })
+            })
+        };
+        Assert.AreEqual(success, move.ExecuteAsync(1, 3).GetAwaiter().GetResult().Success);
+        Assert.AreEqual(1, manager.Calls);
+        Assert.AreEqual(success ? 3 : 1, manager.GetSlots().Summary(0).Slots.Single(i => i.RelicId == "R15").SlotIndex);
+        Assert.AreEqual(success ? 9 : 7, manager.EnhancePreview.GetProperty("preview").GetProperty("cost").GetInt32());
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void MoveReplyCannotOverwriteRestoredReplacement(bool reconnected)
+    {
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).SetValue(master, _rules);
+        var status = new RequestStatusManager();
+        var waiting = new UniTaskCompletionSource<RpcResponseDto<MoveRelicResponseDto>>();
+        var relics = new Moves(master, status) { Pending = waiting };
+        var run = new RunStateManager(new CurrencyManager(master), new EquipmentManager(master), relics,
+            new SynergyManager(master, relics), new BuffManager(status, new BuffTimer(() => 0)), null);
+        relics.Apply(new RelicChangesDto { Relics = new[] { Item(2, 0), Item(15, 1) } });
+        var task = new MoveRelicUseCase(relics).ExecuteAsync(1, 3);
+        var reply = JsonSerializer.Deserialize<RpcResponseDto<MoveRelicResponseDto>>(@"{
+            ""success"":true,""result"":{""from_slot"":1,""to_slot"":3,""is_swapped"":false},
+            ""state_changes"":{""relics"":[{""relic_id"":""R02"",""slot_index"":0,""multiplier"":1},
+                {""relic_id"":""R15"",""slot_index"":3,""multiplier"":1}],
+                ""enhance"":{""combo"":2,""target_level"":15,""preview"":{""cost"":85,""is_free"":false}}}}");
+        if (reconnected)
+        {
+            run.Restore(JsonSerializer.Deserialize<JsonElement>(@"{
+                ""relics"":[{""relic_id"":""R02"",""slot_index"":0,""multiplier"":1},
+                    {""relic_id"":""R06"",""slot_index"":3,""multiplier"":1}],
+                ""enhance"":{""combo"":0,""target_level"":15,""preview"":{""cost"":170,""is_free"":false}}}"));
+        }
+        waiting.TrySetResult(reply);
+        var result = task.GetAwaiter().GetResult();
+        Assert.AreEqual(reconnected ? 170 : 85, relics.EnhancePreview.GetProperty("preview").GetProperty("cost").GetInt32());
+        CollectionAssert.AreEqual(new[] { "R02", reconnected ? "R06" : "R15" }, relics.GetEquippedIds());
+        Assert.AreEqual(reconnected, result == null);
+    }
+
+    private sealed class Moves : RelicManager
+    {
+        public Moves(MasterDataManager master, RequestStatusManager status) : base(master, null, status) { }
+
+        public int Calls { get; private set; }
+        public UniTaskCompletionSource<RpcResponseDto<MoveRelicResponseDto>> Pending { get; set; }
+        public RpcResponseDto<MoveRelicResponseDto> Reply { get; set; }
+
+        protected override UniTask<RpcResponseDto<MoveRelicResponseDto>> SendMoveAsync(int from, int to)
+        {
+            Calls++;
+            return Pending?.Task ?? UniTask.FromResult(Reply);
+        }
     }
 
     private RelicDto Relic(int number)

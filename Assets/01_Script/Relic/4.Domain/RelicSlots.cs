@@ -32,10 +32,21 @@ public class RelicSlots
         return Calculate(_slots, combo, true);
     }
 
+    public bool CanMove(int from, int to)
+    {
+        bool valid = to >= 0 && to < _config.SlotCount;
+        return valid && HasSource(from, to);
+    }
+
+    private bool HasSource(int from, int to)
+    {
+        return from != to && _slots.Any(x => x.SlotIndex == from);
+    }
+
     public RelicMovePreview Move(int from, int to, int combo)
     {
         ValidateSlot(to);
-        if (from == to || !_slots.Any(x => x.SlotIndex == from))
+        if (!HasSource(from, to))
         {
             throw new ArgumentException("출발 슬롯을 확인하세요.");
         }
