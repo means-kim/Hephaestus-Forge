@@ -32,19 +32,30 @@ public class RelicManager
 
     public async UniTask<RpcResponseDto<MoveRelicResponseDto>> MoveAsync(int from, int to)
     {
-        if (_status.IsInputLocked)
+        if (_status.IsInputLocked || !GetSlots().CanMove(from, to))
         {
             return null;
         }
 
-        var payload = new Dictionary<string, int> { { "from_slot", from }, { "to_slot", to } };
-        var response = await _requests.SendAsync<MoveRelicResponseDto>("move_relic", payload);
+        var original = _items;
+        var response = await SendMoveAsync(from, to);
         if (response?.Success == true)
         {
+            // 이동을 기다리는 동안 교체나 이어하기로 복원한 배치와 미리보기를 유지한다.
+            if (_items != original)
+            {
+                return null;
+            }
             Apply(response.StateChanges.Deserialize<RelicChangesDto>());
         }
 
         return response;
+    }
+
+    protected virtual UniTask<RpcResponseDto<MoveRelicResponseDto>> SendMoveAsync(int from, int to)
+    {
+        var payload = new Dictionary<string, int> { { "from_slot", from }, { "to_slot", to } };
+        return _requests.SendAsync<MoveRelicResponseDto>("move_relic", payload);
     }
 
     public RelicDto GetRelic(int number)
