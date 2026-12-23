@@ -303,6 +303,34 @@ public class AnalyticsNetworkTests
         Assert.That(sent[4].GetProperty("data").GetProperty("input_block_ms").GetInt64(), Is.EqualTo(12000));
     }
 
+    [TestCase("swap_equipment")]
+    [TestCase("store_equipment")]
+    public void 교체와_만석_판매_후_보관의_늦은_성공은_재전송과_이어하기에서_한_번만_센다(string rpcName)
+    {
+        RpcRequestDto trade = CreateRequest();
+        _status.Begin();
+        Action<string, Exception> late = _network.StartAttempt(rpcName, trade, false);
+        _nowMs += RequestPolicy.GetLimit(rpcName).TotalMilliseconds + RequestPolicy.RetryDelays[0].TotalMilliseconds;
+        Action<string, Exception> retry = _network.StartAttempt(rpcName, trade, false);
+        _nowMs += 50;
+        retry(null, null);
+        _status.End();
+
+        _network.StartAttempt("update_play_state", CreateRequest(), true)(null, null);
+        Send(CreateRequest(new Dictionary<string, string> { { "mode", "resume" } }), null, null, "load_game");
+        late(null, null);
+
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(Enumerable.Repeat("network_request", 4)));
+        JsonElement[] data = Data(sent);
+        Assert.That(data.Select(item => item.GetProperty("request_type").GetString()),
+            Is.EqualTo(new[] { rpcName, rpcName, "update_play_state", "load_game" }));
+        Assert.That(sent.Count(item => item.GetProperty("request_id").GetString() == trade.RequestId), Is.EqualTo(2));
+        AssertUnanswered(data[0], true, "NETWORK_TIMEOUT");
+        Assert.That(data[1].GetProperty("attempt_index").GetInt32(), Is.EqualTo(2));
+        Assert.That(data[1].GetProperty("is_success").GetBoolean(), Is.True);
+    }
+
     [Test]
     public void 입력을_막지_않는_저장은_겹친_요청과_섞지_않는다()
     {
