@@ -242,7 +242,7 @@ public class ShopTests
             panel.Show(card, open, _ => Assert.Fail("취소한 교체 구매"));
             Choose(2);
             string selected = detail.text;
-            StringAssert.Contains("R17 반환 4", selected);
+            StringAssert.Contains("제우스의 번개 반환 4", selected);
             StringAssert.Contains("완성 S01", selected);
             var check = new UniTaskCompletionSource<bool?>();
             var decision = new UniTaskCompletionSource<bool>();
@@ -255,7 +255,7 @@ public class ShopTests
             Assert.IsFalse(pending.GetAwaiter().GetResult());
             Assert.AreEqual(selected, detail.text);
             Choose(0);
-            StringAssert.Contains("R01 반환 0", detail.text);
+            StringAssert.Contains("행운의 청동 동전 반환 0", detail.text);
             StringAssert.DoesNotContain("완성 S01", detail.text);
         }
         finally
@@ -293,7 +293,11 @@ public class ShopTests
         var replace = card.Choices[4];
         Assert.IsTrue(card.HighlightSynergy);
         CollectionAssert.AreEqual(new[] { "S01", "S03" }, replace.Synergy.Activated);
-        StringAssert.Contains("R01", replace.DescribeAmplification());
+        string detail = replace.Description();
+        StringAssert.StartsWith("공명의 수정 반환", detail);
+        StringAssert.Contains("인접 증폭 행운의 청동 동전 ×", detail);
+        StringAssert.DoesNotContain("R15", detail);
+        StringAssert.DoesNotContain("R01", detail);
         Assert.IsTrue(shop.SetOpen(true));
         var buying = new PurchaseRelicUseCase(shop).ExecuteAsync(7, card.Slot, replace);
         var reply = JsonSerializer.Deserialize<RpcResponseDto<ShopResponseDto>>(@"{
@@ -835,6 +839,36 @@ public class ShopTests
         }
 
         Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [TestCase("noCatalog")]
+    [TestCase("missingId")]
+    [TestCase("nullEntry")]
+    [TestCase("blankName")]
+    [TestCase("nullName")]
+    public void ReplacementHidesIdWhenNameIsUnavailable(string reason)
+    {
+        var catalog = reason switch
+        {
+            "noCatalog" => null,
+            "missingId" => new Dictionary<string, RelicDto>(),
+            "nullEntry" => new Dictionary<string, RelicDto> { ["R15"] = null },
+            _ => new Dictionary<string, RelicDto> { ["R15"] = new RelicDto { Name = reason == "blankName" ? " " : null } }
+        };
+        var move = new RelicMovePreview
+        {
+            Removed = new UserRelicDto { RelicId = "R15" },
+            Before = new RelicStatSummary(new UserRelicDto[0]),
+            After = new RelicStatSummary(new UserRelicDto[0]),
+            Refund = 2
+        };
+        var replacement = new ShopReplacement(move, 0, 1, 999, catalog)
+        {
+            Synergy = new SynergyPreview { Activated = new string[0], Maintained = new string[0], Deactivated = new string[0] }
+        };
+        string text = replacement.Description();
+        StringAssert.StartsWith("알 수 없는 유물 반환 2", text);
+        StringAssert.DoesNotContain("R15", text);
     }
 
     [Test]
