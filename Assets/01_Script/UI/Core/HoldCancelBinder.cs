@@ -31,12 +31,18 @@ public class HoldCancelBinder : MonoBehaviour, IPointerDownHandler, IPointerUpHa
 
     public void OnPointerDown(PointerEventData eventData)
     {
-        _isHeld = eventData.button == PointerEventData.InputButton.Left;
+        if (eventData.button == PointerEventData.InputButton.Left)
+        {
+            _isHeld = true;
+        }
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        Release();
+        if (eventData == null || eventData.button == PointerEventData.InputButton.Left)
+        {
+            Release();
+        }
     }
 
     public void OnPointerExit(PointerEventData eventData)
