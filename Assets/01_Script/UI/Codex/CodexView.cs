@@ -101,6 +101,14 @@ public class CodexView : MonoBehaviour
         // 책을 닫으면 본문이 비활성화되므로 상시 활성인 도감 루트에서 역순까지 재생한다.
         var overlay = CodexArt.Layer(transform, "SS17", new Vector2(1152, 592), Vector2.zero);
         overlay.enabled = false;
+        // 본문이 독립 캔버스이면 형제 순서만으로는 펼침 그림이 그 위에 보이지 않는다.
+        if (_book.TryGetComponent<Canvas>(out var bookCanvas) && bookCanvas.overrideSorting)
+        {
+            var motionCanvas = overlay.gameObject.AddComponent<Canvas>();
+            motionCanvas.overrideSorting = true;
+            motionCanvas.sortingLayerID = bookCanvas.sortingLayerID;
+            motionCanvas.sortingOrder = bookCanvas.sortingOrder + 1;
+        }
         _bookMotion = overlay.gameObject.AddComponent<CodexPageEffectsView>();
         _bookMotion.BindBook(overlay, frames);
     }
