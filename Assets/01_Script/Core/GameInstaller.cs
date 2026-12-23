@@ -269,6 +269,7 @@ public class GameInstaller : MonoBehaviour
         _sellPriceView.Initialize(getSalePreviewUseCase);
         _sellConfirmPopup.Initialize();
         _sellEffectView.Initialize(playSaleEffectUseCase);
+        _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed;
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,

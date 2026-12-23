@@ -67,12 +67,24 @@ public class AnalyticsWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void MenuEntryRequiresFreshFinalHold(bool relic)
+    [Test]
+    public void ShopBlocksManagementUntilClosed()
+    {
+        var bar = Find<RelicBarView>();
+        foreach (ShopState state in Enum.GetValues(typeof(ShopState)))
+        {
+            Set(_shop, "State", state);
+            Assert.That(bar.IsManagementBlocked(), Is.EqualTo(state != ShopState.Closed), state.ToString());
+        }
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    public void MenuEntryRequiresFreshFinalHold(bool relic, bool keyboard)
     {
         var button = Find<HoldButtonView>();
-        var binder = Find<HoldCancelBinder>();
         Set(Find<FinalChallengeBinder>(), "_active", true);
         for (var parent = button.transform; parent != null; parent = parent.parent)
         {
@@ -82,8 +94,14 @@ public class AnalyticsWiringTests
         var pointer = Activator.CreateInstance(down.GetParameters()[0].ParameterType, new object[] { null });
         void Press()
         {
+            if (keyboard)
+            {
+                var read = typeof(HoldButtonView).GetMethod("ReadSpace", Members);
+                read.Invoke(button, new object[] { true, false, false });
+                read.Invoke(button, new object[] { true, true, true });
+                return;
+            }
             down.Invoke(button, new[] { pointer });
-            typeof(HoldCancelBinder).GetMethod("OnPointerDown").Invoke(binder, new[] { pointer });
         }
         void Tick(float seconds) => typeof(HoldButtonView).GetMethod("Advance", Members)
             .Invoke(button, new object[] { seconds });
@@ -92,8 +110,8 @@ public class AnalyticsWiringTests
         int attempts = 0;
         Set(button, "Completed", (Action)(() => attempts++));
         Press();
-        Tick(1.25f);
-        Assert.That((double)Get(button, "_elapsed"), Is.EqualTo(1.25));
+        Tick(1.49f);
+        Assert.That((double)Get(button, "_elapsed"), Is.EqualTo(1.49).Within(0.0001));
         if (relic)
         {
             var bar = Find<RelicBarView>();
@@ -116,7 +134,7 @@ public class AnalyticsWiringTests
 
         Tick(2f);
         typeof(HoldButtonView).GetMethod("OnPointerUp").Invoke(button, new[] { pointer });
-        binder.OnPointerUp(null);
+        Assert.That(button.HasPendingInput, Is.False);
         Tick(2f);
         Assert.That(attempts, Is.Zero);
         Press();
