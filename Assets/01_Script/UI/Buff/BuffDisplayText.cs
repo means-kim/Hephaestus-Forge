@@ -82,6 +82,11 @@ public static class BuffDisplayText
         {
             lines.Add("시간 정지 중");
         }
+        else if (item.DurationMs.HasValue && !item.IsApplicable)
+        {
+            // 적용 불가 아이콘이 일시정지 모양이라 시간이 멈춘 것으로 오해하지 않게 알린다.
+            lines.Add("남은 시간은 계속 감소");
+        }
 
         return string.Join("\n", lines);
     }

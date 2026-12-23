@@ -112,6 +112,7 @@ public class RelicDragResponseTests
     {
         bool shopping = true;
         _bar.IsManagementBlocked = () => shopping;
+        Assert.IsFalse(_bar.CanToggleManagement);
         var notifications = new List<bool>();
         _bar.PopupChanged += notifications.Add;
         _bar.Open(0);
@@ -125,9 +126,14 @@ public class RelicDragResponseTests
         _moves[0].TrySetResult(null);
         shopping = false;
         Assert.IsFalse(_bar.IsOpen);
+        Assert.IsTrue(_bar.CanToggleManagement);
         _bar.Open(0);
         Assert.IsTrue(_bar.IsOpen);
-        CollectionAssert.AreEqual(new[] { true }, notifications);
+        shopping = true;
+        Assert.IsTrue(_bar.CanToggleManagement);
+        typeof(RelicBarView).GetMethod("Toggle", Private).Invoke(_bar, null);
+        Assert.IsFalse(_bar.CanToggleManagement);
+        CollectionAssert.AreEqual(new[] { true, false }, notifications);
     }
 
     [Test]

@@ -67,6 +67,7 @@ public class ShopPopupView : MonoBehaviour
         _buy = buy;
         _toggle = toggle;
         _view.Changed += Redraw;
+        _view.RefundChanged += Redraw;
         if (!SharedCancel)
         {
             _cancel.action.performed += Cancel;
@@ -76,8 +77,9 @@ public class ShopPopupView : MonoBehaviour
         for (int i = 0; i < _cards.Length; ++i)
         {
             int slot = i;
-            _cards[i].Bind(() => Select(slot), () => ToggleAsync(slot).Forget());
+            _cards[i].Bind(() => Select(slot), () => ToggleAsync(slot).Forget(), () => NotifyShortage(slot));
         }
+        ShopShortageView.Bind(_refresh, () => NotifyShortage(null));
 
         _popup.SetActive(false);
         _replace.gameObject.SetActive(false);
@@ -115,7 +117,11 @@ public class ShopPopupView : MonoBehaviour
 
     private void Cancel(InputAction.CallbackContext context) => TryDismiss();
 
-    internal void CancelWarning() => _choice?.TrySetResult(false);
+    internal void CancelWarning()
+    {
+        _open?.CancelApproval();
+        _choice?.TrySetResult(false);
+    }
 
     internal bool TryDismiss()
     {
@@ -141,14 +147,9 @@ public class ShopPopupView : MonoBehaviour
 
     private async UniTask CloseAsync()
     {
-        if (_choice != null)
+        if (_choice != null || !_open.CanInteract)
         {
             CancelWarning();
-            return;
-        }
-
-        if (!_open.CanInteract)
-        {
             return;
         }
 
@@ -280,6 +281,27 @@ public class ShopPopupView : MonoBehaviour
         }
     }
 
+    private void NotifyShortage(int? index)
+    {
+        if (_data == null || _replace.gameObject.activeSelf)
+        {
+            return;
+        }
+        if (!index.HasValue)
+        {
+            if (!_data.CanRefresh)
+            {
+                _open.NotifyShortage(_data.Cost);
+            }
+            return;
+        }
+        var card = _data.Cards[index.Value];
+        if (card.State == ShopPurchaseState.InsufficientEther)
+        {
+            _open.NotifyShortage(card.Relic.Price);
+        }
+    }
+
     private void Select(int index)
     {
         if (!_open.CanInteract || _replace.gameObject.activeSelf)
@@ -307,8 +329,12 @@ public class ShopPopupView : MonoBehaviour
         {
             var card = _data.Cards[slot.SlotIndex];
             bool legendary = card.Relic.Grade == "legendary";
-            ShowResult(await _buy.ExecuteAsync(version, slot, target,
-                result => _effects.PurchaseAsync(result, legendary && result.RelicId == slot.RelicId)));
+            int cost = card.Relic.Price - (target?.Move.Refund ?? 0);
+            ShowResult(await _buy.ExecuteAsync(version, slot, target, result =>
+            {
+                _open.ShowRefund(result);
+                return _effects.PurchaseAsync(result, legendary && result.RelicId == slot.RelicId);
+            }), cost);
         }
     }
 
@@ -322,7 +348,8 @@ public class ShopPopupView : MonoBehaviour
         long version = _data.Version;
         if (await _open.ApproveAsync(version, _lastChance.ForRefreshAsync, ConfirmLossAsync))
         {
-            ShowResult(await _redraw.ExecuteAsync(version, r => _effects.RefreshAsync(_view.Config, r)));
+            int cost = _data.Cost;
+            ShowResult(await _redraw.ExecuteAsync(version, r => _effects.RefreshAsync(_view.Config, r)), cost);
         }
     }
 
@@ -367,8 +394,12 @@ public class ShopPopupView : MonoBehaviour
         }
     }
 
-    private void ShowResult(RpcResponseDto<ShopResponseDto> response)
+    private void ShowResult(RpcResponseDto<ShopResponseDto> response, int cost = 0)
     {
+        if (this != null && response?.ErrorCode == RpcErrorCode.InsufficientEther)
+        {
+            _open.NotifyShortage(cost);
+        }
         if (this != null && _error != null && response != null)
         {
             _error.text = response.Success ? "" : response.Message;
@@ -386,6 +417,7 @@ public class ShopPopupView : MonoBehaviour
         if (_view != null)
         {
             _view.Changed -= Redraw;
+            _view.RefundChanged -= Redraw;
             if (!SharedCancel && _cancel != null && _cancel.action != null)
             {
                 _cancel.action.performed -= Cancel;

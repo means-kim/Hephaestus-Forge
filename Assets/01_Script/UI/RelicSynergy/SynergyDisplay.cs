@@ -20,7 +20,31 @@ public static class SynergyDisplay
         }
 
         var relics = rule.RequiredRelicIds.Select(id => owned.Contains(id) ? relicName(id) : $"{relicName(id)} (미보유)");
-        return $"{progress}\n{string.Join(" · ", relics)}\n{status.EffectText}";
+        string effect = string.IsNullOrWhiteSpace(status.EffectText) ? rule.EffectText : status.EffectText;
+        return $"{progress}\n{string.Join(" · ", relics)}\n{effect}";
+    }
+
+    public static string CompletionHeading(SynergyChangeDto change)
+    {
+        if (change.IsDual)
+        {
+            return "이중 시너지!";
+        }
+        return change.Activated.Any(item => item.Tier == "reactivated_this_run") ? "시너지 재활성화!" : "시너지 완성!";
+    }
+
+    public static string CompletionText(SynergyDto rule, SynergyChangeDto change)
+    {
+        // 이중 완성에 함께 등장한 기존 조합에는 이번 구매의 완성 등급을 붙이지 않는다.
+        var activation = change.Activated.FirstOrDefault(item => item.SynergyId == rule.SynergyId);
+        string state = activation?.Tier switch
+        {
+            "first_completion" => "최초 완성",
+            "reactivated_this_run" => "재활성화",
+            null => "활성 유지",
+            _ => "활성화"
+        };
+        return $"{rule.Name} <size=75%>{state}</size>\n<size=72%>{rule.EffectText}</size>";
     }
 
     public static decimal Duration(SynergyChangeDto change, SynergyConfigDto config)

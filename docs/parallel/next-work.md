@@ -23,6 +23,8 @@
 | codex-visual | [REL-16·19](../features/relic/tasks.md), [SYN-15·19](../features/relic-synergy/tasks.md), [CUR-15](../features/currency/tasks.md). 승인 그림·음원·HUD 참조와 실제 발동 슬롯을 대조한다 | 대화형 Editor에서 대상 커밋을 확인한 뒤 1920×1080·1440×1080으로 잘림·중복음·풀 회수 확인. 새 음원의 미연결 목록은 [연결표](audio-map.md)에 기록. 씬 변경은 통합에 전달 |
 | codex-kpi | [기존 미확인 사례](../qa/cases/remaining.md)와 [서버 기록](../qa/server-check.md)을 대조한다. #220·#230 결과를 재사용하고 SAV-06·08·10 및 ANA-07~13의 남은 서버 조건만 맡는다 | PGlite와 실제 서버 근거를 구분한다. 권한·재전송·복구 결함은 재현 절차로 전달한다. [서버 시험 범위](verify-claude.md)를 유지한다. 실제 시험은 기존 허가 계정만 사용 |
 | codex-game-feel | 전체 회차 QA 담당. 기존 FullRunTests와 [QA01~15](../features/game-feel/tasks.md)를 매핑한다. 첫 회차 → 강화 → 판매 → 구매 → 보관·교체 → 최종 → 결과 → 재도전, 포기와 중단·복귀 경로부터 확인 | 재현 가능한 통합 시험과 결함 목록을 만든다. 해당 빌드·입력·기대값·실제값·담당을 기록한다. 화면 근거는 visual, 배치 결과는 integration에서 받아 같은 시험을 재사용한다. 마지막으로 진행표와 릴리스 미확인 목록 갱신 |
+| claude-storage | STO-09~13 보관함 | UI/Storage·Storage 전담, 공용 연결은 통합 |
+| claude-enhance | ENH-25·26 일반 목표와 확률·결과 표시 | 일반 강화 표시 전담, 최종 도전 입력과 분리 |
 | claude-stage2 | FLW-34·35·50 일반 튜토리얼과 일시정지의 입력 충돌 및 사용성 | UI/GameFlow의 Tutorial*·PauseRun*과 TutorialTests.cs·TutorialVisualTests.cs 전담. 일반 코드는 codex-stage2, 공용 연결은 통합, 프리팹은 visual에 요청하고 작업표 근거는 flow에 전달 |
 | claude-verify | QA01~15의 후보 버전과 실제 플레이 기록, 모의 시험 및 예외 경로 독립 대조 | docs/qa/claude-play-review.md와 별도 ClaudePlayRegressionTests.cs만 담당. 재현 조건과 미확인 범위를 game-feel과 기능 담당에 전달 |
 | claude-analytics | 분석 이벤트와 SQL·KPI 집계의 동의·재전송·회차 경계 대조 | docs/qa/claude-analytics-review.md와 Tools/KpiCheck/claude-contract.cjs만 담당. 클라이언트 수정은 codex-analytics, 서버 시험은 codex-kpi에 전달 |

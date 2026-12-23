@@ -34,6 +34,7 @@ public class EndingView : MonoBehaviour
     private bool _paused;
     private bool _creditsPaused;
     private bool _storyMusicPending;
+    private bool _waitForResult;
     private bool _focused = true;
     private bool Hidden => _paused || !_focused;
 
@@ -109,7 +110,7 @@ public class EndingView : MonoBehaviour
 
     public void Play(RequestStatusManager requests, Phase start, long attempts, long destroyed,
         string totalTime, string collectionPercent, string description, string quote, string runId,
-        Func<string, UniTask> completeCodex)
+        Func<string, UniTask> completeCodex, bool waitForResult = false)
     {
         if (!isActiveAndEnabled || _input != null)
         {
@@ -120,6 +121,7 @@ public class EndingView : MonoBehaviour
             return;
         }
         _runId = runId;
+        _waitForResult = waitForResult;
         _sequence = new EndingSequence(start, completeCodex != null);
         _input = requests.LockInput();
         _lines = new[]
@@ -150,6 +152,10 @@ public class EndingView : MonoBehaviour
             return;
         }
         Phase before = _sequence.Current;
+        if (before == Phase.Done)
+        {
+            return;
+        }
         bool visible = focused && !Hidden;
         if (before == Phase.Credits)
         {
@@ -255,7 +261,16 @@ public class EndingView : MonoBehaviour
         if (phase == Phase.Done)
         {
             _credits.Draw(1);
-            Stop();
+            if (_waitForResult)
+            {
+                // 저장 지연·재시도 중에는 대장간을 가리고 결과 수신 시 EndingBinder가 잠금을 해제한다.
+                _creditsMusic?.Stop();
+                SelectPanels(Phase.Done);
+            }
+            else
+            {
+                Stop();
+            }
             Finished?.Invoke();
             return;
         }

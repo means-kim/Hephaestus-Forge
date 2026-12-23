@@ -59,6 +59,7 @@ public static class SynergyEvaluator
         var after = Active(definitions, owned);
         return new SynergyPreview
         {
+            Names = definitions.ToDictionary(rule => rule.SynergyId, rule => rule.Name),
             Activated = after.Except(before).ToArray(),
             Maintained = before.Intersect(after).ToArray(),
             Deactivated = before.Except(after).ToArray()

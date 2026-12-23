@@ -36,7 +36,8 @@ public class ShopMiniTests
                 view.Show(card);
                 description.ForceMeshUpdate(true, true);
                 StringAssert.Contains(card.Relic.EffectText, description.text);
-                StringAssert.EndsWith("SYNERGY_01, SYNERGY_02", description.text);
+                StringAssert.EndsWith("\n시너지 완성 가능", description.text);
+                StringAssert.DoesNotContain("SYNERGY_", description.text);
                 Assert.IsTrue(description.enableAutoSizing);
                 Assert.That(description.fontSize, Is.InRange(description.fontSizeMin, originalSize));
                 Assert.IsFalse(description.isTextOverflowing);
@@ -136,6 +137,7 @@ public class ShopMiniTests
         Assert.AreEqual(sold ? "구매 완료" : "4 에테르", offer.Label);
         StringAssert.Contains("시험 유물", offer.Tooltip);
         StringAssert.Contains("전설", offer.Tooltip);
-        Assert.AreEqual(!sold, offer.Tooltip.Contains("S01"));
+        Assert.AreEqual(!sold, offer.Tooltip.Contains("시너지 완성 가능"));
+        StringAssert.DoesNotContain("S01", offer.Tooltip);
     }
 }

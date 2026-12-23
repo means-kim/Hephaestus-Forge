@@ -9,6 +9,19 @@ public class SynergyBadgeView : MonoBehaviour
     [SerializeField] private TMP_Text _name;
     [SerializeField] private TMP_Text _details;
 
+    // 완성 배지는 상세 칸 없이 이름 칸 하나를 사용한다. HUD와 관리 목록의 배치는 유지한다.
+    public void ShowCompletion(SynergyVisualCatalog catalog, SynergyDto rule, SynergyChangeDto change)
+    {
+        Show(catalog, rule, false);
+        if (_name != null)
+        {
+            _name.textWrappingMode = TextWrappingModes.Normal;
+            _name.enableAutoSizing = true;
+            _name.fontSizeMax = 26f;
+            _name.text = SynergyDisplay.CompletionText(rule, change);
+        }
+    }
+
     public void Show(SynergyVisualCatalog catalog, SynergyDto rule, bool hidden, string details = null)
     {
         if (_frame != null)
