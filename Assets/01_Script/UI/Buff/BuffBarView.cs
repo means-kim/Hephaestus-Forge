@@ -19,6 +19,7 @@ public class BuffBarView : MonoBehaviour
     private Func<BuffStateDto, string> _effect;
     private BuffStateDto _hover;
     private IReadOnlyList<BuffStateDto> _items;
+    private IReadOnlyList<BuffStateDto> _previous;
     private bool _expanded;
     private int _seconds;
     private bool _paused;
@@ -102,6 +103,7 @@ public class BuffBarView : MonoBehaviour
             return;
         }
 
+        _previous = _items;
         _items = _useCase.Buffs;
         _hover = null;
         _expanded = false;
@@ -121,6 +123,21 @@ public class BuffBarView : MonoBehaviour
         _overflow.gameObject.SetActive(count > 0);
         _extraCount.text = count > 0 ? $"+{count}" : "";
         DrawTip();
+    }
+
+    // 종료된 버프는 정렬 전 칸에서 사라진다. 숨긴 항목은 +N으로 모은다.
+    public RectTransform EffectTarget(BuffEventDto item)
+    {
+        int index = BuffEffectPlan.FindSlot(_items, item);
+        if (index < 0)
+        {
+            index = BuffEffectPlan.FindSlot(_previous, item);
+        }
+        if (index < 0)
+        {
+            return (RectTransform)transform;
+        }
+        return (RectTransform)(index < _slots.Length ? _slots[index].transform : _overflow.transform);
     }
 
     public void Hover(BuffStateDto item)

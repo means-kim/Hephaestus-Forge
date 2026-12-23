@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class BuffEffectView : MonoBehaviour
+{
+    [Serializable]
+    private class Style
+    {
+        public string Id;
+        public Sprite Energy;
+        public AudioClip Acquire;
+        public AudioClip Consume;
+        public AudioClip End;
+    }
+
+    [SerializeField] private BuffVisualCatalog _catalog;
+    [SerializeField] private BuffBarView _bar;
+    [SerializeField] private BuffDestructionView _destruction;
+    [SerializeField] private BuffBurstView[] _pool;
+    [SerializeField] private Style[] _styles;
+    [SerializeField] private RectTransform _anvil;
+    [SerializeField] private RectTransform _shakeWrapper;
+    [SerializeField] private AudioSource _sound;
+    [SerializeField] private Button _skip;
+
+    private readonly List<BuffEventDto> _awards = new();
+    private readonly Dictionary<RectTransform, Vector3> _bounces = new();
+    private BuffUseCase _buffs;
+    private RequestStatusManager _requests;
+    private BuffEffectPlan _plan;
+    private IDisposable _pause;
+    private IDisposable _lock;
+    private UniTaskCompletionSource _finished;
+    private int _spawned;
+    private float _time;
+    private float _bounce;
+    private float _shake;
+    private Vector2 _rest;
+    private bool _skipPending;
+
+    public event Action<bool> Watched;
+
+    public void Initialize(BuffUseCase buffs, RequestStatusManager requests)
+    {
+        _buffs = buffs;
+        _requests = requests;
+    }
+
+    private void Awake()
+    {
+        _skip.onClick.AddListener(Skip);
+        _skip.gameObject.SetActive(false);
+        _destruction.gameObject.SetActive(false);
+        foreach (var burst in _pool)
+        {
+            burst.Release();
+        }
+    }
+
+    private void OnDestroy() => _skip.onClick.RemoveListener(Skip);
+
+    public UniTask PlayAsync(IReadOnlyList<BuffEventDto> events, bool destroyed, bool special,
+        bool seenNormal, bool seenSpecial, Sprite replacement, string inheritance)
+    {
+        if (!isActiveAndEnabled)
+        {
+            return UniTask.CompletedTask;
+        }
+        if (_finished != null)
+        {
+            if (events != null)
+            {
+                foreach (var item in events)
+                {
+                    PlayInstant(item, events);
+                }
+            }
+            return _finished.Task;
+        }
+        _awards.Clear();
+        if (events != null)
+        {
+            foreach (var item in events)
+            {
+                if (item.Type == "acquire")
+                {
+                    _awards.Add(item);
+                }
+                else
+                {
+                    PlayInstant(item, events);
+                }
+            }
+        }
+        if (!destroyed && _awards.Count == 0)
+        {
+            return UniTask.CompletedTask;
+        }
+        _plan = new BuffEffectPlan(_awards.Count, destroyed, special, seenNormal, seenSpecial);
+        _lock = _requests.LockInput();
+        _pause = _buffs.PauseTimer();
+        _finished = new UniTaskCompletionSource();
+        _spawned = 0;
+        _time = 0;
+        _skipPending = false;
+        _skip.gameObject.SetActive(_plan.CanSkip);
+        _destruction.Begin(replacement, inheritance);
+        _destruction.Draw(_plan, 0);
+        return _finished.Task;
+    }
+
+    private void PlayInstant(BuffEventDto item, IReadOnlyList<BuffEventDto> events)
+    {
+        if (item.Type != "consume" && item.Type != "end")
+        {
+            return;
+        }
+        var slot = _bar.EffectTarget(item);
+        bool trigger = item.Type == "consume";
+        float delay = 0;
+        if (!trigger)
+        {
+            foreach (var other in events)
+            {
+                if (other.Type == "consume" && other.InstanceId == item.InstanceId)
+                {
+                    delay = 0.24f;
+                }
+            }
+        }
+        Spawn(item, slot.position, trigger ? _anvil.position : slot.position, delay);
+        if (trigger && item.BuffId == "B06")
+        {
+            if (_shake <= 0)
+            {
+                _rest = _shakeWrapper.anchoredPosition;
+            }
+            _shake = 0.24f;
+        }
+    }
+
+    private void Spawn(BuffEventDto item, Vector3 from, Vector3 to, float delay)
+    {
+        Style style = Array.Find(_styles, entry => entry.Id == item.BuffId);
+        AudioClip clip = item.Type switch
+        {
+            "acquire" => style?.Acquire,
+            "consume" => style?.Consume,
+            _ => style?.End
+        };
+        if (clip != null)
+        {
+            _sound.PlayOneShot(clip);
+        }
+        var burst = Array.Find(_pool, entry => !entry.Busy);
+        if (burst == null && item.Type == "acquire")
+        {
+            burst = Array.Find(_pool, entry => !entry.Acquisition);
+        }
+        if (burst != null)
+        {
+            burst.Begin(item, _catalog, style?.Energy, Tint(item.BuffId), from, to, delay);
+        }
+    }
+
+    private static Color Tint(string id) => id switch
+    {
+        "B01" => new Color32(255, 214, 90, 255),
+        "B02" => new Color32(82, 191, 255, 255),
+        "B03" => new Color32(255, 242, 194, 255),
+        "B04" => new Color32(183, 122, 255, 255),
+        "B05" => new Color32(255, 245, 170, 255),
+        "B06" => new Color32(255, 152, 69, 255),
+        "B07" => new Color32(255, 73, 61, 255),
+        "B08" => new Color32(141, 215, 255, 255),
+        _ => Color.white
+    };
+
+    private void Update()
+    {
+        float delta = Time.unscaledDeltaTime;
+        UpdateReaction(delta);
+        foreach (var burst in _pool)
+        {
+            burst.Tick(delta);
+        }
+        if (_finished == null)
+        {
+            return;
+        }
+        _time += delta;
+        _destruction.Draw(_plan, _time);
+        while (_spawned < _awards.Count && _time >= _plan.Appear(_spawned))
+        {
+            var item = _awards[_spawned];
+            float offset = (_spawned - ((_awards.Count - 1) * 0.5f)) * 120;
+            Spawn(item, _anvil.TransformPoint(offset, 150, 0), _bar.EffectTarget(item).position, 0);
+            _spawned++;
+        }
+        float flight = Mathf.InverseLerp(_plan.Flight, _plan.Total, _time);
+        foreach (var burst in _pool)
+        {
+            if (burst.Acquisition)
+            {
+                burst.Fly(delta, flight);
+            }
+        }
+        if (_time >= _plan.Total && !_skipPending)
+        {
+            Finish(true);
+        }
+    }
+
+    public void Skip()
+    {
+        if (_finished != null && _plan.CanSkip)
+        {
+            _skipPending = true;
+        }
+    }
+
+    private void LateUpdate()
+    {
+        // 강화 입력의 Update가 끝날 때까지 잠금을 유지한다.
+        if (_skipPending)
+        {
+            Finish(false);
+        }
+    }
+
+    private void Finish(bool completed)
+    {
+        var done = _finished;
+        _finished = null;
+        _skipPending = false;
+        _skip.gameObject.SetActive(false);
+        _destruction.Close();
+        foreach (var burst in _pool)
+        {
+            if (burst.Acquisition || !completed)
+            {
+                burst.Release();
+            }
+        }
+        if (!completed)
+        {
+            _sound?.Stop();
+            ClearReaction();
+        }
+        else if (_plan.Count > 0)
+        {
+            foreach (var item in _awards)
+            {
+                var slot = _bar.EffectTarget(item);
+                _bounces.TryAdd(slot, slot.localScale);
+            }
+            _bounce = 0.18f;
+        }
+        _pause.Dispose();
+        _lock.Dispose();
+        try
+        {
+            if (completed && _plan.Count > 0)
+            {
+                Watched?.Invoke(_plan.Special);
+            }
+        }
+        finally
+        {
+            done.TrySetResult();
+        }
+    }
+
+    private void UpdateReaction(float delta)
+    {
+        if (_shake > 0)
+        {
+            _shake = Mathf.Max(0, _shake - delta);
+            _shakeWrapper.anchoredPosition = _rest + (Vector2.right * (40 * _shake * Mathf.Sin(_shake * 120)));
+        }
+        if (_bounce > 0)
+        {
+            _bounce = Mathf.Max(0, _bounce - delta);
+            float scale = 1 + (0.2f * Mathf.Sin(Mathf.PI * _bounce / 0.18f));
+            foreach (var pair in _bounces)
+            {
+                pair.Key.localScale = pair.Value * scale;
+            }
+            if (_bounce == 0)
+            {
+                _bounces.Clear();
+            }
+        }
+    }
+
+    private void ClearReaction()
+    {
+        if (_shake > 0)
+        {
+            _shakeWrapper.anchoredPosition = _rest;
+        }
+        foreach (var pair in _bounces)
+        {
+            pair.Key.localScale = pair.Value;
+        }
+        _bounces.Clear();
+        _shake = _bounce = 0;
+    }
+
+    private void OnDisable()
+    {
+        if (_finished != null)
+        {
+            Finish(false);
+        }
+        ClearReaction();
+        _sound?.Stop();
+        foreach (var burst in _pool)
+        {
+            burst.Release();
+        }
+    }
+}
