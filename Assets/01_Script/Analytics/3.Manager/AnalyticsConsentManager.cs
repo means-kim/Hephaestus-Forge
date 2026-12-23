@@ -85,11 +85,7 @@ public class AnalyticsConsentManager
         }
 
         string loginId = _loginId;
-        if (isAccepted)
-        {
-            _unsavedDeclines.Remove(loginId);
-        }
-        else
+        if (!isAccepted)
         {
             _unsavedDeclines.Add(loginId);
             SetStatus(AnalyticsParticipation.Declined);
@@ -108,9 +104,16 @@ public class AnalyticsConsentManager
             return false;
         }
 
+        // 서버가 이전 선택을 돌려줄 수도 있다. 재참여가 확인되기 전에는 미저장 철회를 유지한다.
+        AnalyticsParticipation saved = AnalyticsPreference.Parse(response.Result);
+        if (saved != (isAccepted ? AnalyticsParticipation.Accepted : AnalyticsParticipation.Declined))
+        {
+            return false;
+        }
+
         _unsavedDeclines.Remove(loginId);
         SavedSequence = sequence;
-        SetStatus(AnalyticsPreference.Parse(response.Result));
+        SetStatus(saved);
         return true;
     }
 

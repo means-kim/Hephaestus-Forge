@@ -176,6 +176,38 @@ public class AnalyticsConsentTests
     }
 
     [Test]
+    public void 철회와_재참여가_모두_저장되지_않으면_재로그인해도_철회를_유지한다()
+    {
+        SignIn("accepted");
+        _repository.Failure = new RequestFailedException(RequestFailure.Transient, null);
+        Assert.That(Run(_consent.ChooseAsync(false)), Is.False);
+        Assert.That(Run(_consent.ChooseAsync(true)), Is.False);
+        _repository.Failure = null;
+        _repository.Sent.Clear();
+        SignIn("accepted", "session-2");
+        Assert.That(_consent.IsCollecting, Is.False);
+        Assert.That(_repository.Sent.Count, Is.EqualTo(1));
+        Assert.That(_repository.Payload(0).Item1, Is.EqualTo("declined"));
+    }
+
+    [TestCase("accepted")]
+    [TestCase(null)]
+    public void 철회_성공_응답이_거절을_확인하지_않으면_수집을_재개하지_않는다(string status)
+    {
+        SignIn("accepted");
+        var response = _repository.Hold();
+        UniTask<bool> withdrawing = _consent.ChooseAsync(false);
+        response.TrySetResult(status == null ? new RpcResponseDto<AnalyticsPreferenceDto> { Success = true } : Saved(status));
+        Assert.That(Run(withdrawing), Is.False);
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+        Assert.That(_consent.SavedSequence, Is.Zero);
+        _repository.Held = null;
+        SignIn("accepted", "session-2");
+        Assert.That(_consent.IsCollecting, Is.False);
+        Assert.That(_repository.Payload(1).Item1, Is.EqualTo("declined"));
+    }
+
+    [Test]
     public void 저장하지_못한_철회_뒤에_다시_참여하면_참여를_따른다()
     {
         SignIn("accepted");
