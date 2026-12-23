@@ -17164,6 +17164,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 57c0e91d518449e4f97f35610c86df4a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::EnhanceResultEffectView
+  _relicSlots:
+  - {fileID: 7470200040000100}
+  - {fileID: 7470200040000101}
+  - {fileID: 7470200040000102}
+  - {fileID: 7470200040000103}
+  - {fileID: 7470200040000104}
   _catalog: {fileID: 11400000, guid: ff3ea41557f13994aa313638bf5b8ea1, type: 2}
   _burst: {fileID: 560800230}
   _resultText: {fileID: 658645186}
@@ -19352,6 +19358,31 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a3f9a714ef404e04934e0bc1e30a9ae8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::BuffBarView
+--- !u!224 &7470200040000100 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7940296071760996840, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+  m_PrefabInstance: {fileID: 1152361100}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &7470200040000101 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7348351017661681092, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+  m_PrefabInstance: {fileID: 1152361100}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &7470200040000102 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1210659628204963884, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+  m_PrefabInstance: {fileID: 1152361100}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &7470200040000103 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7508242212349230251, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+  m_PrefabInstance: {fileID: 1152361100}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &7470200040000104 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 4747591633066499109, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+  m_PrefabInstance: {fileID: 1152361100}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1152361100
 PrefabInstance:
   m_ObjectHideFlags: 0
