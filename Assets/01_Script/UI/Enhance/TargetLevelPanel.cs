@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -23,6 +24,7 @@ public class TargetLevelPanel : MonoBehaviour
     private int _level;
     private bool _hasTarget;
     private bool _saving;
+    private TargetPressGuard[] _guards;
 
     public void Initialize(
         SetEnhanceTargetUseCase setEnhanceTargetUseCase, GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
@@ -42,8 +44,15 @@ public class TargetLevelPanel : MonoBehaviour
             step.Button.onClick.AddListener(step.Click);
         }
 
+        _guards ??= _stepButtons.Select(step => step.Button).Append(_enableButton).Append(_disableButton)
+            .Select(button => button.gameObject.AddComponent<TargetPressGuard>()).ToArray();
         Close();
     }
+
+    private void OnEnable() => _setEnhanceTargetUseCase?.SetOpen(true);
+
+    // 버튼, ESC, 화면 종료 중 무엇으로 닫혀도 강화 입력을 돌려준다.
+    private void OnDisable() => _setEnhanceTargetUseCase?.SetOpen(false);
 
     private void EnableTarget() =>
         ApplyAsync(_enableButton, () => _setEnhanceTargetUseCase.EnableAsync(_level)).Forget();
@@ -133,6 +142,10 @@ public class TargetLevelPanel : MonoBehaviour
     // 창을 연 채 회차나 계정이 바뀌어도 이전에 고르던 숫자를 저장하지 않게 한다.
     private void SelectSaved()
     {
+        foreach (TargetPressGuard guard in _guards)
+        {
+            guard.Drop();
+        }
         if (gameObject.activeSelf)
         {
             Select(_setEnhanceTargetUseCase.TargetLevel ?? DefaultLevel);

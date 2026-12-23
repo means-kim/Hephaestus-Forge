@@ -89,6 +89,9 @@ public class EnhanceManager
         return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold, tier);
     }
 
+    // 목표 창이 열린 동안에는 강화하지 않는다(ENH-EX-07).
+    public bool IsTargetOpen { get; set; }
+
     public EnhanceBlock Judge(bool isFinal)
     {
         if (!EnhanceGate.Matches(_equipmentManager.Active, _data.Preview, isFinal))
@@ -96,7 +99,7 @@ public class EnhanceManager
             return EnhanceBlock.Unavailable;
         }
         EnhanceState required = isFinal ? EnhanceState.TargetReached : EnhanceState.Idle;
-        return EnhanceGate.Judge(State, required, _data.Preview, !_sellManager.CanSell);
+        return EnhanceGate.Judge(State, required, _data.Preview, IsTargetOpen || !_sellManager.CanSell);
     }
 
     public bool WarnsAutoSale(int level)

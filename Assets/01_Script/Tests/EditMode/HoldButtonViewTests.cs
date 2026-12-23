@@ -147,6 +147,48 @@ public class HoldButtonViewTests
         Assert.AreEqual(1, _completed);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 막힌_동안의_홀드는_풀린_뒤에_이어지지_않는다(bool pointer)
+    {
+        bool allowed = false;
+        _button.CanHold = () => allowed;
+        Space(true, false, false);
+        Press();
+        Assert.IsFalse(_button.HasPendingInput);
+        allowed = true;
+        Space(true, true, false);
+        Advance(2);
+        Assert.Zero(_completed);
+
+        // 진행 중에 막히면 취소하고, 풀린 뒤에도 새로 눌러야 한다.
+        Space(true, false, false);
+        Press();
+        Advance(1.49f);
+        allowed = false;
+        Invoke("CancelBlocked");
+        Assert.Zero(Fill);
+        allowed = true;
+        Space(true, true, false);
+        Advance(2);
+        Assert.Zero(_completed);
+
+        Space(true, false, false);
+        Press();
+        Advance(1.5f);
+        Assert.AreEqual(1, _completed);
+
+        void Press()
+        {
+            if (pointer)
+            {
+                Pointer("OnPointerDown");
+                return;
+            }
+            Space(true, true, true);
+        }
+    }
+
     private void Space(bool selected, bool held, bool pressed) =>
         typeof(HoldButtonView).GetMethod("ReadSpace", Private).Invoke(_button, new object[] { selected, held, pressed });
 
