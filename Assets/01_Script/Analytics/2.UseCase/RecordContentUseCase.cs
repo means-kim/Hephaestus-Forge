@@ -134,6 +134,12 @@ public class RecordContentUseCase
         _shop.OpenedMs = null;
         _storage.OpenedMs = null;
         _codex.OpenedMs = null;
+        // 마지막 프레임 이후 참여 전에 연 화면은 다음 프레임에 새 방문으로 세지 않는다.
+        if (_consentManager.IsCollecting)
+        {
+            _shop.IsOpen = _runManager.IsPlaying && _shopManager.State != ShopState.Closed;
+            _codex.IsOpen = _runManager.IsPlaying && _codexManager.IsOpen;
+        }
     }
 
     private class Visit
