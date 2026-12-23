@@ -264,13 +264,18 @@ public class RelicTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void MoveReplyCannotOverwriteRestoredReplacement(bool reconnected)
+    [TestCase(false, "logout")]
+    [TestCase(false, "account")]
+    [TestCase(false, "next")]
+    public void MoveReplyCannotOverwriteRestoredReplacement(bool reconnected, string transition = null)
     {
         var master = new MasterDataManager(null, null, null);
         typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).SetValue(master, _rules);
         var status = new RequestStatusManager();
         var waiting = new UniTaskCompletionSource<RpcResponseDto<MoveRelicResponseDto>>();
         var relics = new Moves(master, status) { Pending = waiting };
+        var context = ("session", "run");
+        relics.RequestContext = () => context;
         var run = new RunStateManager(new CurrencyManager(master), new EquipmentManager(master), relics,
             new SynergyManager(master, relics), new BuffManager(status, new BuffTimer(() => 0)), null);
         relics.Apply(new RelicChangesDto { Relics = new[] { Item(2, 0), Item(15, 1) } });
@@ -287,8 +292,22 @@ public class RelicTests
                     {""relic_id"":""R06"",""slot_index"":3,""multiplier"":1}],
                 ""enhance"":{""combo"":0,""target_level"":15,""preview"":{""cost"":170,""is_free"":false}}}"));
         }
+        context = transition switch
+        {
+            "logout" => (null, null),
+            "account" => ("other", "run"),
+            "next" => ("session", "next"),
+            _ => context
+        };
         waiting.TrySetResult(reply);
         var result = task.GetAwaiter().GetResult();
+        if (transition != null)
+        {
+            Assert.IsNull(result);
+            CollectionAssert.AreEqual(new[] { "R02", "R15" }, relics.GetEquippedIds());
+            Assert.AreEqual(JsonValueKind.Undefined, relics.EnhancePreview.ValueKind);
+            return;
+        }
         Assert.AreEqual(reconnected ? 170 : 85, relics.EnhancePreview.GetProperty("preview").GetProperty("cost").GetInt32());
         CollectionAssert.AreEqual(new[] { "R02", reconnected ? "R06" : "R15" }, relics.GetEquippedIds());
         Assert.AreEqual(reconnected, result == null);

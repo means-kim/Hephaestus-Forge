@@ -16,12 +16,22 @@ public class ProbabilityDetailPopup : MonoBehaviour
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
         _openButton.onClick.AddListener(Toggle);
-        _closeButton.onClick.AddListener(() => gameObject.SetActive(false));
+        _closeButton.onClick.AddListener(Close);
         gameObject.SetActive(false);
     }
 
+    private void Close() => gameObject.SetActive(false);
+
     private void OnDestroy()
     {
+        if (_openButton != null)
+        {
+            _openButton.onClick.RemoveListener(Toggle);
+        }
+        if (_closeButton != null)
+        {
+            _closeButton.onClick.RemoveListener(Close);
+        }
         if (_getEnhanceDisplayUseCase != null)
         {
             _getEnhanceDisplayUseCase.Changed -= Show;

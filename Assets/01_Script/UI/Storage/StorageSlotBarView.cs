@@ -9,6 +9,7 @@ using UnityEngine.UI;
 
 public class StorageSlotBarView : MonoBehaviour
 {
+    [SerializeField] private StorageEffectView _effects;
     [SerializeField] private StorageSlotView[] _slots;
     [SerializeField] private Button _storeButton;
     [SerializeField] private Button _detailButton;
@@ -89,9 +90,10 @@ public class StorageSlotBarView : MonoBehaviour
         _swapPopup.Initialize();
         _storeButton.onClick.AddListener(Store);
         _detailButton.onClick.AddListener(Toggle);
-        _input.Changed += ResetView;
-        ResetView();
-        Bind(true);
+        if (isActiveAndEnabled)
+        {
+            OnEnable();
+        }
     }
 
     public bool BeginDrag(DragPoint point, int index, Action restoreImage)
@@ -121,7 +123,7 @@ public class StorageSlotBarView : MonoBehaviour
         return true;
     }
 
-    public bool Drop(DragPoint start, int from, DragPoint end, int to)
+    public async UniTask<bool> DropAsync(DragPoint start, int from, DragPoint end, int to)
     {
         if (_dragSnapshot == null || _dragInput == null || _dragSource != start || _dragIndex != from)
         {
@@ -153,13 +155,23 @@ public class StorageSlotBarView : MonoBehaviour
 
         if (action == StorageAction.MoveSlot)
         {
-            bool sent = _move.Execute(from, to);
-            if (!sent)
+            var drag = _dragSnapshot;
+            _busy = true;
+            try
             {
-                _notice.text = "슬롯 이동은 아직 지원하지 않습니다.";
+                var response = await _move.ExecuteAsync(from, to, PlayAsync);
+                Report(response);
+                return response?.Success == true;
             }
-
-            return sent;
+            finally
+            {
+                _busy = false;
+                // 성공·재동기화 때는 Changed가 이미 드래그를 정리했다. 거절 시 복귀가 끝날 때까지 잠근다.
+                if (_dragSnapshot == drag)
+                {
+                    _dragInput = _input.LockDragInput();
+                }
+            }
         }
 
         ExecuteAsync(action, end == DragPoint.Anvil ? from : to).Forget();
@@ -335,6 +347,7 @@ public class StorageSlotBarView : MonoBehaviour
         finally
         {
             _busy = false;
+            RefreshCapacity();
         }
     }
 
@@ -353,6 +366,7 @@ public class StorageSlotBarView : MonoBehaviour
         finally
         {
             _busy = false;
+            RefreshCapacity();
         }
     }
 
@@ -374,12 +388,13 @@ public class StorageSlotBarView : MonoBehaviour
         finally
         {
             _busy = false;
+            RefreshCapacity();
         }
     }
 
     private void Report<T>(RpcResponseDto<T> response)
     {
-        if (this != null && response?.Success == false)
+        if (this != null && isActiveAndEnabled && _notice != null && response?.Success == false)
         {
             _notice.text = response.Message;
         }
@@ -387,8 +402,30 @@ public class StorageSlotBarView : MonoBehaviour
 
     private UniTask PlayAsync(StorageResponseDto result)
     {
-        float duration = result.Action == "swap" ? Config.SwapDuration : Config.StoreDuration;
-        return _slots[result.SlotIndex].PlayAsync(duration);
+        if (this == null || !isActiveAndEnabled)
+        {
+            return UniTask.CompletedTask;
+        }
+        bool swap = result.Action == "swap";
+        float duration = swap ? Config.SwapDuration : Config.StoreDuration;
+        var slot = _slots[result.SlotIndex];
+        if (slot == null)
+        {
+            return UniTask.CompletedTask;
+        }
+        if (_effects == null || result.Action == "move")
+        {
+            return slot.PlayAsync(duration);
+        }
+        var view = _input.View;
+        var item = view.Items[result.SlotIndex];
+        if (item == null || item.InstanceId != result.StoredEquipmentId)
+        {
+            return UniTask.CompletedTask;
+        }
+        var active = swap && view.Active != null ? _sprite(view.Active.AssetKey) : null;
+        return UniTask.WhenAll(slot.PlayAsync(duration),
+            _effects.PlayAsync(slot, _sprite(item.AssetKey), active, swap, duration));
     }
 
     private async UniTask<bool> ConfirmSaleAsync(SalePreview preview)
@@ -406,7 +443,10 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void CancelConfirmation()
     {
-        _swapPopup.Cancel();
+        if (_swapPopup != null)
+        {
+            _swapPopup.Cancel();
+        }
         if (_confirmingSale && _salePopup != null)
         {
             // 공용 판매 확인창은 비활성화되면 취소로 응답한다.
@@ -425,29 +465,66 @@ public class StorageSlotBarView : MonoBehaviour
         ResetView();
     }
 
-    private void ResetView()
+    private void ResetView() => ResetContent(true);
+
+    private void ResetContent(bool redraw)
     {
+        foreach (var slot in _slots)
+        {
+            if (slot != null)
+            {
+                slot.StopBounce();
+            }
+        }
+        if (_effects != null)
+        {
+            _effects.Stop();
+        }
         ClearDrag();
         CancelConfirmation();
         _selected = -1;
         _selecting = false;
         _bulk.Clear();
-        _detail.gameObject.SetActive(false);
-        _full.gameObject.SetActive(false);
         _pause?.Dispose();
         _pause = null;
-        _notice.text = "";
-        Render();
+        if (_detail != null)
+        {
+            _detail.gameObject.SetActive(false);
+        }
+        if (_full != null)
+        {
+            _full.gameObject.SetActive(false);
+        }
+        if (_notice != null)
+        {
+            _notice.text = "";
+        }
+        if (redraw && isActiveAndEnabled)
+        {
+            Render();
+        }
+    }
+
+    private void RefreshCapacity()
+    {
+        if (this != null && _effects != null && Ready)
+        {
+            _effects.ShowCapacity(_input.View.Slots.EmptyCount);
+        }
     }
 
     private void Render()
     {
-        if (!Ready)
+        if (!isActiveAndEnabled || !Ready)
         {
             return;
         }
 
         StorageViewModel view = _input.View;
+        if (_effects != null && !_busy)
+        {
+            _effects.ShowCapacity(view.Slots.EmptyCount);
+        }
         for (int i = 0; i < _slots.Length; i++)
         {
             bool highlight = _selected == i || (_dragSnapshot != null && (_dragSource == DragPoint.ActiveEquipment || _dragIndex == i));
@@ -490,6 +567,10 @@ public class StorageSlotBarView : MonoBehaviour
     {
         foreach (InputActionReference key in _shortcuts)
         {
+            if (key == null || key.action == null)
+            {
+                continue;
+            }
             key.action.performed -= Shortcut;
             if (attach)
             {
@@ -497,8 +578,7 @@ public class StorageSlotBarView : MonoBehaviour
             }
         }
 
-        _toggle.action.performed -= ToggleKey;
-        if (!SharedCancel)
+        if (!SharedCancel && _cancel != null && _cancel.action != null)
         {
             _cancel.action.performed -= CancelKey;
             if (attach)
@@ -506,6 +586,11 @@ public class StorageSlotBarView : MonoBehaviour
                 _cancel.action.performed += CancelKey;
             }
         }
+        if (_toggle == null || _toggle.action == null)
+        {
+            return;
+        }
+        _toggle.action.performed -= ToggleKey;
         if (attach)
         {
             _toggle.action.performed += ToggleKey;
@@ -518,7 +603,7 @@ public class StorageSlotBarView : MonoBehaviour
         {
             Bind(false);
             _input.Changed -= ResetView;
-            ResetView();
+            ResetContent(false);
         }
     }
 
@@ -526,9 +611,10 @@ public class StorageSlotBarView : MonoBehaviour
     {
         if (_input != null)
         {
+            _input.Changed -= ResetView;
             _input.Changed += ResetView;
             Bind(true);
-            Render();
+            ResetView();
         }
     }
 

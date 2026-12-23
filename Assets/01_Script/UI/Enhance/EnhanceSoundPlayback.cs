@@ -8,6 +8,10 @@ public class EnhanceSoundPlayback
     private readonly HashSet<AudioClip> _played = new();
     private EnhancePresentationPlan _current;
     private bool _revealed;
+    private AudioClip _last;
+    private AudioClip _strike;
+
+    public AudioClip Strike => _strike;
 
     public bool BeginSwing(EnhancePresentationPlan plan, EnhanceEffectCatalog catalog, Action stop, Action<AudioClip> play)
     {
@@ -21,7 +25,8 @@ public class EnhanceSoundPlayback
         _revealed = false;
         _played.Clear();
         // 타격음이 휘두르기에도 지정된 경우 접촉 순간을 우선한다.
-        if (catalog.SwingSound != catalog.SelectedStrikeSound)
+        _strike = plan.Result.IsFinal ? catalog.FinalStrike : catalog.NextStrike(_last);
+        if (!plan.Result.IsFinal && catalog.SwingSound != _strike)
         {
             PlayOnce(catalog.SwingSound, play);
         }
@@ -43,9 +48,15 @@ public class EnhanceSoundPlayback
         }
 
         _revealed = true;
-        PlayOnce(catalog.SelectedStrikeSound, play);
+        PlayOnce(_strike, play);
+        if (plan.Result.IsFinal)
+        {
+            return true;
+        }
+
+        _last = _strike;
         PlayOnce(catalog.Get(plan).Sound, play);
-        PlayOnce(catalog.GetComboSound(plan.ComboEffectTier), play);
+        PlayOnce(catalog.GetComboSound(plan.EntryTier), play);
         return true;
     }
 

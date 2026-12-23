@@ -9,10 +9,11 @@ public class EnhancePresentationPlan
     private const string Sold = "sold";
     private const string ComboKeepSynergy = "S06";
 
-    public EnhancePresentationPlan(EnhanceResultDto result, EquipmentEvolutionDiff diff, int comboTier)
+    public EnhancePresentationPlan(EnhanceResultDto result, EquipmentEvolutionDiff diff, int comboTier, int previousTier = 0)
     {
         Result = result;
         ComboTier = comboTier;
+        PreviousTier = previousTier;
         ResultType = GetResultType(result.InitialResult);
         Protection = GetProtection(result.Protection?.Type);
         // 최종 강화는 10단위 연출 대신 전용 연출을 쓴다.
@@ -27,11 +28,19 @@ public class EnhancePresentationPlan
 
     public EnhanceResultDto Result { get; }
 
+    public EnhanceImpact Impact => EnhanceImpactSelector.Select(ResultType, Result);
+
     public EnhanceResultType ResultType { get; }
 
     public ProtectionKind Protection { get; }
 
-    // 콤보에 따른 연출 단계(0~4)
+    public int PreviousTier { get; }
+
+    public int EntryTier => global::ComboTier.Entry(PreviousTier, ComboTier, ComboEffectTier > 0);
+
+    public bool BreakCombo => global::ComboTier.Breaks(Result.PreviousCombo, Result.NewCombo);
+
+    // 현재 회차의 표시 구간
     public int ComboTier { get; }
 
     // 방어로 유지되거나 실패로 일부 남은 콤보에는 성공 강조를 붙이지 않는다.

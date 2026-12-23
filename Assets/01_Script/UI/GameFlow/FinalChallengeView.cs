@@ -22,6 +22,9 @@ public sealed class FinalChallengeView : MonoBehaviour
     [SerializeField] private ParticleSystem _release;
     [SerializeField] private AudioSource _music;
     [SerializeField] private AudioSource _heartbeat;
+    [SerializeField] private Image _challengeButton;
+    [SerializeField] private AudioSource _chargeSound;
+    [SerializeField] private AudioSource _cancelSound;
 
     private readonly FinalChallengeSequence _sequence = new();
     private Vector2 _origin;
@@ -35,6 +38,10 @@ public sealed class FinalChallengeView : MonoBehaviour
     private bool _suspended;
 
     public event Action EntryFinished;
+    public event Action Enabled;
+    public bool IsActive => _sequence.Active;
+
+    private void OnEnable() => Enabled?.Invoke();
 
     // 활성 장비가 최종 도전 화면에 실제로 진입했을 때만 호출한다.
     public void Enter(bool alreadySeen)
@@ -74,12 +81,16 @@ public sealed class FinalChallengeView : MonoBehaviour
         // HoldButtonView.Update가 그린 값만 읽는다. 완료 이벤트는 게이지 초기화와 같은 프레임에 온다.
         float previous = _sequence.ChargeSeconds;
         _sequence.ObserveGauge(_holdFill.fillAmount);
+        if (previous == 0 && _sequence.ChargeSeconds > 0)
+        {
+            if (_chargeSound != null)
+            {
+                _chargeSound.Play();
+            }
+        }
         if (previous > 0 && _sequence.ChargeSeconds == 0)
         {
-            if (_release != null)
-            {
-                _release.Play();
-            }
+            ReleaseEnergy();
         }
         Draw();
         if (finished)
@@ -93,6 +104,10 @@ public sealed class FinalChallengeView : MonoBehaviour
         float t = _sequence.Age / _sequence.Duration;
         float shake = Mathf.InverseLerp(0.06f, 0.25f, t);
         _frame.anchoredPosition = _origin + Vector2.up * (Mathf.Sin(shake * 32) * (1 - shake) * 12);
+        if (_challengeButton != null)
+        {
+            _challengeButton.enabled = _challengeButton.sprite != null;
+        }
         _entryBlocker.SetActive(_sequence.Entering);
         _caption.alpha = Mathf.InverseLerp(0.1f, 0.25f, t) * (1 - Mathf.InverseLerp(0.8f, 1, t));
         _column.alpha = _sequence.Entering ? Mathf.Sin(t * Mathf.PI) : 0;
@@ -104,6 +119,10 @@ public sealed class FinalChallengeView : MonoBehaviour
         if (_music != null)
         {
             _music.volume = _sequence.Silent ? 0 : _volume;
+        }
+        if (_sequence.Silent)
+        {
+            StopCharge();
         }
         if (_beat == _sequence.Heartbeat)
         {
@@ -132,13 +151,31 @@ public sealed class FinalChallengeView : MonoBehaviour
         }
         if (_sequence.ChargeSeconds > 0)
         {
-            if (_release != null)
-            {
-                _release.Play();
-            }
+            ReleaseEnergy();
         }
         _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
         Draw();
+    }
+
+    private void ReleaseEnergy()
+    {
+        StopCharge();
+        if (_release != null)
+        {
+            _release.Play();
+        }
+        if (_cancelSound != null)
+        {
+            _cancelSound.Play();
+        }
+    }
+
+    private void StopCharge()
+    {
+        if (_chargeSound != null)
+        {
+            _chargeSound.Stop();
+        }
     }
 
     private void CompleteHold()
@@ -146,6 +183,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         // 먼저 호출된 완료 구독자가 이미 화면을 닫았을 수 있다.
         if (_sequence.Active && !_suspended)
         {
+            StopCharge();
             _sequence.Interrupt();
             Draw();
         }
@@ -197,9 +235,12 @@ public sealed class FinalChallengeView : MonoBehaviour
         {
             return;
         }
-        _hold.Completed -= CompleteHold;
-        Restore();
+        if (_hold != null)
+        {
+            _hold.Completed -= CompleteHold;
+        }
         _sequence.Leave();
+        Restore();
         _suspended = false;
         if (_music != null)
         {
@@ -210,16 +251,52 @@ public sealed class FinalChallengeView : MonoBehaviour
     private void Restore()
     {
         _sequence.Interrupt();
-        _frame.anchoredPosition = _origin;
-        _frame.localScale = _scale;
-        _rune.localRotation = _rotation;
-        _surroundings.alpha = _alpha;
-        _gauge.alpha = 0;
-        _energy.alpha = 0;
-        _caption.alpha = 0;
-        _column.alpha = 0;
-        _entryBlocker.SetActive(false);
-        _effects.SetActive(false);
+        StopCharge();
+        if (_cancelSound != null)
+        {
+            _cancelSound.Stop();
+        }
+        if (_challengeButton != null)
+        {
+            _challengeButton.enabled = false;
+        }
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _origin;
+            _frame.localScale = _scale;
+        }
+        if (_rune != null)
+        {
+            _rune.localRotation = _rotation;
+        }
+        if (_surroundings != null)
+        {
+            _surroundings.alpha = _alpha;
+        }
+        if (_gauge != null)
+        {
+            _gauge.alpha = 0;
+        }
+        if (_energy != null)
+        {
+            _energy.alpha = 0;
+        }
+        if (_caption != null)
+        {
+            _caption.alpha = 0;
+        }
+        if (_column != null)
+        {
+            _column.alpha = 0;
+        }
+        if (_entryBlocker != null)
+        {
+            _entryBlocker.SetActive(false);
+        }
+        if (_effects != null)
+        {
+            _effects.SetActive(false);
+        }
         _beat = false;
         if (_heartbeat != null)
         {

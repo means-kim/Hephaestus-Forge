@@ -21,6 +21,8 @@ public class EndingView : MonoBehaviour
     [SerializeField] private TMP_Text _subtitle;
     [SerializeField] private EndingCreditsView _credits;
 
+    [SerializeField] private AudioSource _creditsMusic;
+    private string _runId;
     private IDisposable _input;
     private EndingSequence _sequence;
     private string[] _lines;
@@ -62,7 +64,8 @@ public class EndingView : MonoBehaviour
     public bool IsPlaying => _sequence != null;
 
     public void Play(RequestStatusManager requests, Phase start, long attempts, long destroyed,
-        string totalTime, string collectionPercent, string categories, bool full, string description, string quote)
+        string totalTime, string collectionPercent, string categories, bool full, string description, string quote,
+        string runId = null)
     {
         if (!isActiveAndEnabled || _input != null)
         {
@@ -72,6 +75,7 @@ public class EndingView : MonoBehaviour
         {
             return;
         }
+        _runId = runId;
         _sequence = new EndingSequence(start, !string.IsNullOrEmpty(categories), full);
         _input = requests.LockInput();
         _lines = new[]
@@ -82,7 +86,7 @@ public class EndingView : MonoBehaviour
             $"그리고 {collectionPercent}%의 신화가 기록되었다.",
             "세상에서 가장 강한 검을 찾아 여기까지 왔는가?",
             "그렇다면 자네가 처음 들었던 검을 다시 한번 살펴보게.",
-            "달라진 것은 자네의 손일세."
+            "달라진 것은 <color=#97712C>자네</color>의 <color=#97712C>손</color>일세."
         };
         _codex = full ? "신화의 서 완성\n55종의 기록이 모두 모였다." : $"{categories} 도감 완성";
         _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
@@ -131,8 +135,14 @@ public class EndingView : MonoBehaviour
 
     private static void Read(InputActionReference source, ref bool held, ref bool pressed)
     {
-        foreach (var control in source.action.controls)
+        if (source == null || source.action == null)
         {
+            return;
+        }
+        var controls = source.action.controls;
+        for (int i = 0; i < controls.Count; i++)
+        {
+            var control = controls[i];
             if (control is not ButtonControl button)
             {
                 continue;
@@ -155,12 +165,30 @@ public class EndingView : MonoBehaviour
 
     private void SelectPanels(Phase phase)
     {
-        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
-        _detail.SetActive(phase == Phase.Detail);
-        _continue.interactable = false;
-        _completion.gameObject.SetActive(phase == Phase.Codex);
-        _story.SetActive(phase == Phase.Story);
-        _credits.gameObject.SetActive(phase == Phase.Credits);
+        if (_birth != null)
+        {
+            _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
+        }
+        if (_detail != null)
+        {
+            _detail.SetActive(phase == Phase.Detail);
+        }
+        if (_continue != null)
+        {
+            _continue.interactable = false;
+        }
+        if (_completion != null)
+        {
+            _completion.gameObject.SetActive(phase == Phase.Codex);
+        }
+        if (_story != null)
+        {
+            _story.SetActive(phase == Phase.Story);
+        }
+        if (_credits != null)
+        {
+            _credits.gameObject.SetActive(phase == Phase.Credits);
+        }
     }
 
     private void ShowPhase()
@@ -178,15 +206,23 @@ public class EndingView : MonoBehaviour
         switch (phase)
         {
             case Phase.Birth:
-                _birth.Begin();
+                _birth.Begin(_runId);
                 break;
             case Phase.Codex:
                 _completion.text = _codex;
                 break;
             case Phase.Story:
+                _birth.PlayMusic();
+                _subtitle.richText = true;
+                _subtitle.maxVisibleCharacters = int.MaxValue;
                 _shown = -2;
                 break;
             case Phase.Credits:
+                _birth.StopAudio();
+                if (_creditsMusic != null)
+                {
+                    _creditsMusic.Play();
+                }
                 _credits.Begin(_sequence);
                 break;
         }
@@ -226,12 +262,19 @@ public class EndingView : MonoBehaviour
             _shown = line;
             _subtitle.text = line < 0 ? "" : _lines[line];
         }
-        if (line >= 0)
+        _subtitle.alpha = StoryAlpha(t);
+    }
+
+    public static float StoryAlpha(float t)
+    {
+        int line = EndingSequence.StoryLine(t);
+        if (line < 0)
         {
-            float start = line < 4 ? line * 2 : 10 + ((line - 4) * 3);
-            float duration = line < 4 ? 1.2f : 1.8f;
-            _subtitle.maxVisibleCharacters = Mathf.CeilToInt(_lines[line].Length * Mathf.Clamp01((t - start) / duration));
+            return 0;
         }
+        float start = line < 4 ? line * 2 : 10 + ((line - 4) * 3);
+        float duration = line < 4 ? 2 : 3;
+        return Mathf.Clamp01(Mathf.Min(t - start, start + duration - t) / 0.4f);
     }
 
     private void OnDisable() => Stop();
@@ -245,9 +288,26 @@ public class EndingView : MonoBehaviour
         _sequence = null;
         _input.Dispose();
         _input = null;
-        _birth.StopAudio();
-        _continue.onClick.RemoveListener(Click);
-        _overlay.SetActive(false);
+        if (_birth != null)
+        {
+            _birth.StopAudio();
+        }
+        if (_creditsMusic != null)
+        {
+            _creditsMusic.Stop();
+        }
+        if (_continue != null)
+        {
+            _continue.onClick.RemoveListener(Click);
+        }
+        _clicked = false;
+        _lines = null;
+        _codex = null;
+        _runId = null;
+        if (_overlay != null)
+        {
+            _overlay.SetActive(false);
+        }
         SelectPanels(Phase.Done);
     }
 }

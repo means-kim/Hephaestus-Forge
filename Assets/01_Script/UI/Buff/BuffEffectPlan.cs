@@ -3,18 +3,52 @@ using System.Collections.Generic;
 public class BuffEffectPlan
 {
     public const float FinalDestructionSeconds = 2f;
+    private const float RevealSeconds = 0.28f;
 
     public bool Special { get; }
     public bool CanSkip { get; }
     public int Count { get; }
     public float Start { get; }
     public float Duration { get; }
+    public const float SplitSeconds = 0.8f;
+    public bool Destroyed { get; }
+    public bool HasInheritance { get; }
     public float Total => Start + Duration;
+    public float VisualEnd => Destroyed ? System.Math.Max(SplitSeconds, Total) : Total;
+    public bool CanSkipAt(float elapsed) => CanSkip && elapsed >= Start;
     public float Flight => Total - 0.16f;
 
-    public BuffEffectPlan(int count, bool destroyed, bool special, bool seenNormal, bool seenSpecial)
+    // 축복을 건너뛰어도 공개 구간은 그대로다. 활성 장비 복귀까지 한 번만 열린다.
+    public float ReplacementProgress(float elapsed)
+    {
+        if (!Destroyed)
+        {
+            return 0;
+        }
+        return System.Math.Clamp((elapsed - (Total - RevealSeconds)) / RevealSeconds, 0f, 1f);
+    }
+
+    // S05의 네 선행 효과를 검 공개 직전까지 겹쳐 그린다. 마지막 실루엣은 기존 새 검 한 장을 쓴다.
+    public float RebirthAlpha(int stage, float elapsed)
+    {
+        if (!HasInheritance || stage is < 0 or > 3)
+        {
+            return 0;
+        }
+
+        float time = elapsed / (Total - RevealSeconds);
+        float age = time - stage * 0.17f;
+        float rise = System.Math.Clamp(age / 0.12f, 0f, 1f);
+        float fall = System.Math.Clamp((age - 0.21f) / 0.11f, 0f, 1f);
+        return rise * (1 - fall);
+    }
+
+    public BuffEffectPlan(int count, bool destroyed, bool special, bool seenNormal, bool seenSpecial,
+        bool hasInheritance = false)
     {
         Count = count;
+        Destroyed = destroyed;
+        HasInheritance = destroyed && hasInheritance;
         Special = destroyed && special;
         CanSkip = count > 0 && (Special ? seenSpecial : seenNormal);
         // 최종 파괴는 공통 타격 1초 뒤 별도 2초다. 무획득이면 축복 없이 파괴만 그린다.

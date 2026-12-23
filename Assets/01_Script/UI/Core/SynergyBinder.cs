@@ -60,6 +60,6 @@ public class SynergyBinder : MonoBehaviour
 
     private void PlayTriggers(EnhancePresentationPlan plan)
     {
-        _synergyPanelView.PlayTriggers(plan.TriggeredSynergyIds);
+        _synergyPanelView.PlayResult(plan);
     }
 }

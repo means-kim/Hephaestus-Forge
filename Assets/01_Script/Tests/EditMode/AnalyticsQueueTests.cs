@@ -108,6 +108,86 @@ public class AnalyticsQueueTests
         Assert.That(_events.WaitingCount, Is.EqualTo(0));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 처리_결과가_빈_응답이면_그_묶음만_끝내고_다음_묶음을_보낸다(bool hasResult)
+    {
+        _repository.Respond = _ => new RpcResponseDto<AnalyticsReceiptDto>
+        {
+            Success = true,
+            Result = hasResult ? new AnalyticsReceiptDto() : null
+        };
+        Record(30);
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+
+        _repository.Respond = Save;
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 30 }));
+        Assert.That(Ids(_repository.Sent[1]).Intersect(Ids(_repository.Sent[0])), Is.Empty);
+    }
+
+    [Test]
+    public void 천_건이_찬_뒤_복구하면서_일부가_실패해도_더_빠지거나_겹치지_않는다()
+    {
+        _repository.Respond = _ => throw new RequestFailedException(RequestFailure.Transient, null);
+        Record(1000);
+        _repository.Sent.Clear();
+
+        var saved = new List<string>();
+        int count = 0;
+        _repository.Respond = request =>
+        {
+            // 처음 세 묶음은 첫 건이 한 번씩 일시 실패한다.
+            bool isFailing = Ids(request).Length == 30 && ++count <= 3;
+            saved.AddRange(Ids(request).Skip(isFailing ? 1 : 0));
+            return Reply(request, index => isFailing && index == 0 ? "retry" : "saved");
+        };
+        Flush();
+        Assert.That(Sizes().Take(7), Is.EqualTo(new[] { 30, 1, 30, 1, 30, 1, 30 }));
+        Assert.That(saved.Count, Is.EqualTo(1000));
+        Assert.That(saved, Is.Unique);
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
+    // 이전 묶음의 늦은 결과가 무엇이든 새 참여나 새 계정의 수집을 건드리지 않아야 한다.
+    [Test]
+    public void 전송_중에_철회하거나_계정이_바뀌면_늦은_결과가_새_기록에_영향을_주지_않는다(
+        [Values("retry", "lost", RpcErrorCode.AccessDenied)] string outcome, [Values] bool isSwitched)
+    {
+        _repository.Gate = new UniTaskCompletionSource();
+        _repository.Respond = request =>
+        {
+            _repository.Respond = Save;
+            return outcome switch
+            {
+                "retry" => Reply(request, _ => "retry"),
+                "lost" => throw new RequestFailedException(RequestFailure.Transient, null),
+                _ => new RpcResponseDto<AnalyticsReceiptDto> { ErrorCode = outcome }
+            };
+        };
+        Record(35);
+        if (isSwitched)
+        {
+            _player.SessionId = "session-2";
+            _player.Profile.LoginId = "tester2";
+            _consent.SignIn();
+        }
+        else
+        {
+            Choose(false);
+            Choose(true);
+        }
+
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30 }));
+        _repository.Gate.TrySetResult();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 30 }));
+        Assert.That(Ids(_repository.Sent[1]).Intersect(Ids(_repository.Sent[0])), Is.Empty);
+        Assert.That(_repository.Sent[1].SessionId, Is.EqualTo(_player.SessionId));
+        Assert.That(_consent.IsCollecting, Is.True);
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
     [Test]
     public void 서버가_다시_보내도_같은_오류로_답하면_그_묶음만_버리고_다음_묶음을_보낸다()
     {

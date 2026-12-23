@@ -22,6 +22,7 @@ public class PauseRunUseCase
     public bool Available => _pause.Available;
     public void Pause() => _pause.Pause();
     public void Continue() => _pause.Continue();
+    public void EndScene() => _pause.EndScene();
     public UniTask SaveAndLeaveAsync() => _pause.SaveAndLeaveAsync();
     public void WarnLoss() => _pause.WarnLoss();
     public void CancelLoss() => _pause.CancelLoss();

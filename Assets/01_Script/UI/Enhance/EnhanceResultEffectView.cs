@@ -18,15 +18,36 @@ public class EnhanceResultEffectView : MonoBehaviour
     [SerializeField] private Image[] _shards;
     [SerializeField] private Transform _shakeRoot;
     [SerializeField] private AudioSource _audioSource;
+    [SerializeField] private AudioSource _hammerAudio;
+    [SerializeField] private BuffDestructionView _destruction;
+    [SerializeField] private CanvasGroup _greatBackdrop;
+    [SerializeField] private RectTransform _secondRing;
+    [SerializeField] private RectTransform _pillar;
+    [SerializeField] private RectTransform _shieldLight;
+    [SerializeField] private RectTransform[] _relicSlots;
+
+    private EnhanceImpact _impact;
+    private RectTransform _sourceSlot;
+    private bool _final;
 
     [SerializeField] private TMP_Text _comboText;
     [SerializeField] private Image _comboAura;
+    [SerializeField] private GameObject[] _hammerAccents;
+    [SerializeField] private GameObject _forgePulse;
+    [SerializeField] private GameObject _platinumPulse;
+    [SerializeField] private GameObject _comboFragments;
+    [SerializeField] private GameObject _comboSmoke;
+    [SerializeField] private GameObject _laurelFade;
 
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private Vector2 _textOrigin;
+    private Vector3 _textScale;
     private Vector3 _shakeOrigin;
     private int _playCount;
     private readonly EnhanceSoundPlayback _sounds = new();
+
+    // 엔딩 회상용. 회차와 첫 타격 여부는 연결부에서 관리한다.
+    public event System.Action<AudioClip, float> StrikePlayed;
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
@@ -40,6 +61,7 @@ public class EnhanceResultEffectView : MonoBehaviour
         _playEnhanceEffectUseCase.ResultRequested += Play;
         _playEnhanceEffectUseCase.StrikeRequested += BeginSwing;
         _textOrigin = _resultText.rectTransform.anchoredPosition;
+        _textScale = _resultText.rectTransform.localScale;
         _shakeOrigin = _shakeRoot.localPosition;
         Hide();
     }
@@ -75,6 +97,17 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         if (isActiveAndEnabled)
         {
+            if (plan.Result.IsDestroyed && _destruction != null)
+            {
+                _destruction.CaptureBlade();
+            }
+
+            _final = plan.Result.IsFinal;
+            if (_final)
+            {
+                _playCount++;
+                Hide();
+            }
             _sounds.BeginSwing(plan, _catalog, StopSound, PlaySound);
         }
     }
@@ -85,13 +118,33 @@ public class EnhanceResultEffectView : MonoBehaviour
         {
             _audioSource.Stop();
         }
+
+        if (_hammerAudio != null)
+        {
+            _hammerAudio.Stop();
+            _hammerAudio.pitch = 1;
+        }
     }
 
     private void PlaySound(AudioClip clip)
     {
-        if (clip != null && _audioSource != null)
+        bool strike = !_final && clip == _sounds.Strike;
+        bool dedicated = strike && _hammerAudio != null;
+        AudioSource source = dedicated ? _hammerAudio : _audioSource;
+        if (source == null || !source.isActiveAndEnabled)
         {
-            _audioSource.PlayOneShot(clip);
+            return;
+        }
+
+        if (dedicated)
+        {
+            source.pitch = Random.Range(0.97f, 1.03f);
+        }
+
+        source.PlayOneShot(clip);
+        if (strike)
+        {
+            StrikePlayed?.Invoke(clip, source.pitch);
         }
     }
 
@@ -111,13 +164,22 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         // 재생 중에 다음 결과가 나오면 앞의 연출은 멈춘다.
         int playId = ++_playCount;
-        float power = 1 + (ComboGain * plan.ComboEffectTier);
+        float power = 1 + (ComboGain * Mathf.Min(4, plan.ComboEffectTier));
+        float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : effect.Seconds;
+        Hide();
         Prepare(plan, effect, power);
-        for (float elapsed = 0; elapsed < effect.Seconds; elapsed += Time.unscaledDeltaTime)
+        for (float elapsed = 0; elapsed < Mathf.Max(effect.Seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
         {
-            float progress = elapsed / effect.Seconds;
-            Pose(effect, power, progress);
-            PoseCombo(plan.ComboEffectTier, progress);
+            if (elapsed < effect.Seconds)
+            {
+                Pose(effect, power, elapsed / effect.Seconds);
+            }
+            else
+            {
+                HideResult();
+            }
+
+            PoseCombo(plan, Mathf.Clamp01(elapsed / comboSeconds));
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
@@ -130,35 +192,64 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Prepare(EnhancePresentationPlan plan, EnhanceEffectCatalog.EnhanceEffect effect, float power)
     {
+        _impact = plan.Impact;
+        int slot = plan.Result.Protection?.SlotIndex ?? -1;
+        _sourceSlot = slot >= 0 && slot < (_relicSlots?.Length ?? 0) ? _relicSlots[slot] : null;
         _burst.sprite = effect.Sprite;
-        _burst.enabled = true;
+        _burst.enabled = effect.Sprite != null;
         _resultText.text = EnhanceText.GetResult(plan);
-        _resultText.color = effect.Color;
+        _resultText.color = Tint();
         int shardCount = Mathf.RoundToInt(effect.ParticleCount * power);
         for (int i = 0; i < _shards.Length; i++)
         {
             _shards[i].gameObject.SetActive(i < shardCount);
-            _shards[i].color = effect.Color;
+            _shards[i].color = Tint();
         }
 
         if (_comboText != null)
         {
-            _comboText.text = plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(plan.Result.NewCombo) : "";
+            int combo = plan.BreakCombo ? plan.Result.PreviousCombo : plan.Result.NewCombo;
+            _comboText.color = EnhanceText.ComboColor(plan.BreakCombo ? plan.PreviousTier : plan.ComboTier);
+            _comboText.text = plan.BreakCombo || plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(combo) : "";
+        }
+
+        SetAccent(_forgePulse, plan.EntryTier > 0);
+        SetAccent(_platinumPulse, plan.EntryTier == ComboTier.Platinum);
+        SetAccent(_comboFragments, plan.BreakCombo && plan.PreviousTier >= 4);
+        SetAccent(_comboSmoke, plan.BreakCombo && plan.PreviousTier >= 5);
+        SetAccent(_laurelFade, plan.BreakCombo && plan.PreviousTier == ComboTier.Platinum);
+        SetHammer(plan.ComboEffectTier);
+    }
+
+    private static void SetAccent(GameObject accent, bool active)
+    {
+        if (accent != null)
+        {
+            accent.SetActive(active);
         }
     }
 
-    private void PoseCombo(int tier, float progress)
+    private void SetHammer(int tier)
+    {
+        for (int i = 0; i < (_hammerAccents?.Length ?? 0); i++)
+        {
+            SetAccent(_hammerAccents[i], tier == i + 1);
+        }
+    }
+
+    private void PoseCombo(EnhancePresentationPlan plan, float progress)
     {
         float pulse = Mathf.Sin(progress * Mathf.PI);
         if (_comboText != null)
         {
             _comboText.alpha = 1 - progress * progress;
-            _comboText.rectTransform.localScale = Vector3.one * (1 + tier * 0.12f * pulse);
+            _comboText.rectTransform.localScale = Vector3.one * (plan.BreakCombo
+                ? 1 - progress : 1 + plan.ComboEffectTier * 0.12f * pulse);
         }
 
         if (_comboAura != null)
         {
-            _comboAura.enabled = tier >= 4;
+            _comboAura.enabled = plan.EntryTier > 0;
             Color color = _comboAura.color;
             color.a = 0.8f * pulse;
             _comboAura.color = color;
@@ -166,15 +257,74 @@ public class EnhanceResultEffectView : MonoBehaviour
         }
     }
 
+    private Color32 Tint()
+    {
+        return _impact switch
+        {
+            EnhanceImpact.GreatSuccess => new Color32(255, 213, 74, 255),
+            EnhanceImpact.Failure => new Color32(176, 176, 176, 255),
+            EnhanceImpact.Slip => new Color32(255, 151, 61, 255),
+            EnhanceImpact.GreatFailure => new Color32(255, 82, 82, 255),
+            EnhanceImpact.Destruction => new Color32(229, 27, 75, 255),
+            EnhanceImpact.Protection => new Color32(98, 207, 255, 255),
+            EnhanceImpact.Guaranteed => new Color32(255, 242, 188, 255),
+            _ => new Color32(66, 230, 176, 255)
+        };
+    }
+
+    private void PoseImpact(float p)
+    {
+        float pulse = Mathf.Sin(Mathf.PI * p);
+        Vector2 travel = _impact switch
+        {
+            EnhanceImpact.Slip => new Vector2(p, -p),
+            EnhanceImpact.GreatFailure => Vector2.down * Mathf.Sqrt(p),
+            EnhanceImpact.Failure => Vector2.down * (0.2f * p),
+            EnhanceImpact.Protection => Vector2.zero,
+            _ => Vector2.up * p
+        };
+        _resultText.rectTransform.anchoredPosition = _textOrigin + travel * TextRise;
+        _resultText.rectTransform.localScale = _textScale * (1 + pulse * (_impact == EnhanceImpact.GreatSuccess ? 0.5f : 0.15f));
+        PoseLayers(p);
+    }
+
+    private void PoseLayers(float p)
+    {
+        bool great = _impact == EnhanceImpact.GreatSuccess && p < 1;
+        if (_greatBackdrop != null)
+        {
+            _greatBackdrop.alpha = great ? 1 - p : 0;
+        }
+        if (_secondRing != null)
+        {
+            _secondRing.gameObject.SetActive(great);
+            _secondRing.localScale = Vector3.one * Mathf.Sqrt(p);
+        }
+        if (_pillar != null)
+        {
+            _pillar.gameObject.SetActive(_impact == EnhanceImpact.Guaranteed && p < 1);
+            _pillar.localScale = new Vector3(1 - p, Mathf.Sqrt(p), 1);
+        }
+        if (_shieldLight != null)
+        {
+            bool absorb = _impact == EnhanceImpact.Protection && _sourceSlot != null;
+            _shieldLight.gameObject.SetActive(absorb && p < 0.5f);
+            if (absorb && p < 0.5f)
+            {
+                _shieldLight.position = Vector3.Lerp(_sourceSlot.position, _burst.transform.position, p * 2);
+            }
+        }
+    }
+
     private void Pose(EnhanceEffectCatalog.EnhanceEffect effect, float power, float progress)
     {
         float fade = 1 - (progress * progress);
-        Color color = effect.Color;
+        Color color = Tint();
         color.a *= fade;
         _burst.color = color;
         _burst.rectTransform.localScale = Vector3.one * Mathf.Lerp(StartScale, effect.Scale * Mathf.Sqrt(power), Mathf.Sqrt(progress));
         _resultText.alpha = fade;
-        _resultText.rectTransform.anchoredPosition = _textOrigin + (Vector2.up * (TextRise * progress));
+        PoseImpact(progress);
         Vector2 shake = new Vector2(Mathf.Sin(progress * ShakeSpeed), Mathf.Cos(progress * ShakeSpeed * 0.8f));
         _shakeRoot.localPosition = _shakeOrigin + (Vector3)(shake * (effect.Shake * power * (1 - progress)));
         PoseShards(effect, progress);
@@ -183,6 +333,10 @@ public class EnhanceResultEffectView : MonoBehaviour
     // 파편은 위쪽으로 부채꼴로 퍼졌다가 떨어진다.
     private void PoseShards(EnhanceEffectCatalog.EnhanceEffect effect, float progress)
     {
+        if (_impact == EnhanceImpact.Protection)
+        {
+            progress = 1 - progress;
+        }
         float distance = _burst.rectTransform.rect.width * effect.Scale;
         for (int i = 0; i < _shards.Length; i++)
         {
@@ -192,6 +346,11 @@ public class EnhanceResultEffectView : MonoBehaviour
             float fall = distance * 0.6f * progress * progress;
             RectTransform shard = _shards[i].rectTransform;
             shard.anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (reach * progress) + (Vector2.down * fall);
+            if (_impact is EnhanceImpact.Slip or EnhanceImpact.GreatFailure)
+            {
+                float drift = _impact == EnhanceImpact.Slip ? reach * progress : 0;
+                shard.anchoredPosition = new Vector2(drift, -reach * progress);
+            }
             shard.localRotation = Quaternion.Euler(0, 0, progress * 720 * (i % 2 == 0 ? 1 : -1));
             shard.localScale = Vector3.one * (1 - (0.7f * progress));
         }
@@ -209,12 +368,38 @@ public class EnhanceResultEffectView : MonoBehaviour
             _comboAura.enabled = false;
         }
 
-        _burst.enabled = false;
-        _resultText.text = "";
-        _shakeRoot.localPosition = _shakeOrigin;
-        foreach (Image shard in _shards)
+        SetHammer(0);
+        SetAccent(_forgePulse, false);
+        SetAccent(_platinumPulse, false);
+        SetAccent(_comboFragments, false);
+        SetAccent(_comboSmoke, false);
+        SetAccent(_laurelFade, false);
+        HideResult();
+    }
+
+    private void HideResult()
+    {
+        // 씬 종료 시 외부 장비와 UI가 먼저 파괴될 수 있다. 남아 있는 대상은 각각 복원한다.
+        if (_burst != null)
         {
-            shard.gameObject.SetActive(false);
+            _burst.enabled = false;
+        }
+        if (_resultText != null)
+        {
+            _resultText.text = "";
+            _resultText.rectTransform.localScale = _textScale;
+        }
+        PoseLayers(1);
+        if (_shakeRoot != null)
+        {
+            _shakeRoot.localPosition = _shakeOrigin;
+        }
+        foreach (Image shard in _shards ?? System.Array.Empty<Image>())
+        {
+            if (shard != null)
+            {
+                shard.gameObject.SetActive(false);
+            }
         }
     }
 }

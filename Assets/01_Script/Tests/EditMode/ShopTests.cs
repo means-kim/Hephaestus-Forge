@@ -518,6 +518,43 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
+    [TestCase(null, null, true)]
+    [TestCase("other", "run", true)]
+    [TestCase("session", "next", true)]
+    [TestCase("other", "run", false)]
+    public void RefreshDropsLateReplyBeforeNewSnapshot(string session, string run, bool success)
+    {
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        var version = new RunVersion();
+        version.Start("run", 1);
+        string current = "session";
+        shop.RequestContext = () => (current, version.RunId);
+        bool played = false;
+        var action = shop.RefreshAsync(7, _ =>
+        {
+            played = true;
+            return UniTask.CompletedTask;
+        });
+        current = session;
+        version.Clear();
+        if (run != null)
+        {
+            version.Start(run, 1);
+        }
+        var next = new ShopStateDto { ShopVersion = 8, Slots = _snapshot.Slots };
+        server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
+        {
+            Success = success,
+            StateChanges = JsonSerializer.SerializeToElement(new { shop = next })
+        });
+        Assert.IsNull(action.GetAwaiter().GetResult());
+        Assert.IsFalse(played);
+        Assert.AreEqual(7, shop.Snapshot.ShopVersion);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsTrue(shop.SetOpen(false));
+    }
+
     [Test]
     public void DetachedRefreshAppliesReplyWithoutPlayingEffects()
     {
@@ -701,6 +738,34 @@ public class ShopTests
         card.Slot.IsPurchased = true;
         card.Evaluate(true, true, 4);
         Assert.AreEqual(ShopPurchaseState.Purchased, card.State);
+    }
+
+    [TestCase(0, false)]
+    [TestCase(1, true)]
+    public void RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards(int free, bool expectedFree)
+    {
+        LoadCatalog();
+        var server = new DelayedShopRepository();
+        _snapshot.FreeRefreshRemaining = free;
+        _snapshot.Slots[1].IsLocked = true;
+        var shop = OpenShop(server);
+        var slots = new[]
+        {
+            new ShopSlotDto { SlotIndex = 0, RelicId = "R17", IsNewSlot = true },
+            new ShopSlotDto { SlotIndex = 1, RelicId = "R02", IsLocked = true, IsNewSlot = true },
+            new ShopSlotDto { SlotIndex = 2, RelicId = "R04", IsNewSlot = true }
+        };
+        var result = new ShopResponseDto();
+        server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
+        {
+            Success = true,
+            Result = result,
+            StateChanges = JsonSerializer.SerializeToElement(new { shop = new ShopStateDto { ShopVersion = 8, Slots = slots } })
+        });
+        shop.RefreshAsync(7, _ => UniTask.CompletedTask).GetAwaiter().GetResult();
+        Assert.AreEqual(expectedFree, result.FreeRefresh);
+        CollectionAssert.AreEqual(new[] { 2, 0 }, result.RefreshOrder);
+        Assert.AreEqual(1, result.NewLegendaryCount);
     }
 
     [TestCase("R01", "R02", true, 0, "Refresh", 0.3f)]
@@ -1048,12 +1113,15 @@ public class ShopTests
     [TestCase("cancel", false)]
     [TestCase("restore", false)]
     [TestCase("leave", false)]
+    [TestCase("logout", false)]
     public void LastChanceRequiresConfirmationForCurrentShop(string reason, bool expected)
     {
         var server = new DelayedShopRepository();
         var shop = OpenShop(server);
         var open = new OpenShopUseCase(shop);
         var decision = new UniTaskCompletionSource<bool>();
+        string session = "current";
+        shop.RequestContext = () => (session, "run");
         var pending = open.ApproveAsync(7, () => UniTask.FromResult<bool?>(true), () => decision.Task);
         Assert.IsTrue(_status.IsInputLocked);
         Assert.IsFalse(shop.SetOpen(false));
@@ -1067,6 +1135,10 @@ public class ShopTests
             open.DetachView();
         }
 
+        if (reason == "logout")
+        {
+            session = null;
+        }
         decision.TrySetResult(reason != "cancel");
         bool approved = pending.GetAwaiter().GetResult();
         Assert.AreEqual(expected, approved);

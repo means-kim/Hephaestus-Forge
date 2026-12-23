@@ -5,6 +5,9 @@ using Cysharp.Threading.Tasks;
 
 public class ShopManager
 {
+    // 전체 상태를 다시 받기 전에도 로그아웃과 회차 전환을 감지한다.
+    public Func<(string SessionId, string RunId)> RequestContext { private get; set; }
+
     private readonly ShopRepository _repository;
     private readonly MasterDataManager _master;
     private readonly RequestStatusManager _status;
@@ -48,11 +51,16 @@ public class ShopManager
         }
 
         var original = Snapshot;
+        var context = RequestContext?.Invoke();
         try
         {
             // 회생 검사는 공용 잠금 중에 생략되므로 중복 클릭은 상점 상태로 먼저 막는다.
             SetState(ShopState.Requesting);
             bool? warning = await check();
+            if (context != RequestContext?.Invoke())
+            {
+                return false;
+            }
             if (_pause == null || Snapshot != original)
             {
                 return false;
@@ -73,7 +81,7 @@ public class ShopManager
             }
 
             bool current = _pause != null && Snapshot == original;
-            return current && !_status.IsInputLocked;
+            return current && !_status.IsInputLocked && context == RequestContext?.Invoke();
         }
         finally
         {
@@ -211,12 +219,14 @@ public class ShopManager
 
     public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version, Func<ShopResponseDto, UniTask> play)
     {
+        bool free = Snapshot?.FreeRefreshRemaining > 0;
         UniTask PlayRefresh(ShopResponseDto result)
         {
             if (result != null)
             {
                 var catalog = _master.Rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>);
                 ShopRefreshSummary.CountFresh(result, Snapshot.Slots, catalog);
+                result.FreeRefresh = free;
             }
 
             return play(result);
@@ -313,9 +323,14 @@ public class ShopManager
         {
             // 요청 시작부터 상태 알림과 연출이 끝날 때까지 유물 이동도 차단한다.
             var original = Snapshot;
+            var context = RequestContext?.Invoke();
             using var input = _status.LockInput();
             SetState(ShopState.Requesting);
             var response = await send();
+            if (context != RequestContext?.Invoke())
+            {
+                return null;
+            }
             if (response?.Success != true)
             {
                 return response;

@@ -5,6 +5,9 @@ using Cysharp.Threading.Tasks;
 
 public class StorageManager
 {
+    // 전체 상태를 다시 받기 전에도 로그아웃과 회차 전환을 감지한다.
+    public Func<(string SessionId, string RunId)> RequestContext { private get; set; }
+
     private readonly StorageRepository _repository;
     private readonly MasterDataManager _master;
     private readonly EquipmentManager _equipment;
@@ -72,6 +75,83 @@ public class StorageManager
 
     public SaleSummary Summary(SellResponseDto sale) => _sell.CreateSummary(sale);
 
+    public async UniTask<RpcResponseDto<StorageResponseDto>> MoveAsync(int from, int to, Func<StorageResponseDto, UniTask> play)
+    {
+        if (!Ready || !Available)
+        {
+            return null;
+        }
+        var slots = Slots;
+        if (DragDropResolver.Resolve(slots, DragPoint.StorageSlot, from, DragPoint.StorageSlot, to) != StorageAction.MoveSlot)
+        {
+            return null;
+        }
+
+        var original = _equipment.Storage;
+        var context = RequestContext?.Invoke();
+        using var pause = Pause();
+        using var input = _status.LockInput();
+        Busy = true;
+        try
+        {
+            var response = await _repository.MoveAsync(from, to, slots[from].InstanceId, slots[to]?.InstanceId);
+            if (context != RequestContext?.Invoke())
+            {
+                return null;
+            }
+            // 복원된 회차에는 이전 이동 결과나 거절 안내를 덮지 않는다.
+            if (original != _equipment.Storage || slots.Active != _equipment.Active)
+            {
+                return null;
+            }
+            if (response?.Success != true)
+            {
+                return response;
+            }
+
+            // 이동 응답에는 강화·재화·버프 변경이 없다. 장비 스냅샷만 적용한다.
+            _equipment.ApplySnapshot(ReadMove(response, slots, from, to));
+            await play(response.Result);
+            return response;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    private static EquipmentSnapshotDto ReadMove(RpcResponseDto<StorageResponseDto> response, StorageSlots slots, int from, int to)
+    {
+        var result = response.Result;
+        if (result?.Action != "move" || result.IsComboReset)
+        {
+            throw new JsonException("보관함 이동 결과가 올바르지 않습니다.");
+        }
+        if (result.SlotIndex != to || result.StoredEquipmentId != slots[from].InstanceId)
+        {
+            throw new JsonException("보관함 이동 대상이 일치하지 않습니다.");
+        }
+        var snapshot = response.StateChanges.Deserialize<EquipmentSnapshotDto>();
+        if (snapshot?.Storage?.Count != 5 || snapshot.ActiveEquipment?.InstanceId != slots.Active?.InstanceId)
+        {
+            throw new JsonException("보관함 이동 응답의 장비 구성이 올바르지 않습니다.");
+        }
+        for (int i = 0; i < snapshot.Storage.Count; i++)
+        {
+            var before = slots[i == from ? to : i == to ? from : i];
+            var after = snapshot.Storage[i];
+            if (before?.InstanceId != after?.InstanceId || before?.StoredOrder != after?.StoredOrder)
+            {
+                throw new JsonException("보관함 이동 응답의 장비나 보관 순서가 올바르지 않습니다.");
+            }
+            if (after != null && after.SlotIndex != i)
+            {
+                throw new JsonException("보관함 이동 응답의 장비 위치가 올바르지 않습니다.");
+            }
+        }
+        return snapshot;
+    }
+
     public UniTask<RpcResponseDto<StorageResponseDto>> StoreAsync(int index, Func<StorageResponseDto, UniTask> play)
     {
         return RunAsync(index, StorageAction.Store, null, play);
@@ -124,6 +204,7 @@ public class StorageManager
 
         EquipmentInstance sold = action == StorageAction.OpenFullManagement ? target : null;
         StorageViewModel view = CreateView(slots, sold);
+        var context = RequestContext?.Invoke();
         using IDisposable pause = Pause();
         Busy = true;
         try
@@ -139,6 +220,10 @@ public class StorageManager
             }
 
             // 복구나 다른 거래로 스냅샷이 바뀌었다면 이전 확인은 무효다.
+            if (context != RequestContext?.Invoke())
+            {
+                return null;
+            }
             if (!_sell.CanSell || _equipment.Active != slots.Active)
             {
                 return null;
@@ -164,6 +249,10 @@ public class StorageManager
             var response = action == StorageAction.ConfirmSwap
                 ? await _repository.SwapAsync(target.InstanceId, index)
                 : await _repository.StoreAsync(slots.Active.InstanceId, index, target?.InstanceId);
+            if (context != RequestContext?.Invoke())
+            {
+                return null;
+            }
             if (response?.Success == true)
             {
                 if (_equipment.Active != slots.Active || !Ready || _equipment.Storage[index] != target)

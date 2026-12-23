@@ -21,6 +21,7 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
 
     public void Show(UserRelicDto item, Color color, bool synergy, Sprite icon = null)
     {
+        _effects?.RefreshOwner(item, _counter.rectTransform);
         _frame.color = color;
         if (_icon != null)
         {
