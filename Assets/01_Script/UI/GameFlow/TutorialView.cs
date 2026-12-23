@@ -21,6 +21,7 @@ public class TutorialView : MonoBehaviour
 
     private readonly Vector3[] _corners = new Vector3[4];
     private TutorialDisplayQueue _queue = new();
+    private TutorialRuleSet _rules = TutorialRuleSet.Default;
     private RequestStatusManager _requests;
     private Func<string, RectTransform> _target;
     private Func<string> _finalRates;
@@ -89,6 +90,13 @@ public class TutorialView : MonoBehaviour
         Refresh();
     }
 
+    // 회차의 안내 규칙. 이력보다 먼저 넘긴다.
+    public void UseRules(TutorialRuleSet rules)
+    {
+        _rules = rules;
+        _queue.UseRules(rules);
+    }
+
     public void LoadHistory(IEnumerable<string> completed, bool skipped)
     {
         // 재동기화로 읽던 도움말을 닫지 않는다. 회차를 벗어날 때는 ResetHistory가 닫는다.
@@ -144,6 +152,9 @@ public class TutorialView : MonoBehaviour
         Refresh();
         return true;
     }
+
+    // 지금 보이는 안내의 문구와 강조 위치를 고르는 키
+    private string Key => _rules.GetPresentationKey(_id);
 
     private bool Available() => _requests != null && !_requests.IsInputLocked;
 
@@ -208,7 +219,7 @@ public class TutorialView : MonoBehaviour
             return;
         }
         PlacePanel();
-        var copy = TutorialCopy.Get(_id);
+        var copy = TutorialCopy.Get(Key);
         _line.text = copy.Line;
         _hint.text = copy.Hint;
         ShowFinalRates();
@@ -238,7 +249,7 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
-        string hint = TutorialCopy.Get(_id).Hint;
+        string hint = TutorialCopy.Get(Key).Hint;
         _hint.text = string.IsNullOrEmpty(_rates) ? hint : $"{hint}\n{_rates}";
     }
 
@@ -247,7 +258,7 @@ public class TutorialView : MonoBehaviour
     {
         var panel = (RectTransform)_panel.transform;
         _panelPlace ??= (panel.anchorMin.y, panel.anchoredPosition.y);
-        var (anchor, height) = _id is "T08" or "T09" or "T10" ? (0.5f, 0f) : _panelPlace.Value;
+        var (anchor, height) = Key is "T08" or "T09" or "T10" ? (0.5f, 0f) : _panelPlace.Value;
         panel.anchorMin = new Vector2(panel.anchorMin.x, anchor);
         panel.anchorMax = new Vector2(panel.anchorMax.x, anchor);
         panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, height);
@@ -293,7 +304,7 @@ public class TutorialView : MonoBehaviour
             return;
         }
         ShowFinalRates();
-        var target = _target(_id);
+        var target = _target(Key);
         bool visible = target != null && target.gameObject.activeInHierarchy;
         visible &= _glow != null && _arrow != null;
         _frame.gameObject.SetActive(visible);
