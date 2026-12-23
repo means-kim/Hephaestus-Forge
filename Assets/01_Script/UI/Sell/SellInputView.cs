@@ -12,17 +12,30 @@ public class SellInputView : MonoBehaviour
     [SerializeField] private SellConfirmPopup _confirmPopup;
 
     private SellActiveEquipmentUseCase _sellActiveEquipmentUseCase;
+    private SellButtonPressGuard _pressGuard;
     private int _lastSellFrame = -1;
 
     public void Initialize(SellActiveEquipmentUseCase sellActiveEquipmentUseCase)
     {
         _sellActiveEquipmentUseCase = sellActiveEquipmentUseCase;
+        // 실제 버튼은 입력 뷰와 다른 오브젝트에 있어 포인터를 버튼에서 직접 받는다.
+        _pressGuard = _button.GetComponent<SellButtonPressGuard>();
+        if (_pressGuard == null)
+        {
+            _pressGuard = _button.gameObject.AddComponent<SellButtonPressGuard>();
+        }
+        _pressGuard.Initialize(() => isActiveAndEnabled && _button.IsInteractable()
+            ? _sellActiveEquipmentUseCase.InputTarget : null);
         _button.onClick.RemoveListener(Sell);
         _button.onClick.AddListener(Sell);
     }
 
     private void OnDestroy()
     {
+        if (_pressGuard != null)
+        {
+            _pressGuard.Initialize(null);
+        }
         if (_button != null)
         {
             _button.onClick.RemoveListener(Sell);
@@ -41,6 +54,10 @@ public class SellInputView : MonoBehaviour
 
     private void OnDisable()
     {
+        if (_pressGuard != null)
+        {
+            _pressGuard.Cancel();
+        }
         if (_sellAction != null && _sellAction.action != null)
         {
             _sellAction.action.performed -= OnSellPerformed;

@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class SellTests
 {
@@ -98,6 +99,46 @@ public class SellTests
         }
     }
 
+    [Test]
+    public void SalePressCannotCarryAcrossBlessingOrEquipmentSwap()
+    {
+        void Equip() => _equipmentManager.ApplySnapshot(new EquipmentSnapshotDto
+        {
+            ActiveEquipment = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = 10 },
+            Storage = new List<EquipmentInstanceDto>()
+        });
+        var root = new GameObject("SellButton");
+        try
+        {
+            Equip();
+            var sale = new SellActiveEquipmentUseCase(_sellManager, _equipmentManager, null);
+            var guard = root.AddComponent<SellButtonPressGuard>();
+            guard.Initialize(() => sale.InputTarget);
+            var data = new PointerEventData(null) { eligibleForClick = true };
+            using (_status.LockInput())
+            {
+                guard.OnPointerDown(data);
+            }
+            guard.OnPointerUp(data);
+            Assert.IsFalse(data.eligibleForClick);
+
+            data.eligibleForClick = true;
+            guard.OnPointerDown(data);
+            Equip();
+            guard.OnPointerUp(data);
+            Assert.IsFalse(data.eligibleForClick);
+
+            data.eligibleForClick = true;
+            guard.OnPointerDown(data);
+            guard.OnPointerUp(data);
+            Assert.IsTrue(data.eligibleForClick);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(0, false, SaleConfirmLevel.None)]
     [TestCase(49, false, SaleConfirmLevel.None)]
     [TestCase(0, true, SaleConfirmLevel.Confirm)]
@@ -157,7 +198,7 @@ public class SellTests
         receipt.Kind = "zero_value";
         var free = new SaleSummary(response, balance);
         Assert.IsTrue(free.IsFreeReplacement);
-        Assert.AreEqual((0, 0), free.ParticleLimits());
+        Assert.AreEqual((0L, 0), (free.Gold, free.Ether));
         response.SaleType = "stored";
         response.NewEquipmentId = null;
         Assert.IsFalse(new SaleSummary(response, balance).IsFreeReplacement);
@@ -249,7 +290,7 @@ public class SellTests
             return UniTask.FromResult(true);
         }, summary =>
         {
-            Assert.AreEqual((0, 0), summary.ParticleLimits());
+            Assert.AreEqual((0L, 0), (summary.Gold, summary.Ether));
             CollectionAssert.AreEqual(new[] { 2 }, summary.SoldSlots);
             return animation.Task;
         });

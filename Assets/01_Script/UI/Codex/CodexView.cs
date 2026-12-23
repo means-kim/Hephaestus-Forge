@@ -45,6 +45,8 @@ public class CodexView : MonoBehaviour
     private GetCodexViewUseCase _get;
     private CodexPage _page;
     private double _nextSave;
+    private bool _unfocused;
+    private bool _paused;
     private bool _showingCover;
     private bool _listening;
     private int _session;
@@ -557,10 +559,20 @@ public class CodexView : MonoBehaviour
 
     private void OnApplicationFocus(bool focused)
     {
-        if (!focused && _enter != null)
+        if (!focused && !_unfocused && !_paused && _enter != null)
         {
             _enter.FlushAsync().Forget();
         }
+        _unfocused = !focused;
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused && !_paused && !_unfocused && _enter != null)
+        {
+            _enter.FlushAsync().Forget();
+        }
+        _paused = paused;
     }
 
     private void OnApplicationQuit()

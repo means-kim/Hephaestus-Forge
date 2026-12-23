@@ -23,7 +23,11 @@ public class AnalyticsScreenBinder : MonoBehaviour
         // 닫기와 단축키로 다시 열기가 한 프레임에 겹쳐도 두 방문을 구분한다.
         _relicBarView = relicBarView;
         _relicBarView.PopupChanged += OnRelicPopupChanged;
-        Add("sell_confirm", () => sellConfirmPopup.gameObject.activeInHierarchy);
+        if (!sellConfirmPopup.TryGetComponent(out AnalyticsSaleRecorder recorder))
+        {
+            recorder = sellConfirmPopup.gameObject.AddComponent<AnalyticsSaleRecorder>();
+        }
+        recorder.Initialize(recordScreenUseCase);
         Add("probability_detail", () => probabilityDetailPopup.gameObject.activeInHierarchy);
         Add("target_level", () => targetLevelPanel.gameObject.activeInHierarchy);
     }
@@ -116,6 +120,7 @@ public class AnalyticsScreenBinder : MonoBehaviour
     private void OpenStorage()
     {
         _isStorageOpen = true;
+        _recordContentUseCase.OpenStorage();
     }
 
     // 보관함은 열릴 때만 알린다. 드래그와 바로 보관도 조작을 막으므로 연 뒤에만 막힘이 풀린 것을 닫힘으로 본다.

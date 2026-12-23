@@ -537,6 +537,34 @@ public class CodexTests
         Assert.IsNull(history.Take(events, config, new CodexGrowthDto()));
     }
 
+    [TestCase("EQ-002", null)]
+    [TestCase("R01", "등록 보상 · 희귀 확률 +0.36%p · 전설 확률 +0.12%p")]
+    [TestCase("R20", "등록 보상 · 희귀 확률 +0.73%p · 전설 확률 +0.58%p")]
+    [TestCase("S01", "등록 보상 · 시작 에테르 +1개")]
+    [TestCase("B01", "등록 보상 · 버프 지속 효과 +2.5%")]
+    public void RegistrationRewardUsesRuleValues(string id, string expected)
+    {
+        var item = _items.Single(i => i.ContentId == id);
+        var items = _items.Where(i => i.Category == item.Category).ToArray();
+        var config = _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
+        Assert.AreEqual(expected, CodexRegistrationReward.Describe(item, items, config));
+    }
+
+    [Test]
+    public void RegistrationRewardAppearsOnlyOnRegisteredDetail()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        manager.Restore(State());
+        var cards = manager.Page("relic", 0).Cards.Concat(manager.Page("relic", 1).Cards).ToArray();
+        Assert.IsTrue(cards.Any(card => card.Registered));
+        foreach (var card in cards)
+        {
+            Assert.AreEqual(card.Registered, card.DetailText().Contains("등록 보상 · 희귀 확률"));
+            StringAssert.DoesNotContain("등록 보상", card.PreviewText());
+        }
+    }
+
     [Test]
     public void DoubleCompletionIsOneUnskippablePresentationAndReplayIsIgnored()
     {

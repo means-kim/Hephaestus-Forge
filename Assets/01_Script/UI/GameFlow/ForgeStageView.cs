@@ -8,6 +8,7 @@ public class ForgeStageView : MonoBehaviour
     private const float Hold = 0.045f;
     private const float SwingDuration = 0.43f;
     private const float ImpactDuration = 0.38f;
+    private const float RiftDuration = 6f / 12f;
 
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     private readonly GameFeelLayer _lava = new();
@@ -142,6 +143,22 @@ public class ForgeStageView : MonoBehaviour
         }
     }
 
+    public void CancelStrike()
+    {
+        if (_swing >= SwingDuration && _impact >= ImpactDuration)
+        {
+            return;
+        }
+        // 성장 전환과 최종 타격의 공유 망치 자세는 건드리지 않는다.
+        _swing = SwingDuration;
+        _impact = ImpactDuration;
+        if (_finalImpact == null || !_finalImpact.IsStriking)
+        {
+            _hammer.localRotation = _rest;
+        }
+        DrawImpact(_from.FadeTo(_target, GrowthFade).Heat);
+    }
+
     private void Update()
     {
         if (Application.isFocused)
@@ -201,7 +218,9 @@ public class ForgeStageView : MonoBehaviour
         float fade = GrowthFade;
         DrawLava();
         float age = (float)_growth < _duration ? (float)_growth : -1;
-        _rift.Show(_gameFeelArt, "SS19", _background.transform, _stage == 7 ? age : -1,
+        // 이전 배경이 균열을 덮지 않도록 BG07 전환의 마지막 여섯 프레임에 맞춘다.
+        float riftAge = _stage == 7 && age >= 0 ? age - (_duration - RiftDuration) : -1;
+        _rift.Show(_gameFeelArt, "SS19", _background.transform, riftAge,
             new Vector2(0.7f, 0.65f), new Vector2(0.4f, 0.7f));
         _plate.Show(_gameFeelArt, "UI32", transform, age, new Vector2(0.5f, 0.8f),
             new Vector2(0.45f, 0.2f), Mathf.Sin(fade * Mathf.PI));
@@ -230,9 +249,14 @@ public class ForgeStageView : MonoBehaviour
             float alpha = i + 1 == _previousStage ? 1 - fade : 0;
             SetDecoration(_stageDetails[i], i + 1 == _stage ? fade : alpha);
         }
+        DrawImpact(light.Heat);
+    }
+
+    private void DrawImpact(float heat)
+    {
         if (_light != null)
         {
-            _light.Show(0, _impact / ImpactDuration, light.Heat);
+            _light.Show(0, _impact / ImpactDuration, heat);
         }
         if (_sparks != null)
         {

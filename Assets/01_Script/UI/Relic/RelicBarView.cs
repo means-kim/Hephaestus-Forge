@@ -241,7 +241,19 @@ public class RelicBarView : MonoBehaviour
         {
             return;
         }
-        PlayActions(plan.Result.RelicChanges, plan.Result.Protection, plan.Result.AppliedDelta, true);
+        var result = plan.Result;
+        if (result.IsDestroyed && _slots != null)
+        {
+            // 계승해도 유물 인스턴스는 그대로라 슬롯 소유자 변경만으로는 이전 검의 방어 표시가 사라지지 않는다.
+            foreach (var slot in Views)
+            {
+                if (slot.Effects != null)
+                {
+                    slot.Effects.ClearProtection();
+                }
+            }
+        }
+        PlayActions(result.RelicChanges, result.IsDestroyed ? null : result.Protection, result.AppliedDelta, true);
     }
 
     public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null, int appliedDelta = 0,

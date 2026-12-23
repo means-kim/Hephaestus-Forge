@@ -57,6 +57,11 @@ public class StorageSlotBarView : MonoBehaviour
     internal bool SharedCancel { get; set; }
     internal TutorialUseCase Tutorial { private get; set; }
     internal event Action Opened;
+    // 유물 관리나 확률 상세처럼 보관함이 모르는 창이 떠 있는지 묻는다.
+    internal Func<bool> IsOtherPopupOpen { private get; set; }
+
+    // 다른 창 위에 교체 확인이나 상세창을 겹쳐 열지 않는다. 이미 연 보관함 창의 조작은 받는다.
+    private bool AcceptsKey => _pause != null || IsOtherPopupOpen?.Invoke() != true;
 
     internal bool TryDismiss()
     {
@@ -589,6 +594,8 @@ public class StorageSlotBarView : MonoBehaviour
             if (slot != null)
             {
                 slot.StopBounce();
+                // 입력이 막혀 막대가 꺼지면 다시 그리지 않으므로 이전 강조를 직접 지운다.
+                slot.ClearHighlight();
             }
         }
         if (_effects != null)
@@ -664,7 +671,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void Shortcut(InputAction.CallbackContext context)
     {
-        if (isActiveAndEnabled)
+        if (isActiveAndEnabled && AcceptsKey)
         {
             for (int i = 0; i < _shortcuts.Length; i++)
             {
@@ -677,7 +684,13 @@ public class StorageSlotBarView : MonoBehaviour
         }
     }
 
-    private void ToggleKey(InputAction.CallbackContext context) => Toggle();
+    private void ToggleKey(InputAction.CallbackContext context)
+    {
+        if (AcceptsKey)
+        {
+            Toggle();
+        }
+    }
 
     private void CancelKey(InputAction.CallbackContext context) => Cancel();
 

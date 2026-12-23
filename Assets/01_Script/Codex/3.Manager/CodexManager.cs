@@ -409,14 +409,14 @@ public class CodexManager
             Index = index,
             Pages = pages,
             Cards = items.Skip(index * CodexPage.Size).Take(CodexPage.Size)
-                .Select(i => Card(i, entries.GetValueOrDefault(i.ContentId), definitions[i.ContentId])).ToArray(),
+                .Select(i => Card(i, items, entries.GetValueOrDefault(i.ContentId), definitions[i.ContentId])).ToArray(),
             AllBuffLevels = _state.Entries.Count(e => e.Category == "buff" && e.HighestLevel == 5) == Config.BuffTarget,
             Unread = _state.Entries.Where(e => e.IsNew).GroupBy(e => e.Category).ToDictionary(g => g.Key, g => g.Count()),
             Growth = _state.Growth
         };
     }
 
-    private CodexCard Card(CodexItemDto item, CodexEntryDto entry, JsonElement source)
+    private CodexCard Card(CodexItemDto item, CodexItemDto[] items, CodexEntryDto entry, JsonElement source)
     {
         var card = CodexCard.Create(item, entry, source);
         if (entry == null)
@@ -430,6 +430,11 @@ public class CodexManager
                 .Where(r => r.RuleData.GetProperty("buff_id").GetString() == item.ContentId)
                 .Select(BalanceRuleSet.Read<CodexBuffLevelDto>).OrderBy(l => l.Level)
                 .Select(level => level.ForGrowth(Growth.BuffBonus)).ToArray();
+        }
+
+        if (card.Registered)
+        {
+            card.Reward = CodexRegistrationReward.Describe(item, items, Config);
         }
 
         card.SetLoadout(source, _relics?.GetEquippedIds());
@@ -455,8 +460,9 @@ public class CodexManager
             : rules.Single(s => s.SynergyId == id).RequiredRelicIds;
         string category = fromRelic ? "synergy" : "relic";
         var targets = Definitions(category);
-        return Items(category).Where(i => ids.Contains(i.ContentId))
-            .Select(i => Card(i, _state.Entries.FirstOrDefault(e => e.ContentId == i.ContentId), targets[i.ContentId])).ToArray();
+        var items = Items(category).ToArray();
+        return items.Where(i => ids.Contains(i.ContentId))
+            .Select(i => Card(i, items, _state.Entries.FirstOrDefault(e => e.ContentId == i.ContentId), targets[i.ContentId])).ToArray();
     }
 
     public CodexPage Follow(string origin, string target)
@@ -464,6 +470,24 @@ public class CodexManager
         var card = Related(origin).Single(c => c.ContentId == target);
         int index = Items(card.Category).TakeWhile(i => i.ContentId != target).Count();
         return Page(card.Category, index / CodexPage.Size);
+    }
+
+    public async UniTask<bool> SaveBeforeLeavingAsync()
+    {
+        if (!_progress.HasChanges)
+        {
+            return true;
+        }
+        var owner = _owner;
+        try
+        {
+            await FlushAsync();
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+        return owner == _owner && owner == RequestContext?.Invoke() && !_progress.HasChanges;
     }
 
     public UniTask FlushAsync()

@@ -49,6 +49,7 @@ public sealed class ForgeAmbience
             {
                 source.volume = 0;
                 source.clip = clip;
+                AudioChannelView.Match(source);
                 source.Play();
             }
         }
@@ -91,6 +92,7 @@ public sealed class ForgeAmbience
         _shots.volume = gain;
         // 단발음도 음원 이름으로 환경음 설정을 따르게 한다.
         _shots.clip = clip;
+        AudioChannelView.Match(_shots);
         _shots.PlayOneShot(clip);
     }
 

@@ -137,11 +137,16 @@ public class EndingView : MonoBehaviour
         _completeCodex = completeCodex;
         _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
         _clicked = false;
-        _continue.onClick.AddListener(Click);
         ShowPhase();
     }
 
-    private void Click() => _clicked = true;
+    private void Click()
+    {
+        if (!Hidden && _sequence?.Current == Phase.Detail)
+        {
+            _clicked = true;
+        }
+    }
 
     private void Update() => Advance(Time.unscaledDeltaTime, Application.isFocused);
 
@@ -169,8 +174,8 @@ public class EndingView : MonoBehaviour
         }
         if (!_sequence.TickPresentation(delta, visible))
         {
-            // 숨겨진 상세 화면의 클릭을 복귀 후 계속하기로 소비하지 않는다.
-            _clicked = false;
+            // 포커스 콜백보다 먼저 비활성 프레임이 오더라도 버튼까지 잠근다.
+            SuspendInput();
             return;
         }
         if (before == Phase.Detail)
@@ -257,6 +262,12 @@ public class EndingView : MonoBehaviour
         {
             return;
         }
+        // 상세에서만 클릭을 받는다. 도감 대기 중에는 이전 버튼 입력을 남기지 않는다.
+        if (_shownPhase == Phase.Detail)
+        {
+            _continue.onClick.RemoveListener(Click);
+            _clicked = false;
+        }
         _shownPhase = phase;
         if (phase == Phase.Done)
         {
@@ -282,6 +293,9 @@ public class EndingView : MonoBehaviour
         {
             case Phase.Birth:
                 _birth.Begin(_runId);
+                break;
+            case Phase.Detail:
+                _continue.onClick.AddListener(Click);
                 break;
             case Phase.Codex:
                 WaitForCodexAsync(_sequence).Forget();

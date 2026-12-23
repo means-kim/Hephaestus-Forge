@@ -13,6 +13,7 @@ public class SellEffectView : MonoBehaviour
     private const float Spread = 90f;
 
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    [SerializeField] private SaleParticleTiers _tiers = new();
     [SerializeField] private RectTransform[] _coins;
     private Image[] _coinImages;
     private Color[] _coinColors;
@@ -38,6 +39,8 @@ public class SellEffectView : MonoBehaviour
             Unsubscribe();
         }
 
+        FillPool(ref _coins, _tiers.Coins(long.MaxValue));
+        FillPool(ref _ether, _tiers.Gems(long.MaxValue));
         if (_gameFeelArt != null && _coins != null)
         {
             _coinImages = new Image[_coins.Length];
@@ -55,6 +58,23 @@ public class SellEffectView : MonoBehaviour
         _playSaleEffectUseCase = playSaleEffectUseCase;
         _playSaleEffectUseCase.Requested += PlayAsync;
         Clear();
+    }
+
+    // 씬에 놓인 입자가 가장 큰 상한보다 적으면 첫 입자를 복제해 채운다. 다시 연결해도 늘어나지 않는다.
+    private static void FillPool(ref RectTransform[] pool, int size)
+    {
+        int count = pool?.Length ?? 0;
+        RectTransform source = count == 0 ? null : pool[0];
+        if (source == null || count >= size)
+        {
+            return;
+        }
+
+        System.Array.Resize(ref pool, size);
+        for (int i = count; i < size; i++)
+        {
+            pool[i] = Instantiate(source, source.parent);
+        }
     }
 
     private void OnDisable()
@@ -95,7 +115,7 @@ public class SellEffectView : MonoBehaviour
         _last = summary;
         StopPlayback();
         int playId = _playCount;
-        var limits = summary.ParticleLimits();
+        (int Coins, int Gems) limits = (_tiers.Coins(summary.Gold), _tiers.Gems(summary.Ether));
         // 보관 장비는 실수령이 없어도 판매된 칸을 거래당 한 번의 연출로 표시한다.
         bool hasReward = limits != (0, 0);
         bool shrink = summary.IsFreeReplacement && _soldSilhouette != null;
