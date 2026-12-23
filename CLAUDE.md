@@ -19,9 +19,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 5. 커밋과 푸시는 기능별로 나눠서 한다. 서로 다른 기능의 변경을 한 커밋에 섞지 않는다.
 6. 플레이어 빌드(WebGL 등)는 기능 하나가 완료됐을 때만 한다. `docs/features/<기능명>/tasks.md`에서 빌드가 필요한 확인 항목만 남은 상태를 완료로 본다. 그 전에는 작업(예: CORE-02)을 끝내거나 코드를 고칠 때마다 빌드하지 않고, lint, Unity 컴파일, 에디터 플레이 모드로 확인한다.
 
-## 병렬 작업 규칙 (코덱스 전담)
+## 병렬 작업 규칙 (Codex와 Claude 협업)
 
-2026-12-23 사용자 지시로 클로드 담당을 코덱스에 인계했다. [현재 배정과 작업 순서](docs/parallel/next-work.md)를 먼저 읽는다. 과거 단계별 지시와 다르면 현재 배정을 우선한다. 클로드 워크트리는 사용하거나 수정하지 않는다. 인계 기준은 원격에 올라온 커밋이다.
+2026-12-23 19:20 KST 사용자 지시로 Codex 9개와 Claude 3개 워크트리가 협업한다. [현재 배정과 작업 순서](docs/parallel/next-work.md)를 먼저 확인한다. 이전 Claude 중지 지시는 해제됐다. 원본 main의 Claude는 읽기 전용 총괄과 교차 검토를 맡고, 각 담당자는 자신의 작업 브랜치에서만 수정한다. integration/next와 main 병합은 codex-integration이 전담한다.
 
 - 세션마다 지정된 워크트리와 브랜치를 쓴다. 자기 기능의 코드·시험·문서만 고친다. 다른 기능은 ADR에 적힌 계약으로 호출한다. 경계 변경이 필요하면 담당자에게 요청한다.
 - `codex-integration`이 통합 브랜치, GameScene, GameInstaller, Core, UI/Core, Assets/Settings, Packages, ProjectSettings, NuGet 설정, asmdef와 공용 지침을 맡는다. 프로젝트 규칙은 CLAUDE.md에서만 고친다. 화면별 프리팹은 `codex-visual`이 맡고 같은 파일을 동시에 저장하지 않는다.
