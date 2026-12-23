@@ -842,8 +842,9 @@ MonoBehaviour:
   _message: {fileID: 8720311523886709993}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -853,10 +854,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 4060541178307745746}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &384320212481195275
 GameObject:
   m_ObjectHideFlags: 0
@@ -3054,8 +3060,9 @@ MonoBehaviour:
   _message: {fileID: 8944824570321844799}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -3065,10 +3072,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 547866084271299258}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &1884439699992607274
 GameObject:
   m_ObjectHideFlags: 0
@@ -6923,8 +6935,9 @@ MonoBehaviour:
   _message: {fileID: 8624511068994802628}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -6934,10 +6947,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 2997208904449130094}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &4566029500528536814
 GameObject:
   m_ObjectHideFlags: 0
@@ -7431,8 +7449,9 @@ MonoBehaviour:
   _message: {fileID: 543776491013599272}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -7442,10 +7461,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 6498608789832816468}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &4705347474146509997
 GameObject:
   m_ObjectHideFlags: 0
@@ -13080,8 +13104,9 @@ MonoBehaviour:
   _message: {fileID: 1073134285062915214}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -13091,10 +13116,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 328834190486295177}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &7964563205206290889
 GameObject:
   m_ObjectHideFlags: 0
