@@ -132,7 +132,7 @@ public class SellEffectView : MonoBehaviour
             float progress = elapsed / seconds;
             int index = Mathf.FloorToInt(progress * count);
             // 프레임이 느려도 건너뛴 슬롯을 다른 장비로 대체하지 않는다.
-            while (shown < index && shown + 1 < count)
+            while (showSlots && shown < index && shown + 1 < count)
             {
                 shown++;
                 RectTransform highlight = summary.IsStorage ? Slot(summary.SoldSlots[shown]) : _soldSilhouette;

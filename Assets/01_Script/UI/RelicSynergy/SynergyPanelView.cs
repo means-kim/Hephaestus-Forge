@@ -83,7 +83,7 @@ public class SynergyPanelView : MonoBehaviour
             }
         }
 
-        _activeCount.text = $"활성 시너지 {active}개";
+        _activeCount.text = active == 2 ? "활성 시너지 2개 · 이중 시너지" : $"활성 시너지 {active}개";
         for (; active < _hud.Length; active++)
         {
             _hud[active].gameObject.SetActive(false);
@@ -117,7 +117,7 @@ public class SynergyPanelView : MonoBehaviour
         {
             float duration = (float)SynergyDisplay.Duration(change, _config);
             var accents = change.IsDual ? SynergyDisplay.AccentIds(change) : ids;
-            await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots, accents);
+            await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots, accents, change);
             CheckPurchase(change);
         }
     }

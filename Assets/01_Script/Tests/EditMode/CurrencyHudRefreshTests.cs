@@ -178,6 +178,26 @@ public class CurrencyHudRefreshTests
     }
 
     [Test]
+    public void BindingAfterSnapshotImmediatelyShowsBalancesAndWarning()
+    {
+        _manager.SetEnhanceCost(501, false);
+        Apply(500, 999);
+        var gold = _hud.GetComponentInChildren<GoldView>(true);
+        var ether = _hud.GetComponentInChildren<EtherView>(true);
+        gold.Initialize(_display, _changes);
+        ether.Initialize(_display);
+
+        Assert.IsTrue(gold.gameObject.activeSelf);
+        Assert.IsTrue(ether.gameObject.activeSelf);
+        Assert.AreEqual("500 G", Text(gold, "_goldText"));
+        Assert.AreEqual("999", Text(ether, "_etherText"));
+        var warning = (GameObject)Reference(gold, "_warningIcon");
+        Assert.IsTrue(warning.activeSelf);
+        _manager.SetEnhanceCost(501, true);
+        Assert.IsFalse(warning.activeSelf);
+    }
+
+    [Test]
     public void HiddenBalancesStayHiddenAndResumeAtLatestValues()
     {
         var gold = _hud.GetComponentInChildren<GoldView>(true);

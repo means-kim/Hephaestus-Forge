@@ -24,4 +24,24 @@ public class EnhanceProbabilityTextTests
             Assert.AreEqual(expected[i], decimal.Parse(cells[i + 1]));
         }
     }
+
+    // CUR-TC-45. 실제로 돌려받은 금액만 보이고 무료 강화에서는 생략한다.
+    [TestCase("great_success", 300, "대성공 +4\n<size=60%>300 G 반환</size>")]
+    [TestCase("great_success", 0, "대성공 +4")]
+    [TestCase("success", 0, "성공 +4")]
+    public void GreatSuccessShowsRefundedGold(string type, long refund, string expected)
+    {
+        var result = new EnhanceResultDto
+        {
+            InitialResult = type,
+            FinalResult = type,
+            AppliedDelta = 4,
+            RefundGold = refund,
+            Evolution = new EnhanceEvolutionDto { FirstReachedIndices = new int[0] },
+            Special = new EnhanceSpecialDto { Boundaries = new int[0] }
+        };
+        var plan = new EnhancePresentationPlan(
+            result, new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 14), 0);
+        Assert.AreEqual(expected, EnhanceText.GetResult(plan));
+    }
 }

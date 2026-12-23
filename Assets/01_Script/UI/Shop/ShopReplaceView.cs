@@ -27,6 +27,7 @@ public class ShopReplaceView : MonoBehaviour
 
     public void Show(ShopCard card, OpenShopUseCase open, Action<ShopReplacement> buy)
     {
+        _detail.enableAutoSizing = true;
         _open = open;
         _buy = buy;
         _selected = null;

@@ -49,9 +49,12 @@ public class BuffBurstPoolTests
             burst.Begin(item, catalog, null, Color.white, Vector3.zero, Vector3.one, 0.24f, null, clip);
             burst.Tick(0.2f);
             item = new BuffEventDto { Type = "acquire", BuffId = "B04", Level = 1 };
-            burst.Begin(item, catalog, null, Color.white, Vector3.zero, Vector3.one, 0, null, null);
+            burst.Begin(item, catalog, null, Color.red, Vector3.zero, Vector3.one, 0, null, null);
             Assert.IsNull(Field("_pendingClip").GetValue(burst));
             burst.Fly(0.3f, flight);
+            // 레벨 테두리는 버프 고유색으로 물들지 않는다.
+            object frame = Field("_frame").GetValue(burst);
+            Assert.AreEqual(new Color(1, 1, 1, 1 - flight), image.GetProperty("color").GetValue(frame));
             Assert.IsTrue(burst.Acquisition);
             Assert.IsFalse(last.enabled);
             burst.Release();

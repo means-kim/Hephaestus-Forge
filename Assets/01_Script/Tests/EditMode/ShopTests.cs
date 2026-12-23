@@ -242,8 +242,11 @@ public class ShopTests
             panel.Show(card, open, _ => Assert.Fail("취소한 교체 구매"));
             Choose(2);
             string selected = detail.text;
+            Assert.IsTrue(detail.enableAutoSizing);
             StringAssert.Contains("제우스의 번개 반환 4", selected);
-            StringAssert.Contains("완성 S01", selected);
+            StringAssert.Contains("신규 불굴의 쐐기 구매 1 에테르", selected);
+            StringAssert.Contains("순증 3 에테르 · 잔액 3", selected);
+            StringAssert.Contains(card.Choices[2].Synergy.Describe(), selected);
             var check = new UniTaskCompletionSource<bool?>();
             var decision = new UniTaskCompletionSource<bool>();
             var pending = open.ApproveAsync(7, () => check.Task, () => decision.Task);
@@ -256,7 +259,9 @@ public class ShopTests
             Assert.AreEqual(selected, detail.text);
             Choose(0);
             StringAssert.Contains("행운의 청동 동전 반환 0", detail.text);
-            StringAssert.DoesNotContain("완성 S01", detail.text);
+            StringAssert.Contains("1 에테르 부족", detail.text);
+            StringAssert.Contains(card.Choices[0].Synergy.Describe(), detail.text);
+            StringAssert.DoesNotContain("제우스의 번개", detail.text);
         }
         finally
         {
@@ -295,6 +300,8 @@ public class ShopTests
         CollectionAssert.AreEqual(new[] { "S01", "S03" }, replace.Synergy.Activated);
         string detail = replace.Description();
         StringAssert.StartsWith("공명의 수정 반환", detail);
+        StringAssert.Contains("신규 대장장이의 부적 구매 1 에테르", detail);
+        StringAssert.Contains(card.Relic.EffectText, detail);
         StringAssert.Contains("인접 증폭 행운의 청동 동전 ×", detail);
         StringAssert.DoesNotContain("R15", detail);
         StringAssert.DoesNotContain("R01", detail);
@@ -839,6 +846,36 @@ public class ShopTests
         }
 
         Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [TestCase(20, "순소비 2 에테르 · 잔액 18")]
+    [TestCase(1, "필요 2 에테르 · 보유 1 · 1 에테르 부족")]
+    public void ReplacementComparesProtectionAndSaleBonuses(int ether, string settlement)
+    {
+        LoadCatalog();
+        var rules = _master.Rules;
+        var catalog = rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>).ToDictionary(r => r.RelicId);
+        var slots = new RelicSlots(new[]
+        {
+            new UserRelicDto { SlotIndex = 0, RelicId = "R02", PurchasePrice = 1 },
+            new UserRelicDto { SlotIndex = 3, RelicId = "R11", PurchasePrice = 4 }
+        }, rules);
+        var offer = catalog["R13"];
+        var option = new ShopReplacement(slots.Replace(3, offer, 0), ether, offer.Price, 999, catalog)
+        {
+            Synergy = new SynergyPreview { Activated = new string[0], Maintained = new string[0], Deactivated = new string[0] }
+        };
+
+        string text = option.Description();
+        StringAssert.Contains("아테나의 방패 반환 2 에테르", text);
+        StringAssert.Contains(catalog["R11"].EffectText, text);
+        StringAssert.Contains("신규 미다스의 손 구매 4 에테르", text);
+        StringAssert.Contains(offer.EffectText, text);
+        StringAssert.Contains("보호 횟수 5 → 0", text);
+        StringAssert.Contains($"판매가 ×1 → ×{1.75m:0.####}", text);
+        StringAssert.Contains("추가 에테르 0 → 2", text);
+        StringAssert.DoesNotContain("견습공의 망치", text);
+        StringAssert.Contains(settlement, text);
     }
 
     [TestCase("noCatalog")]
