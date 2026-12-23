@@ -35,6 +35,11 @@
 <a id="gf-03"></a>
 
 - [ ] GF-03 공통 재생기 한 곳에서 정지·진동·줌(AN28~30), 입자 수명(AN40), 취소와 복원을 처리한다. 각 화면은 효과를 요청하고 개별 확대·섬광을 중복 실행하지 않는다. 기존 GameInstaller·씬 연결을 확인하고 누락만 담당자에게 요청한다. 종료 검증은 QA15를 사용한다.
+  - [x] #269 포함 후보 d57f3e8b 정적 대조. GameInstaller의 GameFeelView(2086096486)는 연결됐다. StrikeRequested → WatchGameFeelUseCase → GameFeelUseCase.PlayAsync → Requested → GameFeelView.Play·Advance 경로에서 아래 세 참조는 0이며 GameSceneWiringTests도 선택 항목으로 둔다. 통합에 대조를 요청했다.
+    - _particles가 없으면 일반 0.14초·최종 0.9초의 공통 전경 방출을 건너뛴다. 별도 ForgeStage 프리팹의 ForgeSparkView는 공통 풀에 포함하지 않는다.
+    - _hit가 없으면 일반 0.14~0.185초·최종 0.8~0.9초 Animator 정지를 건너뛴다. 일반 망치의 45ms 정지는 ForgeStageView가 회전값으로 따로 처리한다.
+    - _flash가 없으면 대성공·성장 등에서 공통 0.1초 섬광이 없다. 장비 승급 섬광은 별도다. 최종 공통 타격은 연결해도 섬광이 없다.
+  - [x] 일반 대성공 0.15초에 화면을 숨길 때 배율·재생 속도·섬광 원복 누락을 수정했다. .NET 10 대역에서 세 참조 없음·각각 하나·모두 연결 5건 실패 후 수정해 5건 통과. 신규 GameFeelTests의 포커스·일시 중단 2건도 대역 통과. 복귀 시 동일 요청과 입자 재방출을 막고 회차 종료 시 회수했다. 실제 Play·EditMode·QA13 측정은 미확인이다.
   - 담당 화면 전달(#182). ForgeTeardownTests에서 강화·장비·판매 참조의 파괴 순서와 버프 풀·반동·타이머·잠금 해제를 다룬다. Unity 확인 필요. QA15에서 외부 참조와 화면을 각각 먼저 종료하고 재진입 시 잔여 효과·중복 입력을 함께 확인한다.
   - **남은 확인** 확대·진동 중 취소와 장면 전환 뒤 원상복귀를 실측한다.
   - [#184](https://github.com/means-kim/Hephaestus-Forge/pull/184)의 `GameFeelTests`에서 비활성화 뒤 파괴할 때 다음 회차를 취소하지 않도록 구독 해제를 보완했다. `ae60742`의 GameInstaller에는 조건부 초기화가 있지만 GameScene의 `_gameFeelView`는 비어 있어 #154에 연결을 요청했다. Unity 확인 필요.

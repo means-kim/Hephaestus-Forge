@@ -109,12 +109,12 @@ public sealed class GameFeelView : MonoBehaviour
 
     private void SuspendStrike()
     {
-        if (_finalClock == null)
+        if (_plan == null)
         {
             return;
         }
-        // 최종 타격의 시간과 이미 재생한 효과는 유지하고 확대와 정지만 풀어 둔다.
-        _finalClock.Suspend();
+        // 재생 이력은 유지하고 화면을 숨기는 동안 확대·섬광·히트 스톱을 걷어 낸다.
+        _finalClock?.Suspend();
         RestorePose();
     }
 
