@@ -699,7 +699,8 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events})
+    const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,
+        shop,equip,pause,enhance})
     const tests=[...trades,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,

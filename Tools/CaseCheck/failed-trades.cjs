@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict')
 const {randomUUID:id}=require('node:crypto')
 
-module.exports=({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events})=>{
+module.exports=({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,shop,equip,pause,enhance})=>{
     async function interrupt(send,condition){
         const before=await snapshot()
         await exec(`savepoint trade_fault;
@@ -82,5 +82,58 @@ module.exports=({exec,rows,one,prepare,request,save,snapshot,level,reconnect,eve
         assert.deepEqual(await rows('select equipment_instance_id from sale_logs'),[{equipment_instance_id:sold}])
         assert.equal(await one("select count(*) from currency_logs where change_type='sale'"),2)
     }
-    return [swapFailure,fullStoreFailure]
+    async function chargeFailure(){
+        await pause()
+        await exec('update game_saves set current_ether=8')
+        await shop(['R18','R01','R03'])
+        const before=await save()
+        const payload={shop_version:before.shop_state.shop_version,slot_index:0,relic_id:'R18'}
+        const send=await prepare('purchase_relic',payload)
+        // 빈 슬롯 결제 후 R18의 최초 충전 2회가 기록된 지점.
+        await interrupt(send,`new.current_ether=0 and old.relic_state @> '[{"relic_id":"R18","current_charges":0}]'
+            and new.relic_state @> '[{"relic_id":"R18","current_charges":2}]'`)
+        const bought=await retry(send,before)
+        const equipped=await save()
+        assert.equal(equipped.current_ether,0)
+        assert.equal(equipped.relic_state.length,1)
+        assert.equal(equipped.relic_state[0].current_charges,2)
+        const hit=await enhance('destroy',true)
+        assert.equal(hit.result.protection.source_id,'R18')
+        const used=await snapshot()
+        assert.deepEqual(await send(),bought)
+        assert.deepEqual(await snapshot(),used)
+        assert.equal((await save()).relic_state[0].current_charges,1)
+        assert.equal(await events('relic_purchase'),1)
+        assert.equal(await events('relic_remove'),0)
+        assert.deepEqual(await rows("select delta_amount from currency_logs where change_type='relic_purchase'"),
+            [{delta_amount:-8}])
+    }
+    async function unequipFailure(){
+        await equip('R01',0,1)
+        await equip('R06',1,1)
+        await equip('R17',2,8)
+        await exec('update game_saves set current_ether=0')
+        await shop(['R07','R02','R03'])
+        const before=await save()
+        const payload={shop_version:before.shop_state.shop_version,slot_index:0,relic_id:'R07',replace_relic_slot:2}
+        const send=await prepare('purchase_relic',payload)
+        // 차액 지급과 R17 제거가 끝나고 아직 R07은 장착되지 않은 시점.
+        await interrupt(send,`new.current_ether=3 and old.relic_state @> '[{"relic_id":"R17","slot_index":2}]'
+            and jsonb_array_length(new.relic_state)=2 and not new.relic_state @> '[{"relic_id":"R17"}]'`)
+        const answer=await retry(send,before)
+        assert.deepEqual([answer.result.refund,answer.result.price],[4,1])
+        const g=await save()
+        assert.equal(g.current_ether,3)
+        assert.deepEqual(g.relic_state.map(x=>x.relic_id),['R01','R06','R07'])
+        assert.equal(g.shop_state.products[0].is_purchased,true)
+        const rejected=await request('purchase_relic',payload,{success:false,replay:true})
+        assert.equal(rejected.error_code,'SHOP_CHANGED')
+        assert.deepEqual(await save(),g)
+        assert.equal(await events('relic_remove'),1)
+        assert.equal(await events('relic_purchase'),1)
+        assert.equal(await events('synergy_activated'),1)
+        assert.deepEqual(await rows("select delta_amount from currency_logs where change_type='relic_refund'"),
+            [{delta_amount:3}])
+    }
+    return [swapFailure,fullStoreFailure,chargeFailure,unequipFailure]
 }
