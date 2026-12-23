@@ -2,7 +2,13 @@
 
 2026-12-23 · 인계 `3620f8e` (#236) · [PR #240](https://github.com/means-kim/Hephaestus-Forge/pull/240) · 시험 `d6bb98c` · [FullRunTests](../../Assets/01_Script/Tests/EditMode/FullRunTests.cs) · [인수 기준](../features/game-feel/tasks.md)
 
-**Unity EditMode 회차 시험 8/8 통과. 화면 인수 15건은 미확인이다.** codex-integration의 후보 `93ac8a0`에 `96a4fb0`이 포함됐다. 두 커밋의 FullRunTests 파일은 Git 객체 `ba347c779d55a5268b7fce6ef083a068f0525552`로 일치한다. `Logs/core-93ac8a0-20261223-180736.xml`에서 아래 8개 시험을 이름별로 확인했다. 전체 1,173건 중 1,172건 통과, 1건 실패, 건너뜀 0건이다. 별도로 `integration/next`의 `6fea4b0`과 #240의 `96a4fb0`을 합친 후보 `5674968`에서도 `Logs/core-5674968-20261223-180925.xml`의 회차 시험 8/8 통과를 확인했다. 두 배치의 동일 시험은 한 번만 집계한다.
+**통합 후보 `64cb762`의 Unity EditMode 1,175/1,175 통과.** `Logs/core-64cb762-20261223-181114.xml`에서 회차 8건과 도감 카드 클릭 시험을 이름별로 확인했다. 실패·건너뜀·미결은 모두 0건이다. 화면 인수 15건은 미확인이다.
+
+## 배치 검증 이력
+
+- `93ac8a0`은 #240의 `96a4fb0`을 포함한다. `Logs/core-93ac8a0-20261223-180736.xml`에서 회차 8건 통과, 전체 1,173건 중 1,172건 통과. 유일한 실패는 `ContentEventTests.CardClickPublishesIdButRestoringSelectionDoesNot`였다. R20 카드 클릭 시 열람 상태가 없어 `OpenCodexUseCase.ReadingSuspended`에서 NullReferenceException이 발생했다.
+- `5674968`은 `integration/next`의 `6fea4b0`과 #240만 합친 후보다. `Logs/core-5674968-20261223-180925.xml`에서 회차 8/8 통과. 도감 시험은 포함하지 않았다.
+- stage2가 `4d6b68a`에서 시험에 열람 상태를 연결했다. 이를 포함한 `64cb762`에서 카드 클릭·선택 복원·표지 클릭을 거쳐 R20 알림이 한 번만 발생하는 시험이 통과했다. 도감 시험 실패 건은 종결한다. 배치 간 동일 시험은 중복 집계하지 않는다.
 
 Windows .NET 10.0.11에서 모의 상태 전환 8건도 통과했다. 원본 FullRunTests와 EquipmentTestData는 통합 후보의 참조 목록과 게임 참조 DLL(SHA-256 앞 12자리 `5D66B921278D`)로 .NET SDK 10.0.400 Roslyn C# 9 독립 컴파일을 통과했다.
 
@@ -12,7 +18,6 @@ Windows .NET 10.0.11에서 모의 상태 전환 8건도 통과했다. 원본 Ful
 
 | 우선순위·담당 | 확인한 근거 | 재개 조건과 남은 판정 |
 | --- | --- | --- |
-| P0 · stage2·integration | `93ac8a0`의 유일 실패는 ContentEventTests.CardClickPublishesIdButRestoringSelectionDoesNot. R20 카드와 OpenCodexUseCase(null)을 바인딩하고 버튼을 클릭한다. 선택 복원·표지 클릭까지 R20 알림 한 번이 기대값이다 | 첫 클릭에서 ContentEventTests.cs 31행 → CodexView.Select 423행 → OpenCodexUseCase.ReadingSuspended 13행에서 NullReferenceException. stage2가 `4d6b68a`에서 열람 상태를 연결했다. 후속 XML에서 해당 시험을 재확인한다. 실제 화면 결함 여부는 미확인 |
 | P0 · visual·flow·forge·stage2 | [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242) 입력·잠금, [#243](https://github.com/means-kim/Hephaestus-Forge/pull/243) 거래 복귀, [#246](https://github.com/means-kim/Hephaestus-Forge/pull/246) 최종·종료 경계의 기능 시험과 대조 | 같은 후보의 두 해상도 녹화 수령 시 QA01~12·15 대조. 실제 홀드·잔여음·늦은 콜백과 중복 보상부터 확인한다 |
 | 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 및 visual `65188c5`의 정적 대조에서 승인 그림 30종과 시트 순서 104칸 일치, 음원 139종 중 72종 직접 참조 | QA14는 변경된 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
 | 저장·서버 · save·kpi | 모의 응답은 저장 결과를 주입한다. [기존 서버 사례](cases/data-save.md)의 SAV-TC-19는 확정 요청 재전송을 다룬다 | 동일 버전 서버 근거 수령 시 포기 응답 유실, 최종 판정·보상 중복 여부를 대조한다. 실서버 직접 검증은 수행하지 않았다 |
