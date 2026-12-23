@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,19 +19,23 @@ public class BuffEffectBinder : MonoBehaviour
     private PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
     private GetActiveEquipmentDisplayUseCase _getActiveEquipmentDisplayUseCase;
+    private FinalImpactView _finalImpactView;
 
     // 끝까지 본 연출만 건너뛸 수 있다. 서버에 저장하기 전까지는 이 실행 동안만 기억한다.
     private bool _hasSeenNormal;
     private bool _hasSeenSpecial;
+    private bool _hasWatched;
 
+    // 최종 타격 화면은 프리팹을 배치하기 전에는 없을 수 있다.
     public void Initialize(
         BuffUseCase buffUseCase, RequestStatusManager requestStatusManager,
         PlayEnhanceEffectUseCase playEnhanceEffectUseCase, PlayEquipmentEffectUseCase playEquipmentEffectUseCase,
-        GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase)
+        GetActiveEquipmentDisplayUseCase getActiveEquipmentDisplayUseCase, FinalImpactView finalImpactView)
     {
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _getActiveEquipmentDisplayUseCase = getActiveEquipmentDisplayUseCase;
+        _finalImpactView = finalImpactView;
         _playEnhanceEffectUseCase.BuffRequested += PlayAsync;
         _buffEffectView.Watched += Remember;
         _accountView.SignedOut += Forget;
@@ -63,17 +68,44 @@ public class BuffEffectBinder : MonoBehaviour
         _equipment.localScale = Vector3.zero;
         try
         {
-            if (result.IsFinal)
+            if (result.IsFinal && !await WaitForFinalStrikeAsync(plan))
             {
-                ShowBrokenAsync().Forget();
+                return;
             }
 
+            _hasWatched = false;
             await PlayEventsAsync(result, _catalog.GetEquipment(_getActiveEquipmentDisplayUseCase.Execute().AssetKey)?.Sprite);
+            NotifySkip(plan);
         }
         finally
         {
             _brokenEquipment.enabled = false;
             _equipment.localScale = scale;
+        }
+    }
+
+    // 모루 위의 장비는 이미 새 장비이므로 최종 타격이 끝날 때까지 부서지기 전의 99강을 대신 그린다.
+    private async UniTask<bool> WaitForFinalStrikeAsync(EnhancePresentationPlan plan)
+    {
+        _brokenEquipment.sprite = _catalog.GetEquipment(_playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys().BeforeKey)?.Sprite;
+        _brokenEquipment.enabled = true;
+        if (_finalImpactView != null && !await _finalImpactView.WaitForStrikeAsync(plan))
+        {
+            return false;
+        }
+
+        HideBrokenAsync().Forget();
+        return true;
+    }
+
+    // 축복이 있는데 끝까지 보지 않았다면 건너뛴 것이므로 최종 타격 화면도 함께 끝낸다.
+    private void NotifySkip(EnhancePresentationPlan plan)
+    {
+        bool hasBlessing = (plan.Result.BuffEvents ?? Array.Empty<BuffEventDto>()).Any(item => item.Type == "acquire");
+        bool isSkipped = hasBlessing && !_hasWatched;
+        if (_finalImpactView != null && isSkipped)
+        {
+            _finalImpactView.OnBlessingSkipped(plan);
         }
     }
 
@@ -85,11 +117,8 @@ public class BuffEffectBinder : MonoBehaviour
             _hasSeenNormal, _hasSeenSpecial, replacement, inheritance);
     }
 
-    // 모루 위의 장비는 이미 새 장비이므로 부서지기 전의 99강을 대신 그린다.
-    private async UniTaskVoid ShowBrokenAsync()
+    private async UniTaskVoid HideBrokenAsync()
     {
-        _brokenEquipment.sprite = _catalog.GetEquipment(_playEquipmentEffectUseCase.GetFinalEvolutionAssetKeys().BeforeKey)?.Sprite;
-        _brokenEquipment.enabled = true;
         await UniTask.Delay(
             TimeSpan.FromSeconds(SplitSeconds), DelayType.Realtime, cancellationToken: destroyCancellationToken);
         _brokenEquipment.enabled = false;
@@ -97,6 +126,7 @@ public class BuffEffectBinder : MonoBehaviour
 
     private void Remember(bool isSpecial)
     {
+        _hasWatched = true;
         _hasSeenNormal |= !isSpecial;
         _hasSeenSpecial |= isSpecial;
     }

@@ -65,6 +65,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private CodexBinder _codexBinder;
     [SerializeField] private CodexView _codexView;
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
+    [SerializeField] private FinalImpactView _finalImpactView;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -249,7 +250,13 @@ public class GameInstaller : MonoBehaviour
         _buffBarView.Initialize(buffUseCase, getBuffInfoUseCase.GetName, getBuffInfoUseCase.GetEffect);
         _buffEffectBinder.Initialize(
             buffUseCase, requestStatusManager, playEnhanceEffectUseCase, playEquipmentEffectUseCase,
-            getActiveEquipmentDisplayUseCase);
+            getActiveEquipmentDisplayUseCase, _finalImpactView);
+        if (_finalImpactView != null)
+        {
+            _finalImpactView.Initialize(
+                playEnhanceEffectUseCase, leaveRunUseCase, requestStatusManager, buffUseCase);
+        }
+
         _recoveryBinder.Initialize(
             getRecoveryUseCase, abandonRunUseCase, requestStatusManager, getRelicInfoUseCase, showCurrencyChangesUseCase);
         _gameOverBinder.Initialize(playGameOverUseCase, requestStatusManager);
