@@ -152,6 +152,57 @@ public class TutorialVisualTests
     }
 
     [Test]
+    public void GuidePanelBlocksHiddenButtonsExceptDuringFirstStrike()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            view.Initialize(new RequestStatusManager(), _ => null, () => "");
+            view.LoadHistory(new string[0], false);
+            view.Enqueue(new[] { "T08" });
+            var background = Panel(view).GetComponent<Graphic>();
+            Assert.IsFalse(background.raycastTarget);
+            view.FirstSucceeded();
+            Assert.IsTrue(Panel(view).activeSelf);
+            Assert.IsTrue(background.raycastTarget);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void RelicGuideAvoidsPopupButtonsThenPanelReturns()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            view.Initialize(new RequestStatusManager(), _ => null, () => "");
+            var panel = (RectTransform)Panel(view).transform;
+            float anchor = panel.anchorMin.y;
+            var position = panel.anchoredPosition;
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { "T08", "T11" });
+
+            // 1440×1080 캡처에서 잰 구매 버튼 윗변(-109)과 유물 창 닫기 버튼 아랫변(103). 화면 중앙이 0이다.
+            Assert.AreEqual(0.5f, panel.anchorMin.y);
+            Assert.AreEqual(0.5f, panel.anchorMax.y);
+            Assert.Greater(panel.anchoredPosition.y + panel.rect.yMin, -109);
+            Assert.Less(panel.anchoredPosition.y + panel.rect.yMax, 103);
+            Next(view);
+            Assert.AreEqual(anchor, panel.anchorMin.y);
+            Assert.AreEqual(position, panel.anchoredPosition);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void ScenePausePanelStaysAboveGuideOnlyWhenChoiceIsNeeded()
     {
         var scene = EditorSceneManager.OpenPreviewScene("Assets/00_Scenes/GameScene.unity");

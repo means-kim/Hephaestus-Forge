@@ -31,6 +31,7 @@ public class TutorialView : MonoBehaviour
     private Vector2 _arrowPosition;
     private float _alpha;
     private bool _highlighted;
+    private (float Anchor, float Height)? _panelPlace;
 
     public event Action StrikeRequested;
     public event Action<string> Completed;
@@ -188,6 +189,11 @@ public class TutorialView : MonoBehaviour
             return;
         }
         _panel.SetActive(_id != null);
+        if (_panel.TryGetComponent(out Graphic background))
+        {
+            // 안내판에 가려진 구매 버튼 등이 눌리지 않게 한다. 첫 강화는 안내판 위를 눌러도 받는다.
+            background.raycastTarget = !RequiresFirstStrike;
+        }
         _firstStrike.gameObject.SetActive(RequiresFirstStrike);
         _next.gameObject.SetActive(!RequiresFirstStrike);
         _skip.gameObject.SetActive(_help == null && _queue.CanSkip);
@@ -196,9 +202,21 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
+        PlacePanel();
         var copy = TutorialCopy.Get(_id);
         _line.text = copy.Line;
         _hint.text = _id == "T14" ? $"{copy.Hint}\n{_finalRates()}" : copy.Hint;
+    }
+
+    // 유물 안내(T08~T10)는 상점이나 유물 창 위에 뜬다. 세로 중앙은 구매 버튼과 창 닫기 버튼 사이다.
+    private void PlacePanel()
+    {
+        var panel = (RectTransform)_panel.transform;
+        _panelPlace ??= (panel.anchorMin.y, panel.anchoredPosition.y);
+        var (anchor, height) = _id is "T08" or "T09" or "T10" ? (0.5f, 0f) : _panelPlace.Value;
+        panel.anchorMin = new Vector2(panel.anchorMin.x, anchor);
+        panel.anchorMax = new Vector2(panel.anchorMax.x, anchor);
+        panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, height);
     }
 
     private void OnDisable() => RestoreHighlight();

@@ -17,6 +17,9 @@ FLW-34·35·50의 화면 부분을 점검한 기록이다. 기준은 `855384a9`,
 | 버튼으로 일시정지 → ESC로 계속 → Enter | 버튼 선택이 남아 다시 일시정지된다. | 누른 뒤 선택을 해제한다. |
 | 상점·보관함 위의 도감에서 ESC | 아래 메뉴가 먼저 닫힌다. | codex-stage2의 로컬 커밋 `c8f5dbe8`과 같은 두 줄을 반영했다. 그 커밋의 시험 `EscapeClosesBookBeforeUnderlyingMenu`와 작업표 기록은 여기 없다. |
 
+| 상점 구매 직후 T08이 뜬 상태에서 안내판 클릭 | 안내판이 클릭을 통과시켜, 1440×1080에서 완전히 가려진 구매 버튼(세로 655~703, 안내판 653~818)이 눌릴 수 있다. | 안내판이 클릭을 받는다. 첫 강화 중에는 안내판 위를 눌러도 강화한다. |
+| T08~T10이 상점·유물 창 위에 뜸 | 안내판이 구매·잠금 버튼 줄을 덮는다. | 이 세 안내만 화면 세로 중앙(±100)에 둔다. 구매 버튼 윗변은 -109, 유물 창 닫기 버튼 아랫변은 103이다. 카드 설명과 유물 설명은 다음을 누를 때까지 가려진다. 창을 닫은 뒤에도 안내가 남아 있으면 축소 상품 아래쪽과 일부 겹친다. |
+
 첫 강화 전 거래 차단(판매·유물·보관함·도감 입력, 상점 열기)은 기존 `TutorialInputBinder`와 `AllowsOtherInput`에서 처리한다. 코드에서 새 결함은 찾지 못했다.
 
 ## 통합 요청 (codex-integration)
@@ -36,12 +39,26 @@ FLW-34·35·50의 화면 부분을 점검한 기록이다. 기준은 `855384a9`,
 | 1440×1080 | 590 | 599~1430 | 왼쪽 9, 화면 끝까지 10 |
 | 1920×1080 | 약 680 | 820~1780 | 왼쪽 140, 화면 끝까지 140 |
 
-높이는 그대로다. 위의 상점 축소 상품, 아래의 판매 영역과 세로로 겹치지 않는다.
+T08~T10을 뺀 안내의 높이는 그대로다. T08~T10은 코드가 높이만 바꾸고 X는 프리팹 값을 쓴다. 위의 상점 축소 상품, 아래의 판매 영역과 세로로 겹치지 않는다.
 
 **도움말 버튼**
 
 
 시스템별 도움말 버튼이 씬과 프리팹에 하나도 없다. `TutorialView.ShowHelp`를 부르는 곳은 시험뿐이다. 버튼의 `OnClick`에 `TutorialView.ShowHelp`와 안내 번호를 지정하면 코드 추가 없이 동작한다. 판매 T02, 보관함 T05, 상점 T07, 유물 T08, 버프 T12가 후보이며 위치는 정해지지 않았다. 도감은 열람 중 입력이 잠기므로 책 바깥에 두어야 한다.
+
+## 실제 Play 관찰
+
+codex-visual이 `f99e700d`에서 모의 인증과 PGlite로 실행했다(2026-12-23 19:22~19:32 KST). 캡처를 직접 열어 확인한 내용만 적는다. 이 문서의 수정은 포함하지 않은 버전이다. 파일은 codex-visual의 `Logs/visual-play/`에 있다.
+
+| 항목 | 캡처 | 확인한 내용 |
+| --- | --- | --- |
+| FLW-50 순서 | `local-reached`, `local-rare` | +15에서 T04가 먼저 나오고 판매를 강조한다. 다음을 누르고 판매한 뒤에는 T05가 보관함을 강조한다. |
+| FLW-50 조건 | `local-ether`, `local-bought`, `local-rfull` | 에테르 1개에서 T07, 유물 구매 뒤 T08, 시너지 발견 뒤 T09가 하나씩 나온다. 강조 대상은 각각 상점과 유물 바다. |
+| FLW-35b | `local-savetitle.txt`, `local-resumed` | 저장 후 타이틀에서 이어하기로 돌아와 1,000G와 +1을 유지했다. 저장 실패와 재시도는 보지 않았다. |
+| FLW-35a | `local-closecard` | 도감이 닫히고 일시정지가 열리지 않은 화면이다. Esc 한 번이라는 입력은 codex-visual의 기록이다. 아래 메뉴가 열린 경우는 아니다. |
+| 가림 | `local-bought`, `local-rfull` | T08은 상점 구매·잠금 버튼을, T09는 유물 관리와 시너지 목록을 가린다. 위 표의 세로 위치 수정 전 화면이다. |
+
+T01, T02, T03, T06의 순서, T10~T14, 전체 건너뛰기, 도움말은 이 표에서 확인하지 않았다.
 
 ## 시험
 
@@ -51,7 +68,7 @@ FLW-34·35·50의 화면 부분을 점검한 기록이다. 기준은 `855384a9`,
 | `Assets/01_Script` 전체 컴파일(.NET, Unity 참조) | 오류 0 |
 | NUnitLite: TutorialTests·TutorialVisualTests·PlayTimeTests 39건 | 31건 통과. 8건은 Unity 엔진 호출이 필요해 실행 오류. 단언 실패 0 |
 
-**Unity에서 실행해야 하는 새 시험 4건** — `TutorialVisualTests`의 `StrikeAreaLeavesPauseButtonClickable`, `HelpDoesNotRepeatActiveGuideAndSurvivesReload`, `GuideClosesWhileBookHoldsInputLock`, `ScenePausePanelStaysAboveGuideOnlyWhenChoiceIsNeeded`. 나머지 4건은 기존 PlayTimeTests다.
+**Unity에서 실행해야 하는 새 시험 6건** — `RelicGuideAvoidsPopupButtonsThenPanelReturns`, `GuidePanelBlocksHiddenButtonsExceptDuringFirstStrike`와 `TutorialVisualTests`의 `StrikeAreaLeavesPauseButtonClickable`, `HelpDoesNotRepeatActiveGuideAndSurvivesReload`, `GuideClosesWhileBookHoldsInputLock`, `ScenePausePanelStaysAboveGuideOnlyWhenChoiceIsNeeded`. 위 실행에서 오류가 난 나머지 4건은 기존 PlayTimeTests다. 안내판 클릭과 위치 시험 2건은 그 실행 뒤에 추가했다.
 
 **Play 확인**
 
@@ -59,7 +76,7 @@ FLW-34·35·50의 화면 부분을 점검한 기록이다. 기준은 `855384a9`,
 2. 같은 안내에서 탭 이탈 → 복귀 → 계속하기 클릭. 이후 클릭 강화가 한 번만 되는지 확인.
 3. 첫 안내에서 일시정지 버튼 클릭. 강화되지 않고 창만 열려야 한다(통합 요청 1 이후).
 4. +15 직후 안내가 떠 있을 때 일시정지. 안내가 창을 가리지 않아야 한다.
-5. 첫 도감 열람에서 T13의 다음 버튼.
+5. 첫 도감 열람에서 T13의 다음 버튼. 상점에서 유물 구매 직후 T08이 구매·잠금 버튼을 가리지 않는지와 안내판 클릭이 뒤로 통과하지 않는지.
 6. 엔딩이나 결과 연출 중 탭 복귀. 대기 창이 연출을 덮지 않아야 한다.
 
 codex-visual의 격리 Play(`f99e700d`, 19:22~23 KST)는 첫 강화를 마친 뒤 포커스를 잃고 돌아와도 일시정지가 유지되고 계속하기가 보임을 확인했다. 첫 강화 안내 중의 복귀는 포함하지 않는다.
