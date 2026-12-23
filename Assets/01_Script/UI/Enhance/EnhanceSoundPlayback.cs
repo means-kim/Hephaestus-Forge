@@ -7,6 +7,7 @@ public class EnhanceSoundPlayback
 {
     private readonly HashSet<AudioClip> _played = new();
     private EnhancePresentationPlan _current;
+    private EnhancePresentationPlan _overtaken;
     private bool _revealed;
     private AudioClip _last;
     private AudioClip _strike;
@@ -26,6 +27,7 @@ public class EnhanceSoundPlayback
         }
 
         stop();
+        _overtaken = _revealed ? null : _current;
         _current = plan;
         _revealed = false;
         _played.Clear();
@@ -42,7 +44,20 @@ public class EnhanceSoundPlayback
     public void Cancel()
     {
         _current = null;
+        _overtaken = null;
         _played.Clear();
+    }
+
+    // 공개 전에 다음 타격이 시작된 결과인지 한 번만 알려 준다. 소리는 새 타격이 쓰므로 화면에만 보여 준다.
+    public bool TakeOvertaken(EnhancePresentationPlan plan)
+    {
+        if (_overtaken != plan)
+        {
+            return false;
+        }
+
+        _overtaken = null;
+        return true;
     }
 
     public bool Reveal(EnhancePresentationPlan plan, EnhanceEffectCatalog catalog, Action<AudioClip> play)

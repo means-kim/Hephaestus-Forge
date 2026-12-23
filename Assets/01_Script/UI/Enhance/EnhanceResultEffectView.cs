@@ -52,6 +52,10 @@ public class EnhanceResultEffectView : MonoBehaviour
     private Vector3 _textScale;
     private Vector3 _shakeOrigin;
     private int _playCount;
+    // 구간 진입 강조 중인 타격과 경과 시간. 다음 타격이 와도 끝까지 보여 준다.
+    private EnhancePresentationPlan _comboEntry;
+    private float _comboElapsed;
+    private float _comboSeconds;
     private readonly EnhanceSoundPlayback _sounds = new();
     private System.Action _stop;
     private System.Action<AudioClip> _play;
@@ -169,10 +173,15 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Play(EnhancePresentationPlan plan)
     {
-        if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, _play))
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        if (_sounds.Reveal(plan, _catalog, _play) || _sounds.TakeOvertaken(plan))
         {
             // 최종 도전의 반동과 문구는 전용 화면이 맡고 타격음은 그대로 둔다.
-            if (!plan.Result.IsFinal)
+            if (!_final)
             {
                 var playback = _catalog.Resolve(plan);
                 PlayAsync(plan, playback.Effect, playback.Seconds).Forget();
@@ -186,10 +195,21 @@ public class EnhanceResultEffectView : MonoBehaviour
         // 재생 중에 다음 결과가 나오면 앞의 연출은 멈춘다.
         int playId = ++_playCount;
         float power = 1 + (ComboGain * Mathf.Min(4, plan.ComboEffectTier));
+        bool continues = _comboEntry != null && plan.ContinuesEntry(_comboEntry);
         float comboSeconds = plan.EntryTier == ComboTier.Platinum ? 0.7f : seconds;
-        Hide();
+        float comboStart = continues ? _comboElapsed : 0;
+        HideResult();
+        if (!continues)
+        {
+            HideCombo();
+            _comboEntry = plan.EntryTier > 0 ? plan : null;
+            _comboSeconds = comboSeconds;
+        }
+
         Prepare(plan, effect, power);
-        for (float elapsed = 0; elapsed < Mathf.Max(seconds, comboSeconds); elapsed += Time.unscaledDeltaTime)
+        PrepareCombo(plan);
+        float playSeconds = Mathf.Max(comboSeconds, _comboSeconds - comboStart);
+        for (float elapsed = 0; elapsed < playSeconds; elapsed += Time.unscaledDeltaTime)
         {
             if (elapsed < seconds)
             {
@@ -201,8 +221,10 @@ public class EnhanceResultEffectView : MonoBehaviour
                 HideResult();
             }
 
+            _comboElapsed = comboStart + elapsed;
             PoseCombo(plan, Mathf.Clamp01(elapsed / comboSeconds));
-            _comboArt.Draw(_burst.rectTransform, _comboSheet, elapsed);
+            PoseEntry(Mathf.Clamp01(_comboElapsed / _comboSeconds));
+            _comboArt.Draw(_burst.rectTransform, _comboSheet, _comboElapsed);
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
@@ -217,7 +239,6 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         _impact = plan.Impact;
         _resultSheet = _gameFeelArt?.Find(ResultArt(_impact));
-        _comboSheet = _gameFeelArt?.Find(ComboArt(plan.ComboEffectTier));
         if (_impact == EnhanceImpact.GreatSuccess)
         {
             _backdrop.Draw(_burst.rectTransform, _gameFeelArt?.Find("FX19"), 0);
@@ -234,16 +255,21 @@ public class EnhanceResultEffectView : MonoBehaviour
             _shards[i].gameObject.SetActive(i < shardCount);
             _shards[i].color = Tint();
         }
+    }
 
+    // 숫자는 이번 타격, 강조는 구간에 진입한 타격을 따른다.
+    private void PrepareCombo(EnhancePresentationPlan plan)
+    {
+        _comboSheet = _gameFeelArt?.Find(ComboArt(plan.ComboEffectTier));
         if (_comboText != null)
         {
-            int combo = plan.BreakCombo ? plan.Result.PreviousCombo : plan.Result.NewCombo;
+            int count = plan.BreakCombo ? plan.Result.PreviousCombo : plan.Result.NewCombo;
             _comboText.color = EnhanceText.ComboColor(plan.BreakCombo ? plan.PreviousTier : plan.ComboTier);
-            _comboText.text = plan.BreakCombo || plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(combo) : "";
+            _comboText.text = plan.BreakCombo || plan.ComboEffectTier > 0 ? EnhanceText.GetCombo(count) : "";
         }
 
-        SetAccent(_forgePulse, plan.EntryTier > 0);
-        SetAccent(_platinumPulse, plan.EntryTier == ComboTier.Platinum);
+        SetAccent(_forgePulse, _comboEntry != null);
+        SetAccent(_platinumPulse, _comboEntry?.EntryTier == ComboTier.Platinum);
         SetAccent(_comboFragments, plan.BreakCombo && plan.PreviousTier >= 4);
         SetAccent(_comboSmoke, plan.BreakCombo && plan.PreviousTier >= 5);
         SetAccent(_laurelFade, plan.BreakCombo && plan.PreviousTier == ComboTier.Platinum);
@@ -291,10 +317,21 @@ public class EnhanceResultEffectView : MonoBehaviour
             _comboText.rectTransform.localScale = Vector3.one * (plan.BreakCombo
                 ? 1 - progress : 1 + plan.ComboEffectTier * 0.12f * pulse);
         }
+    }
+
+    private void PoseEntry(float progress)
+    {
+        if (progress >= 1)
+        {
+            _comboEntry = null;
+            SetAccent(_forgePulse, false);
+            SetAccent(_platinumPulse, false);
+        }
 
         if (_comboAura != null)
         {
-            _comboAura.enabled = plan.EntryTier > 0;
+            float pulse = Mathf.Sin(progress * Mathf.PI);
+            _comboAura.enabled = _comboEntry != null;
             Color color = _comboAura.color;
             color.a = 0.8f * pulse;
             _comboAura.color = color;
@@ -403,6 +440,13 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void Hide()
     {
+        HideCombo();
+        HideResult();
+    }
+
+    private void HideCombo()
+    {
+        _comboEntry = null;
         if (_comboText != null)
         {
             _comboText.text = "";
@@ -420,7 +464,6 @@ public class EnhanceResultEffectView : MonoBehaviour
         SetAccent(_comboFragments, false);
         SetAccent(_comboSmoke, false);
         SetAccent(_laurelFade, false);
-        HideResult();
     }
 
     private void HideResult()

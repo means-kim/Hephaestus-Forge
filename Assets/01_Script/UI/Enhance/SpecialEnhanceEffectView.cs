@@ -1,4 +1,3 @@
-using System.Linq;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
@@ -35,10 +34,10 @@ public class SpecialEnhanceEffectView : MonoBehaviour
         }
     }
 
-    private async UniTask PlayAsync(EnhancePresentationPlan plan)
+    private async UniTask PlayAsync(int level)
     {
         float seconds = _playEnhanceEffectUseCase.SpecialSeconds;
-        _levelText.text = $"+{plan.Result.Special.Boundaries.Max()}";
+        _levelText.text = $"+{level}";
         gameObject.SetActive(true);
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
         {
