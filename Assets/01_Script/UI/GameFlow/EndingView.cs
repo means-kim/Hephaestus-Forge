@@ -55,7 +55,7 @@ public class EndingView : MonoBehaviour
             "달라진 것은 자네의 손일세."
         };
         _codex = full ? "신화의 서 완성\n55종의 기록이 모두 모였다." : $"{categories} 도감 완성";
-        _description.text = $"{description}\n\n“{quote}”\n— 헤파이스토스";
+        _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
         _clicked = false;
         _continue.onClick.AddListener(Click);
         _overlay.SetActive(true);
