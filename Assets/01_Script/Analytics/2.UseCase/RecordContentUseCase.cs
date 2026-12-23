@@ -26,6 +26,8 @@ public class RecordContentUseCase
         _currencyManager = currencyManager;
         _codexManager = codexManager;
         _getNowMs = getNowMs;
+        // 프레임 사이에 책을 덮고 다시 펴도 두 방문을 구분한다.
+        _codexManager.OpenChanged += UpdateCodex;
         _consentManager.Changed += Forget;
         _eventManager.ReturningToTitle += () => Update(false);
         _shopManager.StateChanged += OnShopStateChanged;
@@ -37,8 +39,11 @@ public class RecordContentUseCase
         bool isPlaying = _runManager.IsPlaying;
         UpdateShop(isPlaying && _shopManager.State != ShopState.Closed);
         UpdateStorage(isPlaying && isStorageOpen);
-        UpdateSimple(_codex, isPlaying && _codexManager.IsOpen, AnalyticsEventType.CodexOpen, AnalyticsEventType.CodexClose);
+        UpdateCodex(_codexManager.IsOpen);
     }
+
+    private void UpdateCodex(bool isOpen) =>
+        UpdateSimple(_codex, _runManager.IsPlaying && isOpen, AnalyticsEventType.CodexOpen, AnalyticsEventType.CodexClose);
 
     // 보관함은 닫은 뒤에만 다시 열림을 알린다. 프레임 사이에 재진입해도 앞 방문과 나눈다.
     public void OpenStorage()
