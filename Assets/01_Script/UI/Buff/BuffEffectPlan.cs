@@ -2,6 +2,8 @@ using System.Collections.Generic;
 
 public class BuffEffectPlan
 {
+    public const float FinalDestructionSeconds = 2f;
+
     public bool Special { get; }
     public bool CanSkip { get; }
     public int Count { get; }
@@ -15,12 +17,17 @@ public class BuffEffectPlan
         Count = count;
         Special = destroyed && special;
         CanSkip = count > 0 && (Special ? seenSpecial : seenNormal);
-        // 앞선 타격 0.08초와 프레임 경계를 위해 전체 상한에서 0.15초를 비워 둔다.
-        Start = destroyed ? (Special ? 1.25f : 0.35f) : 0;
+        // 최종 파괴는 공통 타격 1초 뒤 별도 2초다. 무획득이면 축복 없이 파괴만 그린다.
+        if (Special)
+        {
+            Start = count > 0 ? 1.25f : FinalDestructionSeconds;
+            Duration = FinalDestructionSeconds - Start;
+            return;
+        }
+        Start = destroyed ? 0.35f : 0;
         Duration = count switch
         {
             0 => 0,
-            _ when Special => 1.6f,
             1 => 0.3f,
             2 => 0.5f,
             3 => 0.7f,

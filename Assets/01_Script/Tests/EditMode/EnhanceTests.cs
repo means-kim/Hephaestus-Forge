@@ -202,6 +202,17 @@ public class EnhanceTests
     }
 
     [Test]
+    public void FinalDefenseBlocksEvenWhenEquipmentDoesNotChange()
+    {
+        var result = Result("destroy", 99, 99);
+        result.Protection = new EnhanceProtectionDto { Type = "full" };
+        result.IsFinal = true;
+        var plan = Plan(result);
+        Assert.AreEqual(EquipmentEffect.None, plan.EquipmentEffect);
+        Assert.IsTrue(plan.IsBlocking);
+    }
+
+    [Test]
     public void 최종_강화는_10단위_연출_대신_최종_진화를_쓴다()
     {
         EnhanceResultDto result = Result("success", 99, 100);
