@@ -30,11 +30,16 @@ public class TutorialManager
     {
         if (state.TryGetProperty("tutorial", out var history))
         {
-            Load(history.Deserialize<TutorialHistoryDto>());
+            int highest = state.TryGetProperty("run", out var run) ? run.Deserialize<RunProgressDto>()?.HighestLevel ?? 0 : 0;
+            int active = state.TryGetProperty("active_equipment", out var equipment)
+                ? equipment.Deserialize<EquipmentInstanceDto>()?.CurrentLevel ?? 0 : 0;
+            Load(history.Deserialize<TutorialHistoryDto>(), highest, active);
         }
     }
 
-    public void Load(TutorialHistoryDto history)
+    public void Load(TutorialHistoryDto history) => Load(history, 0, 0);
+
+    private void Load(TutorialHistoryDto history, int highest, int active)
     {
         _completed.UnionWith(history.Completed);
         if (history.FirstCompleted)
@@ -47,6 +52,11 @@ public class TutorialManager
         if (_skipped)
         {
             _pending.Clear();
+        }
+        else if (highest > 0 || active > 0)
+        {
+            // 응답 유실 뒤 저장된 대기열과 단계 안내를 합쳐 T 번호순으로 한 번만 공개한다.
+            Collect(TutorialTrigger.None, Math.Max(highest, active), active == 99);
         }
 
         Ready = true;
@@ -91,6 +101,15 @@ public class TutorialManager
             return;
         }
 
+        var added = Collect(triggers, level, level == 99 && !triggers.HasFlag(TutorialTrigger.Destruction));
+        if (Ready && added.Count > 0)
+        {
+            Queued?.Invoke(added.ToArray());
+        }
+    }
+
+    private List<string> Collect(TutorialTrigger triggers, int level, bool finalReady)
+    {
         var added = new List<string>();
         void Add(string id, bool condition)
         {
@@ -116,15 +135,12 @@ public class TutorialManager
         Add("T11", triggers.HasFlag(TutorialTrigger.Destruction));
         Add("T12", triggers.HasFlag(TutorialTrigger.DestructionBuff));
         Add("T13", triggers.HasFlag(TutorialTrigger.Codex));
-        Add("T14", level >= 99);
+        Add("T14", finalReady);
         if (added.Count > 0)
         {
             _revision++;
-            if (Ready)
-            {
-                Queued?.Invoke(added.ToArray());
-            }
         }
+        return added;
     }
 
     public void Complete(string id)
