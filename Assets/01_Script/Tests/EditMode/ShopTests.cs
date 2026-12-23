@@ -665,6 +665,129 @@ public class ShopTests
     }
 
     [Test]
+    public void SecondAcquisitionStopsFirstCodexBeforeSynergyHandoff()
+    {
+        var playback = new ShopPurchasePlayback();
+        var late = new UniTaskCompletionSource();
+        var next = new UniTaskCompletionSource();
+        var order = new List<string>();
+        UniTask Play(string label, UniTask acquire, UniTask synergy)
+        {
+            UniTask Start(string stage, UniTask wait)
+            {
+                order.Add(label + stage);
+                return wait;
+            }
+            return playback.PlayAsync(Presentation(), _ => Start(" 유물", acquire),
+                _ => Start(" 시너지", synergy), _ => Start(" 도감", UniTask.CompletedTask));
+        }
+
+        var first = Play("A", UniTask.CompletedTask, late.Task);
+        var second = Play("B", next.Task, UniTask.CompletedTask);
+        Assert.Catch<System.OperationCanceledException>(() => first.GetAwaiter().GetResult());
+        late.TrySetResult();
+        CollectionAssert.AreEqual(new[] { "A 유물", "A 시너지", "B 유물" }, order);
+        next.TrySetResult();
+        second.GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { "A 유물", "A 시너지", "B 유물", "B 시너지", "B 도감" }, order);
+    }
+
+    [Test]
+    public void ReplayedEnvelopeDoesNotInterruptPurchaseAndNewVersionCanRepeatContent()
+    {
+        var version = new RunVersion();
+        version.Start("run", 7);
+        var playback = new ShopPurchasePlayback();
+        var first = new UniTaskCompletionSource();
+        int acquisitions = 0;
+        int books = 0;
+        string Envelope(long saveVersion) => JsonSerializer.Serialize(new
+        {
+            success = true,
+            request_id = System.Guid.NewGuid(),
+            save_version = saveVersion,
+            result = Presentation()
+        });
+        UniTask Receive(string json)
+        {
+            var response = JsonSerializer.Deserialize<RpcResponseDto<ShopResponseDto>>(json);
+            // GameRequestManager는 역직렬화한 결과를 전달하기 전에 회차와 저장 버전을 대조한다.
+            if (!version.TryAdvance("run", response.SaveVersion))
+            {
+                return UniTask.CompletedTask;
+            }
+            return playback.PlayAsync(response.Result, _ => ++acquisitions == 1 ? first.Task : UniTask.CompletedTask,
+                _ => UniTask.CompletedTask, _ =>
+                {
+                    books++;
+                    return UniTask.CompletedTask;
+                });
+        }
+
+        string original = Envelope(8);
+        var pending = Receive(original);
+        Receive(original).GetAwaiter().GetResult();
+        Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+        first.TrySetResult();
+        pending.GetAwaiter().GetResult();
+        Receive(Envelope(9)).GetAwaiter().GetResult();
+        Receive(original).GetAwaiter().GetResult();
+        Assert.AreEqual(2, acquisitions);
+        Assert.AreEqual(2, books);
+    }
+
+    [Test]
+    public void CancelDuringAcquisitionReleasesOnlyShopLockAndAllowsNextPurchase()
+    {
+        var playback = new ShopPurchasePlayback();
+        var late = new UniTaskCompletionSource();
+        var server = new DelayedShopRepository();
+        var shop = OpenShop(server);
+        int synergies = 0;
+        int books = 0;
+        UniTask Play(ShopResponseDto result, UniTask acquire) => playback.PlayAsync(result, _ => acquire,
+            _ =>
+            {
+                synergies++;
+                return UniTask.CompletedTask;
+            }, _ =>
+            {
+                books++;
+                return UniTask.CompletedTask;
+            });
+        var action = shop.PurchaseAsync(7, _snapshot.Slots[0], null, result => Play(result, late.Task));
+        server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
+        {
+            Success = true,
+            Result = Presentation(),
+            StateChanges = JsonSerializer.SerializeToElement(new { shop = _snapshot })
+        });
+        Assert.AreEqual(ShopState.Animating, shop.State);
+        using (_status.LockInput())
+        {
+            playback.Cancel();
+            shop.DetachView();
+            Assert.Catch<System.OperationCanceledException>(() => action.GetAwaiter().GetResult());
+            Assert.AreEqual(ShopState.Closed, shop.State);
+            Assert.IsTrue(_status.IsInputLocked);
+        }
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+        Play(Presentation(), UniTask.CompletedTask).GetAwaiter().GetResult();
+        late.TrySetResult();
+        Assert.AreEqual(1, synergies);
+        Assert.AreEqual(1, books);
+    }
+
+    private static ShopResponseDto Presentation()
+    {
+        return JsonSerializer.Deserialize<ShopResponseDto>(@"{
+            ""relic_id"":""R06"",
+            ""synergy"":{""activated"":[{""synergy_id"":""S01"",""tier"":""reactivated_this_run""}]},
+            ""codex_events"":[{""registered_ids"":[""R06""]}]}");
+    }
+
+    [Test]
     public void PurchaseAwaitsEachPresentation()
     {
         var acquire = new UniTaskCompletionSource();

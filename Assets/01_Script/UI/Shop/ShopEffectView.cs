@@ -7,6 +7,7 @@ using UnityEngine;
 public class ShopEffectView : MonoBehaviour
 {
     [SerializeField] private Animator _animator;
+    private readonly ShopPurchasePlayback _purchases = new();
 
     public Func<ShopResponseDto, UniTask> Acquire { get; set; }
     public Func<SynergyChangeDto, UniTask> CompleteSynergy { get; set; }
@@ -21,9 +22,18 @@ public class ShopEffectView : MonoBehaviour
 
     public UniTask PurchaseAsync(ShopResponseDto result)
     {
-        _animator.SetTrigger("Purchased");
-        return PlayPurchaseAsync(result, Acquire, CompleteSynergy, CompleteCodex, destroyCancellationToken);
+        return _purchases.PlayAsync(result, StartAcquisition, CompleteSynergy, CompleteCodex, destroyCancellationToken);
     }
+
+    private UniTask StartAcquisition(ShopResponseDto result)
+    {
+        _animator.SetTrigger("Purchased");
+        return Acquire?.Invoke(result) ?? UniTask.CompletedTask;
+    }
+
+    public void CancelPurchase() => _purchases.Cancel();
+
+    private void OnDisable() => CancelPurchase();
 
     public static async UniTask PlayPurchaseAsync(ShopResponseDto result, Func<ShopResponseDto, UniTask> acquire,
         Func<SynergyChangeDto, UniTask> synergy, Func<JsonElement, UniTask> codex, CancellationToken token = default)
