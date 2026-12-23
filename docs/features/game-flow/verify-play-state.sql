@@ -4,9 +4,12 @@ declare
   u uuid; e1 text := gen_random_uuid(); run_key uuid; b02 uuid := gen_random_uuid();
   v jsonb; before_save jsonb; total bigint; bad jsonb; r public.game_runs; g public.game_saves;
 begin
-  select p.player_id into u from public.profiles p join public.player_progress x using (player_id) join public.player_statistics s using (player_id)
-    where not exists (select from public.game_runs a where a.player_id = p.player_id) limit 1;
-  if u is null then raise exception 'NEED_UNUSED_TEST_PROFILE'; end if;
+  -- 거래 안에만 있는 임시 계정을 쓴다. 다른 세션이 쓰는 테스트 계정이나 실제 유저의 행을 건드리지 않는다.
+  u := gen_random_uuid();
+  insert into auth.users (id, email) values (u, 'rollback@hephaestus.invalid');
+  insert into public.profiles (player_id, login_id) values (u, 'Rollback1');
+  insert into public.player_progress (player_id) values (u) on conflict do nothing;
+  insert into public.player_statistics (player_id) values (u) on conflict do nothing;
   select total_play_ms into total from public.player_statistics where player_id = u;
   v := public._handle_start_game(u, null, jsonb_build_object('execution_id', e1));
   run_key := v #>> '{result,run,run_id}';

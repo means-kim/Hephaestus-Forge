@@ -6,5 +6,6 @@ public class ShopViewData
     public int Free { get; set; }
     public int Cost { get; set; }
     public int Ether { get; set; }
+    public bool CanRefresh => Ether >= Cost;
     public bool HasNew { get; set; }
 }

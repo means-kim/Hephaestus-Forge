@@ -1,0 +1,29 @@
+using Cysharp.Threading.Tasks;
+
+// 분석 참여 안내에 필요한 상태를 알려 주고 선택을 저장한다.
+public class AnalyticsConsentUseCase
+{
+    private readonly AnalyticsConsentManager _consentManager;
+
+    public AnalyticsConsentUseCase(AnalyticsConsentManager consentManager)
+    {
+        _consentManager = consentManager;
+    }
+
+    public AnalyticsParticipation Status => _consentManager.Status;
+
+    public void SignIn()
+    {
+        _consentManager.SignIn();
+    }
+
+    public void SignOut()
+    {
+        _consentManager.SignOut();
+    }
+
+    public UniTask<bool> ChooseAsync(bool isAccepted)
+    {
+        return _consentManager.ChooseAsync(isAccepted);
+    }
+}

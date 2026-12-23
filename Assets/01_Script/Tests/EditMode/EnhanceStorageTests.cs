@@ -120,7 +120,7 @@ public class EnhanceStorageTests
         var strike = new UniTaskCompletionSource();
         var reveal = new UniTaskCompletionSource();
         EnhancePresentationPlan plan = null;
-        var task = _enhance.EnhanceAsync(_ => strike.Task, result =>
+        var task = _enhance.EnhanceAsync(null, _ => strike.Task, result =>
         {
             plan = result;
             return reveal.Task;
@@ -162,7 +162,7 @@ public class EnhanceStorageTests
         items[2] = Item(lower, 15, 2);
         Restore(98, items);
         _response.Response = Success(98, new EnhanceAutoActionDto { Type = "paused" }, Changes(_active, 99, items));
-        _enhance.EnhanceAsync(_ => UniTask.CompletedTask, _ => UniTask.CompletedTask).GetAwaiter().GetResult();
+        _enhance.EnhanceAsync(null, _ => UniTask.CompletedTask, _ => UniTask.CompletedTask).GetAwaiter().GetResult();
         AssertFinal();
         Swap(lower, 15, Item(_active, 99, 2));
         Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(false));
@@ -729,7 +729,8 @@ public class EnhanceStorageTests
             return UniTask.FromResult(Final ?? new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.VersionConflict });
         }
 
-        public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(Guid equipmentId, BuffTimerSampleDto buffTimer)
+        public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
+            Guid equipmentId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
         {
             return UniTask.FromResult(Response);
         }
