@@ -65,6 +65,11 @@ public class EnhanceResultDto
     [JsonPropertyName("free_source")]
     public string FreeSource { get; set; }
 
+    // 계정의 첫 강화(T01) 보정. 확률 검증에서 제외한다.
+    [Preserve]
+    [JsonPropertyName("is_tutorial_adjusted")]
+    public bool IsTutorialAdjusted { get; set; }
+
     [Preserve]
     [JsonPropertyName("previous_combo")]
     public int PreviousCombo { get; set; }
