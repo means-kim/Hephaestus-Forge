@@ -1222,8 +1222,8 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
+  m_audioClip: {fileID: 8300000, guid: fa87da7c249586a48897849b241f6e4a, type: 3}
+  m_Resource: {fileID: 8300000, guid: fa87da7c249586a48897849b241f6e4a, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -21901,6 +21901,16 @@ MonoBehaviour:
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
+--- !u!224 &1892217694 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 8645279589450520437, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+  m_PrefabInstance: {fileID: 1892217678}
+  m_PrefabAsset: {fileID: 0}
+--- !u!224 &1892217695 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 980425250114223551, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+  m_PrefabInstance: {fileID: 1892217678}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1367268099
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -21909,6 +21919,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1636882061}
     m_Modifications:
+    - target: {fileID: 1797440793978119565, guid: 139f0b3755130e34c9952fcfc7e08cb8, type: 3}
+      propertyPath: _hammer
+      value:
+      objectReference: {fileID: 1892217694}
+    - target: {fileID: 1797440793978119565, guid: 139f0b3755130e34c9952fcfc7e08cb8, type: 3}
+      propertyPath: _anvil
+      value:
+      objectReference: {fileID: 1892217695}
     - target: {fileID: 4062310386889442028, guid: 139f0b3755130e34c9952fcfc7e08cb8, type: 3}
       propertyPath: _music
       value: 

@@ -30,7 +30,7 @@ public class GameSceneWiringTests
         ["SynergyActivationEffectView"] = new[] { "_audio" },
         ["SynergyTriggerEffectView"] = new[] { "_motionLayer" },
         ["FinalChallengeView"] = new[] { "_challengeButton", "_chargeSound", "_cancelSound" },
-        ["FinalImpactView"] = new[] { "_hud", "_circle", "_bolts", "_anvil", "_hammer" },
+        ["FinalImpactView"] = new[] { "_hud", "_circle", "_bolts" },
         ["BuffEffectView"] = new[] { "_styles.Acquire", "_styles.Consume", "_styles.End" },
         ["BuffDestructionView"] = new[] { "_ambient", "_activeBlade", "_smoke" },
         ["SellEffectView"] = new[] { "_soldSilhouette" },
@@ -57,6 +57,19 @@ public class GameSceneWiringTests
     public void CloseScene()
     {
         EditorSceneManager.ClosePreviewScene(_scene);
+    }
+
+    [Test]
+    public void FinalStrikeUsesForgePartsAndNewEquipmentHasLandingSound()
+    {
+        var stage = Find<ForgeStageView>().transform;
+        var impact = new SerializedObject(Find<FinalImpactView>());
+        Assert.That(impact.FindProperty("_hammer").objectReferenceValue, Is.EqualTo(stage.Find("Hammer")));
+        Assert.That(impact.FindProperty("_anvil").objectReferenceValue, Is.EqualTo(stage.Find("Anvil")));
+        var effect = new SerializedObject(Find<NewEquipmentEffectView>());
+        var sound = (AudioSource)effect.FindProperty("_landSound").objectReferenceValue;
+        Assert.That(sound.playOnAwake, Is.False);
+        Assert.That(sound.clip.name, Is.EqualTo("SE01_L2_Anvil"));
     }
 
     [TestCase("_sellHelp", "HelpT02")]
