@@ -12,6 +12,7 @@ public class ShopFlipView : MonoBehaviour
     private int[] _order = Array.Empty<int>();
     private Vector3[] _scales;
     private Color[] _colors;
+    private bool[] _started;
 
     private void Awake()
     {
@@ -33,6 +34,7 @@ public class ShopFlipView : MonoBehaviour
         }
         _scales ??= new Vector3[_cards.Length];
         _colors ??= new Color[_cards.Length];
+        _started ??= new bool[_cards.Length];
         _order = order;
         foreach (int index in order)
         {
@@ -41,6 +43,7 @@ public class ShopFlipView : MonoBehaviour
                 continue;
             }
             _scales[index] = _cards[index].localScale;
+            _started[index] = true;
             var back = _backs[index];
             _colors[index] = back.color;
             back.raycastTarget = false;
@@ -63,7 +66,7 @@ public class ShopFlipView : MonoBehaviour
         for (int i = 0; i < _order.Length; i++)
         {
             int index = _order[i];
-            if (!Ready(index))
+            if (!Ready(index) || !_started[index])
             {
                 continue;
             }
@@ -79,9 +82,17 @@ public class ShopFlipView : MonoBehaviour
     {
         foreach (int index in _order)
         {
-            if (Ready(index))
+            if (index < 0 || index >= _started.Length || !_started[index])
+            {
+                continue;
+            }
+            _started[index] = false;
+            if (_cards[index] != null)
             {
                 _cards[index].localScale = _scales[index];
+            }
+            if (_backs[index] != null)
+            {
                 _backs[index].color = _colors[index];
                 _backs[index].enabled = false;
             }

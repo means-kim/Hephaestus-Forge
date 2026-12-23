@@ -97,7 +97,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         }
         finally
         {
-            if (this != null && generation == _generation)
+            if (this != null && generation == _generation && _bar != null)
             {
                 await ReturnAsync(accepted ? 0 : _bar.Config.DragReturnDuration);
             }
@@ -106,9 +106,14 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     private async UniTask ReturnAsync(float duration)
     {
+        if (_image == null)
+        {
+            _bar.EndDrag();
+            return;
+        }
         Vector3 start = _image.transform.position;
         int generation = _generation;
-        for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
+        for (float t = 0; t < duration && _image != null; t += Time.unscaledDeltaTime)
         {
             _image.transform.position = Vector3.Lerp(start, _origin, t / duration);
             await UniTask.Yield(destroyCancellationToken);
@@ -118,15 +123,26 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
             }
         }
 
-        _bar.EndDrag();
+        if (_bar != null)
+        {
+            _bar.EndDrag();
+        }
+        else
+        {
+            RestoreImage();
+        }
     }
 
     private void OnDisable()
     {
         _canStart = false;
-        if (_dragging)
+        if (_dragging && _bar != null)
         {
             _bar.EndDrag();
+        }
+        if (_dragging)
+        {
+            RestoreImage();
         }
     }
 
@@ -135,6 +151,10 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         _generation++;
         _dragging = false;
         _ending = false;
+        if (_image == null)
+        {
+            return;
+        }
         _image.transform.position = _origin;
         _image.alpha = _originalAlpha;
         _image.blocksRaycasts = _originalRaycasts;
