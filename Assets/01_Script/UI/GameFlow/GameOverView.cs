@@ -6,6 +6,7 @@ public class GameOverView : MonoBehaviour
 {
     [SerializeField] private GameObject _blocker;
     [SerializeField] private AudioSource _music;
+    [SerializeField] private ForgeMusicView _forgeMusic;
     [SerializeField] private CanvasGroup _aura;
     [SerializeField] private Animator _lava;
     [SerializeField] private CanvasGroup _fire;
@@ -51,6 +52,7 @@ public class GameOverView : MonoBehaviour
             return;
         }
         _age += Time.unscaledDeltaTime;
+        _forgeMusic?.SetGain(1 - Mathf.InverseLerp(0, 0.3f, _age));
         Draw();
         if (_age >= 3)
         {
@@ -86,6 +88,7 @@ public class GameOverView : MonoBehaviour
         }
         _input.Dispose();
         _input = null;
+        _forgeMusic?.Stop();
         if (_music != null)
         {
             _music.volume = _volume;
