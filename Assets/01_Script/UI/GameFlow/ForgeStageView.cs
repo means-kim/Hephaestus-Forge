@@ -143,6 +143,22 @@ public class ForgeStageView : MonoBehaviour
         }
     }
 
+    public void CancelStrike()
+    {
+        if (_swing >= SwingDuration && _impact >= ImpactDuration)
+        {
+            return;
+        }
+        // 성장 전환과 최종 타격의 공유 망치 자세는 건드리지 않는다.
+        _swing = SwingDuration;
+        _impact = ImpactDuration;
+        if (_finalImpact == null || !_finalImpact.IsStriking)
+        {
+            _hammer.localRotation = _rest;
+        }
+        DrawImpact(_from.FadeTo(_target, GrowthFade).Heat);
+    }
+
     private void Update()
     {
         if (Application.isFocused)
@@ -233,9 +249,14 @@ public class ForgeStageView : MonoBehaviour
             float alpha = i + 1 == _previousStage ? 1 - fade : 0;
             SetDecoration(_stageDetails[i], i + 1 == _stage ? fade : alpha);
         }
+        DrawImpact(light.Heat);
+    }
+
+    private void DrawImpact(float heat)
+    {
         if (_light != null)
         {
-            _light.Show(0, _impact / ImpactDuration, light.Heat);
+            _light.Show(0, _impact / ImpactDuration, heat);
         }
         if (_sparks != null)
         {
