@@ -7,6 +7,49 @@ using Phase = EndingSequence.Phase;
 
 public class EndingPanelTests
 {
+    [TestCase(1920)]
+    [TestCase(1440)]
+    public void CreditsRemeasureBeforeFinishingAfterLayoutLoss(int width)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var viewport = (RectTransform)instance.transform.Find("Overlay/Credits");
+            var body = (RectTransform)viewport.Find("Body");
+            viewport.anchorMin = viewport.anchorMax = Vector2.zero;
+            viewport.sizeDelta = new Vector2(width, 1080);
+            var requests = new RequestStatusManager();
+            int finished = 0;
+            view.Finished += () => finished++;
+            view.Play(requests, Phase.Credits, 1, 0, "1분", "100", "", false, "", "");
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
+            void Frame() => typeof(EndingView).GetMethod("Advance", Flags).Invoke(view, new object[] { 0.1f, true });
+            float duration = sequence.CreditSeconds;
+            sequence.Tick(duration - 0.08f);
+            viewport.sizeDelta = Vector2.zero;
+            Frame();
+            Assert.AreEqual(duration - 0.08f, sequence.Age);
+            viewport.sizeDelta = new Vector2(width, 32);
+            Frame();
+            Assert.Greater(sequence.CreditSeconds, duration);
+            Assert.Zero(finished);
+            Assert.IsTrue(requests.IsInputLocked);
+            sequence.Tick(sequence.CreditSeconds - sequence.Age - 0.05f);
+            Frame();
+            Frame();
+            Assert.AreEqual(1, finished);
+            Assert.AreEqual(body.rect.height + viewport.rect.height, body.anchoredPosition.y, 0.01f);
+            Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [TestCase(Phase.Story, true)]
     [TestCase(Phase.Story, false)]
     [TestCase(Phase.Credits, true)]

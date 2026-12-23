@@ -65,3 +65,11 @@
 - [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245)의 변경에서 MU04·SE28·SE28_02와 MU06·MU07·SE30·첫 타격 기본음 연결을 확인했다. 위 기준선의 빈 참조 기록은 해당 PR 적용 전이다. SE29 연결과 중복 재생은 통합 씬에서 확인한다.
 - [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242)의 변경 목록에는 HoldButtonView와 FinalEnhancePanel이 없다. 키보드 경로와 방어 잔량 표시는 해당 담당과 확인해야 한다.
 - [#240](https://github.com/means-kim/Hephaestus-Forge/pull/240)의 FullRunTests가 본편·크레딧 재시작 및 결과 확인을 다룬다. 동일한 전체 회차 시험을 복제하지 않았다. 통합 담당은 최종 SHA의 RunOpeningTests·EndingPanelTests와 이 시험의 결과를 대조한다.
+
+## #246 이후 크레딧 종료와 복귀 · FLW-60
+
+통합 담당이 보고한 07294b7의 EditMode 1192건 통과(EndingPanelTests 8건 포함)는 이번 수정 전 결과다. 이번에는 .NET 10 NUnitLite에서 EndingView·EndingCreditsView·EndingSequence를 사용했다. Unity·TMP의 높이와 시간·오디오 장치는 대역이며 UniTask는 Task로 치환했다.
+
+- 수정 전 6건 실패 → 수정 후 6건 통과. 1920·1440 × 1080에서 마지막 위치가 2160 대신 2154.6에 남았고, 19.92초에 명단 높이가 1080에서 4320으로 바뀌면 즉시 종료됐다. 이제 갱신한 30초 기준으로 남은 시간을 진행하고 마지막 위치를 적용한 뒤 완료한다. 초기 크기 0과 재생 중 크기 소실 두 경우(포커스 상실 동반 여부)에는 음악과 시계가 함께 멈춘다.
+- 추가 2건 통과. 두 너비에서 30초 명단의 29.95초에 크기 소실 → 일시 중단·복귀 → 비활성화 시 완료 0회와 입력 해제, 다시 열어 처음부터 재생 후 위치 5400·완료 1회·음악 정지·입력 해제를 확인했다.
+- 새 EndingPanelTests 2건은 통합 EditMode 실행 대기. 실제 두 해상도에서 감사 문구가 위로 완전히 나가고 결과로 한 번 전환되는지, 복귀 시 음악이 이어지는지 화면·청취 확인이 필요하다.
