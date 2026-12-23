@@ -68,6 +68,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
     [SerializeField] private FinalImpactView _finalImpactView;
     [SerializeField] private SaveScreenView _saveScreenView;
+    [SerializeField] private CanvasGroup _saveBackground;
     [SerializeField] private GameFeelView _gameFeelView;
 
     // 보관함의 끌기 영역. 장비는 클릭하면 강화하고 모루에는 놓을 수만 있다.
@@ -350,6 +351,8 @@ public class GameInstaller : MonoBehaviour
             // 초기화하면 서버가 세션을 끝내므로 다시 로그인하게 한다.
             saveScreenManager.RequireLogin += () => _accountView.SignOut(string.Empty);
             _accountView.SignedOut += saveScreenUseCase.Disconnect;
+            // 저장 안내 뒤의 메뉴가 키보드로 실행되지 않게 한다.
+            saveScreenUseCase.Changed += () => _saveBackground.interactable = saveScreenUseCase.State == SaveScreenState.Closed;
             _saveScreenView.Initialize(saveScreenUseCase);
         }
 
@@ -460,7 +463,8 @@ public class GameInstaller : MonoBehaviour
             recordFinalChargeUseCase, _finalEnhancePanel);
         if (_equipmentClickView != null)
         {
-            _equipmentClickView.Initialize(enhanceUseCase, recordEnhanceInputUseCase);
+            _equipmentClickView.Initialize(
+                enhanceUseCase, recordEnhanceInputUseCase, () => enhanceManager.Judge(false) != EnhanceBlock.Unavailable);
         }
 
         _analyticsScreenBinder.Initialize(

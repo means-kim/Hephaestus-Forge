@@ -9,9 +9,6 @@ using UnityEngine.SceneManagement;
 
 public class GameSceneWiringTests
 {
-    // 프리팹이 아직 없는 화면. 배치하면 여기에서 지운다.
-    private static readonly HashSet<string> NotPlaced = new() { "_saveScreenView" };
-
     // 그림·소리·재질이 아직 없거나, 그 자리에서는 쓰지 않아 비워 둔 참조. 채우면 여기에서 지운다.
     private static readonly Dictionary<string, string[]> OptionalFields = new()
     {
@@ -19,7 +16,7 @@ public class GameSceneWiringTests
         ["EnhanceInfoView"] = new[] { "_comboFrame", "_laurel" },
         ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade",
             "_hammerAudio", "_destruction", "_greatBackdrop", "_secondRing", "_pillar", "_shieldLight" },
-        ["GameFeelView"] = new[] { "_flash", "_hit", "_particles", "_audio" },
+        ["GameFeelView"] = new[] { "_flash", "_hit", "_particles" },
         ["ShopEffectView"] = new[] { "_flip", "_goldRing" },
         ["ShopProductView"] = new[] { "_grayscale" },
         ["StorageSlotBarView"] = new[] { "_effects" },
@@ -65,7 +62,27 @@ public class GameSceneWiringTests
     [Test]
     public void 배치한_화면은_모두_설치_스크립트에_연결되어_있다()
     {
-        Assert.That(EmptyFields(_installer).Where(field => !NotPlaced.Contains(field)), Is.Empty);
+        Assert.That(EmptyFields(_installer), Is.Empty);
+    }
+
+    [Test]
+    public void 저장_안내는_타이틀과_독립적으로_열리고_통신_실패_안내를_가리지_않는다()
+    {
+        var view = Find<SaveScreenView>();
+        var screen = new SerializedObject(view);
+        var dialog = (GameObject)screen.FindProperty("_dialog").objectReferenceValue;
+        var reset = (UnityEngine.UI.Button)screen.FindProperty("_reset").objectReferenceValue;
+        var progress = (UnityEngine.UI.Image)screen.FindProperty("_progress").objectReferenceValue;
+        var background = (CanvasGroup)_installer.FindProperty("_saveBackground").objectReferenceValue;
+        Assert.That(view.gameObject.activeInHierarchy, Is.True);
+        Assert.That(dialog.activeSelf, Is.False);
+        Assert.That(dialog.transform.IsChildOf(background.transform), Is.False);
+        Assert.That(reset.transform.IsChildOf(Find<TitleView>().transform), Is.True);
+        Assert.That(reset.transform.IsChildOf(background.transform), Is.True);
+        Assert.That(Find<SaveResetHoldView>().transform.IsChildOf(dialog.transform), Is.True);
+        Assert.That(progress.type, Is.EqualTo(UnityEngine.UI.Image.Type.Filled));
+        Assert.That(progress.sprite != null, Is.True);
+        Assert.That(Order("SaveDialog"), Is.GreaterThan(Order("Overlay")).And.LessThan(Order("RequestStatusView")));
     }
 
     [Test]
@@ -144,10 +161,40 @@ public class GameSceneWiringTests
     }
 
     [Test]
+    public void 응답_대기_중_장비를_누르면_응답_뒤에도_클릭으로_처리하지_않는다()
+    {
+        var view = Find<EquipmentClickView>();
+        bool ready = false;
+        view.Initialize(null, null, () => ready);
+        var press = new UnityEngine.EventSystems.PointerEventData(null) { eligibleForClick = true };
+        view.OnPointerDown(press);
+        ready = true;
+        Assert.That(press.eligibleForClick, Is.False);
+
+        var next = new UnityEngine.EventSystems.PointerEventData(null) { eligibleForClick = true };
+        view.OnPointerDown(next);
+        Assert.That(next.eligibleForClick, Is.True);
+    }
+
+    [Test]
     public void 강화_입력은_버프_연출과_연결되어_있다()
     {
         var input = new SerializedObject(Find<EnhanceInputView>());
         Assert.That(input.FindProperty("_buffEffect").objectReferenceValue, Is.EqualTo(Find<BuffEffectView>()));
+    }
+
+    [Test]
+    public void 공통_타격음은_최종_도전의_SE29만_맡는다()
+    {
+        var audio = new SerializedObject(Find<GameFeelAudioView>());
+        var source = (AudioSource)audio.FindProperty("_source").objectReferenceValue;
+        Assert.That(source.playOnAwake, Is.False);
+        Assert.That(source.loop, Is.False);
+        var sounds = audio.FindProperty("_sounds");
+        Assert.That(sounds.arraySize, Is.EqualTo(1));
+        var cue = sounds.GetArrayElementAtIndex(0);
+        Assert.That(cue.FindPropertyRelative("Key").stringValue, Is.EqualTo("SE29"));
+        Assert.That(cue.FindPropertyRelative("Clip").objectReferenceValue.name, Is.EqualTo("SE29_FinalHit"));
     }
 
     [Test]

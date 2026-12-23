@@ -43,7 +43,8 @@ public class GameRequestManager
         // 재시도할 때도 같은 ID와 내용을 보내도록 요청을 한 번만 만든다.
         RpcRequestDto request = CreateRequest(_runVersion.RunId, _runVersion.SaveVersion, payload);
         RpcResponseDto<TResult> response = await ExecuteAsync<TResult>(rpcName, request);
-        if (response == null)
+        // 이전 회차의 거절로 새 회차를 다시 불러오지 않는다.
+        if (response == null || request.RunId != _runVersion.RunId)
         {
             return null;
         }

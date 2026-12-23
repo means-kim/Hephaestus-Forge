@@ -11,17 +11,25 @@ public class EquipmentClickView : MonoBehaviour, IPointerDownHandler, IPointerCl
 
     private EnhanceUseCase _enhanceUseCase;
     private RecordEnhanceInputUseCase _recordEnhanceInputUseCase;
+    private Func<bool> _canReceiveInput;
     private bool _pressedDuringEffect;
 
-    public void Initialize(EnhanceUseCase enhanceUseCase, RecordEnhanceInputUseCase recordEnhanceInputUseCase)
+    public void Initialize(
+        EnhanceUseCase enhanceUseCase, RecordEnhanceInputUseCase recordEnhanceInputUseCase, Func<bool> canReceiveInput)
     {
         _enhanceUseCase = enhanceUseCase;
         _recordEnhanceInputUseCase = recordEnhanceInputUseCase;
+        _canReceiveInput = canReceiveInput;
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
         _pressedDuringEffect = _buffEffectView.IsPlaying;
+        // 응답 대기 중 누른 장비를 응답 뒤에 놓아도 강화하지 않는다. 축복 건너뛰기는 유지한다.
+        if (!_pressedDuringEffect && _canReceiveInput?.Invoke() != true)
+        {
+            eventData.eligibleForClick = false;
+        }
     }
 
     // 끌기 시작한 클릭은 StorageDragController가 취소해 여기로 오지 않는다.
