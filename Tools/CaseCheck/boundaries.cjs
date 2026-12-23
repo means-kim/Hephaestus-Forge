@@ -27,11 +27,15 @@ async function apply(extra){
     }
     await exec(read('Tools/CaseCheck/auth.sql'))
     const seen=new Map()
+    const versions=new Set()
     for(const file of [...sql.keys()].sort()){
+        const version=file.split('_')[0]
+        assert(!versions.has(version),'duplicate timestamp '+file)
+        versions.add(version)
         const body=sql.get(file)
         if(file>'20261223232000_log_recovery.sql'){
-            for(const [,name] of body.matchAll(/create\s+(?:or\s+replace\s+)?function\s+public\.(\w+)\s*\(/gi)){
-                if(seen.has(name)) console.warn('CHECK shared function',name,seen.get(name),file)
+            for(const [,name] of body.matchAll(/(?:create\s+(?:or\s+replace\s+)?function\s+public\.|rename\s+to\s+)(\w+)/gi)){
+                assert(!seen.has(name),'shared function '+name+' '+seen.get(name)+' '+file)
                 seen.set(name,file)
             }
             console.log('apply',file)
@@ -39,6 +43,13 @@ async function apply(extra){
         await exec(body)
     }
     console.log(sql.size,'migrations')
+    for(const name of seen.keys()){
+        const grants=await rows(`select has_function_privilege('anon',oid,'execute') as anon,
+            has_function_privilege('authenticated',oid,'execute') as authenticated
+            from pg_proc where pronamespace='public'::regnamespace and proname=$1`,[name])
+        assert.deepEqual(grants,[{anon:false,authenticated:!name.startsWith('_')}],name)
+    }
+    console.log('ACL_OK',...seen.keys())
 }
 const {request,prepare}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g where player_id=auth.uid()')
@@ -65,7 +76,7 @@ async function run(name,test){
 async function main(){
     const [group='all',...extra]=process.argv.slice(2)
     const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
-        buff:require('./buff-boundaries.cjs')}
+        buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
     await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
