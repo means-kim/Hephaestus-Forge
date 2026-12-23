@@ -31,6 +31,9 @@ public class RunStateManager
 
     public int ForgeStage { get; private set; } = 1;
 
+    // 이번 회차의 최고 강화 단계
+    public int HighestLevel { get; private set; }
+
     // 새 게임과 이어하기에서 전체 상태를 반영한다. 성장 연출은 하지 않는다.
     public void Restore(JsonElement stateChanges)
     {
@@ -53,6 +56,7 @@ public class RunStateManager
             ApplySynergy(stateChanges, synergy.GetProperty("pending").Deserialize<PendingEffectDto[]>());
         }
 
+        HighestLevel = GetProgress(stateChanges)?.HighestLevel ?? HighestLevel;
         _buffManager.ApplyStateChanges(stateChanges);
         _equipmentManager.ApplyStateChanges(stateChanges);
         _currencyManager.ApplyStateChanges(stateChanges);
@@ -83,8 +87,11 @@ public class RunStateManager
 
     private int GetForgeStage(JsonElement stateChanges)
     {
-        return stateChanges.TryGetProperty("run", out JsonElement run)
-            ? run.Deserialize<RunProgressDto>().ForgeStage
-            : ForgeStage;
+        return GetProgress(stateChanges)?.ForgeStage ?? ForgeStage;
+    }
+
+    private static RunProgressDto GetProgress(JsonElement stateChanges)
+    {
+        return stateChanges.TryGetProperty("run", out JsonElement run) ? run.Deserialize<RunProgressDto>() : null;
     }
 }

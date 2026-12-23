@@ -28,6 +28,9 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private RelicBarBinder _relicBarBinder;
     [SerializeField] private SynergyBinder _synergyBinder;
     [SerializeField] private BuffBarView _buffBarView;
+    [SerializeField] private BuffEffectBinder _buffEffectBinder;
+    [SerializeField] private RecoveryBinder _recoveryBinder;
+    [SerializeField] private GameOverBinder _gameOverBinder;
     [SerializeField] private EnhanceInputView _enhanceInputView;
     [SerializeField] private HammerView _hammerView;
     [SerializeField] private EnhanceResultEffectView _enhanceResultEffectView;
@@ -142,9 +145,10 @@ public class GameInstaller : MonoBehaviour
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
         var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
         var leaveRunUseCase = new LeaveRunUseCase(runManager);
-        // 회생 안내 화면(RecoveryView)을 만들면 아래 두 객체를, 상점 화면을 연결할 때 세 번째 객체를 넘긴다.
         var getRecoveryUseCase = new GetRecoveryUseCase(gameFlowManager);
         var abandonRunUseCase = new AbandonRunUseCase(gameFlowManager, playTimeManager);
+        var playGameOverUseCase = new PlayGameOverUseCase(gameFlowManager, runStateManager);
+        // 상점 화면을 연결할 때 넘긴다.
         var checkLastChanceUseCase = new CheckLastChanceUseCase(gameFlowManager);
         // 화면별 이벤트를 연결할 때(ANA-15) 넘긴다.
         var recordAnalyticsEventUseCase = new RecordAnalyticsEventUseCase(analyticsEventManager);
@@ -179,6 +183,12 @@ public class GameInstaller : MonoBehaviour
             getSynergyStatusUseCase, getRelicSummaryUseCase, getSynergyInfoUseCase, getRelicInfoUseCase,
             getEnhanceDisplayUseCase, playEnhanceEffectUseCase, _relicBarBinder);
         _buffBarView.Initialize(buffUseCase, getBuffInfoUseCase.GetName, getBuffInfoUseCase.GetEffect);
+        _buffEffectBinder.Initialize(
+            buffUseCase, requestStatusManager, playEnhanceEffectUseCase, playEquipmentEffectUseCase,
+            getActiveEquipmentDisplayUseCase);
+        _recoveryBinder.Initialize(
+            getRecoveryUseCase, abandonRunUseCase, requestStatusManager, getRelicInfoUseCase, showCurrencyChangesUseCase);
+        _gameOverBinder.Initialize(playGameOverUseCase, requestStatusManager);
         _enhanceInputView.Initialize(enhanceUseCase);
         _hammerView.Initialize(playEnhanceEffectUseCase);
         _enhanceResultEffectView.Initialize(playEnhanceEffectUseCase);
