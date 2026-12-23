@@ -11,51 +11,99 @@ public class HoldButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHand
 
     [SerializeField] private Image _fill;
 
-    private float _elapsed;
+    // 프레임마다 반올림한 오차가 누적돼 완료가 한 프레임 늦어지지 않게 한다.
+    private double _elapsed;
     private bool _isHeld;
+    private bool _focused = true;
+    private bool _paused;
 
     public event Action Completed;
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (!isActiveAndEnabled || eventData.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+
+        if (!_focused || _paused)
+        {
+            return;
+        }
+
         _isHeld = true;
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        Cancel();
+        if (eventData.button == PointerEventData.InputButton.Left)
+        {
+            ResetProgress();
+        }
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        Cancel();
+        ResetProgress();
     }
 
-    private void OnDisable()
+    // 메뉴·ESC 등 외부 중단은 단순 해제와 달리 도전 버튼의 선택도 지운다.
+    public void CancelHold()
     {
-        Cancel();
+        ResetProgress();
+        EventSystem system = EventSystem.current;
+        if (system != null && system.currentSelectedGameObject == gameObject)
+        {
+            system.SetSelectedGameObject(null);
+        }
     }
 
-    private void Update()
+    private void OnDisable() => CancelHold();
+
+    private void OnApplicationFocus(bool focused)
+    {
+        _focused = focused;
+        if (!focused)
+        {
+            CancelHold();
+        }
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        _paused = paused;
+        if (paused)
+        {
+            CancelHold();
+        }
+    }
+
+    private void Update() => Advance(Time.unscaledDeltaTime);
+
+    private void Advance(float deltaTime)
     {
         if (!_isHeld)
         {
             return;
         }
 
-        _elapsed += Time.unscaledDeltaTime;
-        _fill.fillAmount = _elapsed / HoldSeconds;
-        if (_elapsed >= HoldSeconds)
+        _elapsed += deltaTime;
+        float elapsed = (float)_elapsed;
+        _fill.fillAmount = elapsed / HoldSeconds;
+        if (elapsed >= HoldSeconds)
         {
-            Cancel();
+            ResetProgress();
             Completed?.Invoke();
         }
     }
 
-    private void Cancel()
+    private void ResetProgress()
     {
         _isHeld = false;
         _elapsed = 0;
-        _fill.fillAmount = 0;
+        if (_fill != null)
+        {
+            _fill.fillAmount = 0;
+        }
     }
 }
