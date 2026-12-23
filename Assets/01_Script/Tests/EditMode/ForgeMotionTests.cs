@@ -51,6 +51,38 @@ public class ForgeMotionTests
         AssertRest();
     }
 
+    [TestCase(0.07f)]
+    [TestCase(0.18f)]
+    [TestCase(0.46f)]
+    public void CancelStrikeClearsContactButKeepsGrowth(float age)
+    {
+        _view.ShowStage(1);
+        _view.ShowStage(7, true);
+        _view.Strike();
+        Advance(age);
+        var previous = _frame.Find("Previous").GetComponent<UnityEngine.UI.Image>();
+        float alpha = previous.color.a;
+        _view.CancelStrike();
+        _view.CancelStrike();
+        Assert.AreEqual(_rest, _hammer.localRotation);
+        Assert.AreEqual(alpha, previous.color.a);
+        Assert.IsTrue(previous.enabled);
+        var fields = new SerializedObject(_view);
+        const System.Reflection.BindingFlags Flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        foreach (string field in new[] { "_sparks", "_light" })
+        {
+            var effect = fields.FindProperty(field).objectReferenceValue;
+            Assert.AreEqual(1f, effect.GetType().GetField("_age", Flags).GetValue(effect));
+        }
+        Advance(0.15f);
+        Assert.AreEqual(_rest, _hammer.localRotation);
+        Assert.Less(previous.color.a, alpha);
+        Advance(2f);
+        AssertRest();
+        AssertStage("BG07_");
+    }
+
     [TestCase(2, 0.4f)]
     [TestCase(3, 0.5f)]
     [TestCase(4, 0.7f)]

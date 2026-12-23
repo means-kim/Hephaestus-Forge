@@ -93,6 +93,10 @@ public class HammerView : MonoBehaviour
     {
         _swing = Contact;
         _impact = ImpactDuration;
+        if (_forgeStageView != null)
+        {
+            _forgeStageView.CancelStrike();
+        }
         HideImpact();
     }
 
