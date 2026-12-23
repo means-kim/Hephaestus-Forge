@@ -328,6 +328,16 @@ public class StorageTests
         Assert.AreEqual(expected, DragDropResolver.Resolve(Sample(), start, from, end, to));
     }
 
+    [TestCase(DragPoint.StorageSlot, 4, new[] { 0, 1, 2, 3 })]
+    [TestCase(DragPoint.StorageSlot, 0, new[] { 1, 2, 3, 4 })]
+    [TestCase(DragPoint.StorageSlot, 1, new int[0])]
+    [TestCase(DragPoint.ActiveEquipment, -1, new[] { 0, 1, 2, 3, 4 })]
+    public void DragHighlightsOnlyReachableSlots(DragPoint start, int from, int[] expected)
+    {
+        StorageSlots slots = Sample();
+        CollectionAssert.AreEqual(expected, Enumerable.Range(0, 5).Where(i => DragDropResolver.CanDrop(slots, start, from, i)));
+    }
+
     [Test]
     public void RestoreAndReplaySwapPreserveGapsAndEquipmentHistory()
     {
