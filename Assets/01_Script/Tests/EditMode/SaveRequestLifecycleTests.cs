@@ -10,7 +10,6 @@ using UnityEngine.TestTools;
 public class SaveRequestLifecycleTests
 {
     // 타이틀에서 A의 저장 조회가 끝나기 전에 B가 로그인한 경우를 재현한다.
-    [Explicit("Core의 필수 요청 재인증·재시도 수정과 함께 실행한다.")]
     [UnityTest]
     public IEnumerator PreviousLoginCannotRetryLoad(
         [Values(RequestFailure.Unauthorized, RequestFailure.Unexpected)] RequestFailure failure)
@@ -32,7 +31,8 @@ public class SaveRequestLifecycleTests
         Login("B");
         version.Start("B-run", 7);
         rpc.First.TrySetException(new RequestFailedException(failure, null));
-        if (status.Status == RequestStatus.Failed)
+        bool askedRetry = status.Status == RequestStatus.Failed;
+        if (askedRetry)
         {
             new RequestStatusUseCase(status).Retry();
         }
@@ -41,12 +41,13 @@ public class SaveRequestLifecycleTests
             await pending;
             Assert.Fail("다른 계정의 저장 조회가 성공했습니다.");
         }
-        catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
+        catch (RequestAbandonedException)
         {
             Assert.AreEqual("B", auth.Player?.SessionId);
             Assert.AreEqual(("B-run", (long?)7), (version.RunId, version.SaveVersion));
             Assert.Zero(interruptions);
             Assert.Zero(session.Refreshes);
+            Assert.IsFalse(askedRetry);
             Assert.AreEqual(1, rpc.Attempts);
             Assert.AreEqual(RequestStatus.Idle, status.Status);
             Assert.IsFalse(status.IsInputLocked);
