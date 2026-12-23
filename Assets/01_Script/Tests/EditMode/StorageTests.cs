@@ -8,8 +8,23 @@ using NUnit.Framework;
 
 public class StorageTests
 {
+    private sealed class DelayedSwapRepository : StorageRepository
+    {
+        public DelayedSwapRepository() : base(null) { }
+
+        public readonly UniTaskCompletionSource<RpcResponseDto<StorageResponseDto>> Reply = new();
+        public int Calls { get; private set; }
+
+        public override UniTask<RpcResponseDto<StorageResponseDto>> SwapAsync(Guid target, int slot)
+        {
+            Calls++;
+            return Reply.Task;
+        }
+    }
+
     [TestCase("cancel")]
     [TestCase("reload")]
+    [TestCase("afterSend")]
     [TestCase("request")]
     [TestCase("B04")]
     [TestCase("B07")]
@@ -30,8 +45,8 @@ public class StorageTests
         var equipment = new EquipmentManager(master);
         var shop = new ShopManager(null, master, status, null, null, null, buffs);
         var sell = new SellManager(null, master, status, null, equipment, null, buffs, shop, null);
-        // 거절 경로는 저장소에 도달하면 안 된다.
-        var manager = new StorageManager(null, master, equipment, buffs, sell, shop, null, null, null, status);
+        var repository = new DelayedSwapRepository();
+        var manager = new StorageManager(repository, master, equipment, buffs, sell, shop, null, null, null, status);
         var swap = new SwapEquipmentUseCase(manager);
         var target = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), SlotIndex = 2, StoredOrder = 0, CurrentLevel = 2 };
         var snapshot = new EquipmentSnapshotDto
@@ -88,6 +103,29 @@ public class StorageTests
         }
 
         choice.TrySetResult(reason != "cancel");
+        bool sent = reason == "afterSend";
+        Assert.AreEqual(sent ? 1 : 0, repository.Calls);
+        if (sent)
+        {
+            Assert.IsTrue(status.IsInputLocked);
+            Assert.IsFalse(sell.CanSell);
+            Assert.IsNull(swap.ExecuteAsync(2, Confirm, Play).GetAwaiter().GetResult());
+            Assert.AreEqual(1, confirmations);
+            Assert.AreEqual(1, repository.Calls);
+            var previous = JsonSerializer.SerializeToElement(snapshot);
+            snapshot.ActiveEquipment.InstanceId = Guid.NewGuid();
+            equipment.ApplySnapshot(snapshot);
+            using (status.LockInput())
+            {
+                repository.Reply.TrySetResult(new RpcResponseDto<StorageResponseDto>
+                {
+                    Success = true,
+                    StateChanges = previous
+                });
+                Assert.IsFalse(manager.Busy);
+                Assert.IsTrue(status.IsInputLocked);
+            }
+        }
         var response = pending.GetAwaiter().GetResult();
         if (effectsChanged)
         {
