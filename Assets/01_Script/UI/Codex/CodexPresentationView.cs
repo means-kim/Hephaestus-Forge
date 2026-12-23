@@ -16,6 +16,12 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private GameObject[] _seals;
     [SerializeField] private GameObject _goldCover;
     [SerializeField] private Image _entryGlow;
+    [SerializeField] private Image _gauge;
+    [SerializeField] private Image _wax;
+    [SerializeField] private Sprite[] _waxFrames = Array.Empty<Sprite>();
+    [SerializeField] private GameObject _stamp;
+    [SerializeField] private GameObject _laurel;
+    [SerializeField] private GameObject _emblem;
     [SerializeField] private Animator _book;
     [SerializeField] private ParticleSystem _sparks;
     [SerializeField] private AudioSource _audio;
@@ -54,11 +60,17 @@ public class CodexPresentationView : MonoBehaviour
                 _entryGlow.enabled = !item.Blocking;
             }
             _shade.SetActive(item.Blocking);
-            _goldCover.SetActive(item.Complete);
-            string[] keys = { "equipment", "relic", "synergy", "buff" };
-            for (int i = 0; i < keys.Length; i++)
+            if (_goldCover != null)
             {
-                _seals[i].SetActive(item.Complete || item.Categories.Contains(keys[i]));
+                _goldCover.SetActive(item.Complete);
+            }
+            string[] keys = { "equipment", "relic", "synergy", "buff" };
+            for (int i = 0; i < Math.Min(keys.Length, _seals.Length); i++)
+            {
+                if (_seals[i] != null)
+                {
+                    _seals[i].SetActive(item.Complete || item.Categories.Contains(keys[i]));
+                }
             }
 
             _title.text = item.Complete ? "신화의 서 완성" : item.Blocking ? "카테고리 완성" : "도감 등록";
@@ -96,6 +108,10 @@ public class CodexPresentationView : MonoBehaviour
                 }
 
                 _panel.alpha = Mathf.Clamp01((1 - fraction) * 6);
+                if (item.Blocking)
+                {
+                    DrawCompletion(item, fraction * item.Seconds);
+                }
                 if (_entryGlow != null && _entryGlow.enabled)
                 {
                     var color = _entryGlow.color;
@@ -114,6 +130,36 @@ public class CodexPresentationView : MonoBehaviour
         }
     }
 
+    private void DrawCompletion(CodexPresentation item, float seconds)
+    {
+        // 여러 분류가 함께 완성돼도 같은 게이지와 밀랍 한 세트를 재사용한다.
+        bool category = item.Categories.Length > 0;
+        if (_gauge != null)
+        {
+            _gauge.enabled = category;
+            _gauge.fillAmount = Mathf.Clamp01(seconds);
+        }
+        int frame = Mathf.FloorToInt((seconds - 1) * 16);
+        if (_wax != null && _waxFrames.Length == 6)
+        {
+            bool show = category && frame >= 0 && frame < 6;
+            _wax.sprite = show ? _waxFrames[frame] : null;
+            _wax.enabled = _wax.sprite != null;
+        }
+        if (_stamp != null)
+        {
+            _stamp.SetActive(category && frame >= 6);
+        }
+        if (_laurel != null)
+        {
+            _laurel.SetActive(item.Complete && seconds >= 2);
+        }
+        if (_emblem != null)
+        {
+            _emblem.SetActive(item.Complete && seconds >= 3);
+        }
+    }
+
     private void Hide()
     {
         _panel.alpha = 0;
@@ -127,10 +173,38 @@ public class CodexPresentationView : MonoBehaviour
         _audio.clip = null;
         _book.enabled = false;
         _shade.SetActive(false);
-        _goldCover.SetActive(false);
+        if (_goldCover != null)
+        {
+            _goldCover.SetActive(false);
+        }
+        if (_gauge != null)
+        {
+            _gauge.enabled = false;
+            _gauge.fillAmount = 0;
+        }
+        if (_wax != null)
+        {
+            _wax.enabled = false;
+            _wax.sprite = null;
+        }
+        if (_stamp != null)
+        {
+            _stamp.SetActive(false);
+        }
+        if (_laurel != null)
+        {
+            _laurel.SetActive(false);
+        }
+        if (_emblem != null)
+        {
+            _emblem.SetActive(false);
+        }
         foreach (var seal in _seals)
         {
-            seal.SetActive(false);
+            if (seal != null)
+            {
+                seal.SetActive(false);
+            }
         }
 
         foreach (var badge in _badges)
@@ -145,7 +219,9 @@ public class CodexPresentationView : MonoBehaviour
         }
     }
 
-    private void OnDisable()
+    private void OnDisable() => Stop();
+
+    internal void Stop()
     {
         ++_sequence;
         Hide();

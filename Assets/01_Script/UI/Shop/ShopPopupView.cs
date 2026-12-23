@@ -275,7 +275,10 @@ public class ShopPopupView : MonoBehaviour
         if (await _open.ApproveAsync(version,
             () => _lastChance.ForPurchaseAsync(slot.SlotIndex, slot.RelicId, removed), ConfirmLossAsync))
         {
-            ShowResult(await _buy.ExecuteAsync(version, slot, target, _effects.PurchaseAsync));
+            var card = _data.Cards[slot.SlotIndex];
+            bool legendary = card.Relic.Grade == "legendary";
+            ShowResult(await _buy.ExecuteAsync(version, slot, target,
+                result => _effects.PurchaseAsync(result, legendary && result.RelicId == slot.RelicId)));
         }
     }
 
