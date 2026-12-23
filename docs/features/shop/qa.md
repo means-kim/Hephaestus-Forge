@@ -40,7 +40,7 @@ Q는 [PR #14](https://github.com/means-kim/Hephaestus-Forge/pull/14)의 SHOP_OK,
 | 19 | 구매 완료 슬롯이 새로운 상품으로 변경되는가? | 부분 E50 SoldOutShopRejectsStaleBuyAndLockUntilNextRun · 서버 자동 재추첨 미검 · 작성 SaleRefreshAtEtherCapReplacesPurchasedSlotAndKeepsLockedOffer (응답 반영만) |
 | 20 | 자동 갱신 시 잠금 상품이 유지되는가? | 통과 Q AUTO · S 상점 잠금과 갱신 · 작성 SaleRefreshAtEtherCapReplacesPurchasedSlotAndKeepsLockedOffer (응답 반영만) |
 | 21 | NEW 표시가 정상적으로 활성화되는가? | 통과 Q AUTO · E AutoRefreshDoesNotOpenAndPopupReleasesOnlyItsOwnPause · 화면 배지 · 작성 SaleRefreshAtEtherCapReplacesPurchasedSlotAndKeepsLockedOffer (응답 반영만) |
-| 22 | 상점 최초 진입 시 NEW 표시가 제거되는가? | 부분 Q STALE_SEEN·SEEN · 서버 및 화면 진입 요청 연결 필요 |
+| 22 | 상점 최초 진입 시 NEW 표시가 제거되는가? | 부분 Q STALE_SEEN·SEEN · 작성 ShopMiniTests 버전별 표시 해제 · 서버 API-01 확인 요청 연결과 화면 확인 필요 |
 
 ## 23.3. 수동 새로고침
 
@@ -111,7 +111,7 @@ Q는 [PR #14](https://github.com/means-kim/Hephaestus-Forge/pull/14)의 SHOP_OK,
 
 | 번호 | 원문 사례 | 판정과 근거 · 남은 확인 |
 | --- | --- | --- |
-| 63 | 메인 화면 축소 상품이 정상적으로 표시되는가? | 미검 화면 · 축소 상품 표시 |
+| 63 | 메인 화면 축소 상품이 정상적으로 표시되는가? | 작성 ShopMiniTests 가격·잠금·구매·후보·NEW 구분 · 화면 아이콘과 반동 확인 필요 |
 | 64 | 상점 팝업의 화면 크기가 적절한가? | 미검 화면 · 팝업 크기와 해상도 |
 | 65 | 상품별 가격 및 효과가 정확한가? | 부분 E50 LockAndRefreshCountersSurviveReopenWithoutChangingPrice · 화면 가격과 효과 |
 | 66 | 구매 불가 상품 가격이 붉은색으로 표시되는가? | 부분 E50 LockAndRefreshCountersSurviveReopenWithoutChangingPrice · 화면 TMP 색상 |

@@ -32,11 +32,23 @@ public class ShopPopupView : MonoBehaviour
     private PurchaseRelicUseCase _buy;
     private ToggleShopLockUseCase _toggle;
     private ShopViewData _data;
+    private ShopMiniView[] _mini;
+    private ShopNotice _notice = new();
+    private int _drawId;
     private float? _volume;
     private int _highest;
     private int _combo;
 
     public event Action<long> Displayed;
+
+    public void BindMini(ShopMiniView[] slots, Func<string, Sprite> sprite, Func<string, RelicGradeDto> grade)
+    {
+        _mini = slots;
+        foreach (var slot in slots)
+        {
+            slot.Bind(this, sprite, grade);
+        }
+    }
 
     public void Bind(OpenShopUseCase open, GetShopViewUseCase view, RefreshShopUseCase redraw,
         PurchaseRelicUseCase buy, ToggleShopLockUseCase toggle, LeaveRunUseCase leave, CheckLastChanceUseCase lastChance)
@@ -67,7 +79,7 @@ public class ShopPopupView : MonoBehaviour
     {
         _open = open;
         _leave = leave;
-        _leave.Left += ResetPopup;
+        _leave.Left += Leave;
     }
 
     public void UpdateContext(int highest, int combo)
@@ -107,10 +119,6 @@ public class ShopPopupView : MonoBehaviour
         ShowPopup();
         _error.text = "";
         await DrawAsync();
-        if (_data.HasNew)
-        {
-            Displayed?.Invoke(_data.Version);
-        }
     }
 
     private async UniTask CloseAsync()
@@ -170,6 +178,14 @@ public class ShopPopupView : MonoBehaviour
         }
     }
 
+    private void Leave()
+    {
+        _drawId++;
+        _data = null;
+        _notice = new ShopNotice();
+        ResetPopup();
+    }
+
     // 타이틀 복귀는 요청 중에도 발생한다. 일반 닫기의 입력 차단과 교체창 단계를 거치지 않는다.
     private void ResetPopup()
     {
@@ -195,18 +211,30 @@ public class ShopPopupView : MonoBehaviour
 
     private async UniTask DrawAsync()
     {
-        _data = await _view.ExecuteAsync(_highest, _combo);
+        int draw = ++_drawId;
+        var next = await _view.ExecuteAsync(_highest, _combo);
+        if (draw != _drawId || this == null)
+        {
+            return;
+        }
+        _data = next;
+        bool displayed = _notice.Draw(next.Version, next.HasNew, _popup.activeInHierarchy);
         _replace.gameObject.SetActive(false);
-        _newBadge.SetActive(_data.HasNew);
+        _newBadge.SetActive(_notice.Badge);
         for (int i = 0; i < _cards.Length; ++i)
         {
             _cards[i].Show(_data.Cards[i]);
+            _mini?[i].Draw(_data.Cards[i], _notice.Badge, _notice.Pulse);
         }
 
         var p = _data.Probability;
         _probability.text = $"첫 새 상품 · 일반 {p.CommonWeight:F2}% / 희귀 {p.RareWeight:F2}% / 전설 {p.LegendaryWeight:F2}%";
         _cost.text = _data.Free > 0 ? $"무료 {_data.Free}회" : $"{_data.Cost} 에테르";
         _refresh.interactable = _data.CanRefresh;
+        if (displayed)
+        {
+            Displayed?.Invoke(_data.Version);
+        }
     }
 
     private void Select(int index)
@@ -291,7 +319,7 @@ public class ShopPopupView : MonoBehaviour
     {
         if (_leave != null)
         {
-            _leave.Left -= ResetPopup;
+            _leave.Left -= Leave;
         }
 
         ResetPopup();
