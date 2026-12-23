@@ -1,0 +1,352 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+// 한도와 재전송이 겹칠 때, 재전송을 기다리는 동안의 철회, 탭 이탈과 종료의 잔여 전송을 확인한다.
+public class AnalyticsQueueTests
+{
+    private PlayerStateDto _player;
+    private FakeRepository _repository;
+    private AnalyticsConsentManager _consent;
+    private AnalyticsEventManager _events;
+    private UniTaskCompletionSource _delay;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _delay = null;
+        _repository = new FakeRepository();
+        var requests = new AnalyticsRequestManager(_ => _delay?.Task ?? UniTask.CompletedTask);
+        _consent = new AnalyticsConsentManager(_repository, requests, () => _player);
+        _events = new AnalyticsEventManager(_repository, requests, _consent, () => null, () => DateTime.UtcNow);
+        _player = new PlayerStateDto
+        {
+            SessionId = "session",
+            Profile = new ProfileDto { LoginId = "tester" },
+            Analytics = new AnalyticsPreferenceDto { ParticipationStatus = "accepted", NoticeVersion = AnalyticsPreference.NoticeVersion }
+        };
+        _consent.SignIn();
+    }
+
+    [Test]
+    public void 보내는_동안_한도를_넘으면_기다리던_것만_버리고_일시_실패는_맨_앞으로_돌아온다()
+    {
+        var queue = new AnalyticsQueue();
+        Fill(queue, 1, 1000);
+        queue.TakeBatch();
+        Fill(queue, 1001, 5);
+        Assert.That(queue.Count, Is.EqualTo(1000));
+
+        queue.Complete(new[] { "3" });
+        Assert.That(queue.Count, Is.EqualTo(971));
+        Assert.That(TakeIds(queue), Is.EqualTo(new[] { "3" }));
+        queue.Complete(Array.Empty<string>());
+        Assert.That(TakeIds(queue).First(), Is.EqualTo("36"));
+    }
+
+    [Test]
+    public void 한도를_넘으면_다시_보내려던_것도_오래된_순서로_버린다()
+    {
+        var queue = new AnalyticsQueue();
+        Fill(queue, 1, 1000);
+        queue.TakeBatch();
+        queue.Complete(new[] { "3", "4" });
+        Fill(queue, 1001, 29);
+        Assert.That(queue.Count, Is.EqualTo(1000));
+        Assert.That(TakeIds(queue), Is.EqualTo(new[] { "4" }));
+    }
+
+    [Test]
+    public void 응답을_끝내_못_받으면_서른_건이_더_쌓였을_때_같은_요청부터_보낸다()
+    {
+        _repository.Respond = _ => throw new RequestFailedException(RequestFailure.Transient, null);
+        Record(30);
+        _repository.Respond = Save;
+        Record(29);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 30, 30, 30 }));
+
+        Record(1);
+        Assert.That(Sizes().Skip(4), Is.EqualTo(new[] { 30, 30 }));
+        Assert.That(_repository.Sent.Take(5).Distinct().Count(), Is.EqualTo(1));
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void 다시_보낸_묶음에서_한_건만_일시_실패하면_그_한_건만_새_요청으로_보낸다()
+    {
+        int count = 0;
+        _repository.Respond = request => ++count switch
+        {
+            1 => throw new RequestFailedException(RequestFailure.Transient, null),
+            2 => Reply(request, index => index == 4 ? "retry" : "saved"),
+            _ => Save(request)
+        };
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 30, 1 }));
+        Assert.That(_repository.Sent[1], Is.SameAs(_repository.Sent[0]));
+        Assert.That(_repository.Sent[2].RequestId, Is.Not.EqualTo(_repository.Sent[0].RequestId));
+        Assert.That(Ids(_repository.Sent[2]), Is.EqualTo(new[] { Ids(_repository.Sent[0])[4] }));
+    }
+
+    [Test]
+    public void 일시_실패가_계속된_이벤트는_서른_건이_더_쌓이면_먼저_따로_보낸다()
+    {
+        _repository.Respond = request => Reply(request, index => index == 0 ? "retry" : "saved");
+        Record(30);
+        _repository.Respond = Save;
+        _repository.Sent.Clear();
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 1, 30 }));
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
+    [Test]
+    public void 서버가_다시_보내도_같은_오류로_답하면_그_묶음만_버리고_다음_묶음을_보낸다()
+    {
+        _repository.Respond = _ => throw new RequestFailedException(RequestFailure.Unexpected, null);
+        Record(30);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30 }));
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+
+        _repository.Respond = Save;
+        Record(30);
+        Assert.That(_repository.Sent[1], Is.Not.SameAs(_repository.Sent[0]));
+        Assert.That(_consent.IsCollecting, Is.True);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 다시_보내기를_기다리는_동안_철회하면_재참여해도_새_이벤트만_보낸다(bool isLost)
+    {
+        _repository.Respond = request => isLost
+            ? throw new RequestFailedException(RequestFailure.Transient, null)
+            : Reply(request, _ => "retry");
+        _delay = new UniTaskCompletionSource();
+        Record(35);
+        string[] old = Ids(_repository.Sent.Single());
+        Choose(false);
+        Record(10);
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+        Choose(true);
+        Record(30);
+
+        _repository.Respond = Save;
+        _delay.TrySetResult();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 30 }));
+        Assert.That(Ids(_repository.Sent[1]).Intersect(old), Is.Empty);
+        Assert.That(_repository.Sent[1].Payload.GetProperty("participation_sequence").GetInt32(), Is.EqualTo(2));
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
+    // 서버는 이벤트 ID로 중복을 막는다. 저장한 뒤 응답만 잃은 경우를 섞어도 빠지거나 겹치지 않아야 한다.
+    [Test]
+    public void 유실과_일시_실패가_섞여도_모든_이벤트가_한_번씩_저장된다()
+    {
+        for (int seed = 0; seed < 30; seed++)
+        {
+            SetUp();
+            var random = new System.Random(seed);
+            var saved = new List<string>();
+            _repository.Respond = request =>
+            {
+                int outcome = random.Next(4);
+                if (outcome == 0)
+                {
+                    throw new RequestFailedException(RequestFailure.Transient, null);
+                }
+
+                string[] ids = Ids(request);
+                bool[] fails = ids.Select(_ => outcome == 1 && random.Next(10) == 0).ToArray();
+                saved.AddRange(ids.Where((id, index) => !fails[index] && !saved.Contains(id)));
+                return outcome == 2
+                    ? throw new RequestFailedException(RequestFailure.Transient, null)
+                    : Reply(request, index => fails[index] ? "retry" : "saved");
+            };
+            for (int i = 0; i < 20; i++)
+            {
+                Record(random.Next(1, 45));
+                if (random.Next(5) == 0)
+                {
+                    Flush();
+                }
+            }
+
+            _repository.Respond = request =>
+            {
+                saved.AddRange(Ids(request).Except(saved).ToArray());
+                return Save(request);
+            };
+            Flush();
+            Assert.That(_events.WaitingCount, Is.EqualTo(0), $"seed {seed}");
+            string[] created = _repository.Sent.SelectMany(Ids).Distinct().ToArray();
+            Assert.That(saved, Is.EquivalentTo(created), $"seed {seed}");
+            long last = _repository.Sent.SelectMany(Events).Max(sent => sent.GetProperty("event_sequence").GetInt64());
+            Assert.That(saved.Count, Is.EqualTo(last), $"seed {seed}");
+        }
+    }
+
+    [Test]
+    public void 분석_전송의_제한_시간은_십오_초다()
+    {
+        Assert.That(RequestPolicy.GetLimit("submit_events"), Is.EqualTo(TimeSpan.FromSeconds(15)));
+    }
+
+    [UnityTest]
+    public IEnumerator 제한_시간이_지나면_늦은_응답을_기다리지_않고_다시_보낸다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            var late = new UniTaskCompletionSource<RpcResponseDto<string>>();
+            int count = 0;
+            var requests = new AnalyticsRequestManager(_ => UniTask.CompletedTask);
+            RpcResponseDto<string> response = await requests.SendAsync(TimeSpan.FromMilliseconds(100), () =>
+            {
+                count++;
+                return count == 1 ? late.Task : UniTask.FromResult(new RpcResponseDto<string> { Success = true, Result = "second" });
+            }, () => true);
+            late.TrySetResult(new RpcResponseDto<string> { Success = true, Result = "late" });
+            Assert.That((count, response.Result), Is.EqualTo((2, "second")));
+        });
+    }
+
+    [TestCase("OnApplicationFocus", false, 2)]
+    [TestCase("OnApplicationPause", true, 2)]
+    [TestCase("OnApplicationQuit", null, 1)]
+    public void 탭을_떠나거나_끝낼_때_서른_건이_안_돼도_남은_것을_보낸다(string message, object argument, int expected)
+    {
+        var instance = new GameObject();
+        try
+        {
+            var binder = instance.AddComponent<AnalyticsFlushBinder>();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(AnalyticsFlushBinder).GetField("_flushAnalyticsUseCase", Flags).SetValue(binder, new FlushAnalyticsUseCase(_events));
+            Record(1);
+            object[] arguments = argument == null ? null : new[] { argument };
+            typeof(AnalyticsFlushBinder).GetMethod(message, Flags).Invoke(binder, arguments);
+            // 탭 이탈은 그 기록까지 함께 보낸다.
+            Assert.That(Sizes(), Is.EqualTo(new[] { expected }));
+            Assert.That(_events.WaitingCount, Is.EqualTo(0));
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    [Test]
+    public void 보내는_중에_끝내면_응답을_받은_뒤_남은_것까지_보낸다()
+    {
+        _repository.Gate = new UniTaskCompletionSource();
+        Record(35);
+        _events.FlushAsync().Forget();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30 }));
+        _repository.Gate.TrySetResult();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 5 }));
+    }
+
+    private static void Fill(AnalyticsQueue queue, int first, int count)
+    {
+        foreach (int id in Enumerable.Range(first, count))
+        {
+            queue.Add(new AnalyticsEventDto { EventId = id.ToString() });
+        }
+    }
+
+    private static string[] TakeIds(AnalyticsQueue queue)
+    {
+        return queue.TakeBatch().Select(taken => taken.EventId).ToArray();
+    }
+
+    private void Record(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            _events.Record(AnalyticsEventType.InventoryOpen, null, null, null);
+        }
+    }
+
+    private void Flush()
+    {
+        _events.FlushAsync().GetAwaiter().GetResult();
+    }
+
+    private void Choose(bool isAccepted)
+    {
+        Assert.That(_consent.ChooseAsync(isAccepted).GetAwaiter().GetResult(), Is.True);
+    }
+
+    private IEnumerable<int> Sizes()
+    {
+        return _repository.Sent.Select(request => Ids(request).Length);
+    }
+
+    private static IEnumerable<JsonElement> Events(RpcRequestDto request)
+    {
+        return request.Payload.GetProperty("events").EnumerateArray();
+    }
+
+    private static string[] Ids(RpcRequestDto request)
+    {
+        return Events(request).Select(sent => sent.GetProperty("event_id").GetString()).ToArray();
+    }
+
+    private static RpcResponseDto<AnalyticsReceiptDto> Save(RpcRequestDto request)
+    {
+        return Reply(request, _ => "saved");
+    }
+
+    private static RpcResponseDto<AnalyticsReceiptDto> Reply(RpcRequestDto request, Func<int, string> getStatus)
+    {
+        return new RpcResponseDto<AnalyticsReceiptDto>
+        {
+            Success = true,
+            Result = new AnalyticsReceiptDto
+            {
+                Events = Ids(request).Select((id, index) => new AnalyticsEventReceiptDto { EventId = id, Status = getStatus(index) }).ToList()
+            }
+        };
+    }
+
+    private class FakeRepository : AnalyticsRepository
+    {
+        public FakeRepository() : base(null, null)
+        {
+        }
+
+        public List<RpcRequestDto> Sent { get; } = new();
+        public Func<RpcRequestDto, RpcResponseDto<AnalyticsReceiptDto>> Respond { get; set; } = Save;
+        public UniTaskCompletionSource Gate { get; set; }
+
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        {
+            return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
+            {
+                Success = true,
+                Result = new AnalyticsPreferenceDto
+                {
+                    ParticipationStatus = request.Payload.GetProperty("status").GetString(),
+                    NoticeVersion = AnalyticsPreference.NoticeVersion
+                }
+            });
+        }
+
+        public override async UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        {
+            Sent.Add(request);
+            if (Gate != null)
+            {
+                await Gate.Task;
+            }
+
+            return Respond(request);
+        }
+    }
+}

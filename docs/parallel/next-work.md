@@ -13,7 +13,7 @@
 `main`에 초안 PR 30개(#74~#112)를 번호순으로 합친 브랜치다. 충돌 없이 합쳐졌고 lint를 통과했다. Unity 컴파일과 EditMode 테스트는 `claude-stage2`가 확인한다.
 
 - 아직 `main`에 없는 코드가 필요한 새 작업은 `origin/integration/next`에서 브랜치를 만들고, PR의 기준 브랜치도 `integration/next`로 한다. 필요 없으면 지금처럼 `main`에서 만든다.
-- `integration/next`에는 `claude-stage2`만 푸시한다. 이 브랜치를 `main`에 통째로 합치지 않는다. 화면 확인을 통과한 원래 PR부터 하나씩 `main`에 합친다.
+- `integration/next`에는 `claude-stage2`만 푸시한다. 이 브랜치를 `main`에 통째로 합치지 않는다. 화면 확인을 통과한 원래 PR부터 하나씩 `main`에 합친다. 화면을 바꾸지 않는 PR은 `claude-stage2`가 컴파일과 테스트를 확인해 먼저 합친다.
 - 기존 PR의 버그는 그 PR의 브랜치에서 담당 세션이 고친다. `claude-stage2`가 통합 브랜치에 다시 합친다.
 - `integration/next`가 기준인 PR은 `claude-stage2`가 배치 모드로 컴파일과 테스트를 확인한 뒤 통합 브랜치에 합칠 수 있다. `main` 병합은 화면 확인 뒤에 한다.
 
@@ -38,6 +38,24 @@
 | | 2 | `feat/forge-enhance-info` | ENH-25의 남은 화면 코드와, `integration/next` 시험에서 나온 담당 PR의 실패 수정 |
 | `codex-visual` | 1 | `docs/needed-assets` | 사용자가 만들 **에셋 목록**: 기획서, 코드의 카탈로그와 PR이 요구하는 그림·소리를 저장소의 파일과 대조해 `docs/parallel/needed-assets.md`에 정리. 이름, 크기나 길이, 쓰이는 곳, 우선순위를 적고 이미 있는 것은 뺀다 |
 | | 2 | `docs/prefab-plan` | 상점, 보관함, 도감, 결과, 일시정지, 최종 도전의 프리팹 제작 준비서: 오브젝트 구조, 연결할 참조, 쓸 스프라이트, 확인할 동작. 보류가 풀리면 바로 만들 수 있게 한다 |
+
+## 이어서 할 일 (위 배정을 끝낸 세션부터)
+
+| 세션 | 순서 | 브랜치 | 작업 |
+| --- | --- | --- | --- |
+| `claude-stage2` | 먼저 | - | 화면을 바꾸지 않는 PR 9개(#74, #79, #88, #90, #93, #102, #103, #106, #109)를 화면 확인 없이 `main`에 병합. 사용자가 허락했다. 9개만 최신 `main`에 합친 상태로 컴파일, 전체 EditMode 테스트, lint를 통과해야 한다. 그다음 `integration/next`를 갱신하고 원래 순서로 돌아간다 |
+| `codex-visual` | 3 | `fix/visual-null-refs` | Unity 객체의 직렬화 참조에 `?.`, `??`를 쓴 곳과 테스트의 `SendMessage`를 `integration/next` 전체에서 찾는다. 담당 폴더는 고치고, 나머지는 담당 PR에 파일과 줄을 댓글로 적는다. #92와 #95의 시험이 이 두 가지로 실패했다 |
+| | 4 | `test/visual-cases` | `docs/qa/cases/`의 유물, 시너지, 재화에서 미확인인 화면 규칙 중 EditMode로 확인할 수 있는 것의 테스트 |
+| `codex-forge` | 3 | `feat/forge-buff-time` | BUF-18~20의 남은 클라이언트 코드(정지 사유별 시간 관리, B02 만료와 미리보기), BUF-37의 입자 재사용과 정리 |
+| | 4 | `test/forge-cases` | 강화, 장비, 판매, 버프의 미확인 사례 중 EditMode로 확인할 수 있는 것의 테스트 |
+| `codex-stage2` | 3 | `feat/codex-screen` | CDX-23~28·33의 남은 화면 코드: 페이지 이동, 공개 규칙, NEW 표시, 등록·완성 연출과 정리 |
+| | 4 | `test/content-cases` | 상점, 보관함, 도감의 미확인 사례 중 EditMode로 확인할 수 있는 것의 테스트. STO-06의 슬롯 이동 요청 형식은 안을 PR에 적어 사용자 결정을 받는다 |
+| `codex-kpi` | 3 | `test/verify-t01` | 유물, 시너지, 버프 롤백 시험에 T01 완료 이력이 빠져 판정표와 어긋나는 문제 수정(#123에 적은 것). 시험 파일만 고친다 |
+| | 4 | `test/save-cases` | SAV-29, CDX-22: 저장 실패, 응답 유실, 백업 복구, 두 계정 접근을 PGlite로 실행해 `docs/qa/cases/data-save.md`에 기록 |
+| `claude-verify` | 3 | `test/server-content` | `docs/qa/cases/`의 상점, 보관함, 도감 미확인 사례 중 실제 서버에서만 드러나는 것 |
+| `claude-analytics` | 3 | `test/analytics-queue` | ANA-17~19: 30건 묶음과 1,000건 한도, 일부 실패 재전송, 전송 중 철회의 남은 검증 |
+
+- 테스트 작업은 이미 통과한 사례를 다시 만들지 않는다. 결함이 나오면 자기 기능은 고치고, 다른 기능은 담당 PR에 알린다.
 
 ## 범위
 
