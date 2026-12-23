@@ -19,6 +19,11 @@ public class EnhanceSoundPlayback
         {
             return false;
         }
+        // 같은 응답을 다시 역직렬화하면 객체는 달라도 요청 ID는 그대로다.
+        if (!string.IsNullOrEmpty(plan.RequestId) && _current?.RequestId == plan.RequestId)
+        {
+            return false;
+        }
 
         stop();
         _current = plan;

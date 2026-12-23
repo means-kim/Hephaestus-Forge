@@ -41,12 +41,15 @@ public class EnhanceInfoView : MonoBehaviour
 
     public void Initialize(GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
     {
+        Unsubscribe();
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
         Show();
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_getEnhanceDisplayUseCase != null)
         {

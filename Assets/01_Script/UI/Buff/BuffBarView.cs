@@ -69,6 +69,14 @@ public class BuffBarView : MonoBehaviour
         }
     }
 
+    private void OnDisable()
+    {
+        _hover = null;
+        _expanded = false;
+        _items = null;
+        _previous = null;
+    }
+
     private void OnDestroy()
     {
         if (_overflow != null)
@@ -109,8 +117,9 @@ public class BuffBarView : MonoBehaviour
 
         _previous = _items;
         _items = _useCase.Buffs;
-        _hover = null;
-        _expanded = false;
+        // 포인터가 움직이지 않으면 재정렬 뒤에도 Enter가 다시 오지 않는다.
+        _hover = BuffDisplayText.RefreshHover(_previous, _items, _hover);
+        _expanded &= _items.Count > BuffDisplayText.Capacity;
         for (int i = 0; i < BuffDisplayText.Capacity; i++)
         {
             if (i < _items.Count)

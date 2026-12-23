@@ -24,6 +24,7 @@ public class TargetLevelPanel : MonoBehaviour
     public void Initialize(
         SetEnhanceTargetUseCase setEnhanceTargetUseCase, GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
     {
+        Unsubscribe();
         _setEnhanceTargetUseCase = setEnhanceTargetUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Refresh;
@@ -52,7 +53,9 @@ public class TargetLevelPanel : MonoBehaviour
         }
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         Remove(_openButton, Toggle);
         Remove(_closeButton, Close);

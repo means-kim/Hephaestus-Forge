@@ -73,6 +73,46 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void 교체와_복원_직후_활성과_보관_표시는_같은_응답을_사용한다()
+    {
+        var active = new GetActiveEquipmentDisplayUseCase(_manager);
+        var stored = new GetStoredEquipmentDisplayUseCase(_manager);
+        string other = Active.Replace("0b8f5ad2", "2b8f5ad2").Replace("\"current_level\":17", "\"current_level\":49");
+        var pairs = new List<(int, int)>();
+        active.Changed += item =>
+        {
+            var slots = stored.Execute();
+            Assert.IsNull(slots[0]);
+            Assert.AreNotEqual(item.InstanceId, slots[1].InstanceId);
+            pairs.Add((item.Level, slots[1].Level));
+        };
+        void Restore(string current, string saved)
+        {
+            string slot = saved.Replace("{", @"{""slot_index"":1,");
+            _manager.ApplyStateChanges(Parse($@"{{""active_equipment"":{current},""storage"":[null,{slot},null,null,null]}}"));
+        }
+        Restore(Active, other);
+        Restore(other, Active);
+        Restore(Active, other);
+        CollectionAssert.AreEqual(new[] { (17, 49), (49, 17), (17, 49) }, pairs);
+    }
+
+    [Test]
+    public void 하락한_같은_장비에_늦은_승급을_다시_표시하지_않는다()
+    {
+        var play = new PlayEquipmentEffectUseCase(_manager);
+        int count = 0;
+        play.Growth += (_, _) => count++;
+        Apply(Active.Replace("\"current_level\":17", "\"current_level\":15"));
+        var id = _manager.Active.InstanceId;
+        play.ShowGrowth(id, 15, new[] { 3 });
+        Assert.AreEqual(1, count);
+        Apply(Active.Replace("\"current_level\":17", "\"current_level\":14"));
+        play.ShowGrowth(id, 15, new[] { 3 });
+        Assert.AreEqual(1, count);
+    }
+
+    [Test]
     public void PlayEquipmentEffect_연출_시간과_최종_외형을_알려_준다()
     {
         var play = new PlayEquipmentEffectUseCase(_manager);
