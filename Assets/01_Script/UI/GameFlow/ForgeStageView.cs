@@ -7,7 +7,6 @@ public class ForgeStageView : MonoBehaviour
     private const float Contact = 0.14f;
     private const float Hold = 0.045f;
     private const float SwingDuration = 0.43f;
-    private const float GrowthDuration = 0.72f;
     private const float ImpactDuration = 0.38f;
 
     [SerializeField] private Sprite[] _backgrounds;
@@ -19,11 +18,18 @@ public class ForgeStageView : MonoBehaviour
     [SerializeField] private CanvasGroup _pattern;
     [SerializeField] private CanvasGroup _silhouettes;
 
-    private RectTransform _frame;
-    private Vector2 _origin;
-    private Vector3 _scale;
+    [SerializeField] private RectTransform _radialReveal;
+    [SerializeField] private Image _revealBackground;
+    [SerializeField] private CanvasGroup[] _stageDetails = Array.Empty<CanvasGroup>();
+    [SerializeField] private FinalImpactView _finalImpact;
+    private int _previousStage;
+
+    private bool _ready;
+    private int _stage;
+    private Vector3 _revealScale;
     private Quaternion _rest;
-    private float _growth = GrowthDuration;
+    private double _growth;
+    private float _duration;
     private float _swing = SwingDuration;
     private float _impact = ImpactDuration;
     private ForgeLighting _from = ForgeLighting.At(1);
@@ -31,12 +37,25 @@ public class ForgeStageView : MonoBehaviour
 
     private void Awake()
     {
-        _frame = (RectTransform)transform;
-        _origin = _frame.anchoredPosition;
-        _scale = _frame.localScale;
+        _ready = true;
+        if (_radialReveal != null)
+        {
+            _revealScale = _radialReveal.localScale;
+        }
         _rest = _hammer.localRotation;
         ApplyFrame();
     }
+
+    public static float TransitionSeconds(int stage) => stage switch
+    {
+        2 => 0.4f,
+        3 => 0.5f,
+        4 => 0.7f,
+        5 => 1f,
+        6 => 1.5f,
+        7 => 2f,
+        _ => 0
+    };
 
     public void ShowStage(int stage, bool animate = false)
     {
@@ -45,15 +64,29 @@ public class ForgeStageView : MonoBehaviour
             throw new ArgumentOutOfRangeException(nameof(stage));
         }
 
-        Sprite next = _backgrounds[stage - 1];
-        if (animate && _background.sprite == next)
+        if (animate && stage <= _stage)
         {
             return;
         }
+        StopWaiting();
+        // 최종 응답 반영은 타격 종료보다 빠르다. BG08로 성공을 예고하지 않는다.
+        if (stage == 8 && animate)
+        {
+            if (_finalImpact != null && _finalImpact.IsStriking)
+            {
+                _finalImpact.StrikeEnded += RevealFinal;
+                return;
+            }
+        }
 
-        _from = _from.FadeTo(_target, GrowthFade);
+        int oldStage = _stage;
+        _stage = stage;
+        Sprite next = _backgrounds[stage - 1];
+        float previousFade = GrowthFade;
+        _from = _from.FadeTo(_target, previousFade);
         _target = ForgeLighting.At(stage);
-        if (!animate || !isActiveAndEnabled)
+        _duration = animate ? TransitionSeconds(stage) : 0;
+        if (_duration == 0 || !isActiveAndEnabled)
         {
             _background.sprite = next;
             ResetMotion();
@@ -61,13 +94,31 @@ public class ForgeStageView : MonoBehaviour
         }
 
         // 전환 초반에 다시 성장하면 아직 더 선명한 쪽에서 이어 간다.
-        if (_growth >= GrowthDuration * 0.5f)
+        if (previousFade >= 0.5f)
         {
+            _previousStage = oldStage;
             _previous.sprite = _background.sprite;
         }
         _background.sprite = next;
         _growth = 0f;
         ApplyFrame();
+    }
+
+    private void StopWaiting()
+    {
+        if (_finalImpact != null)
+        {
+            _finalImpact.StrikeEnded -= RevealFinal;
+        }
+    }
+
+    private void RevealFinal(bool completed)
+    {
+        StopWaiting();
+        if (completed)
+        {
+            ShowStage(8);
+        }
     }
 
     public void Strike()
@@ -81,18 +132,30 @@ public class ForgeStageView : MonoBehaviour
 
     private void Update()
     {
-        Advance(Time.deltaTime);
+        if (Application.isFocused)
+        {
+            Advance(Mathf.Min(Time.deltaTime, 0.1f));
+        }
     }
 
     private void Advance(float delta)
     {
+        // HammerView와 최종 타격의 구독 순서와 무관하게 일반 망치가 먼저 닿지 않게 한다.
+        if (_finalImpact != null && _finalImpact.IsStriking)
+        {
+            _swing = SwingDuration;
+            _impact = ImpactDuration;
+            _hammer.localRotation = _rest;
+            ApplyFrame();
+            return;
+        }
         bool atRest = _swing >= SwingDuration && _impact >= ImpactDuration;
-        if (atRest && _growth >= GrowthDuration)
+        if (atRest && (float)_growth >= _duration)
         {
             return;
         }
 
-        _growth = Mathf.Min(GrowthDuration, _growth + delta);
+        _growth = Math.Min(_duration, _growth + delta);
         _impact = Mathf.Min(ImpactDuration, _impact + delta);
         float before = _swing;
         _swing = Mathf.Min(SwingDuration, _swing + delta);
@@ -101,7 +164,7 @@ public class ForgeStageView : MonoBehaviour
             _impact = Mathf.Min(ImpactDuration, _swing - Contact);
         }
 
-        // 접촉 순간에는 망치만 잠깐 멈추고 불씨와 반동은 계속 진행한다.
+        // 접촉 순간에는 망치만 잠깐 멈춘다. 화면 반동과 확대는 공통 재생기가 맡는다.
         float down = Mathf.Clamp01(_swing / Contact);
         float up = Mathf.Clamp01((_swing - Contact - Hold) / (SwingDuration - Contact - Hold));
         float angle = -60.5f * down * down * (1f - Mathf.SmoothStep(0f, 1f, up));
@@ -109,7 +172,7 @@ public class ForgeStageView : MonoBehaviour
         ApplyFrame();
     }
 
-    private float GrowthFade => Mathf.SmoothStep(0f, 1f, _growth / GrowthDuration);
+    private float GrowthFade => _duration == 0 ? 1 : Mathf.SmoothStep(0f, 1f, (float)_growth / _duration);
 
     private void ApplyFrame()
     {
@@ -117,18 +180,29 @@ public class ForgeStageView : MonoBehaviour
         ForgeLighting light = _from.FadeTo(_target, fade);
         float value = light.Brightness;
         _background.color = new Color(value, value, value, 1f);
-        _previous.enabled = fade < 1f;
+        _previous.enabled = (float)_growth < _duration;
         _previous.color = new Color(value, value, value, 1f - fade);
         SetDecoration(_pattern, light.Pattern);
         SetDecoration(_silhouettes, light.Silhouettes);
 
-        float pulse = 4f * fade * (1f - fade);
-        float kick = Mathf.Pow(1f - _impact / ImpactDuration, 3f);
-        float zoom = pulse * 0.055f + kick * 0.024f;
-        Vector2 recoil = new Vector2(Mathf.Sin(_impact * 93f) * 4f, -Mathf.Cos(_impact * 72f) * 8f);
-        _frame.localScale = _scale * (1f + zoom);
-        _frame.anchoredPosition = _origin + recoil * kick + Vector2.up * (145f * zoom);
-        _light.Show(pulse, _impact / ImpactDuration, light.Heat);
+        if (_radialReveal != null)
+        {
+            _radialReveal.localScale = _revealScale * fade;
+            _radialReveal.gameObject.SetActive(_previous.enabled);
+            if (_revealBackground != null)
+            {
+                _revealBackground.sprite = _background.sprite;
+                _revealBackground.color = _background.color;
+                // 원형 마스크 안의 배경은 확대되지 않게 한다.
+                _revealBackground.rectTransform.localScale = Vector3.one / Mathf.Max(fade, 0.001f);
+            }
+        }
+        for (int i = 0; i < _stageDetails.Length; i++)
+        {
+            float alpha = i + 1 == _previousStage ? 1 - fade : 0;
+            SetDecoration(_stageDetails[i], i + 1 == _stage ? fade : alpha);
+        }
+        _light.Show(0, _impact / ImpactDuration, light.Heat);
         _sparks.Show(_impact / ImpactDuration);
     }
 
@@ -144,11 +218,11 @@ public class ForgeStageView : MonoBehaviour
 
     private void ResetMotion()
     {
-        _growth = GrowthDuration;
+        _growth = _duration;
         _impact = ImpactDuration;
         _swing = SwingDuration;
         _previous.enabled = false;
-        if (_frame != null)
+        if (_ready)
         {
             _hammer.localRotation = _rest;
             ApplyFrame();
@@ -157,6 +231,7 @@ public class ForgeStageView : MonoBehaviour
 
     private void OnDisable()
     {
+        StopWaiting();
         ResetMotion();
     }
 }
