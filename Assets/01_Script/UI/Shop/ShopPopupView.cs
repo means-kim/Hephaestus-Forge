@@ -67,6 +67,7 @@ public class ShopPopupView : MonoBehaviour
         _buy = buy;
         _toggle = toggle;
         _view.Changed += Redraw;
+        _view.RefundChanged += Redraw;
         if (!SharedCancel)
         {
             _cancel.action.performed += Cancel;
@@ -385,6 +386,7 @@ public class ShopPopupView : MonoBehaviour
         if (_view != null)
         {
             _view.Changed -= Redraw;
+            _view.RefundChanged -= Redraw;
             if (!SharedCancel && _cancel != null && _cancel.action != null)
             {
                 _cancel.action.performed -= Cancel;
