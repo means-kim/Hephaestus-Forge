@@ -16,6 +16,7 @@ public sealed class GameFeelUseCase
     public event Action<GameFeelPlan> Requested;
     public event Func<GameFeelPlan, CancellationToken, UniTask> Required;
     public event Action Cancelled;
+    internal bool HasActiveRun => _runId != null;
 
     public void BeginRun(string runId)
     {
