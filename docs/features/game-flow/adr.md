@@ -304,4 +304,4 @@ ESC는 확인 팝업 → 상세 → 메뉴 → 미확정 홀드 취소 → 일�
 
 ### FLW-34·50 안내 이력
 
-기존 TutorialView는 표시만 맡는다. 회차마다 초기화하고 Restored로 받은 tutorial을 먼저 읽는다. TutorialManager는 이력 수신 전 조건을 모으고 T01 중 버프 시간을 멈춘다. 한 거래에서 생긴 조건은 함께 전달한다. T01은 강화 성공 확인만 반영하고 저장하지 않는다. update_play_state는 T02~14 완료와 미확인 목록 및 전체 스킵을 보낸다. 서버는 player_progress.tutorial_state.guides에 합집합을 저장하고 완료·스킵한 안내를 제외한다. 전송 중 변경되면 다음 저장 때 다시 보낸다.
+기존 TutorialView는 표시만 맡는다. 회차마다 초기화하고 Restored로 받은 tutorial을 먼저 읽는다. TutorialManager는 이력 수신 전 조건을 모으고 T01 중 버프 시간을 멈춘다. 한 거래에서 생긴 조건은 함께 전달한다. T01은 강화 성공 확인만 반영하고 저장하지 않는다. update_play_state는 T02~14 완료와 미확인 목록 및 전체 스킵을 보낸다. 서버는 player_progress.tutorial_state.completed에 T01을 보존하며 완료 목록을 합치고 완료·스킵한 안내를 제외한다. 전송 중 변경되면 다음 저장 때 다시 보낸다.

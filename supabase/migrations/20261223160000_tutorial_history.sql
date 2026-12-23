@@ -1,8 +1,11 @@
 -- T01은 강화 거래만 기록한다. 나머지 안내는 완료와 스킵이 되돌아가지 않게 병합한다.
 create function public._tutorial_history(p_user uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select coalesce(tutorial_state -> 'guides', '{}') || jsonb_build_object(
-    'first_completed', coalesce(tutorial_state -> 't01_completed' = 'true'::jsonb, false))
+  select jsonb_build_object(
+    'first_completed', coalesce(tutorial_state -> 'completed' ? 'T01', false),
+    'completed', coalesce(tutorial_state -> 'completed', '[]') - 'T01',
+    'pending', coalesce(tutorial_state -> 'pending', '[]'),
+    'skipped', coalesce(tutorial_state -> 'skipped', 'false'))
   from public.player_progress where player_id = p_user;
 $$;
 
@@ -25,9 +28,8 @@ begin
       where jsonb_typeof(id) <> 'string' or id #>> '{}' !~ '^T(0[2-9]|1[0-4])$') then
     raise exception 'INVALID_REQUEST';
   end if;
-  perform 1 from public.player_progress where player_id = p_user for update;
-  prior := public._tutorial_history(p_user);
-  if prior -> 'first_completed' is distinct from 'true'::jsonb then raise exception 'INVALID_GAME_STATE'; end if;
+  select tutorial_state into prior from public.player_progress where player_id = p_user for update;
+  if (prior -> 'completed' ? 'T01') is not true then raise exception 'INVALID_GAME_STATE'; end if;
   skipped := coalesce((prior ->> 'skipped')::boolean, false) or (p_delta ->> 'skipped')::boolean;
   select coalesce(jsonb_agg(distinct id order by id), '[]') into done
     from jsonb_array_elements_text(coalesce(prior -> 'completed','[]') || (p_delta -> 'completed')) e(id);
@@ -35,7 +37,7 @@ begin
     from jsonb_array_elements_text(coalesce(prior -> 'pending','[]') || (p_delta -> 'pending')) e(id)
     where not skipped and not (done ? id);
   update public.player_progress set tutorial_state = tutorial_state || jsonb_build_object(
-    'guides', jsonb_build_object('completed', done, 'pending', waiting, 'skipped', skipped))
+    'completed', done, 'pending', waiting, 'skipped', skipped)
     where player_id = p_user;
 end $$;
 
