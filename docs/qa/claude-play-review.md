@@ -1,6 +1,6 @@
 # 실제 Play 독립 검토
 
-2026-12-23 19:56 KST · 담당 `claude-verify` · [회차 검증 기록](full-run.md) · [인수 기준 QA01~15](../features/game-feel/tasks.md) · [재현 시험](../../Assets/01_Script/Tests/EditMode/ClaudePlayRegressionTests.cs)
+2026-12-23 20:00 KST · 담당 `claude-verify` · [회차 검증 기록](full-run.md) · [인수 기준 QA01~15](../features/game-feel/tasks.md) · [재현 시험](../../Assets/01_Script/Tests/EditMode/ClaudePlayRegressionTests.cs)
 
 Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처와 기록, 같은 커밋의 코드, EditMode XML을 따로 읽고 대조한 결과다. 직접 플레이하거나 실제 서버에 접속하지 않았다.
 
@@ -69,7 +69,7 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 | QA04·05 | 없음. +22까지의 외형 변화는 정지 화면으로만 있다 | 미확인 |
 | QA06 | 콤보 1·5·8 표시. +19 → +22에서 콤보 5 → 8, 비용 202G가 맞다 | 일부. CPR-02가 있고 구간 도착 순간은 없다 |
 | QA07 | 없음 | 미확인. CPR-01 수정과 CPR-04 결정 뒤 확인한다 |
-| QA08 | 잠금 1칸, +1 판매 1회, 빈칸 보관 1회, 하단 교체 1회, +15 판매 1회(646 → 1,171G, 에테르 0 → 1), 유물 구매 1회(에테르 1 → 0), 유물 1번 → 4번 칸 이동. `7ced9867`에서 상세 교체와 취소, 만석 교체, 판매 후 보관(904 → 915G, 들고 있던 검이 5번 칸으로, 새 검 +0, 이어하기 뒤 유지), 5개 일괄 판매(표시 67G, 915 → 982G) 각 1회 | 일부. 에테르 0·1의 입자 차이, 무료 교체, 자동·연속 판매가 없다 |
+| QA08 | 잠금 1칸, +1 판매 1회, 빈칸 보관 1회, 하단 교체 1회, +15 판매 1회(646 → 1,171G, 에테르 0 → 1), 유물 구매 1회(에테르 1 → 0), 유물 1번 → 4번 칸 이동. `7ced9867`에서 상세 교체와 취소, 만석 교체, 판매 후 보관(904 → 915G, 들고 있던 검이 5번 칸으로, 새 검 +0, 이어하기 뒤 유지), 5개 일괄 판매(표시 67G, 915 → 982G) 각 1회 | 일부. 자동 판매, 일괄 판매의 저장 후 유지, 에테르 0·1의 입자 차이, 무료 교체, 연속 판매가 없다 |
 | QA09~12 | 없음 | 미확인. +99 저장이 필요하다 |
 | QA13 | 없음 | 미확인. 세 플랫폼 60초 측정이 필요하다 |
 | QA14 | 성공 효과, 10단위 도전 연출과 HUD 일부 | 일부. CPR-03·05·08이 있다. 가입 폼 겹침은 QA14가 아니라 로그인 화면 결함이다 |
@@ -96,7 +96,7 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 
 ## 출시 전과 출시 뒤로 나눈 남은 확인
 
-진행이 막히거나, 저장을 잃거나, 보상이 두 번 들어갈 수 있는 것을 출시 전으로 뒀다. 나누는 기준은 검토자의 제안이며 최종 결정은 총괄과 사용자가 한다.
+진행이 막히거나, 저장을 잃거나, 보상이 두 번 들어갈 수 있는 것을 출시 전으로 뒀다. 출시 전 필수 9가지는 총괄이 확정했다. 범위를 줄이려면 사용자에게 묻는다. 격리 Play 기록은 1 → 2 → 3 → 9 순서로 판정한다.
 
 ### 출시 전 반드시 볼 것
 
@@ -108,14 +108,18 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 | 4 | 강화 응답을 잃은 뒤 복구 (QA02) | 골드가 두 번 빠짐, 입력이 계속 잠김 | `qa02-before`, `qa02-after` |
 | 5 | R19와 S05가 겹친 파괴 (QA04) | 막아야 할 파괴가 일어남 | `qa04` |
 | 6 | 엔딩 도중 저장하고 나간 뒤 이어하기 | 엔딩이 사라지거나 +100 보상이 반복됨 | `final-success` 뒤 크레딧에서 이탈 |
-| 7 | WebGL의 실제 로그인·저장·재접속·브라우저 탭 전환·마우스·소리 | 저장을 잃음, 조작이나 소리가 되지 않음 | 빌드한 뒤 통합 일정에서. 격리 Play로 대신할 수 없다 |
+| 7 | WebGL의 실제 로그인·저장·재접속·브라우저 탭 전환·마우스·소리, 계정 전환 | 저장을 잃음, 조작이나 소리가 되지 않음, A에서 로그아웃하고 B로 로그인했을 때 A의 회차나 재화가 보임 | 빌드한 뒤 통합 일정에서. 새 계정은 만들지 않고 기존 시험 계정만 쓴다. 격리 Play로 대신할 수 없다 |
 | 8 | WebGL에서 60초 연속 강화 (QA13 일부) | 멈추거나 계속 느려짐 | 7과 함께 |
+| 9 | 자동 판매와 일괄 판매, 각각 저장 후 이어하기 (QA08) | 팔리면 안 되는 장비(보관 중인 장비, 목표에 닿지 않은 장비, +99)가 팔림, 표시 금액과 잔액이 다름, 이어하기 뒤 금액이나 장비가 달라짐 | `auto-sale`, `auto-99` |
+
+장비 잠금은 [보관함 원문](../features/storage/spec-original.md)에서 지원하지 않으므로 9번의 조건에 넣지 않았다.
 
 ### 출시 뒤에 봐도 되는 것
 
 - 글자와 장식 겹침: CPR-03(시너지 설명), CPR-05(선택 표시), CPR-08(품절 글자)
 - CPR-06: 안내 창이 버튼을 가리지만 ‘다음’으로 닫힌다. #300이 합쳐지면 다음 Play에서 함께 본다
 - CPR-02의 5콤보 이상과 콤보 구간 강조(QA06), 여러 효과가 겹칠 때의 확대·섬광 횟수(QA07)
+- 연속 판매와 무료 교체의 연출(QA08)
 - 결과 8종을 소리 없이 구분하는지(QA03), 하락 뒤 배경과 오라(QA09), 시트 경계(QA14), 타격 확대 도중 이탈(QA15)
 - 기록음의 실제 청취(CPR-01, +100은 #299 이후), WebGL 외 플랫폼의 성능(QA13 나머지)
 - +100과 도감 전체 완성이 겹치는 5초 연출. 보상은 연출보다 먼저 지급되므로 표시 문제로 본다
@@ -124,7 +128,7 @@ CPR-04(공통 효과 그림)는 사용자 결정이 먼저다.
 
 ## 아직 보지 못한 항목의 준비 절차
 
-격리 Play에서 +99, 파괴, 방어, 계승, 게임오버 상태를 바로 만든다. 메모리 DB에만 쓰고 제품 코드와 SQL은 바꾸지 않는다. `7ced9867`의 SQL로 11가지 사례를 모두 실행해 아래 서버 결과를 확인했다. 화면은 아직 보지 않았다. 결과를 정해 놓는 방식이므로 확률의 근거로는 쓰지 않는다.
+격리 Play에서 +99, 파괴, 방어, 계승, 게임오버 상태를 바로 만든다. 메모리 DB에만 쓰고 제품 코드와 SQL은 바꾸지 않는다. `7ced9867`의 SQL로 13가지 사례를 모두 실행해 아래 서버 결과를 확인했다. 화면은 아직 보지 않았다. 결과를 정해 놓는 방식이므로 확률의 근거로는 쓰지 않는다.
 
 ### 붙이기
 
@@ -149,6 +153,8 @@ CPR-04(공통 효과 그림)는 사용자 결정이 먼저다.
 | QA10 | `final-protect` | Space 1회 → 1.5초 유지 → 손을 떼고 다시 1.5초 유지 | 첫 도전은 R11 방어로 +99 유지, 계속 누르고 있어도 다시 도전하지 않는다. 두 번째는 +100 | 타격 뒤 2.5초 녹화 |
 | QA10 | `final-destroy` | Space 1회 → 1.5초 유지 | 파괴 뒤 +0, 축복 4개. 첫 1초는 위의 성공·방어와 같다 | 타격 뒤 3초 녹화 |
 | QA10·05 | `final-inherit` | Space 1회 → 1.5초 유지 | 파괴 뒤 +49 계승, 축복 4개와 확정 대성공 | 타격 뒤 3초 녹화 |
+| QA08 | `auto-sale` | 목표가 +21인지 확인하고 Space 1회 → 저장하고 이어하기 → 상세에서 전체 선택 후 판매 → 다시 저장하고 이어하기 | +20 → +21에서 확인 창 없이 자동 판매. 비용 67G, 판매 1,550G로 잔액 1,001,483G, 에테르 0 → 2, 새 검 +0. 보관된 +10~+14 다섯 개는 그대로다. 일괄 판매는 표시 금액만큼 늘고 두 번의 이어하기 뒤에도 같다 | 자동 판매 순간, 판매 전후 잔액, 이어하기 두 번의 화면 |
+| QA08 | `auto-99` | 목표가 +99인지 확인하고 Space 1회 | +99에서 팔리지 않고 멈춘다. 보관된 다섯 개도 그대로다 | +99 화면, 보관함 |
 | QA11 | `final-success` 두 번 | 두 번 모두 +100 뒤 손을 떼고, 초심 탄생 7초가 끝나 상세가 나오면 계속하기·Space·Enter 중 하나를 한 번 누른다. 도감 연출이 나오면 끝까지 기다린다. 본편부터 첫 번째는 입력하지 않고, 두 번째는 새 게임에서 다시 만들어 문장마다 클릭한다 | 상세는 새로 누를 때까지 유지된다. 이후 문장 순서가 같고 강조는 두 곳, 크레딧은 자동으로 흐른다. 본편과 크레딧 전체를 건너뛸 수는 없다 | 상세 화면, 문장별 화면, 크레딧 시작과 끝 시각 |
 | QA12 | `rescue` | Space 1회 | 0G이지만 R08(1에테르)을 사면 강화할 수 있다. 3초 차단과 게임오버가 없고 가능한 행동을 안내한다 | 안내 화면, 상점 구매 뒤 강화 |
 | QA12 | `over` | Space 1회, 차단 중 Space와 클릭 | 3초 동안 입력이 막히고 ‘불꽃이 꺼졌다’ 뒤 결과로 간다. 새 게임을 시작하면 색·배경·음량이 원래대로다 | 0·1·2·3초 화면, 새 게임 첫 화면 |
@@ -158,7 +164,7 @@ CPR-04(공통 효과 그림)는 사용자 결정이 먼저다.
 
 `final-success`는 도감 완성을 만들지 않는다. +100과 도감 전체 완성이 겹칠 때의 5초 통합 연출은 이 절차로 확인되지 않으며 미확인으로 남긴다.
 
-각 사례의 `case-log.txt`도 함께 남긴다. 추천 순서는 QA10 세 결과, QA11, QA12, QA05·04, QA09, QA02다.
+각 사례의 `case-log.txt`도 함께 남긴다. 순서는 QA10·11, QA12, QA08 자동 판매, QA02·04, QA09다. 이미 예전 도구를 붙인 복사본은 `cases.cjs`만 새 내용으로 바꾸면 된다.
 
 <details><summary>cases.cjs</summary>
 
@@ -177,6 +183,8 @@ const cases = {
     'final-protect': {level: 98, gold: 1e8, relics: ['R11'], rolls: 'success,destroy,success'},
     'final-destroy': {level: 98, gold: 1e8, rolls: 'success,destroy'},
     'final-inherit': {level: 98, gold: 1e8, relics: S05, rolls: 'success,destroy'},
+    'auto-sale': {level: 20, gold: 1e6, stored: 5, target: 21, rolls: 'success'},
+    'auto-99': {level: 98, gold: 1e8, stored: 5, target: 99, rolls: 'success'},
     'over': {level: 0, gold: 10, rolls: 'failure', shop: ['R01', 'R04', 'R05']},
     'rescue': {level: 0, gold: 10, ether: 1, rolls: 'failure', shop: ['R01', 'R08', 'R11']}
 }
@@ -196,6 +204,9 @@ async function setup(db, c) {
             end $f$;`)
         hooked = true
     }
+    const put = level => q(`update public.game_saves set current_level=$1::int, highest_level=greatest(highest_level,$1::int),
+        equipment_state=equipment_state||jsonb_build_object('current_level',$1::int,'highest_level',$1::int,
+            'initial_level',0,'equipment_id',$2::text)`, [level, 'EQ-' + String(1 + Math.floor(level / 5)).padStart(3, '0')])
     await q(`update public.game_saves g set current_level=$1::int, highest_level=$1::int, current_gold=$2, current_ether=$3,
         current_combo=0, inventory_state='[]', relic_state='[]', destruction_buffs='[]', pending_effects='[]',
         play_state=play_state-'paused_equipment_id',
@@ -204,6 +215,14 @@ async function setup(db, c) {
         equipment_state=equipment_state||jsonb_build_object('current_level',$1::int,'highest_level',$1::int,
             'initial_level',0,'equipment_id',$4::text)`,
         [c.level, c.gold, c.ether || 0, 'EQ-' + String(1 + Math.floor(c.level / 5)).padStart(3, '0')])
+    // 보관함을 +10~+14로 채우고 다시 준비할 단계로 맞춘다.
+    for (let slot = 0; slot < (c.stored || 0); slot++) {
+        await put(10 + slot)
+        await q('select public._storage_store_active(auth.uid(),$1)', [slot])
+    }
+    if (c.stored) await put(c.level)
+    await q('update public.player_progress set target_enabled=$1, target_level=coalesce($2::int,target_level) where player_id=auth.uid()',
+        [!!c.target, c.target || null])
     for (const [slot, relic] of (c.relics || []).entries())
         await q('select public._relic_equip(auth.uid(),$1,$2,$3)', [relic, slot, 1])
     if (c.shop)
@@ -241,7 +260,8 @@ async function handle(db, name, run) {
     if (/^enhance_/.test(name)) {
         const v = JSON.parse(text), r = v.result || {}
         log([name, v.success, r.initial_result, r.final_result, r.level_before + '->' + r.level_after, 'destroyed=' + r.is_destroyed,
-            'inherited=' + r.inherited_level, 'cost=' + r.actual_cost, 'flow=' + v.state_changes?.flow?.status].join(' '))
+            'inherited=' + r.inherited_level, 'cost=' + r.actual_cost, 'auto=' + (r.auto_action?.type ?? null), 'sold=' + (r.auto_action?.sale?.total_gold ?? null),
+            'gold=' + v.state_changes?.currency?.gold, 'flow=' + v.state_changes?.flow?.status].join(' '))
     }
     return text
 }
