@@ -129,7 +129,9 @@ internal sealed class GameFeelArtSource
         var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>($"Assets/04_Animation/{_name}.anim");
         Require(clip != null, "클립 누락");
         Require(clip.frameRate == _fps && clip.isLooping == _loop, "속도 또는 반복 설정");
-        Require(Mathf.Approximately(clip.length, (float)_count / _fps), "마지막 칸 표시 시간");
+        // 단발 클립의 length에는 마지막 그림을 지우는 빈 키 한 칸도 포함된다.
+        float stop = AnimationUtility.GetAnimationClipSettings(clip).stopTime;
+        Require(Mathf.Approximately(stop, (float)_count / _fps), "마지막 칸 표시 시간");
         var bindings = AnimationUtility.GetObjectReferenceCurveBindings(clip);
         Require(bindings.Length == 1, "스프라이트 곡선 수");
         var binding = bindings[0];
