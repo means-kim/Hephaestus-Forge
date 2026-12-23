@@ -176,6 +176,24 @@ public class AnalyticsConsentTests
     }
 
     [Test]
+    public void 철회_실패_안내는_같은_계정에서만_다시_저장할_때까지_유지한다()
+    {
+        SignIn("accepted");
+        var useCase = new AnalyticsConsentUseCase(_consent);
+        _repository.ErrorCode = RpcErrorCode.AuthRequired;
+        Assert.That(Run(useCase.ChooseAsync(false)), Is.False);
+        Assert.That(useCase.DeclineSaveFailed, Is.True);
+        SignIn("accepted", "second", "other");
+        Assert.That(useCase.DeclineSaveFailed, Is.False);
+        SignIn("accepted", "third");
+        Assert.That(useCase.DeclineSaveFailed, Is.True);
+        Assert.That(_consent.IsCollecting, Is.False);
+        _repository.ErrorCode = null;
+        Assert.That(Run(useCase.ChooseAsync(false)), Is.True);
+        Assert.That(useCase.DeclineSaveFailed, Is.False);
+    }
+
+    [Test]
     public void 철회와_재참여가_모두_저장되지_않으면_재로그인해도_철회를_유지한다()
     {
         SignIn("accepted");

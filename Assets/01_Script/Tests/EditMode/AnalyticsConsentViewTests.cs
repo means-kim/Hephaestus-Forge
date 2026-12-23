@@ -76,6 +76,14 @@ public class AnalyticsConsentViewTests
         Click("Card/Decline");
         Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.DeclineFailed));
         Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+
+        Click("Card/Close");
+        _view.Show(true);
+        Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.DeclineFailed));
+        _repository.IsOffline = false;
+        Click("Card/Decline");
+        _view.Show(true);
+        Assert.That(GetText("Card/Message"), Is.Empty);
     }
 
     private GameObject Find(string path)

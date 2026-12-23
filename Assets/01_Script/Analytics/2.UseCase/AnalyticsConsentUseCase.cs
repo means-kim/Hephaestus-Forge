@@ -12,6 +12,8 @@ public class AnalyticsConsentUseCase
 
     public AnalyticsParticipation Status => _consentManager.Status;
 
+    public bool DeclineSaveFailed => _consentManager.DeclineSaveFailed;
+
     public void SignIn()
     {
         _consentManager.SignIn();

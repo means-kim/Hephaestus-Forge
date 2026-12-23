@@ -36,6 +36,8 @@ public class AnalyticsConsentManager
     // 이번 로그인에서 마지막으로 저장한 선택의 순번. 아직 고르지 않았으면 0이다.
     public int SavedSequence { get; private set; }
 
+    public bool DeclineSaveFailed { get; private set; }
+
     private bool IsSignedIn => SessionId != null && _getPlayer()?.SessionId == SessionId;
 
     // 로그인 직후 서버에 저장된 선택을 읽는다.
@@ -61,6 +63,7 @@ public class AnalyticsConsentManager
         SessionId = null;
         _sequence = 0;
         SavedSequence = 0;
+        DeclineSaveFailed = false;
         Reset();
     }
 
@@ -98,19 +101,21 @@ public class AnalyticsConsentManager
         RpcResponseDto<AnalyticsPreferenceDto> response = await _requestManager.SendAsync(
             RequestPolicy.GetLimit(RpcName), () => _repository.SaveParticipationAsync(request, IsLatest), IsLatest);
         // 기다리는 동안 다시 골랐거나 계정이 바뀌었으면 이 응답은 쓰지 않는다.
-        bool hasResponse = response != null && IsLatest();
-        if (!hasResponse || !response.Success)
+        if (!IsLatest())
         {
             return false;
         }
 
         // 서버가 이전 선택을 돌려줄 수도 있다. 재참여가 확인되기 전에는 미저장 철회를 유지한다.
-        AnalyticsParticipation saved = AnalyticsPreference.Parse(response.Result);
-        if (saved != (isAccepted ? AnalyticsParticipation.Accepted : AnalyticsParticipation.Declined))
+        AnalyticsParticipation saved = AnalyticsPreference.Parse(response?.Result);
+        AnalyticsParticipation expected = isAccepted ? AnalyticsParticipation.Accepted : AnalyticsParticipation.Declined;
+        if (response?.Success != true || saved != expected)
         {
+            DeclineSaveFailed = _unsavedDeclines.Contains(loginId);
             return false;
         }
 
+        DeclineSaveFailed = false;
         _unsavedDeclines.Remove(loginId);
         SavedSequence = sequence;
         SetStatus(saved);
