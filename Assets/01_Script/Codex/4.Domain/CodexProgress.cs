@@ -9,6 +9,7 @@ public class CodexProgress
     private string _confirmedCategory;
     private bool _confirmedCover;
     private string _last;
+    private CodexProgressDto _pendingBookmark;
     private bool _cover;
 
     public bool HasChanges => _seen.Count > 0 || HasBookmark;
@@ -38,6 +39,7 @@ public class CodexProgress
         if (state.LastCategory != category)
         {
             _last = category;
+            _pendingBookmark = null;
             state.LastCategory = category;
         }
 
@@ -59,18 +61,22 @@ public class CodexProgress
 
     public CodexProgressDto Capture()
     {
-        return new CodexProgressDto { Seen = _seen.OrderBy(id => id).ToArray(), LastCategory = _last, CoverSeen = _cover };
+        var changes = new CodexProgressDto { Seen = _seen.OrderBy(id => id).ToArray(), LastCategory = _last, CoverSeen = _cover };
+        _pendingBookmark = changes;
+        return changes;
     }
 
     public void Confirm(CodexProgressDto sent)
     {
         _confirmed.UnionWith(sent.Seen);
-        _confirmedCategory = sent.LastCategory ?? _confirmedCategory;
         _confirmedCover |= sent.CoverSeen;
         _seen.ExceptWith(sent.Seen);
-        if (sent.LastCategory == _last)
+        // ??? ??? ??? ?? ?? ????? ?? ??? ???? ? ???? ??? ???.
+        if (ReferenceEquals(sent, _pendingBookmark))
         {
+            _confirmedCategory = sent.LastCategory ?? _confirmedCategory;
             _last = null;
+            _pendingBookmark = null;
         }
 
         _cover &= !sent.CoverSeen;

@@ -16,6 +16,16 @@ internal sealed class GameFeelArtSource
         new("FX18_LongSpark", 32, 8),
         new("FX19_CriticalBackdrop", 128, 64),
         new("FX20_FocusLines", 320, 180),
+        new("FX21_GoldenCircle", 192, 192),
+        new("FX22_MythicCircle", 256, 256),
+        new("FX23_GoldenFeather", 24, 24),
+        new("FX24_RisingEnergy", 16, 48),
+        new("FX25_HadesChain", 128, 32),
+        new("FX26_TimeSigil", 128, 128),
+        new("FX27_InfinityLoop", 128, 64),
+        new("FX28_GoldenSunRays", 128, 128),
+        new("FX29_FloatingRocks", 16, 16, 4),
+        new("FX30_FallingAsh", 8, 8),
         new("SS05_HammerSparks", 64, 64, 5, 30),
         new("SS06_CriticalBurst", 128, 128, 6, 24),
         new("SS07_CrackSpread", 128, 128, 5, 20),
@@ -87,7 +97,7 @@ internal sealed class GameFeelArtSource
         {
             Id = id,
             Frames = frames,
-            Clip = _count == 1 ? null : ReadClip(frames)
+            Clip = _count == 1 || id == "FX29" ? null : ReadClip(frames)
         };
     }
 

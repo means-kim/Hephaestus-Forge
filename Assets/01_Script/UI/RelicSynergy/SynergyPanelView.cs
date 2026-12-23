@@ -159,6 +159,12 @@ public class SynergyPanelView : MonoBehaviour
 
         foreach (string id in TriggerOrder(triggeredIds))
         {
+            // 같은 효과는 기존 레이어에서 다시 시작해 다른 시너지의 잔여 연출을 보존한다.
+            int playing = Array.FindIndex(_triggers, layer => layer != null && layer.PlayingId == id);
+            if (playing >= 0)
+            {
+                _nextTrigger = playing;
+            }
             for (int i = 0; i < _triggers.Length; i++)
             {
                 var view = _triggers[_nextTrigger % _triggers.Length];

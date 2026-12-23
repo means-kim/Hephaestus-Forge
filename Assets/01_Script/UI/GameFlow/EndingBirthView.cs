@@ -19,6 +19,8 @@ public class EndingBirthView : MonoBehaviour
     [SerializeField] private AudioSource _birthSound;
     [SerializeField] private CanvasGroup _ring;
     [SerializeField] private CanvasGroup _whiteSword;
+    [SerializeField] private Material _dissolve;
+    private readonly BirthSilhouette _silhouette = new();
     private string _firstRun;
     private AudioClip _firstClip;
     private float _firstPitch;
@@ -82,6 +84,7 @@ public class EndingBirthView : MonoBehaviour
         int last = _weapons.Length - 1;
         _sword.sprite = _weapons[Mathf.RoundToInt(last * (1 - simplify))].sprite;
         _sword.color = Color.Lerp(Color.clear, Color.white, Mathf.InverseLerp(4, 5.3f, t));
+        _silhouette.Draw(_sword, _dissolve, t);
         _shine.alpha = Mathf.InverseLerp(4.8f, 5.3f, t) * (0.8f + (0.15f * Mathf.Sin(t * 3)));
         _rank.alpha = Mathf.InverseLerp(5.8f, 6.3f, t);
         _name.alpha = Mathf.InverseLerp(6.3f, 7, t);
@@ -117,6 +120,8 @@ public class EndingBirthView : MonoBehaviour
             PlayMusic();
         }
     }
+
+    private void OnDestroy() => _silhouette.Release();
 
     public void PlayMusic()
     {

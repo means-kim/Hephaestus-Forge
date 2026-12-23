@@ -19,6 +19,9 @@ public class GameOverView : MonoBehaviour
     [SerializeField] private CanvasGroup _hud;
     [SerializeField] private CanvasGroup _monochrome;
     [SerializeField] private ParticleSystem _ash;
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private readonly ForgeDecoration _fallingAsh = new(18);
+    private Sprite _ashSprite;
     [SerializeField] private AudioSource _extinguish;
 
     private float _hudAlpha;
@@ -50,6 +53,7 @@ public class GameOverView : MonoBehaviour
         }
         _input = requests.LockInput();
         _elapsed = 0;
+        _ashSprite = _gameFeelArt?.Find("FX30")?.FrameAt(0);
         _hudAlpha = _hud == null ? 0 : _hud.alpha;
         _monoAlpha = _monochrome == null ? 0 : _monochrome.alpha;
         _volume = _music == null ? 0 : _music.volume;
@@ -100,7 +104,7 @@ public class GameOverView : MonoBehaviour
         _elapsed += Mathf.Min(delta, 0.1f);
         if (before < 1.8f && Age >= 1.8f)
         {
-            if (_ash != null)
+            if (_ashSprite == null && _ash != null)
             {
                 _ash.Play();
             }
@@ -142,6 +146,8 @@ public class GameOverView : MonoBehaviour
         }
         SetAlpha(_fire, _fireAlpha * LavaSpeed(Age));
         SetAlpha(_ember, _emberAlpha * EmberPulse(Age));
+        // 기존 암전과 자막 뒤에 놓고, 숨김·복귀 시에도 게임오버 시계만 따른다.
+        _fallingAsh.DrawAsh(_blocker.transform, _ashSprite, Age - 1.8f);
         _black.alpha = Mathf.InverseLerp(2.3f, 2.7f, Age);
         _caption.alpha = CaptionAlpha(Age);
     }
@@ -164,6 +170,8 @@ public class GameOverView : MonoBehaviour
         }
         _input.Dispose();
         _input = null;
+        _fallingAsh.Hide();
+        _ashSprite = null;
         if (_forgeMusic != null)
         {
             _forgeMusic.Stop();

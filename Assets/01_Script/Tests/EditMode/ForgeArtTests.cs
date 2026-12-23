@@ -5,6 +5,54 @@ using UnityEngine.UI;
 
 public class ForgeArtTests
 {
+    [Test]
+    public void ImpactLightsFollowOriginalRectsAndHideAfterContact()
+    {
+        var root = new GameObject("SH08");
+        var view = root.AddComponent<ForgeImpactLightView>();
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic;
+        var type = typeof(ForgeImpactLightView);
+        void Set(string field, Object value) => type.GetField(field, flags).SetValue(view, value);
+        Image Target(string name, string mask, string field)
+        {
+            var node = new GameObject(name, typeof(RectTransform), typeof(Image));
+            node.transform.SetParent(root.transform, false);
+            var image = node.GetComponent<Image>();
+            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/03_Sprite/Forge/{name}.png");
+            Set(field, image);
+            Set(field + "Mask", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/03_Sprite/VFX/Masks/{mask}.png"));
+            return image;
+        }
+        try
+        {
+            var anvil = Target("OBJ02_Anvil", "MK01_AnvilGlyph", "_anvil");
+            var hammer = Target("OBJ01_Hammer", "MK02_HammerHeat", "_hammer");
+            Set("_shader", AssetDatabase.LoadAssetAtPath<Shader>("Assets/01_Script/UI/GameFeel/SH08ImpactLight.shader"));
+            type.GetMethod("Awake", flags).Invoke(view, null);
+            view.Draw(1f);
+            foreach (var image in new[] { anvil, hammer })
+            {
+                var layer = image.GetComponentInChildren<RawImage>(true);
+                Assert.NotNull(layer);
+                Assert.IsTrue(layer.enabled);
+                Assert.IsFalse(layer.raycastTarget);
+                Assert.AreEqual(Vector2.zero, layer.rectTransform.offsetMin);
+                Assert.AreEqual(Vector2.zero, layer.rectTransform.offsetMax);
+                Assert.AreEqual(image.sprite.texture, layer.material.GetTexture("_ShapeTex"));
+                Assert.AreEqual(image.sprite.rect.width, layer.texture.width);
+                Assert.AreEqual(image.sprite.rect.height, layer.texture.height);
+            }
+            view.Draw(0f);
+            Assert.IsFalse(anvil.GetComponentInChildren<RawImage>(true).enabled);
+            Assert.IsFalse(hammer.GetComponentInChildren<RawImage>(true).enabled);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(typeof(HammerView))]
     [TestCase(typeof(EnhanceResultEffectView))]
     [TestCase(typeof(BuffDestructionView))]

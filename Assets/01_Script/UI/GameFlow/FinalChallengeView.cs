@@ -37,6 +37,9 @@ public sealed class FinalChallengeView : MonoBehaviour
     private bool _focused = true;
     private bool _suspended;
 
+    // 상점·일시정지 감쇠. 음악의 기준 음량은 바꾸지 않고 그릴 때만 곱한다.
+    public Func<float> MusicDuck { get; set; }
+
     public event Action EntryFinished;
     public event Action Enabled;
     public bool IsActive => _sequence.Active;
@@ -128,7 +131,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         _rune.localRotation = _rotation * Quaternion.Euler(0, 0, 360 * _sequence.Rotation);
         if (_music != null)
         {
-            _music.volume = _sequence.Silent ? 0 : _volume;
+            _music.volume = _sequence.Silent ? 0 : _volume * (MusicDuck?.Invoke() ?? 1);
         }
         if (_sequence.Silent)
         {

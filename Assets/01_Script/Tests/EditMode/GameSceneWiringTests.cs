@@ -92,6 +92,9 @@ public class GameSceneWiringTests
         var origin = FindAll<RectTransform>().Single(item => item.name == "LavaOrigin");
         Assert.That(origin.IsChildOf(Find<ForgeStageView>().transform), Is.True);
         var slots = FindAll<RelicEffectView>().ToArray();
+        var bar = Find<RelicBarView>();
+        Assert.That(bar.GetComponentsInChildren<RelicEffectView>(true), Is.EquivalentTo(slots));
+        Assert.That(bar.GetComponentsInChildren<SynergyActivationEffectView>(true), Has.Length.EqualTo(1));
         Assert.That(slots, Has.Length.EqualTo(5));
         foreach (var slot in slots)
         {

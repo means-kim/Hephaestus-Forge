@@ -501,8 +501,12 @@ public class EnhanceStorageTests
             Set("_popup", popup);
             Set("_replace", replace.AddComponent<ShopReplaceView>());
             Set("_music", music);
+            var ducks = (AudioDuckMix)typeof(ForgeMusicView).GetProperty("Ducks", Fields).GetValue(music);
             void CheckLevels(float gain, float addedLayers)
             {
+                // 0.3초 전환이 끝난 뒤의 음량을 본다.
+                ducks.Snap();
+                typeof(ForgeMusicView).GetMethod("ApplyVolumes", Fields).Invoke(music, null);
                 for (int i = 0; i < tracks.Length; i++)
                 {
                     float expected = (0.8f - (0.05f * i)) * gain * (i == 0 ? 1 : addedLayers);

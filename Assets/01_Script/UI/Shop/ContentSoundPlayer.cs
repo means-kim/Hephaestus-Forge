@@ -4,6 +4,7 @@ using UnityEngine;
 internal sealed class ContentSoundPlayer
 {
     private AudioSource _source;
+    private AudioMixSettings _settings;
 
     public void Play(MonoBehaviour owner, AudioClip clip)
     {
@@ -17,9 +18,13 @@ internal sealed class ContentSoundPlayer
             _source.playOnAwake = false;
             _source.loop = false;
             _source.spatialBlend = 0;
-            AudioChannelView.Match(_source);
+            // 같은 오브젝트의 음악에 건 일시정지 필터를 받지 않는다.
+            _source.bypassEffects = true;
+            _settings = AudioMixSettings.Load();
+            AudioChannelView.Match(_source, true);
         }
-        _source.PlayOneShot(clip);
+        // 한 소스가 UI음과 일반음을 함께 내므로 소스가 아니라 재생마다 이득을 넣는다.
+        _source.PlayOneShot(clip, _settings.GainOf(AudioGainRule.FromClip(clip.name)));
     }
 
     public void Stop()

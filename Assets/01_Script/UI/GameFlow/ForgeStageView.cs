@@ -11,6 +11,14 @@ public class ForgeStageView : MonoBehaviour
     private const float RiftDuration = 6f / 12f;
 
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    [SerializeField] private Texture2D _furnaceMask;
+    [SerializeField] private Texture2D _heatMask;
+    [SerializeField] private Shader _heatShader;
+    private Material _heat;
+    private Material _original;
+    private readonly ForgeDecoration _sky = new(4);
+    private Sprite[] _skyFrames;
+    private float _ambient;
     private readonly GameFeelLayer _lava = new();
     private readonly GameFeelLayer _rift = new();
     private readonly GameFeelLayer _plate = new();
@@ -88,6 +96,15 @@ public class ForgeStageView : MonoBehaviour
 
         int oldStage = _stage;
         _stage = stage;
+        _ambient = 0;
+        _sky.Hide();
+        _skyFrames = stage switch
+        {
+            6 => _gameFeelArt?.Find("FX28")?.Frames,
+            7 => _gameFeelArt?.Find("FX29")?.Frames,
+            _ => null
+        };
+        DrawBackground();
         _lavaTime = 0;
         Sprite next = _backgrounds[stage - 1];
         float previousFade = GrowthFade;
@@ -177,6 +194,11 @@ public class ForgeStageView : MonoBehaviour
             ApplyFrame();
             return;
         }
+        if (_stage is 5 or 7)
+        {
+            _ambient = (_ambient + delta) % (2 * Mathf.PI);
+            DrawBackground();
+        }
         if (_stage == 5)
         {
             _lavaTime = (_lavaTime + delta) % 0.6f;
@@ -207,10 +229,76 @@ public class ForgeStageView : MonoBehaviour
 
     private float GrowthFade => _duration == 0 ? 1 : Mathf.SmoothStep(0f, 1f, (float)_growth / _duration);
 
+    private void OnEnable()
+    {
+        if (_stage > 0)
+        {
+            DrawBackground();
+        }
+    }
+
+    private void DrawBackground()
+    {
+        if (_stage != 5)
+        {
+            RestoreMaterial();
+            _sky.DrawSky(_background.transform, _stage, _skyFrames, _ambient);
+            return;
+        }
+        if (_heatShader == null || !_heatShader.isSupported)
+        {
+            return;
+        }
+        if (_furnaceMask == null || _heatMask == null)
+        {
+            return;
+        }
+        if (_heat == null)
+        {
+            _heat = new Material(_heatShader) { hideFlags = HideFlags.HideAndDontSave };
+            _heat.SetTexture("_FurnaceMask", _furnaceMask);
+            _heat.SetTexture("_HeatMask", _heatMask);
+        }
+        if (_background.material != _heat)
+        {
+            _original = _background.material;
+            _background.material = _heat;
+        }
+        _heat.SetFloat("_Phase", _ambient);
+    }
+
+    private void RestoreMaterial()
+    {
+        if (_heat == null || _background == null)
+        {
+            return;
+        }
+        if (_background.material == _heat)
+        {
+            _background.material = _original;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_heat == null)
+        {
+            return;
+        }
+        if (Application.isPlaying)
+        {
+            Destroy(_heat);
+        }
+        else
+        {
+            DestroyImmediate(_heat);
+        }
+    }
+
     private void DrawLava()
     {
         _lava.Show(_gameFeelArt, "SS18", _background.transform,
-            _stage == 5 ? _lavaTime : -1, new Vector2(0.25f, 0.4f), new Vector2(0.1f, 0.18f));
+            _stage == 5 ? _lavaTime : -1, new Vector2(0.132f, 0.38f), new Vector2(0.085f, 0.13f));
     }
 
     private void ApplyFrame()
@@ -299,6 +387,8 @@ public class ForgeStageView : MonoBehaviour
     private void OnDisable()
     {
         StopWaiting();
+        _sky.Hide();
+        RestoreMaterial();
         ResetMotion();
     }
 }

@@ -5009,6 +5009,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ed10a1a491e4f55af6f09b7ea5f5dbc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::EndingBirthView
+  _dissolve: {fileID: 2100000, guid: c371cced6fe3ad54c08c02eff58330db, type: 2}
   _flash: {fileID: 708503483165282136}
   _flame: {fileID: 1034260746328829250}
   _myth: {fileID: 4120333541101458167}
