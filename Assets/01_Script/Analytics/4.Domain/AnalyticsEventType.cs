@@ -38,4 +38,11 @@ public static class AnalyticsEventType
     public const string ConnectionRestored = "connection_restored";
     public const string NetworkRequest = "network_request";
     public const string GameError = "game_error";
+
+    // 플레이어가 한 일이면 true, 통신과 오류처럼 저절로 생긴 기록이면 false다.
+    public static bool IsAction(string eventType)
+    {
+        return eventType is not (SessionRefreshed or SaveVersionConflict or StateResynchronized
+            or ConnectionLost or ConnectionRestored or NetworkRequest or GameError);
+    }
 }
