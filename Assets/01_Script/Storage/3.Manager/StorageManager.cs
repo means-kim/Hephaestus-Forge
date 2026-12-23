@@ -66,6 +66,8 @@ public class StorageManager
 
     public IDisposable Pause() => _buffs.PauseTimer();
 
+    public IDisposable LockDragInput() => _status.LockInput();
+
     public SalePreview Preview(int index) => _sell.Preview(new[] { _equipment.Storage[index] });
 
     public SaleSummary Summary(SellResponseDto sale) => _sell.CreateSummary(sale);
