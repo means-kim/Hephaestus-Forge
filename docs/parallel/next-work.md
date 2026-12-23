@@ -13,7 +13,22 @@
 | | 3 | `feat/kpi-server-log` | ANA-21~27: 집계 SQL을 새 서버 기록 테이블에 맞추고 PGlite로 수기 계산값과 대조 |
 | `codex-stage2` | 1 | 기능별로 하나씩 | 상점, 보관함, 도감, 유물, 유물 시너지의 남은 항목을 코드와 대조하고, Editor·서버 적용·공용 파일 없이 끝낼 수 있는 코드와 테스트를 마친다. `UI/Relic/`은 제외한다 |
 | `codex-visual` | 1 | `feat/visual-relic-effects` | REL-16: 유물 아이콘 20종 연결 코드, R15 연결선, 획득·발동·보호·소멸 연출 코드와 테스트. 자기 워크트리에서 코드만 쓴다 |
+| `codex-forge` | 1 | `feat/forge-equipment` | EQ-11·12의 남은 화면 코드: 장비 그림·등급 연결, 신규 지급·5강 진화·하락 복귀·초심 진화의 구분 |
+| | 2 | `feat/forge-enhance` | ENH-26: 결과별 효과, 사운드, 콤보, 보호 연출 연결 |
+| | 3 | `feat/forge-sell` | SEL-13·14: 판매 확인창과 일괄 판매 |
+| | 4 | `feat/forge-buff` | BUF-31·32·33의 남은 화면 코드 |
+| `codex-flow` | 1 | `feat/flow-title` | FLW-49: 타이틀 로고, 첫 시작과 재도전 연출, 도감 완성 뒤 황금 로고 |
+| | 2 | `feat/flow-shortage` | FLW-52의 남은 부분: 골드 부족 강조와 게임 오버 연출 |
+| | 3 | `feat/flow-result` | FLW-40·57의 결과 화면. #79의 `feat/run-result`에서 시작하고 PR에 병합 순서를 적는다 |
+| | 4 | `feat/flow-ending` | FLW-56의 남은 화면 코드 |
 
+- 새 두 세션은 순서마다 이미 구현된 부분을 먼저 대조하고 남은 것만 만든다.
+- 수정 범위는 겹치지 않게 나눈다. 이 동안 아래 폴더의 `codex-visual` 담당은 새 세션으로 옮긴다.
+  - `codex-forge`: `Equipment/`, `Enhance/`, `Sell/`, `Buff/`와 각 `UI/` 폴더, 그 기능의 문서
+  - `codex-flow`: `UI/GameFlow/`와 게임 진행 문서의 해당 항목. `GameFlow/`의 기능 코드와 일시정지 화면은 `codex-stage2`가 맡으므로 고치지 않고 PR에 요청한다
+  - `codex-visual`: `UI/Relic/`, `UI/RelicSynergy/`, `UI/Currency/`
+  - `codex-stage2`: `UI/Shop/`, `UI/Storage/`, `UI/Codex/`와 다섯 기능의 코드. `UI/RelicSynergy/`는 `codex-visual`에 요청한다
+- 프리팹은 Editor 없이 직접 고치지 않는다. 연결할 참조와 확인할 화면을 PR에 적는다.
 - Unity Editor 보류는 그대로다. Unity 파일을 바꾼 PR은 "Unity 확인 필요"를 적은 초안으로 둔다.
 - Supabase 적용과 공용 파일 수정은 코덱스가 하지 않는다. 필요한 내용은 PR에 적어 쌓아 둔다.
 
