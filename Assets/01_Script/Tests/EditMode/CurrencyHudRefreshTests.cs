@@ -85,6 +85,38 @@ public class CurrencyHudRefreshTests
     }
 
     [Test]
+    public void RebindingOnlySpendEventsKeepsBalanceWarningAndCurrentCount()
+    {
+        var gold = _hud.GetComponentInChildren<GoldView>(true);
+        gold.Initialize(_display, _changes);
+        _manager.SetEnhanceCost(500, false);
+        Apply(100, 0);
+        Apply(400, 0);
+        var next = new ShowCurrencyChangesUseCase(_manager);
+        gold.Initialize(_display, next);
+        gold.Initialize(_display, next);
+        Assert.AreEqual("100 G", Text(gold, "_goldText"));
+        Assert.IsTrue(((GameObject)Reference(gold, "_warningIcon")).activeSelf);
+
+        var spend = new CurrencyChangeDto
+        {
+            Currency = "gold",
+            Reason = "enhancement_cost",
+            Previous = 400,
+            Current = 390,
+            Requested = 10,
+            Actual = 10
+        };
+        Apply(390, 0);
+        Assert.AreEqual("390 G", Text(gold, "_goldText"));
+        var bounce = typeof(GoldView).GetField("_bounceRemaining", BindingFlags.Instance | BindingFlags.NonPublic);
+        _changes.Execute(spend);
+        Assert.AreEqual(0f, bounce.GetValue(gold));
+        next.Execute(spend);
+        Assert.That((float)bounce.GetValue(gold), Is.GreaterThan(0f));
+    }
+
+    [Test]
     public void NoticesResetOnDisableAndIgnorePreviousSourceAfterRebind()
     {
         var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);

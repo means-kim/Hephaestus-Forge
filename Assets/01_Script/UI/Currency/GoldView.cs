@@ -54,8 +54,16 @@ public class GoldView : MonoBehaviour
     public void Initialize(
         GetCurrencyDisplayUseCase getCurrencyDisplayUseCase, ShowCurrencyChangesUseCase showCurrencyChangesUseCase)
     {
-        if (_getCurrencyDisplayUseCase == getCurrencyDisplayUseCase && _showCurrencyChangesUseCase == showCurrencyChangesUseCase)
+        if (_getCurrencyDisplayUseCase == getCurrencyDisplayUseCase)
         {
+            // 소비 이벤트만 다시 연결할 때는 잔액, 경고와 진행 중인 카운팅을 유지한다.
+            if (_showCurrencyChangesUseCase != showCurrencyChangesUseCase)
+            {
+                _showCurrencyChangesUseCase.GoldSpent -= Bounce;
+                _showCurrencyChangesUseCase = showCurrencyChangesUseCase;
+                _showCurrencyChangesUseCase.GoldSpent += Bounce;
+            }
+
             return;
         }
 
