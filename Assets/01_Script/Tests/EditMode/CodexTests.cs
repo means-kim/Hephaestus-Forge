@@ -491,6 +491,69 @@ public class CodexTests
         Assert.IsFalse(buffs.IsTimerPaused);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void CompletionReturnsOnceAfterDetailOrDestruction(bool clear)
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        manager.Resume(State());
+        var end = new UniTaskCompletionSource();
+        int shows = 0;
+        var play = new PlayCodexEventsUseCase(manager, item =>
+        {
+            shows++;
+            Assert.IsTrue(status.IsInputLocked);
+            Assert.AreEqual(clear ? 5f : 3f, item.Seconds);
+            return end.Task;
+        });
+        var events = new[] { new CodexEventDto { CompletedCategories = new[] { "equipment" }, IsComplete = clear } };
+        var result = new EnhanceResultDto { IsFinal = true, IsCleared = clear, IsDestroyed = !clear, CodexEvents = events };
+        var pending = play.AfterEnhanceAsync("run", result);
+        if (clear)
+        {
+            pending.GetAwaiter().GetResult();
+            play.AfterDetailAsync("other").GetAwaiter().GetResult();
+            Assert.AreEqual(0, shows);
+            pending = play.AfterDetailAsync("run");
+        }
+        Assert.AreEqual(1, shows);
+        Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+        var duplicate = clear ? play.AfterDetailAsync("run") : play.AfterEnhanceAsync("run", result);
+        Assert.AreEqual(UniTaskStatus.Pending, duplicate.Status);
+        end.TrySetResult();
+        pending.GetAwaiter().GetResult();
+        duplicate.GetAwaiter().GetResult();
+        play.ExecuteAsync(JsonSerializer.SerializeToElement(events)).GetAwaiter().GetResult();
+        Assert.AreEqual(1, shows);
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void ResumeDropsPendingDetailAndReplacesPreviousAccountHistory()
+    {
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        var previous = State();
+        previous.Growth.IsComplete = true;
+        manager.Resume(previous);
+        int shows = 0;
+        var play = new PlayCodexEventsUseCase(manager, item =>
+        {
+            shows++;
+            return UniTask.CompletedTask;
+        });
+        var events = new[] { new CodexEventDto { IsComplete = true } };
+        play.AfterEnhanceAsync("old", new EnhanceResultDto { IsCleared = true, CodexEvents = events }).GetAwaiter().GetResult();
+        manager.Resume(State());
+        play.AfterDetailAsync("old").GetAwaiter().GetResult();
+        Assert.AreEqual(0, shows);
+        play.ExecuteAsync(JsonSerializer.SerializeToElement(events)).GetAwaiter().GetResult();
+        Assert.AreEqual(1, shows);
+    }
+
     [Test]
     public void RegistrationDoesNotBlockAndResumeDoesNotReplay()
     {
