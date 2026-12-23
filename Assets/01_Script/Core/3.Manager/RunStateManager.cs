@@ -26,6 +26,9 @@ public class RunStateManager
     // 대장간 단계가 정해지거나 오르면 단계와 성장 연출 여부를 알린다.
     public event Action<int, bool> ForgeStageChanged;
 
+    // 새 게임과 이어하기, 다시 맞추기에서 전체 상태를 반영했다.
+    public event Action<JsonElement> Restored;
+
     public int ForgeStage { get; private set; } = 1;
 
     // 새 게임과 이어하기에서 전체 상태를 반영한다. 성장 연출은 하지 않는다.
@@ -34,6 +37,7 @@ public class RunStateManager
         ForgeStage = GetForgeStage(stateChanges);
         ForgeStageChanged?.Invoke(ForgeStage, false);
         Apply(stateChanges);
+        Restored?.Invoke(stateChanges);
     }
 
     public void Apply(JsonElement stateChanges)
