@@ -16,7 +16,7 @@ public class GameSceneWiringTests
         ["EnhanceInfoView"] = new[] { "_comboFrame", "_laurel" },
         ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade",
             "_hammerAudio", "_destruction", "_greatBackdrop", "_secondRing", "_pillar", "_shieldLight" },
-        ["GameFeelView"] = new[] { "_flash", "_hit", "_particles" },
+        ["GameFeelView"] = new[] { "_hit", "_particles" },
         ["ShopEffectView"] = new[] { "_flip", "_goldRing" },
         ["ShopProductView"] = new[] { "_grayscale" },
         ["StorageSlotBarView"] = new[] { "_effects" },
@@ -218,6 +218,14 @@ public class GameSceneWiringTests
     public void 공통_연출의_틀은_버프_흔들림과_겹치지_않고_장비가_따라간다()
     {
         var frame = (RectTransform)new SerializedObject(Find<GameFeelView>()).FindProperty("_frame").objectReferenceValue;
+        var flash = (CanvasGroup)new SerializedObject(Find<GameFeelView>()).FindProperty("_flash").objectReferenceValue;
+        Assert.That(flash.transform.parent, Is.EqualTo(frame));
+        Assert.That(flash.transform.GetSiblingIndex(), Is.GreaterThan(0));
+        Assert.That(flash.alpha, Is.Zero);
+        Assert.That(flash.blocksRaycasts, Is.False);
+        var image = flash.GetComponent<UnityEngine.UI.Image>();
+        Assert.That(image.raycastTarget, Is.False);
+        Assert.That(image.color.a, Is.GreaterThan(0f).And.LessThan(1f));
         var shake = new SerializedObject(Find<BuffEffectView>()).FindProperty("_shakeWrapper").objectReferenceValue;
         Assert.That(shake, Is.Not.EqualTo(frame));
         Assert.That(Find<ForgeStageView>().transform.IsChildOf(frame), Is.True);

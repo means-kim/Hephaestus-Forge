@@ -46,6 +46,8 @@ public class BuffEffectView : MonoBehaviour
     private Guid? _expiredId;
 
     private readonly BuffEffectClock _clock = new();
+    private BuffPlaybackLayer _layer;
+    private BuffInputShield _shield;
 
     public event Action<bool> Watched;
     public event Action SpecialSkipped;
@@ -103,6 +105,9 @@ public class BuffEffectView : MonoBehaviour
     private void Awake()
     {
         _skip.onClick.AddListener(Skip);
+        _skip.gameObject.AddComponent<BuffSkipPressGuard>().Initialize(() => _clock.AcceptsInput);
+        _layer = new BuffPlaybackLayer(gameObject);
+        _shield = BuffInputShield.Create(transform, _skip.transform, Skip);
         _skip.gameObject.SetActive(false);
         _destruction.gameObject.SetActive(false);
         foreach (var burst in _pool)
@@ -167,6 +172,7 @@ public class BuffEffectView : MonoBehaviour
         _lock = _requests.LockInput();
         _pause = _buffs.PauseTimer();
         _finished = new UniTaskCompletionSource();
+        SetPlaying(true);
         if (_plan.Special)
         {
             _bar.OrderBySlot(_awards);
@@ -180,6 +186,16 @@ public class BuffEffectView : MonoBehaviour
         _destruction.Begin(replacement, inheritance);
         _destruction.Draw(_plan, 0);
         return _finished.Task;
+    }
+
+    // 재생하는 동안만 뒤쪽 버튼을 막고 대기 창보다 앞에 그린다.
+    private void SetPlaying(bool playing)
+    {
+        _layer?.SetPlaying(playing);
+        if (_shield != null)
+        {
+            _shield.gameObject.SetActive(playing);
+        }
     }
 
     private void PlayInstant(BuffEventDto item, IReadOnlyList<BuffEventDto> events)
@@ -267,9 +283,23 @@ public class BuffEffectView : MonoBehaviour
         _ => Color.white
     };
 
-    private void OnApplicationFocus(bool focused) => _clock.SetFocus(focused);
+    private void OnApplicationFocus(bool focused)
+    {
+        _clock.SetFocus(focused);
+        if (!focused)
+        {
+            _layer?.Leave();
+        }
+    }
 
-    private void OnApplicationPause(bool paused) => _clock.SetPaused(paused);
+    private void OnApplicationPause(bool paused)
+    {
+        _clock.SetPaused(paused);
+        if (paused)
+        {
+            _layer?.Leave();
+        }
+    }
 
     private void OnEnable()
     {
@@ -285,6 +315,10 @@ public class BuffEffectView : MonoBehaviour
         if (SyncSession() || !_clock.CanAdvance())
         {
             return;
+        }
+        if (_requests?.IsInputLocked == false)
+        {
+            _layer?.Settle();
         }
         float delta = BuffEffectClock.Limit(Time.unscaledDeltaTime);
         UpdateReaction(delta);
@@ -410,6 +444,7 @@ public class BuffEffectView : MonoBehaviour
         var done = _finished;
         _finished = null;
         _skipPending = false;
+        SetPlaying(false);
         ShowArrivals();
         _skip.gameObject.SetActive(false);
         if (_destruction.gameObject.activeSelf)
@@ -543,6 +578,7 @@ public class BuffEffectView : MonoBehaviour
         var done = _finished;
         _finished = null;
         _skipPending = false;
+        SetPlaying(false);
         ShowArrivals();
         _awards.Clear();
         if (_skip != null)

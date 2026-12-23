@@ -102,6 +102,26 @@ public class EnhanceTests
         Assert.AreEqual("3 COMBO", EnhanceText.GetCombo(display.Execute().Combo));
     }
 
+    [TestCase(10, false)]
+    [TestCase(99, true)]
+    public void 목표_창이_열린_동안에는_강화와_최종_도전을_받지_않는다(int level, bool isFinal)
+    {
+        // ENH-EX-07, ENH-TC-08
+        _runState.Apply(Parse(EquipmentState(level)));
+        string paused = isFinal ? $"\"{ActiveId}\"" : "null";
+        _enhanceManager.ApplyStateChanges(Parse($@"{{""enhance"":{{""combo"":0,""target_level"":15,
+            ""paused_equipment_id"":{paused},""preview"":{{""is_affordable"":true,""probabilities"":{{}},""steps"":[]}}}}}}"));
+        var target = new SetEnhanceTargetUseCase(_enhanceManager);
+        Assert.AreEqual(EnhanceBlock.None, _enhanceManager.Judge(isFinal));
+
+        target.SetOpen(true);
+        Assert.AreEqual(EnhanceBlock.Unavailable, _enhanceManager.Judge(isFinal));
+        Assert.IsTrue(target.CanSave);
+
+        target.SetOpen(false);
+        Assert.AreEqual(EnhanceBlock.None, _enhanceManager.Judge(isFinal));
+    }
+
     [Test]
     public void 미리보기가_없으면_강화하지_않는다()
     {

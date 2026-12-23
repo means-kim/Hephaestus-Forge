@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -44,7 +45,7 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private Outline _hover;
     private bool _busy;
 
-    internal void BindHints(Action<string> show)
+    internal void BindHints(Action<string> show, Func<bool> canPress)
     {
         var image = GetComponent<Image>();
         if (image != null)
@@ -55,13 +56,20 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             _hover.effectDistance = new Vector2(3f, -3f);
             _hover.enabled = false;
         }
-        ShopActionHint.Bind(_purchase, show, () => PurchaseHint(_card));
-        ShopActionHint.Bind(_toggle, show, () => LockHint(_card));
+        ShopActionHint.Bind(_purchase, show, () => PurchaseHint(_card), canPress);
+        ShopActionHint.Bind(_toggle, show, () => LockHint(_card), canPress);
     }
+
+    internal static int MinimumMissing(ShopCard card) =>
+        card.Choices.Length == 0 ? card.Missing : card.Choices.Min(option => option.Missing);
 
     internal static string PurchaseHint(ShopCard card)
     {
         string name = card.Relic.Name;
+        if (card.State == ShopPurchaseState.InsufficientEther && card.Choices.Length > 0)
+        {
+            return $"{name} · 가격 {card.Relic.Price} 에테르 · 교체해도 최소 {MinimumMissing(card)} 에테르 부족";
+        }
         return card.State switch
         {
             ShopPurchaseState.Purchased => $"{name} · 이미 구매한 상품입니다.",
@@ -70,6 +78,14 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             ShopPurchaseState.ReplaceAvailable => $"{name} · 교체할 유물을 선택해 반환량과 구매 비용을 확인하세요.",
             _ => $"{name} · {card.Relic.Price} 에테르로 구매해 빈 슬롯에 장착합니다."
         };
+    }
+
+    internal void FocusPurchase()
+    {
+        if (_purchase.isActiveAndEnabled && _purchase.IsInteractable())
+        {
+            _purchase.Select();
+        }
     }
 
     internal static string LockHint(ShopCard card)
@@ -135,7 +151,7 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             ShopPurchaseState.Available => "구매",
             ShopPurchaseState.ReplaceAvailable => "교체 구매",
             ShopPurchaseState.Purchased => "구매 완료",
-            ShopPurchaseState.InsufficientEther => $"{card.Missing} 에테르 부족",
+            ShopPurchaseState.InsufficientEther => $"{MinimumMissing(card)} 에테르 부족",
             _ => "이미 장착 중"
         };
         SetBusy(_busy);

@@ -111,6 +111,35 @@ public class CodexTests
         }
     }
 
+    [TestCase(null)]
+    [TestCase("discovered")]
+    public void UnregisteredEquipmentShowsOnlyItsNumberLevelAndHint(string status)
+    {
+        var item = new CodexItemDto { Category = "equipment", RequiredLevel = 95, DisplayId = "E20", Hint = "힌트" };
+        var entry = status == null ? null : new CodexEntryDto { Status = status, IsNew = true };
+        var source = JsonSerializer.SerializeToElement(new { name = "엑스칼리버", grade = "mythic" });
+        var card = CodexCard.Create(item, entry, source);
+        Assert.That(card.PreviewText(), Does.Contain("E20 ???").And.Contain("+95").And.Contain("힌트")
+            .And.Not.Contain("엑스칼리버").And.Not.Contain("신화"));
+        Assert.IsFalse(card.ShowArtwork);
+        Assert.IsFalse(card.IsNew);
+    }
+
+    [TestCase(95, "mythic", "신화 · +95~+99")]
+    [TestCase(100, "transcendent", "초월 · +100")]
+    public void EquipmentRangeStopsBeforeTheNextAppearance(int level, string grade, string expected)
+    {
+        var items = new[]
+        {
+            new CodexItemDto { Category = "equipment", RequiredLevel = 100, StartGold = 300 },
+            new CodexItemDto { Category = "equipment", RequiredLevel = 95, StartGold = 120 }
+        };
+        var item = items.Single(row => row.RequiredLevel == level);
+        var source = JsonSerializer.SerializeToElement(new { name = "장비", grade });
+        var card = CodexCard.Create(item, new CodexEntryDto { Status = "registered" }, source, items);
+        StringAssert.Contains($"{expected} · 시작 골드 +{item.StartGold}", card.DetailText());
+    }
+
     [TestCase("common", "일반")]
     [TestCase("rare", "희귀")]
     [TestCase("legendary", "전설")]

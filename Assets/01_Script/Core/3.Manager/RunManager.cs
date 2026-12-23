@@ -18,6 +18,7 @@ public class RunManager
     private IDisposable _inputLock;
     private IDisposable _syncLock;
     private IDisposable _timerPause;
+    private int _entryGeneration;
 
 #if UNITY_EDITOR
     // 도메인 재로드를 끈 에디터에서도 새 Play는 별도 실행이다.
@@ -63,21 +64,25 @@ public class RunManager
     // 타이틀 메뉴에 필요한 정보만 받는다. 저장 상태는 바뀌지 않는다.
     public async UniTask<RunEntryDto> CheckAsync()
     {
+        int generation = ++_entryGeneration;
         RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("check", _executionId);
+        RequireCurrentEntry(generation);
         Saved.Clear();
         await ConfirmRecoveryAsync(response);
+        RequireCurrentEntry(generation);
         ThrowIfRejected(response);
-        if (response.Result.Run != null)
-        {
-            Saved.Start(response.Result.Run.RunId, response.SaveVersion.Value);
-        }
 
         if (response.Result.RunResult != null)
         {
             // 결과 화면이 유물과 시너지의 이름을 읽으므로 끝난 회차의 규칙을 먼저 받는다.
             await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
+            RequireCurrentEntry(generation);
         }
 
+        if (response.Result.Run != null)
+        {
+            Saved.Start(response.Result.Run.RunId, response.SaveVersion.Value);
+        }
         SetVersion(response);
         return response.Result;
     }
@@ -85,22 +90,28 @@ public class RunManager
     // 진행 중인 회차가 있으면 마지막으로 확인한 그 회차를 마감하고 시작한다.
     public async UniTask StartAsync()
     {
-        await EnterAsync(await _runRepository.StartAsync(_executionId, _runVersion.RunId == null ? null : _runVersion));
+        int generation = ++_entryGeneration;
+        var response = await _runRepository.StartAsync(_executionId, _runVersion.RunId == null ? null : _runVersion);
+        await EnterAsync(response, generation);
     }
 
     public async UniTask ResumeAsync()
     {
+        int generation = ++_entryGeneration;
         RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("resume", _executionId);
+        RequireCurrentEntry(generation);
         // 거절되면 타이틀이 저장을 다시 확인하면서 안내하므로 여기서는 성공만 안내한다.
         ThrowIfRejected(response);
         await ConfirmRecoveryAsync(response);
-        await EnterAsync(response);
+        await EnterAsync(response, generation);
     }
 
     public UniTask<bool> SaveCodexAsync() => _runStateManager.SaveCodexAsync();
 
     public void Leave()
     {
+        // 타이틀에서 복구 확인이나 재도전 응답을 기다리다 로그아웃해도 이전 진입을 취소한다.
+        _entryGeneration++;
         _syncLock?.Dispose();
         _syncLock = null;
         _runVersion.Clear();
@@ -137,9 +148,15 @@ public class RunManager
                 return;
             }
             await ConfirmRecoveryAsync(response);
-            if (_syncLock == sync && response.SaveVersion >= _runVersion.SaveVersion)
+            bool CanApply() => _syncLock == sync && response.SaveVersion >= _runVersion.SaveVersion;
+            if (!CanApply())
             {
-                await ApplyAsync(response, sync);
+                return;
+            }
+            await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
+            if (CanApply())
+            {
+                Apply(response);
             }
         }
         catch (RunRejectedException)
@@ -159,10 +176,21 @@ public class RunManager
         }
     }
 
-    private async UniTask EnterAsync(RpcResponseDto<RunEntryDto> response)
+    private void RequireCurrentEntry(int generation)
     {
+        if (generation != _entryGeneration)
+        {
+            throw new RequestAbandonedException(null);
+        }
+    }
+
+    private async UniTask EnterAsync(RpcResponseDto<RunEntryDto> response, int generation)
+    {
+        RequireCurrentEntry(generation);
         ThrowIfRejected(response);
-        await ApplyAsync(response);
+        await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
+        RequireCurrentEntry(generation);
+        Apply(response);
         _inputLock?.Dispose();
         _inputLock = null;
         _timerPause?.Dispose();
@@ -170,14 +198,8 @@ public class RunManager
         Entered?.Invoke();
     }
 
-    private async UniTask ApplyAsync(RpcResponseDto<RunEntryDto> response, IDisposable sync = null)
+    private void Apply(RpcResponseDto<RunEntryDto> response)
     {
-        // 상태를 해석하려면 그 회차의 규칙이 먼저 있어야 한다.
-        await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
-        if (sync != null && (_syncLock != sync || response.SaveVersion < _runVersion.SaveVersion))
-        {
-            return;
-        }
         SetVersion(response);
         Run = response.Result.Run;
         _enhanceManager.ApplyStateChanges(response.StateChanges);

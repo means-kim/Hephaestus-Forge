@@ -110,6 +110,34 @@ public class RelicDragResponseTests
     }
 
     [Test]
+    public void StationaryPointerRestoresCurrentValuesAndManagementHintAfterUnlock()
+    {
+        var slot = Get<RectTransform>("_slots").GetChild(1).GetComponent<RelicSlotView>();
+        var tooltip = Get<TMPro.TMP_Text>("_tooltip");
+        void Tick() => typeof(RelicBarView).GetMethod("Update", Private).Invoke(_bar, null);
+        slot.OnPointerEnter(null);
+        StringAssert.Contains("×1.75", tooltip.text);
+        using (_status.LockInput())
+        {
+            var changed = Layout(0);
+            changed.Slots[1].Multiplier = 1m;
+            _bar.Show(changed);
+            Tick();
+            AssertClean();
+        }
+        _bar.IsManagementBlocked = () => true;
+        Tick();
+        Assert.IsTrue(tooltip.transform.parent.gameObject.activeSelf);
+        Assert.That(tooltip.text, Does.Contain("효과 ×1").And.Not.Contain("1.75").And.Not.Contain("[R]"));
+        _bar.IsManagementBlocked = () => false;
+        Tick();
+        StringAssert.Contains("[R]", tooltip.text);
+        slot.OnPointerExit(null);
+        Tick();
+        AssertClean();
+    }
+
+    [Test]
     public void LockImmediatelyBeforeDropClearsPreviewWithoutSending()
     {
         StartDrag();

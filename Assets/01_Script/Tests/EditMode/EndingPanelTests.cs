@@ -204,6 +204,41 @@ public class EndingPanelTests
     }
 
     [Test]
+    public void StorySuspendsBeforeFocusCallbackAndDropsOldFrameOnReplay()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var requests = new RequestStatusManager();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Frame(bool focused) => typeof(EndingView).GetMethod("Advance", Flags)
+                .Invoke(view, new object[] { 0.1f, focused });
+            bool Hidden() => (bool)typeof(EndingView).GetProperty("Hidden", Flags).GetValue(view);
+            int entered = 0;
+            view.Entered += _ => entered++;
+            view.Play(requests, Phase.Story, 1, 0, "1분", "100", "", false, "", "");
+            Frame(false);
+            Assert.IsTrue(Hidden());
+            Frame(true);
+            Assert.IsFalse(Hidden());
+            Assert.AreEqual(1, entered);
+            Frame(false);
+            view.Stop();
+            view.Play(requests, Phase.Story, 1, 0, "1분", "100", "", false, "", "");
+            Assert.IsFalse(Hidden());
+            Assert.AreEqual(2, entered);
+            view.Stop();
+            Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    [Test]
     public void DestroyingOverlayFirstStillReleasesInput()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");

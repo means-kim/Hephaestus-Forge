@@ -34,6 +34,7 @@ public class RelicBarView : MonoBehaviour
     private int _selected;
     private int _combo;
     private bool _pending;
+    private bool? _hoverAvailable;
     private int _layoutVersion;
     private int _purchaseVersion;
     private int _previewVersion;
@@ -93,8 +94,14 @@ public class RelicBarView : MonoBehaviour
     {
         if (!CanInteract)
         {
+            _hoverAvailable = null;
             CancelDrag(_pointer);
             return;
+        }
+
+        if (_pointer == null && _hoverAvailable != CanOpenManagement)
+        {
+            RefreshSlotTooltip();
         }
 
         if (_open?.WasPressedThisFrame() == true)
@@ -189,7 +196,18 @@ public class RelicBarView : MonoBehaviour
 
         _detail.text = Describe(_selected);
         _summary.text = RelicText.Stats(state);
-        // 이동 응답이 도착해도 포인터가 그대로면 슬롯 진입 이벤트가 다시 오지 않는다.
+        RefreshSlotTooltip();
+    }
+
+    // 잠금 중 받은 배치도 해제 후 다시 표시한다. 정지한 포인터에는 진입 이벤트가 오지 않는다.
+    private void RefreshSlotTooltip()
+    {
+        if (!CanInteract)
+        {
+            _hoverAvailable = null;
+            return;
+        }
+        _hoverAvailable = CanOpenManagement;
         var hovered = Views.FirstOrDefault(slot => slot.IsHovered);
         if (hovered != null)
         {
@@ -417,7 +435,8 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
-        string action = CanOpenManagement ? "[R] 유물 관리" : "상점·보관함을 닫은 뒤 관리할 수 있습니다.";
+        _hoverAvailable = CanOpenManagement;
+        string action = _hoverAvailable.Value ? "[R] 유물 관리" : "상점·보관함을 닫은 뒤 관리할 수 있습니다.";
         ShowTooltip($"{Describe(index)}\n{action}");
     }
 

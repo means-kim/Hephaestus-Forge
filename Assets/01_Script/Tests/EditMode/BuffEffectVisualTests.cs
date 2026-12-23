@@ -60,6 +60,56 @@ public class BuffEffectVisualTests
         Assert.AreEqual(0.02f, BuffEffectClock.Limit(0.02f));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 창을_떠난_축복만_결과_대기_창_위에_그린다(bool leftBeforePlaying)
+    {
+        var parent = new GameObject("화면", typeof(Canvas));
+        var root = new GameObject("축복", typeof(RectTransform));
+        root.transform.SetParent(parent.transform, false);
+        try
+        {
+            var layer = new BuffPlaybackLayer(root);
+            layer.SetPlaying(true);
+            Assert.IsNull(root.GetComponent<Canvas>());
+            layer.SetPlaying(!leftBeforePlaying);
+            layer.Leave();
+            layer.SetPlaying(true);
+            var canvas = root.GetComponent<Canvas>();
+            Assert.IsTrue(canvas.overrideSorting);
+            Assert.AreEqual(BuffPlaybackLayer.Order, canvas.sortingOrder);
+
+            layer.SetPlaying(false);
+            Assert.IsFalse(canvas.overrideSorting);
+            layer.Settle();
+            layer.SetPlaying(true);
+            Assert.IsFalse(canvas.overrideSorting);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(parent);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 창으로_돌아온_첫_클릭은_축복을_건너뛰지_않는다(bool accepts)
+    {
+        var root = new GameObject("스킵");
+        try
+        {
+            var guard = root.AddComponent<BuffSkipPressGuard>();
+            guard.Initialize(() => accepts);
+            var click = new UnityEngine.EventSystems.PointerEventData(null) { eligibleForClick = true };
+            guard.OnPointerDown(click);
+            Assert.AreEqual(accepts, click.eligibleForClick);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void SpecialWaitsForFocusAndResumeBeforeAdvancing()
     {
