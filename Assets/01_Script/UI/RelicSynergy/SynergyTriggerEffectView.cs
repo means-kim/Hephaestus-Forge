@@ -14,7 +14,11 @@ public class SynergyTriggerEffectView : MonoBehaviour
 
     public static bool CanShowRebirth(EnhanceResultDto result)
     {
-        return result != null && result.IsDestroyed && result.Protection == null && result.InheritedLevel.HasValue;
+        if (result == null || !result.IsDestroyed)
+        {
+            return false;
+        }
+        return result.Protection == null && result.InheritedLevel.HasValue;
     }
 
     public static float StageVisibility(int index, float time)
@@ -41,17 +45,26 @@ public class SynergyTriggerEffectView : MonoBehaviour
 
     public void Play(SynergyVisualCatalog catalog, SynergyDto rule, EnhanceResultDto result = null)
     {
-        if (!isActiveAndEnabled || _badge == null || rule == null || _motion == null || _group == null)
+        if (!isActiveAndEnabled || _badge == null)
+        {
+            return;
+        }
+        if (_motion == null || _group == null)
+        {
+            return;
+        }
+        if (rule == null)
         {
             return;
         }
 
-        ResetPose();
-        _rebirth = rule.SynergyId == "S05";
-        if (_rebirth && !CanShowRebirth(result))
+        bool rebirth = rule.SynergyId == "S05";
+        if (rebirth && !CanShowRebirth(result))
         {
             return;
         }
+        ResetPose();
+        _rebirth = rebirth;
 
         string detail = rule.SynergyId switch
         {
@@ -96,7 +109,11 @@ public class SynergyTriggerEffectView : MonoBehaviour
 
     private bool HasMotion()
     {
-        return _motionLayer != null && _motionLayer.isActiveAndEnabled && _motionLayer.runtimeAnimatorController != null;
+        if (_motionLayer == null || !_motionLayer.isActiveAndEnabled)
+        {
+            return false;
+        }
+        return _motionLayer.runtimeAnimatorController != null;
     }
 
     // 잔불, 파편 수렴, 회오리, 날개, 실루엣은 기존 파괴 구간에 겹친다.

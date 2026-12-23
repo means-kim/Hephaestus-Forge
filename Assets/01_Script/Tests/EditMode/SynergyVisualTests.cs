@@ -11,6 +11,37 @@ public class SynergyVisualTests
         ReactivationDuration = 0.3m
     };
 
+    [TestCase(51, 25)]
+    [TestCase(99, 49)]
+    public void RebirthRequiresConfirmedDestructionWithoutProtection(int before, int inherited)
+    {
+        var result = new EnhanceResultDto { LevelBefore = before, InheritedLevel = inherited };
+        Assert.IsFalse(SynergyTriggerEffectView.CanShowRebirth(result));
+        result.IsDestroyed = true;
+        Assert.IsTrue(SynergyTriggerEffectView.CanShowRebirth(result));
+        result.Protection = new EnhanceProtectionDto { Type = "replace_drop", RelicId = "R19" };
+        Assert.IsFalse(SynergyTriggerEffectView.CanShowRebirth(result));
+        result.Protection = null;
+        result.InheritedLevel = null;
+        Assert.IsFalse(SynergyTriggerEffectView.CanShowRebirth(result));
+    }
+
+    [Test]
+    public void FiveRebirthStagesOverlapAndFinishTogether()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.AreEqual(0, SynergyTriggerEffectView.StageVisibility(i, 0));
+            Assert.AreEqual(0, SynergyTriggerEffectView.StageVisibility(i, 1), 0.0001f);
+            float time = i * 0.17f + 0.2f;
+            Assert.Greater(SynergyTriggerEffectView.StageVisibility(i, time), 0);
+            if (i < 4)
+            {
+                Assert.Greater(SynergyTriggerEffectView.StageVisibility(i + 1, time), 0);
+            }
+        }
+    }
+
     [TestCase("first_completion", 1.5)]
     [TestCase("completed_before", 0.5)]
     [TestCase("reactivated_this_run", 0.3)]

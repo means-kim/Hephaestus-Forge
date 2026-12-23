@@ -99,6 +99,7 @@ public class SynergyActivationEffectView : MonoBehaviour
                 _badges[i].Show(catalog, rule, false);
             }
 
+            PrepareLinks(rules.Length * 2);
             int link = 0;
             foreach (var rule in rules)
             {
@@ -110,7 +111,7 @@ public class SynergyActivationEffectView : MonoBehaviour
                         continue;
                     }
                     var current = _slotGlows[slot.SlotIndex];
-                    if (prior != null && _links != null && link < _links.Length)
+                    if (prior != null && link < _links.Length)
                     {
                         Connect(_links[link++], prior, current, Theme(rule));
                     }
@@ -185,9 +186,35 @@ public class SynergyActivationEffectView : MonoBehaviour
         return ColorUtility.TryParseHtmlString(rule.ThemeColor, out var color) ? color : Color.white;
     }
 
+    // 기존 프리팹에 선이 없으면 겹쳐 완성되는 두 조합까지 한 번만 준비한다.
+    private void PrepareLinks(int count)
+    {
+        int previous = _links?.Length ?? 0;
+        if (previous >= count)
+        {
+            return;
+        }
+        Array.Resize(ref _links, count);
+        for (int i = previous; i < count; i++)
+        {
+            var node = new GameObject("Connection", typeof(RectTransform));
+            node.layer = _overlay.gameObject.layer;
+            node.transform.SetParent(_overlay.transform, false);
+            var line = node.AddComponent<Image>();
+            line.rectTransform.sizeDelta = new Vector2(1, 4);
+            line.raycastTarget = false;
+            line.enabled = false;
+            _links[i] = line;
+        }
+    }
+
     private static void Connect(Image line, Image first, Image second, Color color)
     {
-        if (line == null || first == null || second == null)
+        if (line == null)
+        {
+            return;
+        }
+        if (first == null || second == null)
         {
             return;
         }
@@ -214,6 +241,10 @@ public class SynergyActivationEffectView : MonoBehaviour
                 if (line != null && line.enabled)
                 {
                     line.fillAmount = Mathf.InverseLerp(first ? 0.15f : 0f, 0.30f, time);
+                    if (line.sprite == null)
+                    {
+                        line.rectTransform.localScale = new Vector3(line.fillAmount, 1, 1);
+                    }
                     var tint = line.color;
                     tint.a = line.fillAmount * (1f - Mathf.InverseLerp(0.72f, 0.92f, time));
                     line.color = tint;

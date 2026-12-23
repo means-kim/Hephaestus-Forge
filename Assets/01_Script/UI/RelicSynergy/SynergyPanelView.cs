@@ -135,13 +135,21 @@ public class SynergyPanelView : MonoBehaviour
 
     private void PlayTriggers(IEnumerable<string> triggeredIds, EnhanceResultDto result)
     {
-        if (!isActiveAndEnabled || _triggers == null || _triggers.Length == 0 || triggeredIds == null)
+        if (!isActiveAndEnabled || _triggers == null)
+        {
+            return;
+        }
+        if (_triggers.Length == 0 || triggeredIds == null)
+        {
+            return;
+        }
+        if (_rule == null)
         {
             return;
         }
 
         bool rebirth = SynergyTriggerEffectView.CanShowRebirth(result);
-        var ids = triggeredIds.Where(id => id != "S05").Distinct();
+        var ids = triggeredIds.Where(id => !string.IsNullOrEmpty(id) && id != "S05").Distinct();
         if (rebirth)
         {
             ids = ids.Append("S05");
