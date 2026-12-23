@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 // 소리 설정과 탭 이탈을 AudioSource.mute로만 적용한다.
@@ -9,6 +10,8 @@ public sealed class AudioChannelView : MonoBehaviour
 {
     private static readonly AudioChannel[] Channels = (AudioChannel[])Enum.GetValues(typeof(AudioChannel));
 
+    private readonly HashSet<AudioSource> _leveled = new();
+    private AudioMixSettings _settings;
     private AudioPreferenceUseCase _preferences;
     private bool _unfocused;
     private bool _paused;
@@ -28,12 +31,17 @@ public sealed class AudioChannelView : MonoBehaviour
     }
 
     // 새로 만들었거나 클립을 바꾼 소스는 재생하기 전에 부른다. LateUpdate를 기다리면 앞부분이 들릴 수 있다.
-    public static void Match(AudioSource source)
+    // 클립마다 이득을 직접 넣는 재생기는 ownsGain으로 음소거만 맞춘다.
+    public static void Match(AudioSource source, bool ownsGain = false)
     {
         var view = FindFirstObjectByType<AudioChannelView>();
         if (view != null && view._preferences != null)
         {
             view.Apply(source);
+            if (!ownsGain)
+            {
+                view.ApplyLevel(source);
+            }
         }
     }
 
@@ -100,15 +108,34 @@ public sealed class AudioChannelView : MonoBehaviour
     // 환경음 소스는 재생할 때 만들어지므로 ForgeMusicView가 이득을 넣는다.
     private void ApplyLevels(AudioMixSettings settings)
     {
+        _settings = settings;
         _originalVolume = AudioListener.volume;
         AudioListener.volume = settings.Master;
         foreach (var source in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
-            var clip = source.clip;
-            if (clip != null && AudioChannelRule.FromClip(clip.name) == AudioChannel.Music)
-            {
-                source.volume *= settings.Music;
-            }
+            ApplyLevel(source);
         }
+    }
+
+    // 소스를 다시 쓰거나 매번 맞춰도 이득은 처음 한 번만 곱한다.
+    private void ApplyLevel(AudioSource source)
+    {
+        var group = FindGroup(source);
+        if (group != AudioGainGroup.Ambience && _leveled.Add(source))
+        {
+            source.volume *= _settings.GainOf(group);
+        }
+    }
+
+    private static AudioGainGroup FindGroup(AudioSource source)
+    {
+        var clip = source.clip;
+        if (clip != null)
+        {
+            return AudioGainRule.FromClip(clip.name);
+        }
+        // 클립을 비워 두고 여러 강화음을 내는 소스는 화면으로 구분한다.
+        return source.GetComponentInParent<EnhanceResultEffectView>(true) != null
+            ? AudioGainGroup.Enhance : AudioGainGroup.General;
     }
 }

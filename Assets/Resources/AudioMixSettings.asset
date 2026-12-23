@@ -15,7 +15,12 @@ MonoBehaviour:
   Master: 0.8
   Music: 0.45
   Ambience: 0.4
+  Enhance: 1
+  General: 0.8
+  Ui: 0.65
+  Dialogue: 0.7
   DuckSeconds: 0.3
+  PauseCutoffHz: 2200
   Ducks:
   - Cause: 0
     MusicCut: 0.6

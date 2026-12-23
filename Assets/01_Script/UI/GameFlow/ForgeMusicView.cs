@@ -27,6 +27,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     private float _gain = 1;
     private bool _paused;
     private AudioDuckMix _ducks;
+    private AudioLowPass _lowPass;
     private float _ambienceLevel;
 
     private AudioDuckMix Ducks
@@ -37,6 +38,7 @@ public sealed class ForgeMusicView : MonoBehaviour
             {
                 var settings = AudioMixSettings.Load();
                 _ambienceLevel = settings.Ambience;
+                _lowPass = new AudioLowPass(settings.PauseCutoffHz, settings.DuckSeconds);
                 _ducks = new AudioDuckMix(settings.Ducks, settings.DuckSeconds);
             }
             return _ducks;
@@ -87,6 +89,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     private void OnEnable()
     {
         Ducks.Snap();
+        _lowPass.Snap(_paused);
         if (_stage > 0)
         {
             ShowStage(_stage, false);
@@ -184,6 +187,7 @@ public sealed class ForgeMusicView : MonoBehaviour
     {
         float music = Ducks.Music;
         Ducks.Advance(delta);
+        _lowPass.Advance(_paused, delta);
         _ambience.Advance(delta, AmbienceGain);
         if (_mix.IsFading)
         {
@@ -223,8 +227,12 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     public void SetPaused(bool paused)
     {
+        Ducks.Hold(AudioDuckCause.Paused, paused);
+        if (paused && !_paused)
+        {
+            _lowPass.Collect(gameObject);
+        }
         _paused = paused;
-        Ducks.Hold(AudioDuckCause.Paused, _paused);
     }
 
     // 연출이 시작될 때 한 번 부른다.
