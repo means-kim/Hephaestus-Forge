@@ -651,6 +651,7 @@ public class StorageSlotBarView : MonoBehaviour
         for (int i = 0; i < _slots.Length; i++)
         {
             bool highlight = _selected == i || (_selecting && view.Items[i] == null);
+            highlight |= IsBulkSelected(view.Items[i]);
             highlight |= _dragSnapshot != null && DragDropResolver.CanDrop(_dragSnapshot, _dragSource, _dragIndex, i);
             _slots[i].Render(i, view.Items[i], highlight, _sprite, compact: true);
         }
@@ -668,6 +669,9 @@ public class StorageSlotBarView : MonoBehaviour
             _detail.Render(view, ids, preview, _sprite);
         }
     }
+
+    // 여러 개를 고르면 _selected가 비므로 일괄 선택도 막대에 표시한다.
+    private bool IsBulkSelected(EquipmentDisplay item) => item != null && _bulk.SelectedIds.Contains(item.InstanceId);
 
     private void Shortcut(InputAction.CallbackContext context)
     {

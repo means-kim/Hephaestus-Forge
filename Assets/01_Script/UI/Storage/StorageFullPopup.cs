@@ -26,7 +26,7 @@ public class StorageFullPopup : MonoBehaviour
     {
         for (int i = 0; i < _slots.Length; i++)
         {
-            _slots[i].Render(i, view.Items[i], i == selected, sprite);
+            _slots[i].Render(i, view.Items[i], i == selected, sprite, selection: true);
         }
         _swap.interactable = selected >= 0 && view.Slots.CanStore;
         _sellAndStore.interactable = _swap.interactable && preview != null && preview.ConfirmLevel != SaleConfirmLevel.Blocked;
