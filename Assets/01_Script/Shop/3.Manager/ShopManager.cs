@@ -68,10 +68,21 @@ public class ShopManager
     // 이어하기와 판매 자동 갱신은 화면을 열거나 구매 연출을 재생하지 않는다.
     public void Restore(ShopStateDto snapshot)
     {
+        Validate(snapshot);
+        ApplyShop(snapshot);
+    }
+
+    private void Validate(ShopStateDto snapshot)
+    {
         var slots = snapshot?.Slots;
         if (slots == null || slots.Length != Config.SlotCount)
         {
             throw new JsonException("상품 수가 올바르지 않습니다.");
+        }
+
+        if (slots.Any(s => string.IsNullOrWhiteSpace(s?.RelicId)))
+        {
+            throw new JsonException("상품에 유물 정보가 없습니다.");
         }
 
         if (slots.Where((s, i) => s.SlotIndex != i).Any() || slots.Select(s => s.RelicId).Distinct().Count() != slots.Length)
@@ -84,7 +95,10 @@ public class ShopManager
         {
             throw new JsonException("잠금 상태가 올바르지 않습니다.");
         }
+    }
 
+    private void ApplyShop(ShopStateDto snapshot)
+    {
         Snapshot = snapshot;
         Changed?.Invoke();
     }
@@ -179,6 +193,8 @@ public class ShopManager
 
         try
         {
+            // 요청 시작부터 상태 알림과 연출이 끝날 때까지 유물 이동도 차단한다.
+            using var input = _status.LockInput();
             SetState(ShopState.Requesting);
             var response = await send();
             if (response?.Success != true)
@@ -187,6 +203,8 @@ public class ShopManager
             }
 
             var changes = response.StateChanges;
+            var snapshot = changes.GetProperty("shop").Deserialize<ShopStateDto>();
+            Validate(snapshot);
             if (changes.TryGetProperty("relics", out _))
             {
                 _relics.Apply(changes.Deserialize<RelicChangesDto>());
@@ -211,7 +229,7 @@ public class ShopManager
                 _codex.Restore(book.Deserialize<CodexStateDto>());
             }
 
-            Restore(changes.GetProperty("shop").Deserialize<ShopStateDto>());
+            ApplyShop(snapshot);
             if (play != null && _pause != null)
             {
                 SetState(ShopState.Animating);

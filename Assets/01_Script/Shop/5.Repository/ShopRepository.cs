@@ -10,7 +10,7 @@ public class ShopRepository
         _requests = requests;
     }
 
-    public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version)
+    public virtual UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version)
     {
         return _requests.SendAsync<ShopResponseDto>("refresh_shop", new Dictionary<string, long> { { "shop_version", version } });
     }
@@ -20,7 +20,7 @@ public class ShopRepository
         return _requests.SendAsync<ShopResponseDto>("toggle_shop_lock", Product(version, slot));
     }
 
-    public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, int? replace)
+    public virtual UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, int? replace)
     {
         var payload = Product(version, slot);
         if (replace.HasValue)
