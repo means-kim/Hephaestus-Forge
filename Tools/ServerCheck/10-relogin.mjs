@@ -1,10 +1,8 @@
 // 응답을 받지 못하고 꺼진 뒤 다시 로그인했을 때: 유물 횟수·충전·성장, 시너지 대기 효과, 재화, 통계 (CoreTestA)
 // S04(R05·R07·R16)와 R12, R18을 모은다. 제한 시간 안에 못 모으면 다시 실행해 이어서 모은다.
-import https from 'node:https';
-import { Player, check, equal, finish, same, skip, sleep, uuid } from './lib.mjs';
+import { Player, check, equal, finish, same, skip, uuid } from './lib.mjs';
 import { Rules, enhanceUntil, newLog, reportLog } from './model.mjs';
-import { readStatistics } from './flow.mjs';
-import { collect, compareSaved as compare, product, relicOf, relogin, sellActive } from './relics.mjs';
+import { collect, compareSaved as compare, loseResponse as losing, product, relicOf, relogin, sellActive } from './relics.mjs';
 
 const LoginId = 'CoreTestA';
 const Wanted = ['R05', 'R07', 'R16', 'R12', 'R18'];
@@ -21,37 +19,7 @@ const pending = () => player.state.synergy.pending.map(effect => effect.effect_i
 
 const missing = await collect(player, Wanted, { rules, log, deadline: Deadline });
 
-// 요청을 보내자마자 연결을 끊고, 재전송하지 않은 채 다시 로그인한다.
-// 너무 일찍 끊으면 요청이 서버에 닿지 않는다. 그때는 저장이 그대로인지 보고 더 늦게 끊어 다시 한다.
-async function loseResponse(label, rpcName, payload, delay = 20) {
-    const before = await readStatistics(player);
-    const version = player.version;
-    const request = player.request(payload);
-    await sleep(250);
-    await new Promise(resolve => {
-        const connection = https.request(...player.connection(rpcName));
-        connection.on('error', resolve);
-        connection.end(JSON.stringify(request), () => setTimeout(() => { connection.destroy(); resolve(); }, delay));
-    });
-    await sleep(1000);
-    const { next, resumed } = await relogin(LoginId);
-    const middle = await readStatistics(next);
-    if (next.version === version + 1 && delay < 60) {
-        equal(`닿지 못한 요청은 저장을 바꾸지 않는다: ${label}`, compare(next.state, player.state), []);
-        player = next;
-        await loseResponse(label, rpcName, payload, delay + 20);
-        return;
-    }
-    // 다시 켠 뒤 같은 요청을 새 세션으로 보내면 확정된 응답이 와야 한다.
-    const answer = await next.raw(rpcName, { ...request, p_session_id: next.sessionId });
-    const expected = { ...player.state, ...answer.state_changes, enhance: { ...player.state.enhance, ...answer.state_changes?.enhance } };
-    const after = await readStatistics(next);
-    equal(`응답을 잃고 재로그인: ${label}`, [resumed.error_code, answer.error_code, answer.save_version, answer.success && compare(next.state, expected), same(after, middle), after.total_attempts - before.total_attempts],
-        [null, null, version + 1, [], true, Number(rpcName === 'enhance_equipment')]);
-    await next.load('sync', uuid());
-    equal(`재전송해도 저장은 그대로: ${label}`, compare(next.state, expected), []);
-    player = next;
-}
+const loseResponse = async (label, rpcName, payload) => player = await losing(player, LoginId, label, rpcName, payload);
 
 console.log(`유물 ${player.state.relics.map(item => item.relic_id)}, 시너지 ${player.state.synergy.active_ids}, ${player.currency.gold}골드 ${player.currency.ether}에테르 +${player.active.current_level}`);
 if (missing.length > 0) {
