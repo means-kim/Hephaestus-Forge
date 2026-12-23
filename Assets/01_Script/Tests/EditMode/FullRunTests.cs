@@ -252,8 +252,9 @@ public sealed class FullRunTests
             reveal.TrySetResult();
             await pending;
         }
-        await WaitForReadyAsync();
+        Assert.IsTrue(_runs.IsPlaying, "이전 최종 연출 완료가 새 회차를 종료했습니다.");
         Assert.AreEqual(1, _left);
+        await WaitForReadyAsync();
         Assert.AreEqual(1, _save.Attempts.Count);
         Assert.IsEmpty(_save.Phases);
         Assert.IsNull(_results.Current);

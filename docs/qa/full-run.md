@@ -4,6 +4,8 @@
 
 **통합 후보 `07294b7`의 Unity EditMode 1,192/1,192 통과.** 통합 담당의 확인과 `Logs/core-07294b7-20261223-181716.xml`을 대조했다. 실패·건너뜀·미결은 모두 0건이다. 해당 SHA의 FullRunTests 원본과 XML에 공통으로 있는 8건만 아래 기존 시험 표에 집계했다. 후속 `bfc3326`의 2건은 이 배치에 없다. 화면 인수 15건은 별도 미확인이다.
 
+**후속 후보 `447e275`의 Unity EditMode 1,217/1,217 통과.** 통합 담당과 `Logs/core-447e275-20261223-182803.xml`에서 `faa2316`의 회차 10건을 확인했다. 아래 후속 두 건과 기존 여덟 건을 합한 수다. 이후 늦은 완료 시험에서 새 회차 종료 여부를 회생 상태보다 먼저 확인하도록 단언 순서를 보완했다. 이 진단 변경은 해당 XML에 포함되지 않는다.
+
 ## 배치 검증 이력
 
 - `93ac8a0`은 #240의 `96a4fb0`을 포함한다. `Logs/core-93ac8a0-20261223-180736.xml`에서 회차 8건 통과, 전체 1,173건 중 1,172건 통과. 유일한 실패는 `ContentEventTests.CardClickPublishesIdButRestoringSelectionDoesNot`였다. R20 카드 클릭 시 열람 상태가 없어 `OpenCodexUseCase.ReadingSuspended`에서 NullReferenceException이 발생했다.
@@ -18,7 +20,7 @@
 
 | 우선순위·담당 | 확인한 근거 | 재개 조건과 남은 판정 |
 | --- | --- | --- |
-| P0 · integration | `07294b7`은 기존 회차 8건 통과. 후속 2건은 독립 컴파일과 대역 실행 통과 | `bfc3326` 포함 후보의 EditMode XML에서 아래 두 시험을 포함해 FullRunTests 10건의 결과를 이름별로 확인한다 |
+| integration | `447e275`에서 후속 두 경로까지 통과. 진단 보완 후 독립 컴파일과 `ced719f` 기능 코드를 사용한 .NET 대역 10/10 통과 | 다음 통합 배치에서 진단 변경을 포함한 SHA와 회차 결과를 대조한다 |
 | P0 · visual·flow·forge·stage2 | [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242) 입력·잠금, [#243](https://github.com/means-kim/Hephaestus-Forge/pull/243) 거래 복귀, [#246](https://github.com/means-kim/Hephaestus-Forge/pull/246) 최종·종료 경계의 기능 시험과 대조 | 같은 후보의 두 해상도 녹화 수령 시 QA01~12·15 대조. 실제 홀드·잔여음·늦은 콜백과 중복 보상부터 확인한다 |
 | 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 및 visual `0d7e44a`에서 음원 139종 중 74종 직접 참조. 두 해상도 유물·배지 미리보기는 원본 `7972111` 기준 | QA14는 변경된 후보 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
 | 저장·서버 · save·kpi | 모의 응답은 저장 결과를 주입한다. [기존 서버 사례](cases/data-save.md)의 SAV-TC-19는 확정 요청 재전송을 다룬다 | 동일 버전 서버 근거 수령 시 포기 응답 유실, 최종 판정·보상 중복 여부를 대조한다. 실서버 직접 검증은 수행하지 않았다 |
@@ -29,7 +31,9 @@
 
 기존 HoldButtonViewTests의 시간 경계, EnhanceStorageTests의 단일 요청, FinalChallengeSequenceTests의 방어 연출은 다시 시험하지 않는다. 두 경로 모두 HoldButtonView.Completed로 FinalEnhanceUseCase를 실행한다. 모의 저장소에서 생략한 RunEnded 신호는 타격 시작 때 전달한다.
 
-| 시험 | 재현 입력 | 독립 .NET 관찰 | 실제 화면에서 추가 확인 |
+임시 복사본에서 취소 호출을 생략하면 복귀 후 요청이 1건 발생했다. 별도로 최종 완료 시 회차 ID 대조를 제거하면 새 회차가 종료됐다. 후자는 회생 상태를 읽기 전에 종료 여부를 단언해 원인을 표시한다. 두 변경은 제품 코드에 적용하지 않았다.
+
+| 시험 | 재현 입력 | 447e275 EditMode·독립 .NET 관찰 | 실제 화면에서 추가 확인 |
 | --- | --- | --- | --- |
 | CancelledHoldResumesThroughDefenseAndRetry | +99에서 1.2초 홀드 취소 → 타이틀 → 이어하기 → 무입력 2초 → 새 홀드로 R11 마지막 방어 → 다시 홀드해 성공 → 엔딩 완료 신호 → 재도전 | 취소·복귀까지 요청 0건, 같은 검과 R11 유지. 방어·성공 시도 ID 두 개, 게임 오버 0회, 새 회차 +1 가능 | QA10·11·12·15. 게이지·선택 초기화, 방어 2.5초 뒤 새 입력, 상세와 도감 이후 본편·크레딧, 재도전 시 재점화 한 번 |
 | LateFinalRevealCannotLeaveNewRunAfterTitle | 홀드 완료 → 성공 응답 반영 후 결과 연출 대기 → 취소·타이틀 이탈 → 본편 전 저장 조회 → 새 게임 → 이전 연출 완료 | 타이틀 조회 뒤 birth 없음. 시도·이탈 각 1회, 새 회차 +0 유지, 이전 엔딩 저장 0회, 입력과 타이머 복원 후 +1 가능 | QA11·15. 실제 종료 시 남은 확대·입자·재생 속도와 이전 음원 정리, 새 장비 표시와 입력 확인 |
