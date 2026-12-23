@@ -46,7 +46,8 @@ public sealed class FinalChallengeView : MonoBehaviour
     // 활성 장비가 최종 도전 화면에 실제로 진입했을 때만 호출한다.
     public void Enter(bool alreadySeen, bool resume = false)
     {
-        if (!isActiveAndEnabled || !_sequence.Enter(alreadySeen, resume))
+        // 방어 복귀 직후 새 입력이 들어오면 첫 LateUpdate에서는 이미 게이지가 차 있다.
+        if (!isActiveAndEnabled || !_sequence.Enter(alreadySeen, resume, _holdFill.fillAmount <= 0))
         {
             return;
         }
@@ -203,7 +204,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         if (_sequence.Active && !_suspended)
         {
             StopCharge();
-            _sequence.Interrupt();
+            _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
             Draw();
         }
     }

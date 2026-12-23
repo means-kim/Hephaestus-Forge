@@ -2,6 +2,24 @@ using NUnit.Framework;
 
 public class FinalChallengeSequenceTests
 {
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void FirstGaugeRequiresResumedEquipmentAndObservedReset(bool resume, bool cleared)
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(0.99f);
+        sequence.Leave();
+        Assert.IsTrue(sequence.Enter(true, resume, cleared));
+        sequence.AdvanceEntry(1);
+        sequence.ObserveGauge(0.7f);
+        Assert.AreEqual(resume && cleared, sequence.Heartbeat);
+        sequence.ObserveGauge(0.99f);
+        Assert.AreEqual(resume && cleared, sequence.Silent);
+        sequence.ObserveGauge(0);
+        AssertRestored(sequence);
+    }
+
     [TestCase("success", false, 1f)]
     [TestCase("destroy", true, 2.5f)]
     [TestCase("destroy", false, 3f)]

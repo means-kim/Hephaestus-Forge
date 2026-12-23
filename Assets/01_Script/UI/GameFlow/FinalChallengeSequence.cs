@@ -19,7 +19,7 @@ public sealed class FinalChallengeSequence
     public bool Heartbeat => ChargeSeconds is >= 0.9f and < 1.4f;
     public bool Silent => ChargeSeconds >= 1.4f;
 
-    public bool Enter(bool alreadySeen, bool resume = false)
+    public bool Enter(bool alreadySeen, bool resume = false, bool gaugeCleared = false)
     {
         if (Active)
         {
@@ -28,7 +28,7 @@ public sealed class FinalChallengeSequence
         Active = true;
         Duration = alreadySeen ? 1 : 3;
         _elapsed = resume ? Duration : 0;
-        Interrupt();
+        Interrupt(gaugeCleared);
         return true;
     }
 
