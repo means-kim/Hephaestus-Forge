@@ -46,6 +46,9 @@ public class PlayTimeManager
         }
     }
 
+    public IDisposable PauseClock() => _clock.Pause();
+    public IDisposable PauseBuffs() => _buffManager.PauseTimer();
+
     // 화면이 매 프레임 부른다. 시간이 멈춰 있으면 바뀐 것이 없으므로 보내지 않는다.
     public void SaveIfDue()
     {

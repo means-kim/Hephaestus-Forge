@@ -1,0 +1,176 @@
+using System;
+using Cysharp.Threading.Tasks;
+
+public class PauseRunManager
+{
+    private readonly RunManager _run;
+    private readonly RequestStatusManager _requests;
+    private readonly PlayTimeManager _time;
+    private readonly Func<bool> _cancelHold;
+    private IDisposable _input;
+    private IDisposable _clock;
+    private IDisposable _buff;
+    private bool _away;
+    private int _generation;
+
+    public PauseRunManager(RunManager run, RequestStatusManager requests, PlayTimeManager time, Func<bool> cancelHold)
+    {
+        _run = run;
+        _requests = requests;
+        _time = time;
+        _cancelHold = cancelHold;
+        run.Left += Reset;
+        run.Entered += Enter;
+    }
+
+    public event Action Changed;
+    public PauseState State { get; private set; }
+    public bool Available => !_away && _run.IsPlaying;
+
+    public void Pause(bool fromEscape = false)
+    {
+        if (!Available || State != PauseState.Playing)
+        {
+            return;
+        }
+        if (_requests.IsInputLocked)
+        {
+            return;
+        }
+        if (_cancelHold() && fromEscape)
+        {
+            return;
+        }
+        Freeze();
+        Refresh();
+    }
+
+    public void SetAway(bool away)
+    {
+        if (_away == away)
+        {
+            return;
+        }
+        _away = away;
+        if (!_run.IsPlaying)
+        {
+            return;
+        }
+        if (away)
+        {
+            Enter();
+        }
+        else
+        {
+            Refresh();
+        }
+        Changed?.Invoke();
+    }
+
+    private void Enter()
+    {
+        if (!_away)
+        {
+            return;
+        }
+        _cancelHold();
+        if (State == PauseState.Playing)
+        {
+            Freeze();
+        }
+        if (State != PauseState.Saving)
+        {
+            _time.SaveAsync().Forget();
+        }
+    }
+
+    private void Freeze()
+    {
+        _clock = _time.PauseClock();
+        _buff = _time.PauseBuffs();
+        Set(PauseState.Waiting);
+    }
+
+    // 전송한 판정과 후속 연출이 입력을 돌려준 뒤에만 일시정지 잠금을 잡는다.
+    public void Refresh()
+    {
+        if (State != PauseState.Waiting || _requests.IsInputLocked)
+        {
+            return;
+        }
+        _input = _requests.LockInput();
+        Set(PauseState.Paused);
+    }
+
+    public void Continue()
+    {
+        if (Available && State == PauseState.Paused)
+        {
+            Reset();
+        }
+    }
+
+    public async UniTask SaveAndLeaveAsync()
+    {
+        bool canSave = State == PauseState.Paused || State == PauseState.Failed;
+        if (!Available || !canSave)
+        {
+            return;
+        }
+        int generation = _generation;
+        Set(PauseState.Saving);
+        bool saved = await _time.SaveAsync();
+        if (_generation != generation)
+        {
+            return;
+        }
+        if (saved)
+        {
+            _run.Leave();
+            return;
+        }
+        Set(PauseState.Failed);
+    }
+
+    public void WarnLoss()
+    {
+        if (Available && State == PauseState.Failed)
+        {
+            Set(PauseState.ConfirmLoss);
+        }
+    }
+
+    public void CancelLoss()
+    {
+        if (Available && State == PauseState.ConfirmLoss)
+        {
+            Set(PauseState.Failed);
+        }
+    }
+
+    public void AcceptLoss()
+    {
+        if (Available && State == PauseState.ConfirmLoss)
+        {
+            _run.Leave();
+        }
+    }
+
+    private void Reset()
+    {
+        _generation++;
+        _input?.Dispose();
+        _input = null;
+        _clock?.Dispose();
+        _clock = null;
+        _buff?.Dispose();
+        _buff = null;
+        Set(PauseState.Playing);
+    }
+
+    private void Set(PauseState state)
+    {
+        State = state;
+        Changed?.Invoke();
+    }
+}

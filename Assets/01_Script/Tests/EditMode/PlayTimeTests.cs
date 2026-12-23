@@ -151,6 +151,105 @@ public class PlayTimeTests
         Assert.That(_saves.Sent[1].PlayTime.ElapsedMs, Is.EqualTo(10000));
     }
 
+    [Test]
+    public void EscapeConsumesOneLayerAndDoesNotResumeAnUnderlyingMenu()
+    {
+        Enter(0, 0);
+        int layer = 0;
+        bool Dismiss(int index)
+        {
+            if (index != layer)
+            {
+                return false;
+            }
+            layer++;
+            return true;
+        }
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => Dismiss(3));
+        var actions = new PauseRunUseCase(pause, () => Dismiss(0), () => Dismiss(1), () => Dismiss(2));
+        for (int i = 1; i <= 4; i++)
+        {
+            actions.Escape();
+            Assert.AreEqual(i, layer);
+            Assert.AreEqual(PauseState.Playing, actions.State);
+        }
+        using var menu = _buffs.PauseTimer();
+        actions.Escape();
+        Assert.IsTrue(_status.IsInputLocked);
+        _nowMs += 4000;
+        actions.Escape();
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsTrue(_buffs.IsTimerPaused);
+        AssertTime(0, 0);
+    }
+
+    [Test]
+    public void ReturningTabWaitsForRequestAndAnimationThenRequiresContinue()
+    {
+        Enter(0, 0);
+        int cancellations = 0;
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => ++cancellations == 1);
+        var track = new TrackPlayTimeUseCase(_playTime, pause);
+        _status.Begin();
+        track.SetAway(true);
+        track.SetAway(true);
+        _nowMs += 5000;
+        track.SetAway(false);
+        pause.Continue();
+        Assert.AreEqual(PauseState.Waiting, pause.State);
+        using (_status.LockInput())
+        {
+            _status.End();
+            track.Refresh();
+            Assert.AreEqual(PauseState.Waiting, pause.State);
+        }
+        track.Refresh();
+        Assert.AreEqual(PauseState.Paused, pause.State);
+        Assert.AreEqual(1, cancellations);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        _nowMs += 2000;
+        pause.Continue();
+        _nowMs += 500;
+        AssertTime(500, 500);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void TitleNeedsConfirmedSaveOrExplicitLossConsent(bool retry)
+    {
+        Enter(0, 0);
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        pause.Pause();
+        var reply = _saves.Pending = new UniTaskCompletionSource<bool>();
+        var pending = pause.SaveAndLeaveAsync();
+        pause.SaveAndLeaveAsync().GetAwaiter().GetResult();
+        pause.Continue();
+        Assert.IsTrue(_runManager.IsPlaying);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        _saves.Pending = null;
+        reply.TrySetResult(false);
+        pending.GetAwaiter().GetResult();
+        Assert.AreEqual(PauseState.Failed, pause.State);
+        pause.AcceptLoss();
+        Assert.IsTrue(_runManager.IsPlaying);
+        pause.WarnLoss();
+        pause.CancelLoss();
+        if (retry)
+        {
+            pause.SaveAndLeaveAsync().GetAwaiter().GetResult();
+        }
+        else
+        {
+            pause.WarnLoss();
+            pause.AcceptLoss();
+        }
+        Assert.AreEqual(retry ? 2 : 1, _saves.Sent.Count);
+        Assert.IsFalse(_runManager.IsPlaying);
+        Enter(0, 0);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
     private void Enter(long elapsedMs, long activeMs)
     {
         _runs.ElapsedMs = elapsedMs;
