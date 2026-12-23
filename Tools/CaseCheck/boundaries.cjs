@@ -42,6 +42,12 @@ async function apply(extra){
 }
 const {request,prepare}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g where player_id=auth.uid()')
+async function periodic(runId,payload,req=id(),expected=null){
+    const result=await one(`select public.update_play_state($1,$2,(auth.jwt()->>'session_id')::uuid,null,$3)`,
+        [req,runId,JSON.stringify(payload)])
+    assert.deepEqual([result.request_id,result.success,result.error_code],[req,expected===null,expected])
+    return result
+}
 async function run(name,test){
     await exec('begin')
     try {
@@ -58,11 +64,11 @@ async function run(name,test){
 }
 async function main(){
     const [group='all',...extra]=process.argv.slice(2)
-    const suites={rules:require('./rule-boundaries.cjs')}
+    const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
     await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,id,assert})
+        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,periodic,id,assert})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')
