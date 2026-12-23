@@ -94,7 +94,7 @@ Q는 [PR #19](https://github.com/means-kim/Hephaestus-Forge/pull/19)의 CODEX_OK
 | 53 | 미발견 콘텐츠 정보가 제한되는가? | 통과 E ReadingPageOneClearsExistingSecondPageButNotOtherCategories · 화면 실루엣 |
 | 54 | 관련 유물 및 시너지 이동이 정상적인가? | 통과 E LinkUsesSameDisclosureAndOnlyDisplayedCategoryIsRead · 화면 이동 |
 | 55 | 연관 이동으로 미발견 정보가 노출되지 않는가? | 통과 E LinkUsesSameDisclosureAndOnlyDisplayedCategoryIsRead |
-| 56 | 카테고리 진입 시 해당 NEW 표시가 일괄 해제되는가? | 통과 E ReadingPageOneClearsExistingSecondPageButNotOtherCategories · Q SEEN |
+| 56 | 카테고리 진입 시 해당 NEW 표시가 일괄 해제되는가? | 통과 E ReadingPageOneClearsExistingSecondPageButNotOtherCategories · Q SEEN · 작성 LateActionSnapshotCannotUndoConfirmedReadingOrHideNewRegistration (저장 뒤 늦은 응답) |
 | 57 | 도감 이용 중 시간형 버프가 정지하는가? | 통과 E ShopCompletionAndReadingPauseOnlyActiveTimeAndBlockOtherActions |
 | 58 | 도감 이용 중 플레이 시간이 정지하는가? | 통과 E ShopCompletionAndReadingPauseOnlyActiveTimeAndBlockOtherActions · 실제 플레이만 정지 |
 

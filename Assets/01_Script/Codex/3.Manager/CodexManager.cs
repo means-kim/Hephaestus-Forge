@@ -47,6 +47,7 @@ public class CodexManager
     // 이어하기에서만 사용한다. 행동 응답은 Restore 이후 해당 행동 연출 순서에 맞춰 PlayAsync를 부른다.
     public void Resume(CodexStateDto snapshot)
     {
+        _progress.ResetConfirmed();
         Restore(snapshot);
         _history.Resume(snapshot);
     }
