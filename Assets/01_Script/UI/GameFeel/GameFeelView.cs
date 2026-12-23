@@ -76,8 +76,8 @@ public sealed class GameFeelView : MonoBehaviour
         {
             return;
         }
-        // 늦게 도착한 일반 타격은 중단 중인 최종 도전의 시계도 교체하지 않는다.
-        if (_finalClock != null && plan.Focus != GameFeelFocus.Final)
+        // FinalImpactView처럼 공개 전에는 다른 요청 ID의 최종 응답도 시계를 다시 시작하지 않는다.
+        if (_finalClock != null)
         {
             return;
         }
@@ -86,6 +86,8 @@ public sealed class GameFeelView : MonoBehaviour
         _plan = plan;
         if (plan.Focus == GameFeelFocus.Final)
         {
+            // 첫 1초에는 직전 일반 타격에서 이미 시작한 잔향과 입자도 남기지 않는다.
+            ClearPresentation();
             _finalClock = new FinalImpactClock();
             _strikeFrame = Time.frameCount;
             if (Hidden || !Application.isFocused)
@@ -332,18 +334,20 @@ public sealed class GameFeelView : MonoBehaviour
         _recordDue.Clear();
         _recordTime = 0;
         // +100 직후의 회차 종료에서만 SE29 잔향과 SE25를 함께 보존한다.
-        if (!KeepClearAudio())
-        {
-            if (_recordSource != null)
-            {
-                _recordSource.Stop();
-            }
-            if (_audio != null)
-            {
-                _audio.Clear();
-            }
-        }
+        ClearPresentation(KeepClearAudio());
         _finishClearSound = false;
+    }
+
+    private void ClearPresentation(bool keepAudio = false)
+    {
+        if (!keepAudio && _recordSource != null)
+        {
+            _recordSource.Stop();
+        }
+        if (!keepAudio && _audio != null)
+        {
+            _audio.Clear();
+        }
         if (_particles != null)
         {
             _particles.Clear();

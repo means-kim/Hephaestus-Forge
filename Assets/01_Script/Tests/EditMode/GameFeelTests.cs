@@ -100,6 +100,8 @@ public class GameFeelTests
             Call("OnApplicationFocus", false);
             Call("OnApplicationPause", true);
             Call("Play", new GameFeelPlan(new GameFeelInput("run", "late", GameFeelResult.GreatSuccess)));
+            Call("Play", new GameFeelPlan(new GameFeelInput("run", "retry", GameFeelResult.Destroyed, GameFeelEvent.Final)));
+            Assert.AreSame(clock, typeof(GameFeelView).GetField("_finalClock", Flags).GetValue(view));
             Call(focusFirst ? "OnApplicationFocus" : "OnApplicationPause", focusFirst);
             Frame();
             Frame();
