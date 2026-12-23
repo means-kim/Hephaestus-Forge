@@ -226,24 +226,27 @@ public class PlayTimeTests
         try
         {
             var binder = root.AddComponent<PlayTimeBinder>();
+            void Notify(string name, params object[] args) => typeof(PlayTimeBinder)
+                .GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(binder, args);
             var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
             binder.Initialize(new TrackPlayTimeUseCase(_playTime, pause));
             var reply = _saves.Pending = delayed ? new UniTaskCompletionSource<bool>() : null;
             _nowMs += 5000;
-            root.SendMessage("Update");
-            root.SendMessage("OnApplicationFocus", false);
-            root.SendMessage("OnApplicationPause", true);
+            Notify("Update");
+            Notify("OnApplicationFocus", false);
+            Notify("OnApplicationPause", true);
             _nowMs += 14000;
-            root.SendMessage("OnApplicationPause", false);
-            root.SendMessage("OnApplicationFocus", true);
+            Notify("OnApplicationPause", false);
+            Notify("OnApplicationFocus", true);
             _saves.Pending = null;
             reply?.TrySetResult(true);
             pause.Continue();
             _nowMs += 4999;
-            root.SendMessage("Update");
+            Notify("Update");
             Assert.AreEqual(1, _saves.Sent.Count);
             _nowMs++;
-            root.SendMessage("Update");
+            Notify("Update");
             Assert.AreEqual(2, _saves.Sent.Count);
             Assert.AreEqual(10000, _saves.Sent[1].PlayTime.ElapsedMs);
         }

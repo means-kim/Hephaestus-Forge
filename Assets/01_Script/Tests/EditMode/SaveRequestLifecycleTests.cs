@@ -30,6 +30,8 @@ public class SaveRequestLifecycleTests
         var refresh = new UniTaskCompletionSource();
         typeof(AuthManager).GetField("_refreshing", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(auth, refresh.Task);
+        typeof(AuthManager).GetField("_refreshOwner", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(auth, auth.Player);
         rpc.First.TrySetException(new RequestFailedException(RequestFailure.Unauthorized, null));
         refresh.TrySetResult();
         await UniTask.Yield();
