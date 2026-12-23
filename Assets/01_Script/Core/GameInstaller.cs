@@ -162,6 +162,7 @@ public class GameInstaller : MonoBehaviour
         relicManager.RequestContext = requestContext;
         codexManager.RequestContext = requestContext;
         shopManager.RequestContext = requestContext;
+        shopManager.CurrentSaveVersion = () => runVersion.SaveVersion;
         storageManager.RequestContext = requestContext;
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
@@ -523,7 +524,8 @@ public class GameInstaller : MonoBehaviour
             analyticsEventManager, runManager, enhanceManager, getNowMs);
         _analyticsInputBinder.Initialize(
             recordEnhanceInputUseCase,
-            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager, tutorialManager),
+            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager,
+                tutorialManager, () => _relicBarView.CanToggleManagement),
             recordFinalChargeUseCase, _finalEnhancePanel);
         if (_equipmentClickView != null)
         {
