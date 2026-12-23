@@ -27,7 +27,9 @@ begin
   v := public._handle_start_game(u, null, jsonb_build_object('execution_id', e1));
   set constraints all immediate; set constraints all deferred;
   first_id := v #>> '{result,run,run_id}';
-  if v #> '{result,run}' @> '{"status":"in_progress","balance_version_id":"0.1.0","resume_count":0,"highest_level":0,"forge_stage":1}' is not true then raise exception 'FAIL RUN %', v -> 'result'; end if;
+  if v #> '{result,run}' @> '{"status":"in_progress","resume_count":0,"highest_level":0,"forge_stage":1}' is not true
+    or v #>> '{result,run,balance_version_id}' is distinct from (select balance_version_id from public.balance_versions where is_active)
+    then raise exception 'FAIL RUN %', v -> 'result'; end if;
   if v #> '{state_changes,active_equipment}' @> '{"equipment_id":"EQ-001","current_level":0,"initial_level":0}' is not true then raise exception 'FAIL EQUIPMENT %', v; end if;
   if v #> '{state_changes,currency}' @> '{"gold":1000,"ether":0}' is not true then raise exception 'FAIL CURRENCY %', v #> '{state_changes,currency}'; end if;
   if jsonb_array_length(v #> '{state_changes,shop,slots}') <> 3 then raise exception 'FAIL SHOP'; end if;
