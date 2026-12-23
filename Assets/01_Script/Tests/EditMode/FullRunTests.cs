@@ -68,6 +68,7 @@ public sealed class FullRunTests
     public IEnumerator ClearAfterTradeResumeAndRetry() => UniTask.ToCoroutine(async () =>
     {
         await _runs.StartAsync();
+        await WaitForReadyAsync();
         string id = _runs.Run.RunId;
         Guid first = _equipment.Active.InstanceId;
         await HitAsync();
@@ -92,6 +93,7 @@ public sealed class FullRunTests
                 Assert.IsTrue(_status.IsInputLocked);
                 Assert.IsTrue(_buffs.IsTimerPaused);
                 await _runs.ResumeAsync();
+                await WaitForReadyAsync();
                 Assert.AreEqual(id, _runs.Run.RunId);
                 Assert.AreEqual(sword, _equipment.Active.InstanceId);
                 Assert.AreEqual(50, _equipment.Active.CurrentLevel);
@@ -148,6 +150,7 @@ public sealed class FullRunTests
     private IEnumerator EndRun(bool abandon) => UniTask.ToCoroutine(async () =>
     {
         await _runs.StartAsync();
+        await WaitForReadyAsync();
         string id = _runs.Run.RunId;
         await HitAsync();
         _runs.Leave();
@@ -181,12 +184,20 @@ public sealed class FullRunTests
         Assert.IsTrue(_results.Current.CanChoose);
         Assert.IsTrue(await _choices.ChooseAsync(id, true));
         Assert.IsFalse(await _choices.ChooseAsync(id, true));
+        await WaitForReadyAsync();
         Assert.AreEqual(2, _save.Starts);
         Assert.AreNotEqual(id, _runs.Run.RunId);
         Assert.IsNull(_results.Current);
         Assert.AreEqual(0, _equipment.Active.CurrentLevel);
         Assert.IsFalse(_shop.Snapshot.Slots[0].IsPurchased);
         AssertReady();
+    }
+
+    private async UniTask WaitForReadyAsync()
+    {
+        // 회차를 떠나기 전에 복원 직후의 회생 판정까지 소비한다. 이전 관리자의 입력 대기를 남기지 않는다.
+        await UniTask.DelayFrame(4);
+        Assert.IsTrue(_flow.Recovery.IsReady);
     }
 
     private void AssertReady()
