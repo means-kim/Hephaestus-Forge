@@ -57,6 +57,19 @@
 - [ ] SAV-29 [원문 §19](./spec-original.md) 24개 항목과 [확정본 §4~6](./spec-fixed.md) 변경 기대값에 실행 환경·버전·재현 단계·기대값·실제값·미결 사유를 연결한다. 미실행 사례는 통과 처리하지 않는다.
   - **남은 확인** #138의 원문 24건 중 실제 인증·전송·초기화 화면 등 9건을 확인한다.
 
+## 12월 23일 저장 경합 및 중단 복구 대조
+
+기준 `3620f8e` · Windows · .NET 10.0.400 / NUnitLite 3.14 / UniTask 2.5.10 · Node 24.21 / PGlite 0.6.4 메모리 DB · 마이그레이션 63개 · 게임 0.1.0 / 밸런스 0.1.1 / 스키마 1. 임시 .NET 프로젝트에서는 Unity 코루틴·시간 대기를 .NET 대기로 변환하고 네트워크 저장소를 대역으로 교체했다. Unity 컴파일·EditMode·실제 탭 입력·실서버는 미확인이다.
+
+- **SAV-19 / CORE-11** [GameRequestSessionTests](../../../Assets/01_Script/Tests/EditMode/GameRequestSessionTests.cs)는 계정 전환, [SaveScreenTests](../../../Assets/01_Script/Tests/EditMode/SaveScreenTests.cs)는 연결 종료·복구 안내·초기화 3초 홀드를 다룬다. [SaveRaceTests](../../../Assets/01_Script/Tests/EditMode/SaveRaceTests.cs)에서 같은 세션 A v7의 판매 실패 → 탭 이탈용 시간 저장 → 수동 재시도 → 판매 응답 → 시간 저장 응답 순으로 완료했다. 재시도 ID·본문은 동일했다. A 유지 시 150G·교체 장비·v8로 한 번 반영, 응답 전 B v1 시작 시 70G·B 장비·v1 유지, 종료 통지 0회였다. 실제 탭 전환과 타이틀 저장 대기는 PlayTimeTests의 ReturningTabWaitsForRequestAndAnimationThenRequiresContinue, QueuedTitleSaveCannotSuspendResumedRun 등과 함께 재검증한다.
+- **integration 변경 요청** 기존 GameRequestSessionTests의 SetUp 직후 `var pending = SendAsync(); _version.Start("run-new", 1); _rpc.Complete(RpcErrorCode.VersionConflict);` 순서로 실행한다. 임시 시험에서 `(await pending, _reloaded)`는 기대 (false, 0), 실제 (true, 1)이었다. 같은 세션의 이전 회차 거절이 새 회차를 재조회한다. GameRequestManager에서 거절 응답을 돌려주거나 ReloadState를 부르기 전에 회차를 검사하고 공용 시험에 추가하도록 통합 담당에게 요청했다. 실제 잔액 손실은 관찰하지 않았다.
+- **SAV-19 / 복구 안내** A v7에서 복구 안내를 열고 확인 전에 타이틀 저장을 B v1 또는 A v9로 바꾼다. 두 경우 모두 기존 Normal을 Stop으로 수정했다. 비교 대상은 RunManager.Saved이며 안내 이전에 도착한 응답의 소유권은 Core가 판단한다. 기존 94건과 신규 4건이 임시 .NET 환경에서 통과했다.
+- **SAV-07·08** 메모리 DB에서 현재 저장의 schema_version을 999로 바꿔 resume하면 SAVE_FAILED, 저장 원문은 유지됐다. [API 확정본](./api-fixed.md) 19종의 클라이언트 호출과 pg_proc 인자를 대조했다. initialize_player는 p_request_id만, 나머지 18종은 공통 5인자였다. 응답은 RpcResponseDto의 7필드로 받고 ping_auth는 PingResponseDto로 분리한다. authenticated에서 remove_relic 실행 가능 함수는 0개였다. 규칙 누락 시 실제 클라이언트 동작과 19종 실제 응답별 역직렬화는 미확인이다.
+- **SAV-10** [save-probes](../../../Tools/CaseCheck/save-probes.cjs)의 seller 상태에서 판매 → update_play_state(같은 회차, 예상 버전 null, 전체 5000ms·실제 100ms) → 동일 판매 재전송을 추가 대조했다. 잔액·장비·버전 유지, 새 회차 시작 후 구 판매 재전송은 최초 응답, 구 시간 저장은 INVALID_GAME_STATE, 새 회차 snapshot은 불변이었다.
+- **SAV-10 추가 예외 주입** 같은 모형의 R01·R06 보유 상태에 R17(슬롯 2, 가격 8)을 추가하고 0에테르로 R07 교체 구매한다. 별도로 +99에서 기존 성공 시드로 enhance_final을 호출한다. 각각 processed_requests INSERT 직후 기존 pg_temp.fail_save 트리거로 ZX001을 발생시켰다. 저장·회차·진행·통계·백업·도감·요청 snapshot이 직전과 같았다. 트리거 제거 후 같은 ID 재시도·재전송에서 반환 4, S01 활성·무료 갱신 1회, 최종 클리어 1회를 확인했다. 추가 대조는 임시 메모리 시험으로만 실행했다.
+- **SAV-29** `node Tools/CaseCheck/data-save.cjs`는 [판정표](../../qa/cases/data-save.md)의 마이그레이션 수 62→63 한 줄 차이로 실패했다. 메모리에서 해당 숫자만 맞춰 재대조한 결과 원문 15건과 백업·도감 15건 통과, 기존 9건 미확인이다. 판정표 갱신은 KPI 담당 범위다. `node Tools/CaseCheck/remaining.cjs` 통과. 최종 시도 전 새 실행 ID로 resume하면 +99·같은 장비·정지 장비 ID·잔액이 유지됐다. +100 이후 check 결과는 본편 전 없음 → ending → credits → result → 확인 후 없음, 게임 오버 미확인 결과도 result → 확인 후 없음이었다.
+- **통합 확인 대기** EnhanceStorageTests.ResumedFinalRequiresFreshHoldAndSendsOnlyOneAttempt에서 1.49초 중단 후 새로 1.5초를 채울 때만 한 번 전송되는지 확인한다. 본편 중단 시 20초 처음부터, 크레딧 중단 시 크레딧만 처음부터, 미확인 결과 재접속 시 결과만 표시하는지 확인한다. 실통신 1·2·4초 자동 재시도와 장기 장애 후 손실 경고·타이틀·로그아웃·재로그인은 미확인이다.
+
 ## 다른 작업표에서 맡는 항목
 
 내용이 겹쳐 한 곳으로 합쳤다. 아래 번호의 내용은 오른쪽 항목의 조건에 있다.
