@@ -91,7 +91,7 @@ public class SynergyActivationFrameTests
             type.GetField(field, flags).SetValue(view, null);
             type.GetMethod("OnDisable", flags).Invoke(view, null);
             Assert.IsFalse(overlay.blocksRaycasts);
-            Assert.IsZero(overlay.alpha);
+            Assert.That(overlay.alpha, Is.Zero);
         }
         finally
         {
