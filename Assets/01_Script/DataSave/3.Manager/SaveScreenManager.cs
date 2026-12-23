@@ -68,7 +68,13 @@ public class SaveScreenManager
         {
             return true;
         }
-        return report.RunId == run.RunId && report.Status == run.Status;
+        if (report.RunId != run.RunId || report.Status != run.Status)
+        {
+            return false;
+        }
+        // 저장 조회에서는 탄생 연출을 다시 시작하지 않는다. 게임 오버와 포기는 결과만 복원한다.
+        return report.EndingPhase == "result"
+            || (run.Status == "cleared" && report.EndingPhase is "ending" or "credits");
     }
 
     // Normal일 때만 원래 응답 처리를 계속한다. 일반 거절은 기존 오류 처리에 맡긴다.
