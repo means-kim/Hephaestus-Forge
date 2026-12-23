@@ -48,7 +48,7 @@ public class FlushAnalyticsUseCase
 
     public void ReturnToTitle()
     {
-        _eventManager.Record(AnalyticsEventType.ReturnTitle, null, null, null);
+        _eventManager.ReturnToTitle();
         Execute();
     }
 }
