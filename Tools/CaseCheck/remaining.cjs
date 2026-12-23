@@ -701,7 +701,8 @@ async function main(){
     for(const f of files) await run(dir+f)
     const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,
         shop,equip,pause,enhance})
-    const tests=[...trades,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
+    const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events})
+    const tests=[...sales,...trades,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
