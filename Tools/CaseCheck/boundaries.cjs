@@ -60,12 +60,14 @@ async function periodic(runId,payload,req=id(),expected=null){
     assert.deepEqual([result.request_id,result.success,result.error_code],[req,expected===null,expected])
     return result
 }
-async function run(name,test){
+async function run(name,test,{start=true}={}){
     await exec('begin')
     try {
         await exec(read('Tools/CaseCheck/player.sql'))
-        await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
-        await request('start_game',{execution_id:id()},{load:true})
+        if(start){
+            await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
+            await request('start_game',{execution_id:id()},{load:true})
+        }
         await test()
         await exec('set constraints all immediate')
         console.log('PASS',name)
@@ -78,7 +80,7 @@ async function main(){
     const [group='all',...extra]=process.argv.slice(2)
     const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
         buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
-        activity:require('./activity-boundaries.cjs')}
+        activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
     const bookmarks=await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
