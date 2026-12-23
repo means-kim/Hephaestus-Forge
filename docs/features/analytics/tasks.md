@@ -128,7 +128,8 @@
 - **원본 단일 표본**. game-feel이 전달한 `original.txt`의 `focused=false, unfocused=true, away=true`는 원본의 포커스 상실 처리와 일치한다. 당시 `collect=false, seq=0, waiting=0, unknown=false, sending=false`였다. 한 시점만 관찰해 이탈·복귀 전후의 차이와 제출 함수 호출 수는 미확인이다.
 - **#271 이전 후보 Play Mode**. visual의 `be893a9` GameScene에서 19:12:23·19:12:52 KST에 1920×1080·1440×1080으로 로그인 폼 → 가입 폼 열기 → 뒤로 가기를 확인했다. `Logs/visual-play/candidate-1920.txt`와 `candidate-1440.txt`의 각 3표본은 모두 포커스 이탈 중이었다. visual은 두 해상도에서 가입 폼의 분실 경고와 타이틀이 겹쳤다고 보고했다.
 - **포커스 전환**. `focus.txt`는 이탈 상태만 보였다. 재진입 후 `reentry-focus.txt`의 Game → Scene → Game에서 포커스는 참 → 거짓 → 참, `_awayMs.HasValue`는 거짓 → 참 → 거짓으로 바뀌었다. 두 해상도 폼 6표본과 재진입 3표본 모두 수집 비활성, 이벤트 순번·대기열 0, 미결 요청·전송 진행 없음이었다. Editor 창 전환이므로 WebGL 탭 복귀는 미확인이다.
-- **#271 포함 후보 Play Mode 미확인**. 로그인 전 자동 회차 진입이 없고 격리 대역이 없어 동의 상세 닫기와 회차에서 타이틀로 복귀하는 경로는 확인하지 못했다. 실전송이 차단된 로컬 환경에서 해당 화면과 포커스 전환 전후를 대조하고 `SubmitEventsAsync` 호출 수를 직접 확인해야 한다. 상태 표본만으로 호출 0회를 판정하지 않는다.
+- **격리 Play Mode**. 19:22~23 KST visual의 `f99e700d`는 #271을 포함하고 #276 문서와 `9375d2fe` 수정은 포함하지 않는다. 1920×1080에서 모의 인증과 메모리 PGlite로 참여 안내 → 상세 → 닫기 → 참여하지 않기 → 타이틀을 확인했다. `Logs/visual-play/local-consent.png`, `local-detail.png`, `local-title.png`와 `local-preconsent.txt` 1표본·`local-title.txt` 2표본을 대조했다. 세 표본 모두 수집 비활성, 이벤트 순번·대기열 0, 미결 요청·전송 진행 없음이었다.
+- **남은 계측**. 같은 격리 후보에서 게임 시작과 첫 강화 뒤 Game → Scene → Game 전환 시 일시정지 유지를 visual이 확인했다. 해당 전환 중 분석 수치와 `SubmitEventsAsync` 호출 수는 직접 확인하지 못했다. 수정 후 계정 전환과 화면 체류는 실전송이 차단된 후보에서 지연 응답과 함께 검증해야 한다. 상태 표본만으로 호출 0회를 판정하지 않는다.
 - **남은 확인**. GameScene의 도감 R20 선택 알림은 참여 시 1건, 거절 시 0건이어야 한다. WebGL 후보에서는 가짜 응답으로 탭 이탈·종료·재시작, 실제 15초 제한, 인증 전환, DTO 필드와 2초 대기 중 전체 시간 증가 최대 1초·실제 시간 및 B02 차감 0을 확인한다.
 
 - [x] ANA-14 `UI/Analytics/`, UseCase, Manager, Domain·DTO와 Repository를 [ADR §6](./adr.md)대로 연결한다. 참여 상태가 확인된 뒤에만 이벤트를 생성한다. 다른 기능의 UI가 Repository를 직접 호출하지 않는지 검사한다.
