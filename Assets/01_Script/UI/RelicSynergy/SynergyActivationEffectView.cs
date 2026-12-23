@@ -136,7 +136,11 @@ public class SynergyActivationEffectView : MonoBehaviour
                 }
 
                 await UniTask.NextFrame();
-                if (version != _version || !HasTargets())
+                if (version != _version)
+                {
+                    throw new OperationCanceledException();
+                }
+                if (!HasTargets())
                 {
                     return;
                 }
@@ -199,7 +203,9 @@ public class SynergyActivationEffectView : MonoBehaviour
         }
     }
 
-    private void OnDisable()
+    private void OnDisable() => CancelPlayback();
+
+    internal void CancelPlayback()
     {
         _version++;
         Clear();
