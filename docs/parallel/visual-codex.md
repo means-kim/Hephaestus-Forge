@@ -24,6 +24,20 @@
 | 7 | `feat/visual-synergy` | 시너지 상태와 발동 표시([SYN-15](../features/relic-synergy/tasks.md)) | `Assets/03_Sprite/Synergy/`, `Assets/03_Sprite/UI/Common/` |
 | 8 | `feat/visual-common` | 재화 아이콘과 공통 패널·버튼 적용. `UI/Core/`는 고치지 않고 요청으로 남긴다 | `Assets/03_Sprite/Currency/`, `Assets/03_Sprite/UI/Common/` |
 
+위 5~8은 코드를 끝냈고 Unity 확인을 거쳐 합친다. 그동안 다음 작업을 이어서 한다.
+
+| 순서 | 브랜치 | 작업 |
+| --- | --- | --- |
+| 9 | `feat/visual-recovery` | `RecoveryView`: 부족한 골드, 첫 행동, 확률에 따른 회생, 포기 버튼과 확인창([FLW-36](../features/game-flow/tasks.md)). 골드 부족 강조와 "불꽃이 꺼졌다" 게임 오버 연출(FLW-52) |
+| 10 | `feat/visual-buff-effects` | 버프 획득·발동·종료 연출과 +99 특별 파괴 연출([BUF-32, BUF-33, BUF-37](../features/buff/tasks.md)의 화면 부분). `BuffEventDto`를 받아 재생한다. #39가 `main`에 합쳐진 뒤에 시작한다 |
+| 11 | `feat/visual-tutorial` | `TutorialView`: 대사, 강조 표시, 건너뛰기(FLW-34, FLW-50의 화면 부분) |
+| 12 | `feat/visual-ending` | 초심 탄생과 상세 화면, 엔딩 본편, 크레딧(FLW-39, FLW-55, FLW-56, FLW-60의 화면 부분) |
+
+- 9의 값과 함수는 PR #54의 "codex-visual" 요청과 게임 진행 ADR의 "구현 계약 (회생 판정)"을 따른다.
+- 결과 화면(FLW-40, FLW-57)은 `claude-stage2`가 `run_result`의 DTO와 UseCase를 만든 뒤에 한다.
+- 앞 순서가 다른 작업을 기다리면 다음 순서로 넘어간다.
+- 음향과 새 그림이 필요하면 만들지 않고 "필요한 에셋"에 적는다. HUD 캔버스가 Overlay라 `ParticleSystem`이 보이지 않으므로 입자는 `Image`로 만든다.
+
 - 배경 파일 BG01~BG08은 대장간 1~8단계(+0·5·15·30·50·75·99·100)에 차례로 대응한다.
 - 단계 판정과 확률 같은 게임 규칙을 화면에서 계산하지 않는다. View는 정해진 값을 받아 보여 주기만 한다. 회차 상태나 강화 결과처럼 아직 없는 기능과의 연결은 남은 범위로 적는다.
 - 할 수 없는 부분이 있는 항목은 체크하지 않고, 끝낸 범위와 남은 범위를 그 아래에 적는다.

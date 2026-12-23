@@ -4,14 +4,16 @@ using Cysharp.Threading.Tasks;
 public class EnhanceUseCase
 {
     private readonly EnhanceManager _enhanceManager;
+    private readonly PlayTimeManager _playTimeManager;
     private readonly PlayEnhanceEffectUseCase _playEnhanceEffectUseCase;
     private readonly ShowCurrencyChangesUseCase _showCurrencyChangesUseCase;
 
     public EnhanceUseCase(
-        EnhanceManager enhanceManager, PlayEnhanceEffectUseCase playEnhanceEffectUseCase,
-        ShowCurrencyChangesUseCase showCurrencyChangesUseCase)
+        EnhanceManager enhanceManager, PlayTimeManager playTimeManager,
+        PlayEnhanceEffectUseCase playEnhanceEffectUseCase, ShowCurrencyChangesUseCase showCurrencyChangesUseCase)
     {
         _enhanceManager = enhanceManager;
+        _playTimeManager = playTimeManager;
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _showCurrencyChangesUseCase = showCurrencyChangesUseCase;
     }
@@ -30,7 +32,7 @@ public class EnhanceUseCase
         }
 
         var response = await _enhanceManager.EnhanceAsync(
-            _playEnhanceEffectUseCase.StrikeAsync, _playEnhanceEffectUseCase.RevealAsync);
+            _playTimeManager.Current, _playEnhanceEffectUseCase.StrikeAsync, _playEnhanceEffectUseCase.RevealAsync);
         if (response?.ErrorCode == RpcErrorCode.InsufficientGold)
         {
             NotifyShortage();
