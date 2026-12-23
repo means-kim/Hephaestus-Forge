@@ -5,17 +5,29 @@ using System.Linq;
 public class CodexProgress
 {
     private readonly HashSet<string> _seen = new HashSet<string>();
+    private readonly HashSet<string> _confirmed = new();
+    private string _confirmedCategory;
+    private bool _confirmedCover;
     private string _last;
     private bool _cover;
 
     public bool HasChanges => _seen.Count > 0 || HasBookmark;
     private bool HasBookmark => _last != null || _cover;
 
+    // 행동 응답은 읽음 저장보다 먼저 만들어졌어도 나중에 도착할 수 있다.
+    // 실제 이어하기에서는 서버 기준으로 돌아가고 미전송 변경분만 유지한다.
+    public void ResetConfirmed()
+    {
+        _confirmed.Clear();
+        _confirmedCategory = null;
+        _confirmedCover = false;
+    }
+
     public void Overlay(CodexStateDto state)
     {
-        state.LastCategory = _last ?? state.LastCategory;
-        state.CoverSeen |= _cover;
-        foreach (var entry in state.Entries.Where(e => _seen.Contains(e.ContentId)))
+        state.LastCategory = _last ?? _confirmedCategory ?? state.LastCategory;
+        state.CoverSeen |= _cover || _confirmedCover;
+        foreach (var entry in state.Entries.Where(e => _seen.Contains(e.ContentId) || _confirmed.Contains(e.ContentId)))
         {
             entry.IsNew = false;
         }
@@ -52,6 +64,9 @@ public class CodexProgress
 
     public void Confirm(CodexProgressDto sent)
     {
+        _confirmed.UnionWith(sent.Seen);
+        _confirmedCategory = sent.LastCategory ?? _confirmedCategory;
+        _confirmedCover |= sent.CoverSeen;
         _seen.ExceptWith(sent.Seen);
         if (sent.LastCategory == _last)
         {
