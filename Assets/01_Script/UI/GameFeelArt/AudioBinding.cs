@@ -7,7 +7,7 @@ using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-// 하나의 직렬화 필드와 원본 WAV를 대조한다. 소스 전용 칸은 클립을 PlayOneShot으로 받는다.
+// 직렬화된 클립 또는 전용 소스의 클립을 원본 WAV와 대조한다.
 public sealed class AudioBinding
 {
     internal enum Mode { Check, Assign, Verify }
@@ -28,7 +28,7 @@ public sealed class AudioBinding
         Path = path;
         Owner = owner;
         Field = field;
-        ClipPath = clip == null ? null : "Assets/05_Audio/" + clip + ".wav";
+        ClipPath = "Assets/05_Audio/" + clip + ".wav";
         _source = source;
         _loop = loop;
         _count = count;
@@ -72,8 +72,8 @@ public sealed class AudioBinding
             return false;
         }
         label += $" ({owner.name})";
-        var clip = ClipPath == null ? null : AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath);
-        if (clip == null && ClipPath != null)
+        var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(ClipPath);
+        if (clip == null)
         {
             errors.Add(label + " 원본 누락 " + ClipPath);
             return false;

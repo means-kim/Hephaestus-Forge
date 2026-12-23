@@ -9,6 +9,9 @@ public static class ScreenAudioPlan
     private const string Forge = Prefab + "GameFlow/ForgeMusic.prefab";
     private const string Title = Prefab + "GameFlow/Title.prefab";
     private const string Enhance = "Assets/07_Data/Enhance/EnhanceEffectCatalog.asset";
+    private const string Shop = Prefab + "Shop/Shop.prefab";
+    private const string Storage = Prefab + "Storage/Storage.prefab";
+    private const string Pause = Prefab + "GameFlow/PauseRun.prefab";
 
     private static readonly string[] Music =
     {
@@ -53,6 +56,25 @@ public static class ScreenAudioPlan
             yield return new AudioBinding(Title, typeof(TitleButtonFeedback), "_hoverSound", "SFX/UI/SE12_04_Hover", count: 6);
             yield return new AudioBinding(Title, typeof(TitleButtonFeedback), "_wood", "SFX/UI/SE12_02_Wood", count: 6);
             yield return new AudioBinding(Title, typeof(TitleButtonFeedback), "_paper", "SFX/UI/SE12_03_Paper", count: 6);
+
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_shopOpenSound", "SFX/Shop/SE14_05_Shop");
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_buySound", "SFX/Shop/SE18_Buy");
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_refreshSound", "SFX/Shop/SE19_Refresh");
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_lockSound", "SFX/Shop/SE20_Lock");
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_unlockSound", "SFX/Shop/SE20_02_Unlock");
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_revealSound", "SFX/Shop/SE36_Reveal");
+            yield return new AudioBinding(Shop, typeof(ShopEffectView), "_tripleSound", "SFX/Shop/SE36_03_Triple");
+
+            yield return new AudioBinding(Storage, typeof(StorageSlotBarView), "_panelOpenSound", "SFX/Storage/SE14_Panel");
+            yield return new AudioBinding(Storage, typeof(StorageSlotBarView), "_chestCloseSound", "SFX/Storage/SE14_01C_ChestClose");
+            yield return new AudioBinding(Storage, typeof(StorageSlotBarView), "_storeSound", "SFX/Storage/SE33_Store");
+            yield return new AudioBinding(Storage, typeof(StorageSlotBarView), "_returnSound", "SFX/Storage/SE34_Return");
+            yield return new AudioBinding(Storage, typeof(StorageSlotBarView), "_glintSound", "SFX/Storage/SE35_Glint");
+
+            yield return new AudioBinding(Pause, typeof(PauseRunView), "_denySound", "SFX/UI/SE13_Deny");
+            yield return new AudioBinding(Pause, typeof(PauseRunView), "_settingsSound", "SFX/UI/SE14_02_Gear");
+            yield return new AudioBinding(Pause, typeof(PauseRunView), "_pauseSound", "SFX/UI/SE14_03_Pause");
+            yield return new AudioBinding(Pause, typeof(PauseRunView), "_confirmSound", "SFX/UI/SE14_04_Confirm");
         }
     }
 

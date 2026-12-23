@@ -11,13 +11,15 @@ public class ScreenAudioAssignmentTests
     public void TargetSlotsAreUniqueAndUseExistingClips()
     {
         var bindings = ScreenAudioPlan.Bindings.ToArray();
+        Assert.AreEqual(48, bindings.Length);
+        CollectionAssert.AllItemsAreUnique(bindings.Select(b => b.ClipPath).ToArray());
         CollectionAssert.AllItemsAreUnique(bindings.Select(b => (b.Path, b.Owner, b.Field, b.Index)).ToArray());
         foreach (var path in bindings.Select(b => b.Path).Distinct())
         {
             Assert.IsNotNull(AssetDatabase.LoadMainAssetAtPath(path), path);
         }
         var clips = ScreenAudioPlan.SceneBindings.Concat(bindings).Select(b => b.ClipPath);
-        foreach (string path in clips.Where(p => p != null).Distinct())
+        foreach (string path in clips.Distinct())
         {
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<AudioClip>(path), path);
         }
