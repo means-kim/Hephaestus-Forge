@@ -10,15 +10,17 @@ internal sealed class CurrencyMotion
     private readonly Image _target;
     private readonly TMP_Text _amount;
     private readonly Image _token;
+    private readonly Image _trail;
     private bool _spent;
     private bool _gold;
     private bool _fly;
     private float _age = Duration;
     private long _delta;
 
-    public CurrencyMotion(Transform parent, Image target, TMP_FontAsset font)
+    public CurrencyMotion(Transform parent, Image target, TMP_FontAsset font, Image trail)
     {
         _target = target;
+        _trail = trail;
         _amount = Create<TextMeshProUGUI>(parent, "Change", new Vector2(280, 44));
         _amount.font = font;
         _amount.fontSize = 26;
@@ -43,9 +45,14 @@ internal sealed class CurrencyMotion
         _spent = change.Current < change.Previous;
         _gold = change.Type == CurrencyType.Gold;
         long delta = change.Current - change.Previous;
-        _delta = _age < Arrival ? _delta + delta : delta;
+        // 같은 비행에 합산해도 첫 지급의 도착 시각은 미루지 않는다.
+        if (_age >= Arrival)
+        {
+            _age = 0;
+            _delta = 0;
+        }
+        _delta += delta;
         _amount.text = _delta.ToString("+#,0;-#,0;0");
-        _age = 0;
         // 판매 금화는 장비에서 출발하는 SellEffectView가 이미 그린다.
         bool sale = change.Reason is CurrencyReason.EquipmentSale or CurrencyReason.BulkSale or CurrencyReason.AutoSale;
         bool saleCoins = _gold && sale;
@@ -69,13 +76,23 @@ internal sealed class CurrencyMotion
 
         float t = Mathf.Clamp01(_age / Arrival);
         float fade = Mathf.InverseLerp(_spent ? 0 : Arrival, Duration, _age);
-        _token.enabled = _fly && t < 1;
+        bool flying = _fly && t < 1;
+        _token.enabled = flying && _token.sprite != null;
+        if (_trail != null)
+        {
+            _trail.enabled = _token.enabled && _trail.sprite != null;
+        }
         if (_token.enabled)
         {
             _token.rectTransform.position = _target.transform.position;
             _token.rectTransform.anchoredPosition += _gold
                 ? new Vector2(132 + 45 * Mathf.Sin(t * Mathf.PI), -92) * (1 - t * t)
                 : new Vector2(18 * Mathf.Sin(t * Mathf.PI), -76 * (1 - t));
+            if (_trail != null && _trail.enabled)
+            {
+                _trail.rectTransform.position = _token.rectTransform.position;
+                _trail.rectTransform.anchoredPosition += Vector2.down * 18;
+            }
         }
 
         _amount.enabled = _spent || t >= 1;
@@ -90,6 +107,10 @@ internal sealed class CurrencyMotion
     public void Clear()
     {
         _age = Duration;
+        if (_trail != null)
+        {
+            _trail.enabled = false;
+        }
         if (_token != null)
         {
             _token.enabled = false;

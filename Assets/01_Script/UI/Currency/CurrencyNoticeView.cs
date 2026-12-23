@@ -9,6 +9,7 @@ public class CurrencyNoticeView : MonoBehaviour
     [SerializeField] private TMP_Text _noticeText;
     [SerializeField] private Image _goldIcon;
     [SerializeField] private Image _etherIcon;
+    [SerializeField] private Image _etherTrail;
 
     private readonly CurrencyMotion[] _motions = new CurrencyMotion[4];
 
@@ -55,6 +56,10 @@ public class CurrencyNoticeView : MonoBehaviour
 
     private void Clear()
     {
+        if (_etherTrail != null)
+        {
+            _etherTrail.enabled = false;
+        }
         foreach (var motion in _motions)
         {
             motion?.Clear();
@@ -96,7 +101,7 @@ public class CurrencyNoticeView : MonoBehaviour
 
         // 강화 비용과 대성공 환급은 같은 응답에서도 각각 보인다.
         int index = (gold ? 0 : 2) + (change.Current < change.Previous ? 1 : 0);
-        _motions[index] ??= new CurrencyMotion(transform, icon, _noticeText.font);
+        _motions[index] ??= new CurrencyMotion(transform, icon, _noticeText.font, index == 2 ? _etherTrail : null);
         _motions[index].Play(change);
     }
 
