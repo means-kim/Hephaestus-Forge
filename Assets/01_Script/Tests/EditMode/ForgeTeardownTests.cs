@@ -63,6 +63,28 @@ public class ForgeTeardownTests
         Disable(view);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 최종_축복은_정상_종료에서만_전용_음원을_활성으로_남긴다(bool completed)
+    {
+        _root.transform.SetParent(_external.transform, false);
+        var layer = _root.AddComponent<BuffDestructionView>();
+        var sound = new GameObject("Blessing").AddComponent<AudioSource>();
+        sound.transform.SetParent(_root.transform, false);
+        Set(layer, "_blessing", sound);
+        _root.SetActive(true);
+        Set(layer, "_played", true);
+
+        layer.Close(completed);
+
+        Assert.IsFalse(_root.activeSelf);
+        Assert.AreEqual(completed, sound.gameObject.activeInHierarchy);
+        Assert.AreEqual(completed, layer.HasBlessingTail);
+        Assert.AreEqual(1f, sound.pitch);
+        layer.StopBlessing();
+        Assert.IsFalse(layer.HasBlessingTail);
+    }
+
     [Test]
     public void 보호된_판정의_획득_이벤트는_축복이나_잠금을_시작하지_않는다()
     {
