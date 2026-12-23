@@ -69,7 +69,8 @@ public class SellEffectView : MonoBehaviour
         int playId = ++_playCount;
         float seconds = _playSaleEffectUseCase.Duration;
         Vector3 start = Camera.main.WorldToScreenPoint(_equipment.position);
-        ShowCoins(true);
+        // 도착점이 연결되지 않아도 확정된 판매의 소리와 입력 대기는 유지한다.
+        ShowCoins(_goldIcon != null);
         _sound.Play();
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
         {
@@ -86,6 +87,11 @@ public class SellEffectView : MonoBehaviour
 
     private void Pose(Vector3 start, float progress)
     {
+        if (_goldIcon == null)
+        {
+            return;
+        }
+
         for (int i = 0; i < _coins.Length; i++)
         {
             float delay = Stagger * i / _coins.Length;

@@ -202,6 +202,29 @@ public class SellTests
     }
 
     [Test]
+    public void 판매_금화_도착점이_없으면_이동을_생략한다()
+    {
+        var root = new GameObject("판매 연출", typeof(RectTransform));
+        try
+        {
+            var view = root.AddComponent<SellEffectView>();
+            var serialized = new UnityEditor.SerializedObject(view);
+            var coins = serialized.FindProperty("_coins");
+            coins.arraySize = 1;
+            coins.GetArrayElementAtIndex(0).objectReferenceValue = root.transform;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var pose = typeof(SellEffectView).GetMethod("Pose",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            pose.Invoke(view, new object[] { Vector3.one, 0.5f });
+            Assert.That(root.transform.position, Is.EqualTo(Vector3.zero));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 백강은_확인창도_열지_않는다()
     {
         var response = _sellManager.SellAsync(Equipment(100, 0, null),
