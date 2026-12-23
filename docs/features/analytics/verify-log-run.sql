@@ -58,6 +58,7 @@ begin
     (to_jsonb(e)::text like '%'||u::text||'%' or to_jsonb(e)::text like '%'||s::text||'%')) then raise exception 'FAIL PRIVATE'; end if;
   if exists(select from pg_proc f where f.pronamespace='public'::regnamespace and f.proname like '\_log\_%'
     and (has_function_privilege('anon',f.oid,'execute') or has_function_privilege('authenticated',f.oid,'execute'))) then raise exception 'FAIL GRANT'; end if;
+  update public.player_progress set tutorial_state='{"completed":["T01"]}' where player_id=u;
   update public.game_saves set current_gold=0,current_ether=0 where player_id=u;
   perform public.load_game(gen_random_uuid(),null,s,null,p||'{"mode":"sync"}');
   if (select count(*) from public.game_events where run_id=r and event_type in ('run_game_over','run_end'))<>2 then raise exception 'FAIL END'; end if;

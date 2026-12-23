@@ -12,6 +12,7 @@ const one=async q=>Object.values((await db.query(q)).rows[0])[0]
 async function bench(label) {
     await exec('begin')
     await exec(read('Tools/CaseCheck/player.sql'))
+    await exec(`update player_progress set tutorial_state='{"completed":["T01"]}'`)
     await exec("update analytics_preferences set participation_status='accepted',selected_at=now(),notice_version='2026-12-23'")
     const session="(auth.jwt()->>'session_id')::uuid"
     const start=await one(`select start_game(gen_random_uuid(),null,${session},null,jsonb_build_object('execution_id',gen_random_uuid()))`)
