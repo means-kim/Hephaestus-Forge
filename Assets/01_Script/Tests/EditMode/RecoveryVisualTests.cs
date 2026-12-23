@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 
 public class RecoveryVisualTests
 {
@@ -31,6 +33,87 @@ public class RecoveryVisualTests
         StringAssert.Contains("유물 3번", advice);
         StringAssert.Contains("상점 1번", advice);
         StringAssert.Contains("에테르 5", advice);
+    }
+
+    [Test]
+    public void ShortagePulseReturnsToOriginalSize()
+    {
+        Assert.That(RecoveryView.ShortageScale(0), Is.EqualTo(1));
+        Assert.That(RecoveryView.ShortageScale(0.175f), Is.GreaterThan(1));
+        Assert.That(RecoveryView.ShortageScale(0.35f), Is.EqualTo(1).Within(0.0001f));
+        Assert.That(RecoveryView.ShortageScale(8), Is.EqualTo(1).Within(0.0001f));
+    }
+
+    [TestCase(0.8f, 1, 0)]
+    [TestCase(1.05f, 0.5f, 0)]
+    [TestCase(1.3f, 0, 0)]
+    [TestCase(2.5f, 0, 0)]
+    [TestCase(2.75f, 0, 0.5f)]
+    [TestCase(3, 0, 1)]
+    public void LavaStopsBeforeCaptionAppears(float age, float speed, float alpha)
+    {
+        Assert.That(GameOverView.Duration, Is.EqualTo(3));
+        Assert.That(GameOverView.LavaSpeed(age), Is.EqualTo(speed).Within(0.0001f));
+        Assert.That(GameOverView.CaptionAlpha(age), Is.EqualTo(alpha).Within(0.0001f));
+    }
+
+    [Test]
+    public void GameOverIgnoresBackgroundAndFirstResumeFrame()
+    {
+        var root = new GameObject("GameOver");
+        try
+        {
+            var view = root.AddComponent<GameOverView>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var method = typeof(GameOverView).GetMethod("CanAdvance", flags);
+            bool CanAdvance(bool focused) => (bool)method.Invoke(view, new object[] { focused });
+
+            Assert.IsFalse(CanAdvance(false));
+            Assert.IsFalse(CanAdvance(true));
+            Assert.IsTrue(CanAdvance(true));
+            view.SendMessage("OnApplicationPause", true);
+            Assert.IsFalse(CanAdvance(true));
+            view.SendMessage("OnApplicationPause", false);
+            Assert.IsFalse(CanAdvance(true));
+            Assert.IsTrue(CanAdvance(true));
+            view.SendMessage("OnApplicationFocus", false);
+            view.SendMessage("OnApplicationFocus", true);
+            Assert.IsFalse(CanAdvance(true));
+            Assert.IsTrue(CanAdvance(true));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GameOverWithoutSceneEffectsReleasesWaiterOnce(bool active)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/GameOver.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            instance.SetActive(active);
+            var view = instance.GetComponent<GameOverView>();
+            var requests = new RequestStatusManager();
+            int finished = 0;
+            view.Finished += () => finished++;
+            view.Play(requests, 99);
+            Assert.AreEqual(active, requests.IsInputLocked);
+            if (active)
+            {
+                view.SendMessage("OnDisable");
+                view.SendMessage("OnDisable");
+            }
+            Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
     }
 
     [TestCase(5)]
