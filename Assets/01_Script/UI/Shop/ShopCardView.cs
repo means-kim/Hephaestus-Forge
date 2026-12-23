@@ -5,6 +5,33 @@ using UnityEngine.UI;
 
 public class ShopCardView : MonoBehaviour
 {
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
+    private Image _back;
+
+    internal Image PrepareBack()
+    {
+        if (_back != null || _gameFeelArt == null)
+        {
+            return _back;
+        }
+        var sprite = _gameFeelArt.Find("UI28")?.FrameAt(0);
+        if (sprite == null)
+        {
+            return null;
+        }
+        var node = new GameObject("UI28", typeof(RectTransform));
+        node.transform.SetParent(transform, false);
+        _back = node.AddComponent<Image>();
+        _back.sprite = sprite;
+        _back.raycastTarget = false;
+        _back.enabled = false;
+        var rect = _back.rectTransform;
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.sizeDelta = Vector2.zero;
+        return _back;
+    }
+
     [SerializeField] private GameObject _synergyGlow;
     [SerializeField] private GameObject _synergyIcon;
     [SerializeField] private TMP_Text _description;

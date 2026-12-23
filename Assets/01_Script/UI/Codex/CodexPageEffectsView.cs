@@ -70,6 +70,12 @@ public class CodexPageEffectsView : MonoBehaviour
         return reverse ? 7 - frame : frame;
     }
 
+    internal void BindBook(Image overlay, Sprite[] frames)
+    {
+        _bookOverlay = overlay;
+        _bookFrames = frames;
+    }
+
     public void PlayBook(bool reverse)
     {
         HideBook();

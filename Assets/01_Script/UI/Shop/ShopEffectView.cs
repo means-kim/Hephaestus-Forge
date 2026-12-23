@@ -28,6 +28,20 @@ public class ShopEffectView : MonoBehaviour
         }
     }
 
+    internal void BindCards(ShopCardView[] cards)
+    {
+        if (_flip != null)
+        {
+            return;
+        }
+        var backs = Array.ConvertAll(cards, card => card.PrepareBack());
+        if (Array.Exists(backs, back => back != null))
+        {
+            _flip = gameObject.AddComponent<ShopFlipView>();
+            _flip.Bind(Array.ConvertAll(cards, card => (RectTransform)card.transform), backs);
+        }
+    }
+
     public async UniTask RefreshAsync(ShopConfigDto config, ShopResponseDto result)
     {
         int version = ++_refresh;
