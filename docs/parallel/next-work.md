@@ -39,56 +39,31 @@
 | `codex-visual` | 1 | `docs/needed-assets` | 사용자가 만들 **에셋 목록**: 기획서, 코드의 카탈로그와 PR이 요구하는 그림·소리를 저장소의 파일과 대조해 `docs/parallel/needed-assets.md`에 정리. 이름, 크기나 길이, 쓰이는 곳, 우선순위를 적고 이미 있는 것은 뺀다 |
 | | 2 | `docs/prefab-plan` | 상점, 보관함, 도감, 결과, 일시정지, 최종 도전의 프리팹 제작 준비서: 오브젝트 구조, 연결할 참조, 쓸 스프라이트, 확인할 동작. 보류가 풀리면 바로 만들 수 있게 한다 |
 
-## Unity 확인 시작 (15:05부터)
+## 이어서 할 일 (15:45부터)
 
-사용자가 Editor 보류를 풀었다. 이 절이 아래의 보류 문구보다 먼저다.
-
-- `codex-visual`은 아스트라 6.3 높음의 새 세션이 맡고, [절차서](unity-check-codex.md)의 "이번 확인"을 가장 먼저 한다. 이 세션만 원래 폴더와 열린 Editor를 쓴다. 다른 세션은 계속 건드리지 않는다.
-- `claude-stage2`는 확인이 끝날 때까지 `integration/next`에 수정만 합치고, 새 기능 PR은 기다리게 한다. `main` 병합 뒤 씬 연결을 맡는다.
-- 다른 세션은 하던 일을 계속한다. 자기 PR에 확인 결과가 달리면 그 수정부터 한다.
-- 유물·시너지·재화의 게임필(`feat/game-feel-relic`)은 Unity 확인이 끝난 뒤 `codex-visual`이 이어서 한다.
-
-## 이어서 할 일 (14:40부터)
-
-앞의 배정은 `claude-stage2`의 공용 연결을 빼고 모두 끝났다. 화면 없는 PR 9개도 `main`에 합쳤다.
+**원래 폴더와 열린 Unity Editor는 다시 보류다.** 사용자가 에셋을 만들고 있다. 통합 브랜치의 화면 확인과 `main` 병합(#166), 새 프리팹 6종, 음원 13개 연결은 끝났다. 앞의 배정도 모두 끝났다.
 
 | 세션 | 순서 | 브랜치 | 작업 |
 | --- | --- | --- | --- |
-| `claude-stage2` | 1 | - | `integration/next` 기준 새 PR(#129, #131~#137)을 합쳐 시험하고, #133의 공용 연결 요청을 반영 |
-| | 수시 | - | 아래에서 나오는 마이그레이션 적용. `fix/save-recovery`를 가장 먼저 한다. `feat/log-retention`과 `feat/dev-tools`는 사용자 허락 전에는 적용하지 않는다 |
-| `claude-verify` | 1 | `test/server-first` | 새 테스트 계정 `CoreTestD` 하나를 게임의 가입 절차로 만들어 첫 강화 0G, 일반 성공, 잔액 유지, 두 번째 강화부터의 비용, 재전송을 확인. 사용자가 허락했다. 이 계정 하나만 만든다 |
-| | 2 | `test/server-recovery` | 저장 복구와 상점 NEW의 서버 적용 댓글이 달린 뒤 실제 서버 확인. 저장을 일부러 손상시키는 시험은 하지 않는다 |
-| `claude-analytics` | 1 | `feat/shop-seen` | 상점을 확인하면 NEW가 재접속 뒤에도 꺼져 있게 한다. 도감 읽음처럼 `update_play_state`의 변경분으로 보내고 서버의 `_shop_mark_seen`을 부른다. 회차와 상품 버전이 맞을 때만 끈다. 이 작업 동안 `Shop/`의 해당 코드를 고칠 수 있다 |
-| `codex-kpi` | 1 | `fix/save-recovery` | **최우선.** CORE-14: 현재 저장을 먼저 검증하고, 손상됐으면 정상 백업을 덮어쓰지 않고 같은 계정·회차의 유효한 백업으로만 복구해 알린다. 유효한 백업이 없으면 바꾸지 않고 중단한다. #138의 재현 3건이 통과해야 한다 |
-| | 2 | `feat/save-reset` | CORE-14의 `reset_game_data` 서버 함수: 본인 계정만, 확인값이 있을 때만 초기화하고 이전 세션과 백업을 무효로 한다 |
-| | 3 | `feat/log-retention` | ANA-31: 보관 기간이 지난 분석 원본의 자동 삭제. SQL과 PGlite 시험까지만 하고 적용은 사용자 허락 뒤에 한다 |
-| `codex-stage2` | 1 | `feat/save-screens` | CORE-14의 클라이언트: 복구 안내, 백업이 없을 때의 안내, 경고와 3초 홀드 뒤 초기화. 새 폴더 `DataSave/`와 `UI/DataSave/`에 만들고 공용 연결은 PR에 요청한다. 응답 형식은 `codex-kpi`의 PR과 맞춘다 |
-| `codex-forge` | 1 | `fix/destruction-time` | 파괴·축복 연출을 공통 타격 1초 뒤 2초로 줄여 합계 3초로 맞춘다(#133의 요청) |
-| | 2 | `feat/dev-tools` | SAV-27: 개발자 확인 도구. 서버가 개발자 계정인지 확인하고 일반 계정은 모두 거절한다. 조작한 회차는 `is_test`로 표시한다. 화면은 Editor와 개발 빌드에만 넣는다. 새 폴더 `DevTools/`, `UI/DevTools/`를 쓰고, 적용은 사용자 허락 뒤에 한다 |
-| `codex-flow` | 1 | `docs/webgl-check` | CORE-12의 빌드 전 점검: 코드 제거(IL2CPP)로 빠질 수 있는 DTO, 브라우저의 소리 자동 재생 제한, 탭 전환과 종료, 스레드·소켓 사용, 매 프레임 메모리 할당. 결과를 `docs/qa/webgl-check.md`에 적고 담당 폴더의 문제는 고친다. 빌드는 하지 않는다 |
-| `codex-visual` | 1 | `feat/prefab-scripts` | [프리팹 제작 준비서](prefab-plan.md)의 여섯 화면을 만드는 Editor 실행용 스크립트. `Assets/` 밖의 `Tools/Prefab/`에 두고 보류가 풀리면 `unity command script eval --file`로 실행한다. 지금은 실행하지 않는다 |
-| | 2 | `docs/audio-map` | 저장소에 올라온 음원을 어느 카탈로그의 어느 필드에 연결할지 표로 정리 |
+| `claude-stage2` | 1 | `feat/scene-content` | `integration/next`에 최신 `main`을 합친 뒤, 새 프리팹 6종(상점, 보관함, 도감, 결과, 일시정지, 최종 도전)을 `GameScene`에 배치하고 연결한다. 자기 워크트리의 배치 모드로만 한다. 비어 있는 참조를 찾는 시험을 넣는다 |
+| | 2 | - | 고쳐진 #164와 아래 PR을 통합하고 시험. #152, #158은 사용자 허락 전에는 적용하지 않는다 |
+| `claude-verify` | 1 | `test/server-storage-move` | `move_storage_slot`의 실제 서버 확인: 이동, 교환, 거절, 재전송, 동시 요청, 다른 계정 |
+| `claude-analytics` | 1 | `feat/analytics-content` | ANA-15의 남은 부분: 상점, 보관함, 도감의 체류와 미구매 종료. 참여한 사용자만, 문서에 있는 항목만 기록한다 |
+| `codex-kpi` | 1 | - | 서버 적용과 확인이 끝난 #162를 다시 시험해 `main`에 병합. #138은 손상 3건이 고쳐진 지금의 결과로 갱신하고, 강화 사례 시험의 기존 실패 3건도 해결 |
+| | 2 | `docs/task-audit` | 모든 `tasks.md`를 실제 코드, 시험, 서버 확인 기록과 대조한다. 확인까지 끝난 항목만 체크하고, 나머지는 남은 확인을 한 줄로 적는다. 끝나면 기능별 완료 수와 남은 이유를 `docs/parallel/progress.md`에 정리 |
+| `codex-stage2` | 1 | `fix/webgl-requests` | WebGL 빌드에서 필드가 사라질 수 있는 익명 요청 두 곳(`EndingProgressRepository.SaveAsync`, `GameFlowRepository.ConfirmResultAsync`)을 보존되는 DTO로 바꾼다. 같은 방식이 다른 Repository에도 있는지 찾는다 |
+| | 2 | `test/session-guard` | 이전 회차, 로그아웃, 계정 전환 뒤 늦게 온 응답이 상점·보관함·도감·유물 상태를 덮지 않는지 시험하고 고친다 |
+| `codex-forge` | 1 | `feat/game-feel-hit` | #164의 판매 시험 실패 수정 |
+| | 2 | `fix/effect-teardown` | 플레이를 끝낼 때 `EnhanceResultEffectView`가 파괴된 참조에 접근하는 오류(#94 댓글) 수정. 담당 폴더의 다른 화면도 종료 순서와 관계없이 정리되는지 확인 |
+| `codex-flow` | 1 | `test/full-run` | 가짜 서버로 한 판 전체를 잇는 시험: 시작 → 강화 → 판매 → 구매 → +99 → 최종 도전 → 엔딩 → 결과 → 재도전. 게임 오버, 포기, 중간 이탈 뒤 복귀도 포함. 찾은 문제는 담당 세션에 알린다 |
+| | 2 | `fix/flow-teardown` | `UI/GameFlow/`와 `UI/GameFeel/`의 종료·재진입 정리, 재생 중 메모리 할당 줄이기 |
+| `codex-visual` | 1 | `feat/game-feel-relic` | #159의 남은 코드. Editor 없이 끝낼 수 있는 부분까지 |
+| | 2 | `docs/audio-map-2` | 그 뒤 `main`에 올라온 음원(환경음, 음악 레이어, 결과음 등)의 연결 위치를 연결표에 추가하고, 에셋 목록에서 완성된 것을 뺀다. 실제 연결은 보류가 풀린 뒤에 한다 |
 
-- 서버 함수를 새로 만들거나 바꾸면 롤백 시험 SQL을 같이 올리고, `search_path = ''`와 실행 권한 회수를 확인한다.
-- `codex-kpi`는 이번에 한해 저장·불러오기 서버 함수를 바꿀 수 있다. 확정된 거래, 영구 기록, 저장 버전을 되돌리지 않는다.
+- 새 코드는 `origin/integration/next`에서 시작하고 그 브랜치를 기준으로 PR을 올린다. 서버 시험과 문서는 `main`에서 시작한다.
+- `integration/next`의 새 내용은 화면 확인 뒤에 `main`에 합친다.
 
-## 게임필 (15:00부터)
-
-사용자가 게임필 기준을 새로 정했다(#149). 화면 연출을 만지는 세션은 [적용 명세](../features/game-feel/spec-fixed.md)와 [ADR-014](../features/game-feel/adr.md), 자기 기능 문서의 "게임필 연동" 절을 먼저 읽는다. 기존 연출과 다르면 적용 명세를 따른다. 지금 하던 배정을 마친 뒤 시작한다.
-
-| 세션 | 순서 | 브랜치 | 작업 |
-| --- | --- | --- | --- |
-| `codex-flow` | 1 | `feat/game-feel-core` | **다른 세션이 기다리므로 가장 먼저.** GF-02·03의 공통 코드: 회차·요청별 중복 제거, 대표 연출 선택, 확대·섬광·흔들림 한 번, 취소와 복원. 새 폴더 `GameFeel/`, `UI/GameFeel/`. 다른 세션이 부를 이름과 입력값을 PR 설명 맨 위에 적는다 |
-| | 2 | `feat/game-feel-flow` | GF-09, GF-11의 대장간 배경, GF-16 |
-| `codex-forge` | 1 | `feat/game-feel-combo` | GF-07의 클라이언트: 콤보 표시 구간 7행과 이전 버전 회차의 조회. 서버 데이터는 `codex-kpi`가 만든다 |
-| | 2 | `feat/game-feel-hit` | GF-06·08의 강화·버프 부분, GF-11의 장비 부분, GF-13의 판매 부분 |
-| `codex-visual` | 1 | `docs/game-feel-audit` | GF-01: 기존 카탈로그와 재생 코드를 원문 §00과 대조. [에셋 목록](needed-assets.md)에 신규 그림 46종과 게임필에 필요한 소리를 P0 → P1 → P2 순으로 추가하고, "새로 그려야 할 필수 그림은 없다"는 문장을 고친다. 이미 올라온 것은 뺀다. 프리팹 스크립트(#147)에 필요한 자리도 확인한다 |
-| | 2 | `feat/game-feel-relic` | GF-08·12의 유물·시너지 부분, GF-13의 재화 부분 |
-| `codex-stage2` | 1 | `feat/game-feel-content` | GF-13의 보관함 부분, GF-14의 상점·도감 |
-| `codex-kpi` | 1 | `feat/combo-tiers` | GF-07의 서버: 새 밸런스 버전의 콤보 표시 구간 7행. 기존 버전과 확률·비용·콤보 계산은 바꾸지 않는다. 진행 중인 회차는 이전 버전을 그대로 읽는지 PGlite로 확인한다. 이미 적용된 SQL은 고치지 않는다 |
-| `claude-stage2` | 수시 | - | `feat/combo-tiers`의 서버 적용, `GameFeelUseCase`의 공용 연결, 통합 시험 |
-| `claude-verify` | 이어서 | `test/server-combo` | `feat/combo-tiers` 적용 뒤 이전 버전 회차와 새 회차의 조회 확인 |
-| `claude-analytics` | - | - | 배정 없음. 게임필 때문에 새로 수집할 항목은 없다 |
+### 게임필에서 계속 지킬 것
 
 - 공통 코드가 나오기 전에는 자기 화면 안에서 끝나는 부분부터 한다. 확대, 섬광, 화면 흔들림을 각자 따로 만들지 않는다.
 - **새 그림은 사용자가 만들고 있고, 승인한 뒤에만 연결한다.** 지금은 참조가 비어 있어도 오류 없이 넘어가는 코드까지만 만든다. 임시 그림을 새로 만들지 않는다.
