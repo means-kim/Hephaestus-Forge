@@ -9,9 +9,13 @@ public class GetEnhanceDisplayUseCase
     {
         _enhanceManager = enhanceManager;
         _enhanceManager.Changed += () => Changed?.Invoke();
+        _enhanceManager.Restored += () => Restored?.Invoke();
     }
 
     public event Action Changed;
+
+    // 회차에 다시 들어왔다. 화면에 남은 이전 선택은 버린다.
+    public event Action Restored;
 
     public EnhanceDisplay Execute()
     {

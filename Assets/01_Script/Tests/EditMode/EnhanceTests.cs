@@ -21,6 +21,7 @@ public class EnhanceTests
     private SellManager _sellManager;
     private FakeRepository _repository;
     private EnhanceManager _enhanceManager;
+    private RunStateManager _runState;
 
     [SetUp]
     public void SetUp()
@@ -34,14 +35,14 @@ public class EnhanceTests
         var synergy = new SynergyManager(masterData, relics);
         _buffManager = new BuffManager(_status, new BuffTimer(() => _nowMs));
         var shop = new ShopManager(null, masterData, _status, _currencyManager, relics, synergy, _buffManager);
-        var runState = new RunStateManager(_currencyManager, _equipmentManager, relics, synergy, _buffManager, shop);
+        _runState = new RunStateManager(_currencyManager, _equipmentManager, relics, synergy, _buffManager, shop);
         _sellManager = new SellManager(
-            null, masterData, _status, _currencyManager, _equipmentManager, relics, _buffManager, shop, runState);
+            null, masterData, _status, _currencyManager, _equipmentManager, relics, _buffManager, shop, _runState);
         _repository = new FakeRepository();
         _enhanceManager = new EnhanceManager(
             _repository, masterData, new GameRequestManager(null, null, null, null), _status, _currencyManager,
-            _equipmentManager, _buffManager, _sellManager, runState, () => _nowMs);
-        runState.Apply(Parse(EquipmentState(10)));
+            _equipmentManager, _buffManager, _sellManager, _runState, () => _nowMs);
+        _runState.Apply(Parse(EquipmentState(10)));
         _enhanceManager.ApplyStateChanges(Parse(EnhanceChange(3, true)));
     }
 
@@ -200,6 +201,65 @@ public class EnhanceTests
         Assert.That(plan.HasSpecialBeforeStrike, Is.EqualTo(isPreStrike));
         Assert.That(plan.HasSpecialOnReveal, Is.EqualTo(!isPreStrike));
         Assert.That(plan.EquipmentEffect, Is.EqualTo(EquipmentEffect.None));
+    }
+
+    [TestCase(49, 70, true, new[] { 50, 60, 70 }, new[] { 50, 70 })]
+    [TestCase(49, 50, true, new[] { 50 }, new[] { 50 })]
+    [TestCase(49, 49, true, new[] { 50 }, new[] { 50 })]
+    [TestCase(48, 70, false, new[] { 50, 60, 70 }, new[] { 70 })]
+    public void 뛰어넘은_10단위는_타격_전에_알리지_않고_결과와_함께_보여_준다(
+        int before, int after, bool isPreStrike, int[] boundaries, int[] expected)
+    {
+        EnhanceResultDto result = Result(after > before ? "great_success" : "failure", before, after);
+        result.Special = new EnhanceSpecialDto { Boundaries = boundaries, IsPreStrike = isPreStrike };
+        EnhancePresentationPlan plan = Plan(result);
+
+        var shown = new List<int>();
+        if (plan.HasSpecialBeforeStrike)
+        {
+            shown.Add(plan.AttemptBoundary);
+        }
+        if (plan.HasSpecialOnReveal)
+        {
+            shown.Add(plan.ReachedBoundary);
+        }
+
+        Assert.AreEqual(expected, shown);
+    }
+
+    [TestCase("success", 4, 4, null, true)]
+    [TestCase("great_success", 4, 4, null, true)]
+    [TestCase("success", 5, 4, null, false)]
+    [TestCase("success", 1, 0, null, false)]
+    [TestCase("failure", 4, 4, null, false)]
+    [TestCase("destroy", 4, 4, "full", false)]
+    public void 구간_진입_강조는_같은_구간의_다음_성공에만_이어진다(
+        string type, int tier, int previousTier, string protection, bool expected)
+    {
+        var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 11);
+        var entry = new EnhancePresentationPlan(Result("great_success", 10, 12), diff, 4, 2);
+        EnhanceResultDto result = Result(type, 10, 11);
+        result.Protection = protection == null ? null : new EnhanceProtectionDto { Type = protection };
+
+        Assert.AreEqual(4, entry.EntryTier);
+        Assert.AreEqual(expected, new EnhancePresentationPlan(result, diff, tier, previousTier).ContinuesEntry(entry));
+    }
+
+    [Test]
+    public void 회차에_돌아오면_저장된_목표를_반영한_뒤_한번만_알린다()
+    {
+        var display = new GetEnhanceDisplayUseCase(_enhanceManager);
+        var levels = new List<int?>();
+        display.Restored += () => levels.Add(_enhanceManager.TargetLevel);
+        JsonElement state = Parse(@"{""enhance"":{""combo"":0,""target_level"":40,""target_enabled"":false,
+            ""preview"":{""cost"":26,""is_affordable"":true,""probabilities"":{},""steps"":[]}}}");
+
+        _enhanceManager.ApplyStateChanges(state);
+        Assert.IsEmpty(levels);
+        _runState.Restore(state);
+
+        Assert.AreEqual(new int?[] { 40 }, levels);
+        Assert.IsNull(display.Execute().TargetLevel);
     }
 
     [Test]
@@ -390,7 +450,11 @@ public class EnhanceTests
             Assert.IsTrue(Swing(old));
             Assert.IsTrue(Swing(next));
             Assert.IsFalse(playback.Reveal(old, catalog, played.Add));
+            // 소리는 버려도 앞 결과의 화면 표시는 한 번 남긴다.
+            Assert.IsTrue(playback.TakeOvertaken(old));
+            Assert.IsFalse(playback.TakeOvertaken(old));
             Assert.IsTrue(playback.Reveal(next, catalog, played.Add));
+            Assert.IsFalse(playback.TakeOvertaken(next));
             Assert.IsFalse(playback.Reveal(next, catalog, played.Add));
             Assert.IsFalse(Swing(next));
             Assert.That(stops, Is.EqualTo(3));
