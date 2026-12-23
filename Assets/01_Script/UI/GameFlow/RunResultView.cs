@@ -22,7 +22,7 @@ public class RunResultView : MonoBehaviour
     private GetRunResultUseCase _get;
     private Func<string, string> _relic;
     private Func<string, string> _synergy;
-    private string _runId;
+    private readonly ResultChoice _choice = new();
 
     public event Action<string> RetryRequested;
     public event Action<string> TitleRequested;
@@ -61,12 +61,12 @@ public class RunResultView : MonoBehaviour
         var result = _get.Execute();
         if (result?.CanChoose != true)
         {
-            _runId = null;
+            _choice.Show(null);
             _panel.SetActive(false);
             return;
         }
 
-        _runId = result.Report.RunId;
+        _choice.Show(result.Report.RunId);
         var text = new RunResultText(result);
         _title.text = text.Title;
         _headline.text = text.Headline;
@@ -76,7 +76,7 @@ public class RunResultView : MonoBehaviour
         _mythDecoration.SetActive(result.Report.Status == "cleared");
         _farewell.text = result.Report.Status == "game_over" ? RecoveryText.Farewell(result.HighestLevel) : "";
         ShowDetails(false);
-        SetChoices(true);
+        RefreshButtons();
         _panel.SetActive(true);
     }
 
@@ -88,28 +88,32 @@ public class RunResultView : MonoBehaviour
 
     private void Choose(Action<string> request)
     {
-        if (_runId == null || !_retry.interactable)
+        if (request == null || !_choice.TryBegin())
         {
             return;
         }
-        if (request != null)
+        RefreshButtons();
+        string id = _choice.RunId;
+        try
         {
-            SetChoices(false);
-            request(_runId);
+            request(id);
+        }
+        catch
+        {
+            OnRequestFailed(id);
+            throw;
         }
     }
 
     public void OnRequestFailed(string runId)
     {
-        if (_runId == runId)
-        {
-            SetChoices(true);
-        }
+        _choice.Failed(runId);
+        RefreshButtons();
     }
 
-    private void SetChoices(bool enabled)
+    private void RefreshButtons()
     {
-        _retry.interactable = enabled;
-        _toTitle.interactable = enabled;
+        _retry.interactable = _choice.Available;
+        _toTitle.interactable = _choice.Available;
     }
 }

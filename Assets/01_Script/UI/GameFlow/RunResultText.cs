@@ -58,13 +58,36 @@ public class RunResultText
             $"최종 시도  {run.Statistics.FinalAttemptCount:N0}   +99 실제 파괴  {run.Statistics.FinalDestructionCount:N0}\n" +
             $"보유 유물  {Names(ids, relic)}\n활성 시너지  {Names(state.ActiveSynergies, synergy)}\n" +
             $"도감 신규 등록  {_summary.NewEntries}종   전체 수집률  {percent}{complete}\n" +
-            $"새 완성 분류  {Names(_summary.NewCategories, null)}";
+            $"새 완성 분류  {Names(_summary.NewCategories, CategoryName)}";
+    }
+
+    private static string CategoryName(string id) => id switch
+    {
+        "equipment" => "장비",
+        "relic" => "유물",
+        "synergy" => "유물 시너지",
+        "buff" => "버프",
+        _ => id
+    };
+
+    private static string Name(string id, Func<string, string> lookup)
+    {
+        // 과거 회차의 ID가 현재 기획 데이터에 없으면 조회 UseCase의 First가 실패한다.
+        try
+        {
+            string name = lookup?.Invoke(id);
+            return string.IsNullOrWhiteSpace(name) ? id : name;
+        }
+        catch (InvalidOperationException)
+        {
+            return id;
+        }
     }
 
     private static string Names(string[] ids, Func<string, string> lookup)
     {
         var names = (ids ?? Array.Empty<string>()).Where(id => !string.IsNullOrEmpty(id))
-            .Select(id => lookup?.Invoke(id) ?? id);
+            .Select(id => Name(id, lookup));
         string result = string.Join(", ", names);
         return result.Length == 0 ? "없음" : result;
     }

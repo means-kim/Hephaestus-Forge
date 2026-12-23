@@ -47,6 +47,39 @@ public class RunResultTextTests
         StringAssert.DoesNotContain("NEW RECORD", ending);
     }
 
+    [Test]
+    public void MissingContentKeepsResultReadable()
+    {
+        var report = Sample();
+        report.FinalState.Relics = new[] { new UserRelicDto { RelicId = "R01" } };
+        report.FinalState.CodexGrowth.CompletedCategories = new[] { "buff", "equipment" };
+        var text = new RunResultText(new RunResultSummary(report));
+        string ending = text.Ending(id => throw new System.InvalidOperationException(), id => "");
+        StringAssert.Contains("보유 유물  R01", ending);
+        StringAssert.Contains("활성 시너지  S01", ending);
+        StringAssert.Contains("새 완성 분류  버프, 장비", ending);
+    }
+
+    [Test]
+    public void RedrawAndOldFailuresDoNotUnlockPendingChoice()
+    {
+        var choice = new ResultChoice();
+        Assert.IsFalse(choice.TryBegin());
+        choice.Show("first");
+        Assert.IsTrue(choice.TryBegin());
+        choice.Show("first");
+        Assert.IsFalse(choice.TryBegin());
+        choice.Show("second");
+        Assert.IsTrue(choice.TryBegin());
+        choice.Failed("first");
+        Assert.IsFalse(choice.TryBegin());
+        choice.Failed("second");
+        Assert.IsTrue(choice.TryBegin());
+        choice.Show(null);
+        choice.Failed("second");
+        Assert.IsFalse(choice.TryBegin());
+    }
+
     [TestCase("abandoned", "도전 포기")]
     [TestCase("game_over", "불꽃이 꺼졌다")]
     public void OtherOutcomesHideMyth(string status, string title)
