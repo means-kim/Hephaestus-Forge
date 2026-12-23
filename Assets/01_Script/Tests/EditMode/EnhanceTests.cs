@@ -245,6 +245,22 @@ public class EnhanceTests
         Assert.AreEqual(expected, new EnhancePresentationPlan(result, diff, tier, previousTier).ContinuesEntry(entry));
     }
 
+    [TestCase("failure", 50, 0, 6, 14)]
+    [TestCase("failure", 30, 0, 5, 11)]
+    [TestCase("destroy", 20, 0, 4, 8)]
+    [TestCase("failure", 10, 0, 3, 0)]
+    [TestCase("failure", 50, 25, 6, 0)]
+    [TestCase("success", 50, 51, 6, 0)]
+    public void 높은_콤보가_0이_될_때만_조각을_낸다(string type, int before, int after, int previousTier, int expected)
+    {
+        EnhanceResultDto result = Result(type, 10, 10);
+        result.PreviousCombo = before;
+        result.NewCombo = after;
+        var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 10);
+
+        Assert.AreEqual(expected, ComboBreakLayer.GetCount(new EnhancePresentationPlan(result, diff, 0, previousTier)));
+    }
+
     [Test]
     public void 회차에_돌아오면_저장된_목표를_반영한_뒤_한번만_알린다()
     {
