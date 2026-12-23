@@ -32,14 +32,14 @@ public class TitleExitTests
 
             Exit(RuntimePlatform.WebGLPlayer);
             Exit(RuntimePlatform.WebGLPlayer);
-            view.SendMessage("Replace");
+            typeof(TitleView).GetMethod("Replace", Flags).Invoke(view, null);
             Assert.IsTrue(dialog.gameObject.activeSelf);
             Assert.That(message.text, Does.Contain("탭"));
             Assert.IsFalse(confirm.activeSelf);
             Assert.AreEqual(0, replacements);
             Assert.AreEqual(0, exits);
 
-            view.SendMessage("ConfirmReplacement", false);
+            typeof(TitleView).GetMethod("ConfirmReplacement", Flags).Invoke(view, new object[] { false });
             Assert.IsFalse(dialog.gameObject.activeSelf);
             Assert.AreEqual(position, cancel.anchoredPosition);
             Assert.AreEqual(before, message.text);
@@ -48,7 +48,7 @@ public class TitleExitTests
             Assert.AreEqual(1, exits);
 
             Exit(RuntimePlatform.WebGLPlayer);
-            view.SendMessage("OnDisable");
+            typeof(TitleView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.AreEqual(before, message.text);
             Assert.IsFalse(dialog.gameObject.activeSelf);
         }
