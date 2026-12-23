@@ -39,6 +39,38 @@ public class SaveScreenManager
     public float Progress => State == SaveScreenState.Holding
         ? (float)Math.Clamp((_clock() - _start) / HoldSeconds, 0, 1) : 0;
 
+    private static bool IsConsistent(RunEntryDto entry, long? version)
+    {
+        var run = entry.Run;
+        var report = entry.RunResult;
+        if (run == null)
+        {
+            return report == null;
+        }
+        if (version is not > 0 || string.IsNullOrWhiteSpace(run.RunId))
+        {
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(run.BalanceVersionId))
+        {
+            return false;
+        }
+        if (run.IsInProgress)
+        {
+            return report == null;
+        }
+        if (run.Status is not ("cleared" or "game_over" or "abandoned"))
+        {
+            return false;
+        }
+        // 본편 시작 전과 결과 확인 후에는 끝난 회차에도 결과가 없다.
+        if (report == null)
+        {
+            return true;
+        }
+        return report.RunId == run.RunId && report.Status == run.Status;
+    }
+
     // Normal일 때만 원래 응답 처리를 계속한다. 일반 거절은 기존 오류 처리에 맡긴다.
     public async UniTask<SaveRecoveryDecision> HandleAsync<T>(RpcResponseDto<T> response, bool saveRecovered)
     {
@@ -48,6 +80,10 @@ public class SaveScreenManager
         }
         if (response.Success)
         {
+            if (response.Result is RunEntryDto entry && !IsConsistent(entry, response.SaveVersion))
+            {
+                return SaveRecoveryDecision.Stop;
+            }
             if (!saveRecovered)
             {
                 return SaveRecoveryDecision.Normal;
