@@ -36,18 +36,28 @@ public class EndingView : MonoBehaviour
     private bool _storyMusicPending;
     private bool _waitForResult;
     private bool _focused = true;
-    private bool Hidden => _paused || !_focused;
+    private bool _frameFocused = true;
+    private bool Hidden => _paused || !_focused || !_frameFocused;
 
     private void OnApplicationPause(bool paused)
     {
+        bool wasHidden = Hidden;
         _paused = paused;
-        RefreshVisibility();
+        if (Hidden != wasHidden)
+        {
+            RefreshVisibility();
+        }
     }
 
     private void OnApplicationFocus(bool focused)
     {
+        bool wasHidden = Hidden;
         _focused = focused;
-        RefreshVisibility();
+        _frameFocused = true;
+        if (Hidden != wasHidden)
+        {
+            RefreshVisibility();
+        }
     }
 
     private void RefreshVisibility()
@@ -161,7 +171,14 @@ public class EndingView : MonoBehaviour
         {
             return;
         }
-        bool visible = focused && !Hidden;
+        // 포커스 콜백보다 먼저 숨겨진 프레임에서도 본편과 음악을 함께 멈춘다.
+        bool wasHidden = Hidden;
+        _frameFocused = focused;
+        if (Hidden != wasHidden)
+        {
+            RefreshVisibility();
+        }
+        bool visible = !Hidden;
         if (before == Phase.Credits)
         {
             RefreshCreditsAudio(visible);
@@ -174,7 +191,6 @@ public class EndingView : MonoBehaviour
         }
         if (!_sequence.TickPresentation(delta, visible))
         {
-            // 포커스 콜백보다 먼저 비활성 프레임이 오더라도 버튼까지 잠근다.
             SuspendInput();
             return;
         }
@@ -414,6 +430,7 @@ public class EndingView : MonoBehaviour
             return;
         }
         _sequence = null;
+        _frameFocused = true;
         _storyMusicPending = false;
         _shownPhase = null;
         _input.Dispose();
