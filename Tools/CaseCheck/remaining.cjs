@@ -279,7 +279,7 @@ async function interruptedFinal(){
     assert.deepEqual(await destruction(),closed)
     assert.equal(await events('run_end'),1)
 }
-async function batchRefund(){
+async function storeBatch(){
     const equipment_ids=[]
     for(let slot_index=0;slot_index<3;slot_index++){
         await level(20,1000,991)
@@ -287,7 +287,52 @@ async function batchRefund(){
         equipment_ids.push(equipment_id)
         await request('store_equipment',{equipment_id,slot_index})
     }
-    const sale=await lost('sell_equipment_batch',{equipment_ids})
+    return {equipment_ids}
+}
+async function lateLogFailure(){
+    const payload=await storeBatch()
+    const before=await save()
+    const counts=()=>one(`select jsonb_build_array((select count(*) from game_events),
+        (select count(*) from sale_logs),(select count(*) from currency_logs))`)
+    const prior=await counts()
+    // 시퀀스는 분석 하위 거래가 원복돼도 도달 여부를 확인할 수 있다.
+    await exec(`create temporary sequence late_fault;
+        create function pg_temp.reject_ether() returns trigger language plpgsql as $fault$
+        begin
+            if (select count(*) from public.sale_logs where batch_id=new.source_event_id)=3
+                and exists(select from public.currency_logs where source_event_id=new.source_event_id and currency_type='gold')
+                and exists(select from public.game_events where event_id=new.source_event_id and event_type='equipment_batch_sell')
+            then perform nextval('pg_temp.late_fault'); end if;
+            raise exception 'TEST_ETHER_FAILURE';
+        end $fault$;
+        create trigger reject_ether after insert on currency_logs
+            for each row when (new.currency_type='ether' and new.change_type='sale')
+            execute function pg_temp.reject_ether()`)
+    const send=await prepare('sell_equipment_batch',payload)
+    const answer=await send()
+    assert.equal(answer.success,true)
+    assert.equal(await one("select currval('pg_temp.late_fault')"),1)
+    assert.deepEqual(await counts(),prior)
+    const sold=await save()
+    assert.equal(sold.current_ether,997)
+    assert.equal(sold.current_gold,before.current_gold+answer.result.total_gold)
+    assert.equal(sold.inventory_state.length,0)
+    assert.equal(sold.save_version,before.save_version+1)
+    assert.deepEqual(await one('select snapshot from save_backups'),before)
+    assert.deepEqual(await one('select response_data from processed_requests where request_id=$1',[answer.request_id]),answer)
+    await exec('drop trigger reject_ether on currency_logs')
+    assert.deepEqual(await send(),answer)
+    assert.deepEqual(await save(),sold)
+    assert.deepEqual(await counts(),prior)
+    await reconnect()
+    assert.deepEqual(await send(),answer)
+    assert.equal((await save()).current_ether,997)
+    assert.equal(await events('equipment_batch_sell'),0)
+    assert.equal(await one('select count(*) from sale_logs'),0)
+    assert.equal(await one("select count(*) from currency_logs where change_type='sale'"),0)
+}
+async function batchRefund(){
+    const sale=await lost('sell_equipment_batch',await storeBatch())
     await reconnect()
     assert.equal((await save()).current_ether,997)
     await equip('R01',0,1)
@@ -546,7 +591,8 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    const tests=[batchRefund,consentReplay,interruptedFinal,saleRecovery,spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
+    const tests=[lateLogFailure,batchRefund,consentReplay,interruptedFinal,saleRecovery,
+        spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
     const selected=new Set(process.argv.slice(2))
     for(const name of selected) assert(tests.some(test=>test.name===name),'unknown scenario '+name)
