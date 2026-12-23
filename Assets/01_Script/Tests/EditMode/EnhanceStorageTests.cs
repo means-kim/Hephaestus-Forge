@@ -2019,6 +2019,48 @@ public class EnhanceStorageTests
         }
     }
 
+    [Test]
+    public void BlockedRackClearsHighlightAndKeysDoNotOpenOverOtherPopup()
+    {
+        Restore(15, new EquipmentInstanceDto[5]);
+        var root = new UnityEngine.GameObject("RackFocusTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var slot = root.AddComponent<StorageSlotView>();
+            var highlight = new UnityEngine.GameObject("Highlight");
+            highlight.transform.SetParent(root.transform);
+            Set(slot, "_highlight", highlight);
+            Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
+            Set(bar, "_bulk", new BulkSellUseCase(_sell, _equipment, null));
+            Set(bar, "_slots", new[] { slot });
+            var keys = typeof(StorageSlotBarView).GetField("_shortcuts", Fields);
+            keys.SetValue(bar, Array.CreateInstance(keys.FieldType.GetElementType(), 0));
+            bool AcceptsKey() => (bool)typeof(StorageSlotBarView).GetProperty("AcceptsKey", Fields).GetValue(bar);
+
+            bool open = false;
+            Assert.IsTrue(AcceptsKey());
+            typeof(StorageSlotBarView).GetProperty("IsOtherPopupOpen", Fields).SetValue(bar, (Func<bool>)(() => open));
+            Assert.IsTrue(AcceptsKey());
+            open = true;
+            Assert.IsFalse(AcceptsKey());
+            Set(bar, "_pause", _storage.Pause());
+            Assert.IsTrue(AcceptsKey(), "이미 연 보관함 창은 계속 조작한다.");
+
+            Assert.IsTrue(highlight.activeSelf);
+            typeof(StorageSlotBarView).GetMethod("OnDisable", Fields).Invoke(bar, null);
+            Assert.IsFalse(highlight.activeSelf);
+            Assert.IsFalse(_buffs.IsTimerPaused);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void RestoreCancelsDragWithoutWaitingForPointerUp(bool cancelFirst)
