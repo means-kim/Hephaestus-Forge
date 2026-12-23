@@ -33,16 +33,19 @@ async function draw(lo,hi) {
     assert(Number.isInteger(seed))
     await one('select setseed($1)',[seed/10000])
 }
-async function enhance(kind,final=false) {
-    const g=await save()
-    const payload={equipment_id:g.equipment_state.instance_id,buff_timer:null}
-    if(final) payload.attempt_id=id()
+async function chooseRoll(kind) {
     if(kind==='destroy') await draw(.96,.99)
     else {
         const rates=await one("select _enhance_plan(auth.uid(),true)#>'{probabilities,final}'")
         const base=rates.great_success+(kind==='failure'?rates.success:0)
         await draw(base+rates[kind]*.2,base+rates[kind]*.8)
     }
+}
+async function enhance(kind,final=false) {
+    const g=await save()
+    const payload={equipment_id:g.equipment_state.instance_id,buff_timer:null}
+    if(final) payload.attempt_id=id()
+    await chooseRoll(kind)
     const v=await request(final?'enhance_final':'enhance_equipment',payload,{replay:true})
     assert.equal(v.result.initial_result,kind)
     await valid()
@@ -701,7 +704,7 @@ async function main(){
     for(const f of files) await run(dir+f)
     const trades=require('./failed-trades.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,events,
         shop,equip,pause,enhance})
-    const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events})
+    const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events,chooseRoll})
     const tests=[...sales,...trades,finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,

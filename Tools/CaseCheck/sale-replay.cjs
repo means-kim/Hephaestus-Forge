@@ -1,7 +1,7 @@
 // QA08의 거래 직전 상태만 준비한다. 판매·보관·이어하기는 공개 RPC를 사용한다.
 const assert=require('node:assert/strict')
 
-module.exports=({one,prepare,request,save,snapshot,level,load,events})=>{
+module.exports=({one,prepare,request,save,snapshot,level,load,events,chooseRoll})=>{
     async function trade(name,payload){
         const send=await prepare(name,payload)
         const first=await send()
@@ -89,7 +89,62 @@ module.exports=({one,prepare,request,save,snapshot,level,load,events})=>{
             assert.deepEqual((await save()).inventory_state.map(x=>[x.slot_index,x.instance_id]),[[4,issued]])
         }
     }
+    async function targetSale(target){
+        const pause=target===99
+        const gold=pause?100000000:1000000
+        const stored=[]
+        for(let slot_index=0;slot_index<5;slot_index++){
+            await level(10+slot_index,gold)
+            const equipment_id=(await save()).equipment_state.instance_id
+            stored.push([slot_index,equipment_id,10+slot_index])
+            await request('store_equipment',{slot_index,equipment_id})
+        }
+        await level(target-1,gold)
+        await request('update_target_level',{target_level:target,is_enabled:true})
+        const before=await save()
+        const equipment_id=before.equipment_state.instance_id
+        await chooseRoll('success')
+        const hit=await trade('enhance_equipment',{equipment_id,buff_timer:null})
+        const {actual_cost,level_after,auto_action}=hit.result
+        assert.deepEqual([actual_cost,level_after,auto_action.type],
+            [pause?113889:67,target,pause?'paused':'sold'])
+        const active=(await save()).equipment_state.instance_id
+        assert.equal(active===equipment_id,pause)
+        if(!pause){
+            const sale=auto_action.sale
+            assert.deepEqual([sale.total_gold,sale.total_ether,sale.is_shop_refreshed],[1550,2,true])
+        }
+        async function verify(bulk){
+            const g=await save()
+            assert.deepEqual([g.run_id,g.equipment_state.instance_id,g.current_level,g.current_gold,g.current_ether],
+                [before.run_id,active,pause?99:0,pause?99886111:bulk?1002912:1001483,pause?0:2])
+            if(pause) assert.equal(g.play_state.paused_equipment_id,equipment_id)
+            assert.deepEqual(g.inventory_state.map(x=>[x.slot_index,x.instance_id,x.current_level])
+                .sort((a,b)=>a[0]-b[0]),bulk?[]:stored)
+            assert.equal(g.shop_state.shop_version,before.shop_state.shop_version+Number(!pause))
+            assert.deepEqual(await one(`select jsonb_build_array(
+                (select count(*) from enhancement_logs),count(*) filter(where is_auto),
+                count(*) filter(where is_batch),count(distinct batch_id),coalesce(sum(final_price),0),
+                coalesce(sum(ether_earned),0)) from sale_logs`),
+                [1,Number(!pause),bulk?5:0,Number(bulk),pause?0:bulk?2979:1550,pause?0:2])
+            return g.save_version
+        }
+        assert.equal(await verify(false),before.save_version+1)
+        await load('resume')
+        await hit.retry()
+        const version=await verify(false)
+        if(pause) return
+        const batch=await trade('sell_equipment_batch',{equipment_ids:stored.map(x=>x[1])})
+        assert.deepEqual([batch.result.total_gold,batch.result.total_ether,batch.result.is_shop_refreshed],[1429,0,false])
+        assert.equal(await verify(true),version+1)
+        await load('resume')
+        await batch.retry()
+        await hit.retry()
+        await verify(true)
+    }
     return [
+        function autoSaleResume(){return targetSale(21)},
+        function autoPauseResume(){return targetSale(99)},
         function qa08Sale(){return scenario(false,false)},
         function firstEtherFull(){return scenario(true,false)},
         function firstEtherBatch(){return scenario(false,true)},
