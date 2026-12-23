@@ -81,7 +81,8 @@ async function run(name,test,{start=true,separate=false}={}){
 }
 async function main(){
     const [group='all',...extra]=process.argv.slice(2)
-    const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
+    const suites={economyTail:require('./economy-tail.cjs'),
+        rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
         buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
         activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs'),
         window:require('./return-window.cjs'),consent:require('./consent-window.cjs'),
@@ -103,7 +104,7 @@ async function main(){
             {cwd:root,encoding:'utf8'})).join('\n')
     }
     for(const [name,suite] of Object.entries(suites)){
-        if(group===name || (group==='all' && !['rotation','endings'].includes(name))) await suite({run,exec,rows,one,save,request,prepare,reconnect,
+        if(group===name || (group==='all' && !['rotation','endings','economyTail'].includes(name))) await suite({run,exec,rows,one,save,request,prepare,reconnect,
             periodic,id,assert,bookmarks,guarded,report,timed,revised:Boolean(reports)})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
