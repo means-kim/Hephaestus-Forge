@@ -37,6 +37,18 @@ public class MasterDataManager
             throw new InvalidOperationException($"밸런스 {balanceVersionId}을(를) 불러올 수 없습니다.");
         }
 
-        Rules = new BalanceRuleSet(balanceVersionId, rules);
+        var candidate = new BalanceRuleSet(balanceVersionId, rules);
+        // 구버전은 구간 수가 다르다. 0콤보부터 사용할 수 있는 규칙인지 교체 전에 확인한다.
+        var tiers = ComboTier.Read(candidate);
+        for (int i = 0; i < tiers.Length; i++)
+        {
+            if (tiers[i] == null || tiers[i].Tier != i ||
+                (i == 0 ? tiers[i].MinCombo != 0 : tiers[i].MinCombo <= tiers[i - 1].MinCombo))
+            {
+                throw new InvalidOperationException($"밸런스 {balanceVersionId}의 콤보 구간이 올바르지 않습니다.");
+            }
+        }
+
+        Rules = candidate;
     }
 }

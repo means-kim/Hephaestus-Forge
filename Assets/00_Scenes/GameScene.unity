@@ -4548,6 +4548,7 @@ MonoBehaviour:
   _targetLevelPanel: {fileID: 1706562677}
   _finalEnhancePanel: {fileID: 1367268103}
   _titleBinder: {fileID: 1214117247}
+  _runOpeningView: {fileID: 1813702673}
   _playTimeBinder: {fileID: 1902241007}
   _analyticsBinder: {fileID: 1889804738}
   _analyticsFlushBinder: {fileID: 1889804739}
@@ -19007,6 +19008,26 @@ PrefabInstance:
       propertyPath: m_Name
       value: RelicBar
       objectReference: {fileID: 0}
+    - target: {fileID: 6007433854340799530, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+      propertyPath: _lava
+      value:
+      objectReference: {fileID: 7405708993700811214}
+    - target: {fileID: 5780946199055306776, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+      propertyPath: _lava
+      value:
+      objectReference: {fileID: 7405708993700811214}
+    - target: {fileID: 6990982219876043848, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+      propertyPath: _lava
+      value:
+      objectReference: {fileID: 7405708993700811214}
+    - target: {fileID: 2266726975413544688, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+      propertyPath: _lava
+      value:
+      objectReference: {fileID: 7405708993700811214}
+    - target: {fileID: 4475907077121071649, guid: 7678a46f39db23d46aeb1dd95295b3dc, type: 3}
+      propertyPath: _lava
+      value:
+      objectReference: {fileID: 7405708993700811214}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -26981,6 +27002,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1892217683}
   m_SourcePrefab: {fileID: 100100000, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+--- !u!224 &7405708993700811214 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 7405708993700811213, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}
+  m_PrefabInstance: {fileID: 1892217678}
+  m_PrefabAsset: {fileID: 0}
 --- !u!224 &1892217679 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 8686150243189037915, guid: 895f08c53f7d3314ab0190267b1ce73c, type: 3}

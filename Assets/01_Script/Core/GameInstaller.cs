@@ -43,6 +43,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private TargetLevelPanel _targetLevelPanel;
     [SerializeField] private FinalEnhancePanel _finalEnhancePanel;
     [SerializeField] private TitleBinder _titleBinder;
+    [SerializeField] private RunOpeningView _runOpeningView;
     [SerializeField] private PlayTimeBinder _playTimeBinder;
     [SerializeField] private AnalyticsBinder _analyticsBinder;
     [SerializeField] private AnalyticsFlushBinder _analyticsFlushBinder;
@@ -108,6 +109,9 @@ public class GameInstaller : MonoBehaviour
         var synergyManager = new SynergyManager(masterDataManager, relicManager);
         Func<double> getNowMs = () => Time.realtimeSinceStartupAsDouble * 1000;
         var buffManager = new BuffManager(requestStatusManager, new BuffTimer(getNowMs));
+        // 회차가 바뀌어도 유지하되 다른 로그인에 시청 이력을 넘기지 않는다.
+        _accountView.SignedIn += () => buffManager.Presentation.BeginAccount();
+        _accountView.SignedOut += buffManager.Presentation.EndAccount;
         var playStateRepository = new PlayStateRepository(gameRequestManager);
         // 도감이 회차 시간을 멈추지만 시간 관리자는 회차 상태가 있어야 만들 수 있어 나중에 넣는다.
         PlayTimeManager playTimeManager = null;
@@ -337,6 +341,20 @@ public class GameInstaller : MonoBehaviour
             _runResultBinder.ReturnedToTitle += _titleBinder.Open;
         }
 
+        // 재도전은 결과 화면에서 같은 연출을 시작한다. 이어하기와 재조회에는 장비를 다시 지급하지 않는다.
+        IDisposable openingPause = null;
+        void ResumeTimer()
+        {
+            openingPause?.Dispose();
+            openingPause = null;
+        }
+        _runOpeningView.Started += () => openingPause ??= buffUseCase.PauseTimer();
+        _runOpeningView.EquipmentRequested += () =>
+            playEquipmentEffectUseCase.ExecuteAsync(EquipmentEffect.NewEquipment).Forget();
+        _runOpeningView.Finished += ResumeTimer;
+        _runOpeningView.Cancelled += ResumeTimer;
+        runManager.Left += _runOpeningView.Cancel;
+        _titleBinder.NewRunStarted += () => _runOpeningView.Play(requestStatusManager, false);
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
             watchRunUseCase, _endingBinder);

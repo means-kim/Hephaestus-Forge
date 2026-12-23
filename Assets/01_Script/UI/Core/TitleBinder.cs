@@ -17,6 +17,8 @@ public class TitleBinder : MonoBehaviour
     private EndingBinder _endingBinder;
     private bool _isBusy;
 
+    public event Action NewRunStarted;
+
     // 메뉴가 열려 있고 처리 중인 선택이 없다.
     public bool IsMenuReady => _menu.blocksRaycasts && !_isBusy;
 
@@ -94,7 +96,13 @@ public class TitleBinder : MonoBehaviour
 
     private void StartRun()
     {
-        RunAsync(() => EnterAsync(_startRunUseCase.ExecuteAsync)).Forget();
+        RunAsync(() => EnterAsync(StartNewRunAsync)).Forget();
+    }
+
+    private async UniTask StartNewRunAsync()
+    {
+        await _startRunUseCase.ExecuteAsync();
+        NewRunStarted?.Invoke();
     }
 
     private void ContinueRun()
