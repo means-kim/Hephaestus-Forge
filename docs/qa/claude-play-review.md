@@ -88,6 +88,151 @@ Editor는 `codex-visual`만 조작했다. 이 문서는 visual이 남긴 캡처�
 2. +99 저장에서 최종 도전을 시작할 수 있으면 QA10~12와 CPR-01의 +100 순서를 본다. 방어 뒤 첫 프레임의 새 홀드는 #275 `5480581` 이후 버전에서만 판정한다.
 3. #287·#291과 CPR-07 수정이 합쳐진 버전에서 같은 화면을 다시 본다. CPR-03·05·06·08·09도 고쳐지면 같은 방법으로 확인한다.
 
+## 아직 보지 못한 항목의 준비 절차
+
+격리 Play에서 +99, 파괴, 방어, 계승, 게임오버 상태를 바로 만든다. 메모리 DB에만 쓰고 제품 코드와 SQL은 바꾸지 않는다. `7ced9867`의 SQL로 11가지 사례를 모두 실행해 아래 서버 결과를 확인했다. 화면은 아직 보지 않았다. 결과를 정해 놓는 방식이므로 확률의 근거로는 쓰지 않는다.
+
+### 붙이기
+
+1. Play를 멈춘다. 접은 코드를 `cases.cjs`로 저장하고 `node cases.cjs <격리 복사본 경로>`를 한 번 실행한다. `INSTALLED`가 나와야 한다. 복사본의 `memory.cjs`와 `SupabaseRpc.cs`(통신 끊김 표현)만 바뀐다.
+2. Unity 컴파일이 끝나면 Play하고 로그인 → 새 게임 → 강화 1회로 첫 무료 강화를 끝낸다. 안내는 전체 건너뛰기를 누른다.
+
+### 사례마다 반복
+
+1. 일시정지 → 저장하고 타이틀로 나간다. 엔딩이나 게임오버로 회차가 끝났으면 새 게임을 시작한 뒤 나간다.
+2. 복사본 폴더에 `case.txt`를 만들고 사례 이름만 적는다.
+3. 이어하기를 누른다. `case-log.txt`에 `READY <사례>`가 있어야 한다. `FAILED`면 그 기록은 쓰지 않는다.
+4. 아래 순서대로 입력한다. 적힌 횟수보다 많이 강화하면 그다음 결과는 실제 확률을 따른다.
+
+| QA | 사례 | 입력 | 기대값 | 남길 것 |
+| --- | --- | --- | --- | --- |
+| QA02 | `qa02-before` | Space 1회. 재시도 안내가 나오면 다시 시도 | 자동 재전송까지 네 번 끊긴다. 파괴음과 실패음이 없고 망치·장비·+40이 그대로다. 다시 시도하면 +41, 비용 453G 한 번 | 끊긴 동안과 복원 화면, 소리 시각 |
+| QA02 | `qa02-after` | Space 1회 | 서버는 처리했고 응답만 한 번 사라진다. 자동 재전송 뒤 +41, 비용 453G 한 번, 타격 한 번 | 결과 화면, 골드 |
+| QA04 | `qa04` | Space 1회 | R19가 파괴를 대신해 +50 → +40. 장비는 그대로이고 파괴와 부활 연출이 없다. S05 계승도 없다 | 타격부터 2초 녹화 |
+| QA05 | `qa05` | Space 1회 | +51 파괴 한 번, 새 장비 +25, 축복 획득 | 타격부터 새 장비 낙하까지 녹화 |
+| QA09 | `qa09` | Space 3회 | +29 → +30에서 대장간 4단계. 이어 두 번 하락해 +20대가 되어도 배경은 4단계 그대로이고 장비 오라만 낮아진다 | 세 번의 결과 화면 |
+| QA10 | `final-success` | Space 1회로 +99 → 도전 버튼을 1초 누르고 놓기 → 1.5초 유지 | 놓았을 때 요청 0건, 진행도 0. 다시 누르면 +100 | 놓은 순간과 타격 뒤 1초 녹화 |
+| QA10 | `final-protect` | Space 1회 → 1.5초 유지 → 손을 떼고 다시 1.5초 유지 | 첫 도전은 R11 방어로 +99 유지, 계속 누르고 있어도 다시 도전하지 않는다. 두 번째는 +100 | 타격 뒤 2.5초 녹화 |
+| QA10 | `final-destroy` | Space 1회 → 1.5초 유지 | 파괴 뒤 +0, 축복 4개. 첫 1초는 위의 성공·방어와 같다 | 타격 뒤 3초 녹화 |
+| QA10·05 | `final-inherit` | Space 1회 → 1.5초 유지 | 파괴 뒤 +49 계승, 축복 4개와 확정 대성공 | 타격 뒤 3초 녹화 |
+| QA11 | `final-success` 두 번 | 첫 번째는 +100 뒤 입력하지 않는다. 두 번째는 새 게임에서 다시 만들고 문장마다 클릭한다 | 문장 순서가 같고 강조는 두 곳, 크레딧은 자동으로 흐른다 | 문장별 화면, 크레딧 시작과 끝 시각 |
+| QA12 | `rescue` | Space 1회 | 0G이지만 R08(1에테르)을 사면 강화할 수 있다. 3초 차단과 게임오버가 없고 가능한 행동을 안내한다 | 안내 화면, 상점 구매 뒤 강화 |
+| QA12 | `over` | Space 1회, 차단 중 Space와 클릭 | 3초 동안 입력이 막히고 ‘불꽃이 꺼졌다’ 뒤 결과로 간다. 새 게임을 시작하면 색·배경·음량이 원래대로다 | 0·1·2·3초 화면, 새 게임 첫 화면 |
+
+각 사례의 `case-log.txt`도 함께 남긴다. 추천 순서는 QA10 세 결과, QA11, QA12, QA05·04, QA09, QA02다.
+
+<details><summary>cases.cjs</summary>
+
+```js
+// 격리 Play 복사본의 memory.cjs에 붙여 case.txt에 적힌 상태를 메모리 DB에 만든다. 실제 서버와 저장소에는 쓰지 않는다.
+const fs = require('node:fs')
+const path = require('node:path')
+const S05 = ['R08', 'R14', 'R17']
+const cases = {
+    'qa02-before': {level: 40, gold: 1e6, rolls: 'success', drop: ['enhance_equipment', 'before', 4]},
+    'qa02-after': {level: 40, gold: 1e6, rolls: 'success', drop: ['enhance_equipment', 'after', 1]},
+    'qa04': {level: 50, gold: 1e8, relics: [...S05, 'R19'], rolls: 'destroy'},
+    'qa05': {level: 51, gold: 1e8, relics: S05, rolls: 'destroy'},
+    'qa09': {level: 29, gold: 1e8, rolls: 'success,great_failure,great_failure'},
+    'final-success': {level: 98, gold: 1e8, rolls: 'success,success'},
+    'final-protect': {level: 98, gold: 1e8, relics: ['R11'], rolls: 'success,destroy,success'},
+    'final-destroy': {level: 98, gold: 1e8, rolls: 'success,destroy'},
+    'final-inherit': {level: 98, gold: 1e8, relics: S05, rolls: 'success,destroy'},
+    'over': {level: 0, gold: 10, rolls: 'failure', shop: ['R01', 'R04', 'R05']},
+    'rescue': {level: 0, gold: 10, ether: 1, rolls: 'failure', shop: ['R01', 'R08', 'R11']}
+}
+let drop, hooked
+
+async function setup(db, c) {
+    const q = (sql, args) => db.query(sql, args)
+    if (!hooked) {
+        // 예약한 결과가 없으면 원래 추첨을 그대로 쓴다.
+        await db.exec(`alter function public._enhance_roll(jsonb) rename to _enhance_roll_real;
+            create function public._enhance_roll(p_rates jsonb) returns text language plpgsql set search_path = '' as $f$
+            declare q text[] := string_to_array(nullif(current_setting('play.rolls', true), ''), ',');
+            begin
+                if q is null then return public._enhance_roll_real(p_rates); end if;
+                perform set_config('play.rolls', array_to_string(q[2:], ','), false);
+                return q[1];
+            end $f$;`)
+        hooked = true
+    }
+    await q(`update public.game_saves g set current_level=$1::int, highest_level=$1::int, current_gold=$2, current_ether=$3,
+        current_combo=0, inventory_state='[]', relic_state='[]', destruction_buffs='[]', pending_effects='[]',
+        play_state=play_state-'paused_equipment_id',
+        forge_stage=(select max(b.rule_level) from public.balance_rules b where b.system_type='game_start'
+            and b.content_id='forge_stage' and (b.rule_data->>'required_level')::int<=$1::int),
+        equipment_state=equipment_state||jsonb_build_object('current_level',$1::int,'highest_level',$1::int,
+            'initial_level',0,'equipment_id',$4::text)`,
+        [c.level, c.gold, c.ether || 0, 'EQ-' + String(1 + Math.floor(c.level / 5)).padStart(3, '0')])
+    for (const [slot, relic] of (c.relics || []).entries())
+        await q('select public._relic_equip(auth.uid(),$1,$2,$3)', [relic, slot, 1])
+    if (c.shop)
+        await q("update public.game_saves set shop_state=jsonb_set(shop_state,'{products}',$1::jsonb)", [JSON.stringify(
+            c.shop.map((relic_id, slot_index) => ({slot_index, relic_id, is_locked: false, is_new_slot: true, is_purchased: false})))])
+    const valid = (await q('select public._save_valid(g) ok from public.game_saves g')).rows[0].ok
+    if (!valid) throw Error('준비한 저장이 올바르지 않다')
+    await q("select set_config('play.rolls',$1,false)", [c.rolls])
+    drop = c.drop && [...c.drop]
+}
+
+// 이어하기(load_game)에서만 상태를 넣는다. 결과는 case-log.txt에 남긴다.
+async function handle(db, name, run) {
+    const log = text => fs.appendFileSync('case-log.txt', new Date().toTimeString().slice(0, 8) + ' ' + text + '\n')
+    if (name === 'load_game' && fs.existsSync('case.txt')) {
+        const key = fs.readFileSync('case.txt', 'utf8').replace(/^\uFEFF/, '').trim()
+        fs.unlinkSync('case.txt')
+        try {
+            if (!cases[key]) throw Error('없는 사례')
+            await setup(db, cases[key])
+            log('READY ' + key)
+        } catch (error) {
+            log('FAILED ' + key + ' ' + error.message)
+        }
+    }
+    const when = drop && drop[0] === name ? drop[1] : null
+    if (when) {
+        // 자동 재전송까지 모두 끊으려면 네 번이다.
+        if (--drop[2] === 0) drop = null
+        if (when === 'after') await run()
+        log('DROP ' + name + ' ' + when)
+        return 'DROP'
+    }
+    const text = await run()
+    if (/^enhance_/.test(name)) {
+        const v = JSON.parse(text), r = v.result || {}
+        log([name, v.success, r.initial_result, r.final_result, r.level_before + '->' + r.level_after, 'destroyed=' + r.is_destroyed,
+            'inherited=' + r.inherited_level, 'cost=' + r.actual_cost, 'flow=' + v.state_changes?.flow?.status].join(' '))
+    }
+    return text
+}
+
+if (require.main === module) {
+    const root = process.argv[2]
+    const file = path.join(root, 'memory.cjs')
+    if (!/^hf-play-/.test(path.basename(path.resolve(root)))) throw Error('격리 Play 복사본이 아니다')
+    const line = 'console.log(await call(db, name, params))'
+    const source = fs.readFileSync(file, 'utf8')
+    if (source.split(line).length !== 2) throw Error('이미 붙였거나 memory.cjs가 다르다')
+    // 응답 끊김을 실제 통신과 같은 일시 오류로 전달한다.
+    const rpc = path.join(root, 'Assets/01_Script/Core/5.Repository/SupabaseRpc.cs')
+    const swap = [['if (process != _process || json == null', 'if (json == "DROP") throw new TimeoutException();\n            if (process != _process || json == null'],
+        ['RequestFailure.Unexpected, error', 'error is TimeoutException ? RequestFailure.Transient : RequestFailure.Unexpected, error']]
+    let text = fs.readFileSync(rpc, 'utf8')
+    for (const [from, to] of swap) {
+        if (text.split(from).length !== 2) throw Error('SupabaseRpc.cs가 다르다')
+        text = text.replace(from, to)
+    }
+    fs.writeFileSync(rpc, text)
+    fs.copyFileSync(__filename, path.join(root, 'cases.cjs'))
+    fs.writeFileSync(file, source.replace(line, "console.log(await require('./cases.cjs').handle(db, name, () => call(db, name, params)))"))
+    console.log('INSTALLED')
+}
+module.exports = {cases, handle}
+```
+
+</details>
+
 ## 이 문서의 시험
 
 `ClaudePlayRegressionTests` 3건은 엔진 부분만 대역으로 바꾸고 실제 `GameFeelView.cs`로 실행했다. 수정 전 코드에서는 2건 통과, CPR-01 1건 실패였고 #291의 코드에서는 3건 모두 통과했다. Unity EditMode 실행은 통합 담당이 한다. #291과 함께 합쳤을 때 3건 통과가 기대 결과다.
