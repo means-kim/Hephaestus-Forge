@@ -4,6 +4,7 @@ using System.Linq;
 using Cysharp.Threading.Tasks;
 using Supabase;
 using UnityEngine;
+using UnityEngine.UI;
 
 // GameScene의 객체를 만들고 연결한다.
 public class GameInstaller : MonoBehaviour
@@ -66,6 +67,19 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private CodexView _codexView;
     [SerializeField] private FinalChallengeBinder _finalChallengeBinder;
     [SerializeField] private FinalImpactView _finalImpactView;
+    [SerializeField] private SaveScreenView _saveScreenView;
+    [SerializeField] private GameFeelView _gameFeelView;
+
+    // 보관함의 끌기 영역. 장비는 클릭하면 강화하고 모루에는 놓을 수만 있다.
+    [SerializeField] private EquipmentDragView _equipmentDragView;
+    [SerializeField] private EquipmentClickView _equipmentClickView;
+    [SerializeField] private Graphic _anvilDropArea;
+
+    // 전체 화면을 덮는 프리팹에서 안내가 강조할 부분
+    [SerializeField] private RectTransform _relicTarget;
+    [SerializeField] private RectTransform _shopTarget;
+    [SerializeField] private RectTransform _storageTarget;
+    [SerializeField] private RectTransform _codexTarget;
 
     [SerializeField] private ContentIcons _contentIcons;
 
@@ -119,7 +133,7 @@ public class GameInstaller : MonoBehaviour
         runManager.Left += tutorialManager.Leave;
         playTimeManager = new PlayTimeManager(
             playStateRepository, runManager, buffManager, requestStatusManager,
-            new PausableClock(getNowMs), tutorialManager);
+            new PausableClock(getNowMs), tutorialManager, shopManager);
         // 타이틀로 나가면 회차가 없어 저장할 수 없으므로 책을 덮을 때 읽은 항목을 보낸다.
         codexManager.OpenChanged += isOpen =>
         {
@@ -257,6 +271,13 @@ public class GameInstaller : MonoBehaviour
                 playEnhanceEffectUseCase, leaveRunUseCase, requestStatusManager, buffUseCase);
         }
 
+        if (_gameFeelView != null)
+        {
+            var gameFeelUseCase = new GameFeelUseCase(new GameFeelManager());
+            new WatchGameFeelUseCase(gameFeelUseCase, playEnhanceEffectUseCase, runManager, runStateManager);
+            _gameFeelView.Initialize(gameFeelUseCase);
+        }
+
         _recoveryBinder.Initialize(
             getRecoveryUseCase, abandonRunUseCase, requestStatusManager, getRelicInfoUseCase, showCurrencyChangesUseCase);
         _gameOverBinder.Initialize(playGameOverUseCase, requestStatusManager);
@@ -294,6 +315,20 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
             watchRunUseCase, _endingBinder);
+        if (_saveScreenView != null)
+        {
+            var saveScreenManager = new SaveScreenManager(
+                new SaveResetRepository(gameRequestManager.EnterAsync<SaveResetDto>), requestStatusManager, runManager.Saved,
+                () => authManager.Player?.SessionId, () => _titleBinder.IsMenuReady, () => Time.realtimeSinceStartupAsDouble);
+            var saveScreenUseCase = new SaveScreenUseCase(saveScreenManager);
+            runManager.ConfirmRecovery = async response =>
+                await saveScreenManager.HandleAsync(response, response.Result?.SaveRecovered == true) == SaveRecoveryDecision.Normal;
+            // 초기화하면 서버가 세션을 끝내므로 다시 로그인하게 한다.
+            saveScreenManager.RequireLogin += () => _accountView.SignOut(string.Empty);
+            _accountView.SignedOut += saveScreenUseCase.Disconnect;
+            _saveScreenView.Initialize(saveScreenUseCase);
+        }
+
         Func<CodexPresentation, UniTask> showCodex = _ => UniTask.CompletedTask;
         if (_codexBinder != null)
         {
@@ -308,25 +343,24 @@ public class GameInstaller : MonoBehaviour
 
         if (_shopBinder != null)
         {
-            // 새 상품을 확인한 기록은 서버 요청이 정해지기 전까지 보내지 않는다.
             _shopBinder.Initialize(
                 openShopUseCase, getShopViewUseCase, refreshShopUseCase, purchaseRelicUseCase, toggleShopLockUseCase,
                 leaveRunUseCase, checkLastChanceUseCase, new PlayCodexEventsUseCase(codexManager, showCodex),
-                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, _ => { },
+                tutorialUseCase, _contentIcons.GetRelic, getRelicInfoUseCase.GetGrade, openShopUseCase.MarkSeen,
                 _relicBarView.AcquireAsync, _synergyBinder.CompleteAsync);
             watchRunContextUseCase.Changed += _shopBinder.UpdateContext;
         }
 
         if (_storageBinder != null)
         {
-            // 칸끼리 옮기는 요청은 서버 함수가 정해지기 전이라 MoveStorageSlotUseCase.Requested를 연결하지 않는다.
             _storageBinder.Initialize(
                 new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager),
                 new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),
                 new SellAndStoreUseCase(storageManager, playSaleEffectUseCase), sellStoredEquipmentUseCase, bulkSellUseCase,
                 tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
             gameObject.AddComponent<StorageInputBinder>().Initialize(
-                _storageBinder, inputGate, _enhanceInputView, _sellInputView, _relicBarView);
+                _storageBinder, inputGate, _anvilDropArea, _enhanceInputView, _sellInputView, _relicBarView);
+            _equipmentDragView.Initialize(getActiveEquipmentDisplayUseCase, _contentIcons.GetEquipment);
         }
 
         // 계속하기 화면이 없으면 탭을 떠났다가 돌아올 수 없으므로 화면이 있을 때만 일시정지를 쓴다.
@@ -367,17 +401,17 @@ public class GameInstaller : MonoBehaviour
             {
                 ["T01"] = _enhanceInfoView,
                 ["T02"] = _sellInputView,
-                ["T03"] = _codexView,
+                ["T03"] = _codexTarget,
                 ["T04"] = _sellInputView,
-                ["T05"] = _storageSlotBarView,
+                ["T05"] = _storageTarget,
                 ["T06"] = _targetLevelPanel,
-                ["T07"] = _shopBinder,
-                ["T08"] = _relicBarView,
-                ["T09"] = _relicBarView,
-                ["T10"] = _relicBarView,
+                ["T07"] = _shopTarget,
+                ["T08"] = _relicTarget,
+                ["T09"] = _relicTarget,
+                ["T10"] = _relicTarget,
                 ["T11"] = _enhanceInfoView,
                 ["T12"] = _buffBarView,
-                ["T13"] = _codexView,
+                ["T13"] = _codexTarget,
                 ["T14"] = _finalEnhancePanel
             });
             _tutorialBinder.Initialize(
@@ -393,10 +427,17 @@ public class GameInstaller : MonoBehaviour
 
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
+        var recordEnhanceInputUseCase = new RecordEnhanceInputUseCase(
+            analyticsEventManager, runManager, enhanceManager, getNowMs);
         _analyticsInputBinder.Initialize(
-            new RecordEnhanceInputUseCase(analyticsEventManager, runManager, enhanceManager, getNowMs),
+            recordEnhanceInputUseCase,
             new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager, tutorialManager),
             recordFinalChargeUseCase, _finalEnhancePanel);
+        if (_equipmentClickView != null)
+        {
+            _equipmentClickView.Initialize(enhanceUseCase, recordEnhanceInputUseCase);
+        }
+
         _analyticsScreenBinder.Initialize(
             new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
             _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);

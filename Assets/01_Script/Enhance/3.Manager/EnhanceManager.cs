@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 
@@ -71,7 +69,8 @@ public class EnhanceManager
     {
         ProbabilityBreakdown breakdown =
             _data.Preview == null ? null : new ProbabilityBreakdown(_data.Preview, !_buffManager.HasActiveTimer);
-        return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold);
+        int tier = _data.Combo > 0 ? ComboTier.Get(ComboTier.Read(_masterDataManager.Rules), _data.Combo) : 0;
+        return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold, tier);
     }
 
     public EnhanceBlock Judge(bool isFinal)
@@ -200,10 +199,10 @@ public class EnhanceManager
 
     private EnhancePresentationPlan CreatePlan(EnhanceResultDto result)
     {
-        IEnumerable<EnhanceComboTierDto> tiers = _masterDataManager.Rules
-            .GetAll(EnhanceConfigDto.SystemType, EnhanceComboTierDto.ContentId).Select(BalanceRuleSet.Read<EnhanceComboTierDto>);
+        EnhanceComboTierDto[] tiers = ComboTier.Read(_masterDataManager.Rules);
         return new EnhancePresentationPlan(
-            result, _equipmentManager.Compare(result.LevelBefore, result.LevelAfter), ComboTier.Get(tiers, result.NewCombo));
+            result, _equipmentManager.Compare(result.LevelBefore, result.LevelAfter),
+            ComboTier.Get(tiers, result.NewCombo), ComboTier.Get(tiers, result.PreviousCombo));
     }
 
     private void Apply(JsonElement stateChanges)

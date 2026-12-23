@@ -19,6 +19,8 @@ public class RunOpeningView : MonoBehaviour
     private float _forgeAlpha;
     private Vector2 _frameRest;
     private Vector2 _rest;
+    [SerializeField] private UnityEngine.UI.Image _iron;
+    private Color _ironColor;
     private bool _retry;
     private bool _paused;
     private float _age;
@@ -39,9 +41,17 @@ public class RunOpeningView : MonoBehaviour
         }
         _input = requests.LockInput();
         _retry = retry;
+        if (_iron != null)
+        {
+            _ironColor = _iron.color;
+        }
         _rest = _sword.anchoredPosition;
         _age = 0;
         _blocker.SetActive(true);
+        if (retry && _sparks != null)
+        {
+            _sparks.Play();
+        }
         Draw();
     }
 
@@ -87,6 +97,11 @@ public class RunOpeningView : MonoBehaviour
     private void Draw()
     {
         float heat = Heat(_retry, _age);
+        if (_retry && _iron != null)
+        {
+            float gray = _ironColor.grayscale;
+            _iron.color = Color.Lerp(new Color(gray, gray, gray, _ironColor.a), _ironColor, heat);
+        }
         _forge.alpha = _forgeAlpha * heat;
         _dark.alpha = 1 - heat;
         float fall = _retry ? 1 : Mathf.InverseLerp(1.5f, 2, _age);
@@ -123,6 +138,14 @@ public class RunOpeningView : MonoBehaviour
         if (_frame != null)
         {
             _frame.anchoredPosition = _frameRest;
+        }
+        if (_retry && _iron != null)
+        {
+            _iron.color = _ironColor;
+        }
+        if (_sparks != null)
+        {
+            _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
         _forge.alpha = _forgeAlpha;
         _dark.alpha = 0;

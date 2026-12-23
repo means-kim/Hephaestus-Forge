@@ -52,11 +52,22 @@ public class RecoveryVisualTests
         Assert.That(RecoveryView.ShortageScale(8), Is.EqualTo(1).Within(0.0001f));
     }
 
-    [TestCase(0.8f, 1, 0)]
-    [TestCase(1.05f, 0.5f, 0)]
-    [TestCase(1.3f, 0, 0)]
-    [TestCase(2.5f, 0, 0)]
-    [TestCase(2.75f, 0, 0.5f)]
+    [TestCase(1.8f, 0)]
+    [TestCase(1.925f, 1)]
+    [TestCase(2.05f, 0)]
+    [TestCase(2.175f, 1)]
+    [TestCase(2.3f, 0)]
+    [TestCase(3f, 0)]
+    public void EmbersPulseTwiceBeforeBlackout(float age, float alpha)
+    {
+        Assert.AreEqual(alpha, GameOverView.EmberPulse(age), 0.0001f);
+    }
+
+    [TestCase(0.5f, 1, 0)]
+    [TestCase(0.85f, 0.5f, 0)]
+    [TestCase(1.2f, 0, 0)]
+    [TestCase(2.7f, 0, 0)]
+    [TestCase(2.85f, 0, 0.5f)]
     [TestCase(3, 0, 1)]
     public void LavaStopsBeforeCaptionAppears(float age, float speed, float alpha)
     {

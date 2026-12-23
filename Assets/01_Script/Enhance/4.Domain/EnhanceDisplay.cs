@@ -1,10 +1,11 @@
 // 강화 화면 한 번을 그릴 때 필요한 값
 public class EnhanceDisplay
 {
-    public EnhanceDisplay(EnhanceState state, EnhanceStateDto data, ProbabilityBreakdown breakdown, long? gold = null)
+    public EnhanceDisplay(EnhanceState state, EnhanceStateDto data, ProbabilityBreakdown breakdown, long? gold = null, int comboTier = 0)
     {
         State = state;
         Combo = data.Combo;
+        ComboTier = comboTier;
         TargetLevel = data.IsTargetEnabled ? data.TargetLevel : null;
         Preview = data.Preview;
         Breakdown = breakdown;
@@ -36,6 +37,8 @@ public class EnhanceDisplay
     public long? MissingGold { get; }
 
     public int Combo { get; }
+
+    public int ComboTier { get; }
 
     // 목표를 껐으면 null이다.
     public int? TargetLevel { get; }

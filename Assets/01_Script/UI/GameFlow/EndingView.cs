@@ -21,6 +21,8 @@ public class EndingView : MonoBehaviour
     [SerializeField] private TMP_Text _subtitle;
     [SerializeField] private EndingCreditsView _credits;
 
+    [SerializeField] private AudioSource _creditsMusic;
+    private string _runId;
     private IDisposable _input;
     private EndingSequence _sequence;
     private string[] _lines;
@@ -29,14 +31,41 @@ public class EndingView : MonoBehaviour
     private bool _clicked;
     private bool _paused;
 
-    private void OnApplicationPause(bool paused) => _paused = paused;
+    private void OnApplicationPause(bool paused)
+    {
+        _paused = paused;
+        if (paused)
+        {
+            SuspendInput();
+        }
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+        {
+            SuspendInput();
+        }
+    }
+
+    private void SuspendInput()
+    {
+        // 브라우저가 Update를 멈춰도 직전 프레임의 클릭과 버튼 활성 상태를 남기지 않는다.
+        _clicked = false;
+        if (_sequence?.Current == Phase.Detail)
+        {
+            _sequence.SuspendInput();
+            _continue.interactable = false;
+        }
+    }
 
     public event Action<Phase> Entered;
     public event Action Finished;
     public bool IsPlaying => _sequence != null;
 
     public void Play(RequestStatusManager requests, Phase start, long attempts, long destroyed,
-        string totalTime, string collectionPercent, string categories, bool full, string description, string quote)
+        string totalTime, string collectionPercent, string categories, bool full, string description, string quote,
+        string runId = null)
     {
         if (!isActiveAndEnabled || _input != null)
         {
@@ -46,6 +75,7 @@ public class EndingView : MonoBehaviour
         {
             return;
         }
+        _runId = runId;
         _sequence = new EndingSequence(start, !string.IsNullOrEmpty(categories), full);
         _input = requests.LockInput();
         _lines = new[]
@@ -56,7 +86,7 @@ public class EndingView : MonoBehaviour
             $"그리고 {collectionPercent}%의 신화가 기록되었다.",
             "세상에서 가장 강한 검을 찾아 여기까지 왔는가?",
             "그렇다면 자네가 처음 들었던 검을 다시 한번 살펴보게.",
-            "달라진 것은 자네의 손일세."
+            "달라진 것은 <color=#97712C>자네</color>의 <color=#97712C>손</color>일세."
         };
         _codex = full ? "신화의 서 완성\n55종의 기록이 모두 모였다." : $"{categories} 도감 완성";
         _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
@@ -152,15 +182,23 @@ public class EndingView : MonoBehaviour
         switch (phase)
         {
             case Phase.Birth:
-                _birth.Begin();
+                _birth.Begin(_runId);
                 break;
             case Phase.Codex:
                 _completion.text = _codex;
                 break;
             case Phase.Story:
+                _birth.PlayMusic();
+                _subtitle.richText = true;
+                _subtitle.maxVisibleCharacters = int.MaxValue;
                 _shown = -2;
                 break;
             case Phase.Credits:
+                _birth.StopAudio();
+                if (_creditsMusic != null)
+                {
+                    _creditsMusic.Play();
+                }
                 _credits.Begin(_sequence);
                 break;
         }
@@ -200,12 +238,19 @@ public class EndingView : MonoBehaviour
             _shown = line;
             _subtitle.text = line < 0 ? "" : _lines[line];
         }
-        if (line >= 0)
+        _subtitle.alpha = StoryAlpha(t);
+    }
+
+    public static float StoryAlpha(float t)
+    {
+        int line = EndingSequence.StoryLine(t);
+        if (line < 0)
         {
-            float start = line < 4 ? line * 2 : 10 + ((line - 4) * 3);
-            float duration = line < 4 ? 1.2f : 1.8f;
-            _subtitle.maxVisibleCharacters = Mathf.CeilToInt(_lines[line].Length * Mathf.Clamp01((t - start) / duration));
+            return 0;
         }
+        float start = line < 4 ? line * 2 : 10 + ((line - 4) * 3);
+        float duration = line < 4 ? 2 : 3;
+        return Mathf.Clamp01(Mathf.Min(t - start, start + duration - t) / 0.4f);
     }
 
     private void OnDisable() => Stop();
@@ -220,6 +265,10 @@ public class EndingView : MonoBehaviour
         _input.Dispose();
         _input = null;
         _birth.StopAudio();
+        if (_creditsMusic != null)
+        {
+            _creditsMusic.Stop();
+        }
         _continue.onClick.RemoveListener(Click);
         _overlay.SetActive(false);
         SelectPanels(Phase.Done);

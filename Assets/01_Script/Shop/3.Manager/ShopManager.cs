@@ -14,6 +14,7 @@ public class ShopManager
     private readonly BuffManager _buffs;
     private readonly CodexManager _codex;
     private IDisposable _pause;
+    private long? _seenVersion;
 
     public ShopManager(ShopRepository repository, MasterDataManager master, RequestStatusManager status,
         CurrencyManager currency, RelicManager relics, SynergyManager synergy, BuffManager buffs, CodexManager codex = null)
@@ -32,6 +33,9 @@ public class ShopManager
     public event Action<ShopState> StateChanged;
     public ShopState State { get; private set; }
     public ShopStateDto Snapshot { get; private set; }
+
+    // 서버에 아직 저장하지 못한 확인. 주기 저장이 가져간다.
+    public ShopSeenDto UnsavedSeen { get; private set; }
     public ShopConfigDto Config => _master.Rules.Get<ShopConfigDto>("shop", "shop_config");
     public bool Busy => State == ShopState.Requesting || State == ShopState.Animating;
     public bool CanInteract => !_status.IsInputLocked && State == ShopState.Idle;
@@ -113,6 +117,35 @@ public class ShopManager
         ApplyShop(snapshot);
     }
 
+    // 화면에 표시한 상품의 NEW만 끈다. 그 사이 상품이 바뀌었으면 새 상품의 NEW를 남긴다.
+    public void MarkSeen(long version)
+    {
+        if (Snapshot?.HasNew != true || Snapshot.ShopVersion != version)
+        {
+            return;
+        }
+
+        Snapshot.HasNew = false;
+        _seenVersion = version;
+        UnsavedSeen = new ShopSeenDto { SeenVersion = version };
+    }
+
+    // 보내는 동안 새로 확인한 상품은 남긴다.
+    public void ConfirmSeen(ShopSeenDto sent)
+    {
+        if (UnsavedSeen == sent)
+        {
+            UnsavedSeen = null;
+        }
+    }
+
+    // 상품 버전은 회차마다 다시 시작하므로 다른 회차에 남기지 않는다.
+    public void ForgetSeen()
+    {
+        _seenVersion = null;
+        UnsavedSeen = null;
+    }
+
     private void Validate(ShopStateDto snapshot)
     {
         var slots = snapshot?.Slots;
@@ -140,6 +173,12 @@ public class ShopManager
 
     private void ApplyShop(ShopStateDto snapshot)
     {
+        // 확인을 저장하기 전에 만들어진 응답은 이미 본 상품을 NEW로 돌려준다.
+        if (snapshot.ShopVersion == _seenVersion)
+        {
+            snapshot.HasNew = false;
+        }
+
         Snapshot = snapshot;
         Changed?.Invoke();
     }
@@ -172,12 +211,14 @@ public class ShopManager
 
     public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version, Func<ShopResponseDto, UniTask> play)
     {
+        bool free = Snapshot?.FreeRefreshRemaining > 0;
         UniTask PlayRefresh(ShopResponseDto result)
         {
             if (result != null)
             {
                 var catalog = _master.Rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>);
                 ShopRefreshSummary.CountFresh(result, Snapshot.Slots, catalog);
+                result.FreeRefresh = free;
             }
 
             return play(result);

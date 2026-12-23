@@ -19,6 +19,8 @@ export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // 응답이 느린 요청. 클라이언트의 강화 제한 시간은 5초다.
 const durations = [];
+// 정상 저장이 손상으로 판정된 응답. 시험은 저장을 손상시키지 않으므로 하나도 없어야 한다.
+const recoveries = [];
 const counts = { 통과: 0, 실패: 0, 미확인: 0 };
 
 function print(verdict, name, detail) {
@@ -48,6 +50,9 @@ export function skip(name, reason) {
 }
 
 export function finish() {
+    if (recoveries.length > 0) {
+        print('실패', '저장이 손상으로 판정됐다', recoveries.join(', '));
+    }
     durations.sort((x, y) => x.ms - y.ms);
     const middle = durations[Math.floor(durations.length / 2)].ms;
     const slow = durations.filter(item => item.ms >= 2000);
@@ -136,6 +141,9 @@ export class Player {
         if (status !== 200) {
             return { success: false, http: status, error_code: `HTTP_${status}_${body?.code}`, message: body?.message };
         }
+        if (body?.result?.save_recovered || body?.state_changes?.save_recovery) {
+            recoveries.push(`${name} ${body.state_changes.save_recovery ?? '복구됨'}`);
+        }
         return body;
     }
 
@@ -153,6 +161,7 @@ export class Player {
         const run = response.result?.run;
         if (run) {
             this.runId = run.status === 'in_progress' ? run.run_id : null;
+            this.balance = this.runId ? run.balance_version_id : null;
         }
         // 구매와 보관은 강화 상태의 일부만 보내므로 앞의 값에 겹친다.
         const enhance = { ...this.state?.enhance, ...response.state_changes.enhance };
@@ -199,8 +208,10 @@ export class Player {
         return this.send('enhance_equipment', this.enhancePayload());
     }
 
-    rules() {
-        return this.raw('get_balance_rules', { p_balance_version_id: '0.1.0' });
+    // 진행 중인 회차의 버전을 읽는다. 회차가 없으면 새 회차에 쓰일 활성 버전을 읽는다.
+    async rules(version = this.balance) {
+        const active = version ? null : (await http('GET', '/rest/v1/balance_versions?select=balance_version_id&is_active=eq.true', { token: this.token })).body[0].balance_version_id;
+        return this.raw('get_balance_rules', { p_balance_version_id: version ?? active });
     }
 }
 

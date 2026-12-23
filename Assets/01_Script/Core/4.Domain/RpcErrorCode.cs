@@ -16,6 +16,9 @@ public static class RpcErrorCode
     public const string EnhanceCooldown = "ENHANCE_COOLDOWN";
     public const string AccessDenied = "ACCESS_DENIED";
 
+    // 저장이 손상됐다. load_game만 직전 백업으로 복구할 수 있다.
+    public const string SaveFailed = "SAVE_FAILED";
+
     // 화면이 서버 상태와 어긋났다는 뜻의 거절인지 확인한다.
     public static bool NeedsReload(string errorCode)
     {
@@ -27,6 +30,7 @@ public static class RpcErrorCode
             InvalidRelic => true,
             InvalidGameState => true,
             ShopChanged => true,
+            SaveFailed => true,
             _ => false
         };
     }

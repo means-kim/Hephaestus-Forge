@@ -79,3 +79,7 @@
 - SYN-21 → [CDX-06](../codex/tasks.md)
 - SYN-22 → [CDX-08](../codex/tasks.md)
 - SYN-23 → [ANA-11](../analytics/tasks.md)
+
+## 게임필 연동 · 시너지와 재탄생
+
+SYN-15·17은 시너지 상태와 계승 결과를 제공한다. [GF-07](../game-feel/tasks.md#gf-07) S06 잔여 콤보 · [GF-08](../game-feel/tasks.md#gf-08) S05 재탄생 · [GF-12](../game-feel/tasks.md#gf-12) 시너지 완성.

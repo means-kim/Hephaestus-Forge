@@ -230,7 +230,7 @@ Domain 클래스 (순수 C#, §0-3.2)
 | `min_target_level`, `max_target_level` | int | 1, 99 | |
 | `input_cooldown` | numeric | 0.2 | 클라이언트 전용(§0-3.5) |
 | `evolution_cooldown` | numeric | 0.5 | 클라이언트 전용 |
-| `hammer_strike_time` | numeric | 0.08 | 클라이언트 전용. 응답 후 타격까지 |
+| `hammer_strike_time` | numeric | 0.08 | 클라이언트 전용. 응답 후 타격까지. 시점 변경 보류 |
 | `special_interval` | int | 10 | |
 | `special_effect_duration` | numeric | 0.8 | 클라이언트 전용, 임시값(게임필 기획서) |
 
@@ -279,7 +279,7 @@ Domain 클래스 (순수 C#, §0-3.2)
 | `level_delta` | int | +2~+5, -2~-5 |
 | `weight` | numeric(6,4) | 0.25×4, 0.50/0.30/0.15/0.05 |
 
-`enhance_combo_tiers` (5행, 클라이언트 전용) → `EnhanceComboTierDto`: `min_combo`(0, 3, 5, 7, 10), `tier`, `is_placeholder = true` (§8.5 제안값).
+`enhance_combo_tiers` (기존 버전 5행, 신규 버전은 아래 게임필 연동 절 참조, 클라이언트 전용) → `EnhanceComboTierDto`: `min_combo`(0, 3, 5, 7, 10), `tier`, `is_placeholder = true` (§8.5 제안값).
 
 연출 에셋(망치·불꽃·충격파 VFX, 결과별 SFX)은 `Assets/07_Data/Enhance/EnhanceEffectCatalog.asset`에 결과 종류별로 둔다(§0-3.5).
 
@@ -587,3 +587,9 @@ SQL은 `20261222202000_buff_enhance_link.sql`, `20261222202100_enhance_transacti
 - 목표를 지나 자동 보관·판매된 장비의 외형 진화 연출은 생략한다. 연출할 때 모루 위에는 이미 새 장비가 있다.
 - 무료 원천은 표시용 문자열로만 쓰므로 §2.2의 `FreeEnhanceSource` 열거형은 만들지 않았다. 골드 부족 안내는 재화의 `CurrencyNoticeView`와 판매 버튼 강조를 쓰고 `GoldShortageFeedbackView`는 만들지 않았다.
 - `HammerView`는 `ForgeStageView.Strike`를 부른다. 결과는 응답 후 0.08초에 공개하지만 망치가 모루에 닿는 시점은 프리팹에서 0.14초로 고정돼 있다. 응답을 기다리는 동안 망치를 들어 올리는 연출도 프리팹에 없다.
+
+## 게임필 연동 · 타격과 콤보
+
+신규 버전의 `enhance_combo_tiers`는 0행과 여섯 표시 구간을 사용한다. ComboTier.Get의 빈 집합과 기존 0~4 범위 가정을 검사한다. 강화 응답 하나로 전면 효과를 한 번 선택하고 모든 실제 발동 슬롯을 전달한다. 기존 특별 강화 선행과 결과 공개 순서를 유지한다. 8종 표시는 클라이언트 분기이며 서버 판정을 추가하지 않는다.
+
+공통 재생과 회수는 [ADR-014](../game-feel/adr.md)를 따른다.
