@@ -78,9 +78,9 @@ public class NewEquipmentEffectView : MonoBehaviour
         var owner = _playEquipmentEffectUseCase.ActiveId;
         float seconds = _playEquipmentEffectUseCase.GetNewEquipmentSeconds(effect);
         bool isLanded = false;
-        for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
+        for (var clock = new EquipmentEffectClock(); clock.Elapsed < seconds; clock.Advance(Time.unscaledDeltaTime))
         {
-            float progress = elapsed / seconds;
+            float progress = clock.Elapsed / seconds;
             if (!isLanded && progress >= DropRatio)
             {
                 isLanded = true;
