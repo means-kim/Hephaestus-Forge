@@ -39,6 +39,7 @@ public class ShopPopupView : MonoBehaviour
     private bool _needsDraw;
     private bool _popupOpen;
     private bool _working;
+    private ShopCardView _replacementSource;
     private string _failure;
     private Color _errorColor;
     private int _highest;
@@ -166,6 +167,10 @@ public class ShopPopupView : MonoBehaviour
             {
                 SetWorking(false);
                 ClearFeedback();
+                if (_replace.isActiveAndEnabled && _open.CanInteract)
+                {
+                    _replace.FocusTarget();
+                }
             }
         }
     }
@@ -243,6 +248,11 @@ public class ShopPopupView : MonoBehaviour
         {
             ClearFeedback();
             _replace.gameObject.SetActive(false);
+            if (_replacementSource != null)
+            {
+                _replacementSource.FocusPurchase();
+                _replacementSource = null;
+            }
             return;
         }
 
@@ -298,6 +308,7 @@ public class ShopPopupView : MonoBehaviour
         }
         ClearFeedback();
         _popupOpen = false;
+        _replacementSource = null;
         if (_music != null)
         {
             _music.SetShopOpen(false);
@@ -375,6 +386,7 @@ public class ShopPopupView : MonoBehaviour
         _data = next;
         bool visible = _popup.activeInHierarchy;
         bool displayed = _notice.Draw(next.Version, visible ? next.HasNew : next.HasFreshOffer, visible);
+        _replacementSource = null;
         _replace.gameObject.SetActive(false);
         _newBadge.SetActive(_notice.Badge);
         string cost = next.RefreshLabel;
@@ -413,7 +425,7 @@ public class ShopPopupView : MonoBehaviour
         var card = _data.Cards[index.Value];
         if (card.State == ShopPurchaseState.InsufficientEther)
         {
-            _open.NotifyShortage(card.Relic.Price);
+            _open.NotifyShortage(_data.Ether + ShopCardView.MinimumMissing(card));
         }
     }
 
@@ -429,6 +441,7 @@ public class ShopPopupView : MonoBehaviour
         if (card.State == ShopPurchaseState.ReplaceAvailable)
         {
             ClearFeedback();
+            _replacementSource = _cards[index];
             _replace.Show(card, _open, target =>
                 RunActionAsync("유물 교체 중…", () => PurchaseAsync(version, card.Slot, target)).Forget());
         }
