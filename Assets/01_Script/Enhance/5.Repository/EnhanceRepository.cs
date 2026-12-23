@@ -21,12 +21,14 @@ public class EnhanceRepository
         });
     }
 
+    // playTime은 홀드를 끝낸 순간의 누계다. 성공하면 서버가 엔딩 시간으로 확정한다.
     public virtual UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
-        Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer)
+        Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
     {
         return _gameRequestManager.SendAsync<EnhanceResultDto>("enhance_final", new Dictionary<string, object>
         {
-            { "equipment_id", equipmentId }, { "attempt_id", attemptId }, { "buff_timer", buffTimer }
+            { "equipment_id", equipmentId }, { "attempt_id", attemptId }, { "buff_timer", buffTimer },
+            { "play_time", playTime }
         });
     }
 
