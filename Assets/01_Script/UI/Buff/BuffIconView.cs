@@ -18,7 +18,7 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private float _pulse;
     private int _seconds;
 
-    public void Bind(BuffBarView owner, BuffVisualCatalog catalog, BuffStateDto item)
+    public void Bind(BuffBarView owner, BuffVisualCatalog catalog, BuffStateDto item, bool usesDecreased)
     {
         if (_owner == null)
         {
@@ -27,10 +27,7 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
         _owner = owner;
         ResetPose();
-        if (_item?.SourceId == item.SourceId && _item.InstanceId == item.InstanceId)
-        {
-            _pulse = _item.RemainingUses > item.RemainingUses ? 1f : 0f;
-        }
+        _pulse = usesDecreased ? 1f : 0f;
 
         _item = item;
         _icon.sprite = catalog.Get(item.SourceId);
