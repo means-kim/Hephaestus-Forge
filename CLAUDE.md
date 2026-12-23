@@ -38,7 +38,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 클로드 세션은 워크트리마다 맡는 일이 다르다. 이 규칙에서 공용 파일 수정과 Supabase 적용을 맡는 "클로드"는 `claude-stage2`만 뜻한다. 다른 클로드 세션은 코덱스처럼 PR 설명에 적어 요청한다.
   - `claude-verify`: 실제 서버 검증. 문제를 찾아 기록만 하고 고치지 않는다. 범위는 `docs/parallel/verify-claude.md`에 있다. 가짜 응답을 쓰는 Unity 테스트와 버그 수정은 `codex-stage2`가 맡는다.
   - `claude-analytics`: 분석 참여 동의와 이벤트 전송. 범위는 `docs/parallel/analytics-claude.md`에 있다.
-- 분석 집계 SQL은 `codex-kpi`의 코덱스가 맡는다. 범위는 `docs/parallel/kpi-codex.md`에 있다.
+- 분석 집계 SQL과 게임 행동의 서버 기록(ANA-06~13)은 `codex-kpi`의 코덱스가 맡는다. 범위는 `docs/parallel/kpi-codex.md`와 `docs/parallel/next-work.md`에 있다.
+- 세션마다 지금 할 일은 `docs/parallel/next-work.md`에 있다. 세션별 지시문과 다르면 이 문서를 따른다.
 - 코덱스 세션은 Unity Editor를 새로 띄우지 않는다(배치 모드 포함). 코드와 lint까지 끝내고 초안 PR에 "Unity 확인 필요"와 확인할 내용을 적는다. Unity 파일을 바꾸지 않은 PR은 Unity 확인 없이 합친다.
   - Unity 확인과 프리팹 제작은 `codex-visual`이 맡는다. 원래 폴더에 이미 열려 있는 Editor를 이 세션만 쓰고, 코덱스 PR을 한 건씩 확인해 통과한 것만 합친다. 절차는 `docs/parallel/unity-check-codex.md`에 있다.
   - 원래 폴더는 사용자가 에셋을 만들어 `main`에 올리는 곳이기도 하다. 시작하기 전에 사용자의 허락을 받고, 그 문서에 보류라고 적혀 있으면 시작하지 않는다.
