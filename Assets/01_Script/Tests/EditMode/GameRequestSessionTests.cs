@@ -13,6 +13,7 @@ public class GameRequestSessionTests
     private AuthManager _auth;
     private RunVersion _version;
     private GameRequestManager _requests;
+    private RequestStatusManager _status;
     private int _interrupted;
     private int _reloaded;
     private int _changed;
@@ -22,7 +23,8 @@ public class GameRequestSessionTests
     {
         _authRepository = new FakeAuthRepository();
         _rpc = new FakeRpcRepository();
-        var requestManager = new RequestManager(new RequestStatusManager());
+        _status = new RequestStatusManager();
+        var requestManager = new RequestManager(_status);
         _auth = new AuthManager(_authRepository, null, requestManager);
         _version = new RunVersion();
         _requests = new GameRequestManager(_rpc, _auth, requestManager, _version);
@@ -67,6 +69,55 @@ public class GameRequestSessionTests
         Assert.That(_version.RunId, Is.EqualTo("run-new"));
         Assert.That(_version.SaveVersion, Is.EqualTo(1L));
         Assert.That((_interrupted, _reloaded, _changed), Is.EqualTo((0, 0, 0)));
+    });
+
+    [UnityTest]
+    public IEnumerator 계정_변경_뒤_이전_요청을_갱신하거나_다시_보내지_않는다([Values] bool manual) => UniTask.ToCoroutine(async () =>
+    {
+        UniTask<bool> pending = SendAsync();
+        if (manual)
+        {
+            _rpc.Unexpected();
+        }
+
+        SignIn("new", "run-new");
+        if (manual)
+        {
+            _status.ChooseRetry(true);
+        }
+        else
+        {
+            _rpc.Unauthorized();
+        }
+
+        Assert.That(_authRepository.Refreshes, Is.Zero);
+        Assert.That(_rpc.Calls, Is.EqualTo(1));
+        Assert.That(await pending, Is.False);
+        Assert.That(_auth.Player.SessionId, Is.EqualTo("new"));
+    });
+
+    [UnityTest]
+    public IEnumerator 이전_인증_갱신_완료가_새_세션에_영향을_주지_않는다([Values] bool denied) => UniTask.ToCoroutine(async () =>
+    {
+        int refreshed = 0;
+        _auth.SessionRefreshed += () => refreshed++;
+        UniTask<bool> pending = SendAsync();
+        _rpc.Unauthorized();
+        Assert.That(_authRepository.Refreshes, Is.EqualTo(1));
+        SignIn("new", "run-new");
+        if (denied)
+        {
+            _authRepository.RefreshPending.TrySetException(new AuthFailureException(AuthFailure.SessionExpired));
+        }
+        else
+        {
+            _authRepository.RefreshPending.TrySetResult();
+        }
+
+        Assert.That(_rpc.Calls, Is.EqualTo(1));
+        Assert.That(await pending, Is.False);
+        Assert.That(_auth.Player.SessionId, Is.EqualTo("new"));
+        Assert.That((refreshed, _interrupted), Is.EqualTo((0, 0)));
     });
 
     [UnityTest]
@@ -214,6 +265,7 @@ public class GameRequestSessionTests
     {
         private Action<string> _complete;
         public Action Unauthorized { get; private set; }
+        public Action Unexpected { get; private set; }
         public int Calls { get; private set; }
 
         public FakeRpcRepository() : base(null)
@@ -230,6 +282,7 @@ public class GameRequestSessionTests
             var source = new UniTaskCompletionSource<RpcResponseDto<TResult>>();
             Calls++;
             Unauthorized = () => source.TrySetException(new RequestFailedException(RequestFailure.Unauthorized, null));
+            Unexpected = () => source.TrySetException(new RequestFailedException(RequestFailure.Unexpected, null));
             _complete = errorCode => source.TrySetResult(new RpcResponseDto<TResult>
             {
                 Success = errorCode == null,
