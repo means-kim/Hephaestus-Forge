@@ -131,17 +131,49 @@ public class ShopManager
 
     public UniTask<RpcResponseDto<ShopResponseDto>> RefreshAsync(long version, Func<ShopResponseDto, UniTask> play)
     {
-        return RunAsync(version, () => _repository.RefreshAsync(version), play);
+        UniTask PlayRefresh(ShopResponseDto result)
+        {
+            if (result != null)
+            {
+                var catalog = _master.Rules.GetAll("relic", "relics").Select(BalanceRuleSet.Read<RelicDto>);
+                ShopRefreshSummary.CountFresh(result, Snapshot.Slots, catalog);
+            }
+
+            return play(result);
+        }
+
+        return RunAsync(version, () => _repository.RefreshAsync(version), play == null ? null : PlayRefresh);
     }
 
     public UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot, Func<ShopResponseDto, UniTask> play)
     {
+        if (!IsOffered(slot))
+        {
+            return UniTask.FromResult<RpcResponseDto<ShopResponseDto>>(null);
+        }
+
         return RunAsync(version, () => _repository.ToggleAsync(version, slot), play);
+    }
+
+    private bool IsOffered(ShopSlotDto slot)
+    {
+        if (Snapshot == null || slot == null)
+        {
+            return false;
+        }
+
+        var current = Snapshot.Slots.FirstOrDefault(s => s.SlotIndex == slot.SlotIndex);
+        return current?.RelicId == slot.RelicId && current?.IsPurchased == false;
     }
 
     public UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement replace,
         Func<ShopResponseDto, UniTask> play)
     {
+        if (!IsOffered(slot))
+        {
+            return UniTask.FromResult<RpcResponseDto<ShopResponseDto>>(null);
+        }
+
         if (replace != null && CanInteract)
         {
             // 인접 증폭까지 달라질 수 있으므로 선택한 칸 외의 이동도 다시 확인한다.
