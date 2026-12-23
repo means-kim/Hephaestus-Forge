@@ -557,7 +557,7 @@ SQL은 `supabase/migrations/20261222190000_enhance_probability.sql`에 있다. �
 - `steps`의 단계는 `base`, `relic`, `synergy`, `buff`이고 마지막 단계가 최종 확률과 같다. 별도의 `final` 단계는 두지 않는다.
 - 미리보기에는 §2.5의 필드에 `equipment_id`, `level`, `is_final`, `is_affordable`, `without_timed`(B02 제외 확률. B02가 없으면 null)를 더한다. `cost`는 무료여도 원래 비용이다.
 - 성공 증가분은 상한까지 실제로 적용할 만큼만 실패 계열에서 뺀다(원문 §6.7). S01이 있을 때 95%를 넘는 몫은 파괴까지 포함해 비례해서 뺀다.
-- T01 최초 무료 성공은 아직 반영하지 않았다. 게임 진행 작업에서 `_enhance_plan`에 더한다.
+- T01 최초 무료 성공은 `20261223130000_first_enhance.sql`이 `_enhance_plan`에 더했다. `free_source`는 `T01`이고, 네 단계의 확률이 모두 일반 성공 100%다. `cost`는 원래 비용이다.
 
 ## 구현 계약 (강화 거래)
 
@@ -577,7 +577,7 @@ SQL은 `20261222202000_buff_enhance_link.sql`, `20261222202100_enhance_transacti
 - `auto_action.type`은 `stored`, `sold`, `paused`다. `sold`에는 `_sell_core`의 결과가 `sale`로 들어 있다.
 - `_enhance_state(p_user)`가 `state_changes.enhance` 전체를 만든다. 다른 기능은 일부 값만 보내도 된다. 화면은 받은 값만 덮어쓴다.
 - 서버의 `ENHANCE_COOLDOWN`은 최근 0.5초 안의 성공이 5회 이상일 때만 낸다(평균 0.1초). 앞 요청이 늦게 도착하면 한 번의 간격은 0.1초보다도 짧아져, 직전 성공 하나만 보면 정상 입력을 드물게 막는다(PR #40).
-- 회생 판정, 회차 마감, 최초 무료 성공(T01)은 게임 진행 작업에서 더한다.
+- 회생 판정, 회차 마감, 최초 무료 성공(T01)은 게임 진행 ADR을 따른다. 일반 강화의 `result.is_tutorial_adjusted`는 T01이면 true이고, 확률 검증에서 제외할 때 쓴다.
 
 ## 구현 계약 (강화 화면)
 

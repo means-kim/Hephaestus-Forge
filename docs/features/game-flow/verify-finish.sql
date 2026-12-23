@@ -8,7 +8,7 @@ begin
   u := gen_random_uuid();
   insert into auth.users (id, email) values (u, 'rollback@hephaestus.invalid');
   insert into public.profiles (player_id, login_id) values (u, 'Rollback1');
-  insert into public.player_progress (player_id) values (u) on conflict do nothing;
+  insert into public.player_progress (player_id, tutorial_state) values (u, '{"completed": ["T01"]}') on conflict do nothing;
   insert into public.player_statistics (player_id) values (u) on conflict do nothing;
   v := public._handle_start_game(u, null, ex); run_key := v #>> '{result,run,run_id}';
   if v #> '{result,run_result}' <> 'null' then raise exception 'FAIL START %', v -> 'result'; end if;
