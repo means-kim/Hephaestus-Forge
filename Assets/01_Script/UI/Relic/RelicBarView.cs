@@ -130,7 +130,7 @@ public class RelicBarView : MonoBehaviour
             return null;
         }
 
-        return _catalog.GetIcon(info.AssetKey) ?? _catalog.GetIcon(info.RelicId);
+        return _catalog.GetIcon(info.AssetKey, info.RelicId);
     }
 
     public UniTask AcquireAsync(ShopResponseDto result)
@@ -167,7 +167,7 @@ public class RelicBarView : MonoBehaviour
             }
 
             var info = _definition(cue.RelicId);
-            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey).Forget();
+            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey, _status).Forget();
         }
     }
 

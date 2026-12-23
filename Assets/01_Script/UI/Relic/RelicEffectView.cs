@@ -17,8 +17,7 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private Image _shield;
     [SerializeField] private Image _crack;
     [SerializeField] private TMP_Text _message;
-    [SerializeField] private ParticleSystem _sparks;
-    [SerializeField] private ParticleSystem _shards;
+    [SerializeField] private RelicOverlayBurst _burst = new();
     [SerializeField] private AudioSource _audio;
     [SerializeField] private AudioClip _common;
     [SerializeField] private AudioClip _rare;
@@ -29,7 +28,7 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private float _protectSeconds = 0.5f;
 
     private int _version;
-    private ParticleSystem _special;
+    private System.IDisposable _protectionLock;
     private Color _color;
     private float _artworkAlpha;
     private Vector3 _iconScale;
@@ -79,6 +78,7 @@ public class RelicEffectView : MonoBehaviour
             "rare" => _rare,
             _ => _common
         };
+        var accent = catalog != null ? catalog.GetAccent(key) : null;
         bool fired = false;
         await AnimateAsync(version, (float)grade.AcquireDuration, t =>
         {
@@ -93,17 +93,19 @@ public class RelicEffectView : MonoBehaviour
             float bounce = Pulse(t, 0.8f, 0.95f);
             Vector3 position = Vector3.Lerp(_center.position, _slot.position, move);
             Pose(position, appear * (2f - move) + bounce * 0.25f, 1f - move + bounce);
+            float age = legendary ? Mathf.InverseLerp(0.25f, 0.6f, t) : Mathf.InverseLerp(0, 0.8f, t);
+            _burst.Draw(_center.position, age, _color, grade.Grade, false, accent);
             if (!fired && t >= (legendary ? 0.25f : 0f))
             {
                 fired = true;
-                Accent(catalog, key, clip, position);
+                Accent(catalog, key, clip);
             }
         });
         Finish(version);
     }
 
     public async UniTask PlayAsync(RelicEffectCue cue, Sprite icon, RelicGradeDto grade,
-        RelicAssetCatalog catalog, string key)
+        RelicAssetCatalog catalog, string key, RequestStatusManager status = null)
     {
         if (!isActiveAndEnabled)
         {
@@ -113,32 +115,54 @@ public class RelicEffectView : MonoBehaviour
         int version = Begin(icon, grade);
         if (cue.Message != null)
         {
-            Accent(catalog, key, cue.IsProtection ? _protect : _trigger, _slot.position);
-            bool impact = false;
-            await AnimateAsync(version, cue.IsProtection ? _protectSeconds : 0.35f, t =>
+            var accent = catalog != null ? catalog.GetAccent(key) : null;
+            Accent(catalog, key, cue.IsProtection ? _protect : _trigger);
+            void DrawAction(float t)
             {
                 float pulse = Pulse(t, 0f, 0.8f);
                 Pose(_slot.position, 1f + pulse * 0.25f, pulse);
                 if (cue.IsProtection)
                 {
                     Protect(t);
-                    if (!impact && t >= 0.5f)
+                    if (t < 0.5f)
                     {
-                        impact = true;
-                        Burst(_shards, _equipment.position);
+                        _burst.Draw(_slot.position, t * 2, _color, grade.Grade, false, accent);
+                    }
+                    else
+                    {
+                        _burst.Draw(_equipment.position, (t - 0.5f) * 2, _color, grade.Grade, true);
                     }
                 }
                 else
                 {
                     _energy.transform.position = Vector3.Lerp(_slot.position, _equipment.position, Ease(t, 0.1f, 0.8f));
                     Show(_energy, _color, pulse);
+                    _burst.Draw(_energy.transform.position, t, _color, grade.Grade, false, accent);
                 }
 
                 float rise = Ease(t, cue.IsProtection ? 0.5f : 0f, 1f);
                 _message.text = cue.Consumed && t >= 0.8f ? cue.Message + "  −1" : cue.Message;
                 _message.rectTransform.anchoredPosition = _messageOrigin + Vector2.up * (64f * rise);
                 _message.alpha = rise > 0f ? 1f - Ease(t, 0.85f, 1f) : 0f;
-            });
+            }
+
+            // 마지막 횟수를 썼더라도 보호 구간만 잠그고 뒤따르는 소멸은 기다리지 않는다.
+            if (cue.IsProtection)
+            {
+                _protectionLock = status?.LockInput();
+            }
+
+            try
+            {
+                await AnimateAsync(version, cue.IsProtection ? _protectSeconds : 0.35f, DrawAction);
+            }
+            finally
+            {
+                if (version == _version)
+                {
+                    ReleaseProtection();
+                }
+            }
         }
 
         if (version != _version)
@@ -149,7 +173,6 @@ public class RelicEffectView : MonoBehaviour
         if (cue.Depleted)
         {
             Sound(_deplete);
-            bool broken = false;
             await AnimateAsync(version, 0.32f, t =>
             {
                 float shake = Mathf.Sin(t * 40f) * (1f - t);
@@ -157,11 +180,7 @@ public class RelicEffectView : MonoBehaviour
                 _copy.rectTransform.anchoredPosition += Vector2.right * (shake * 7f);
                 _crack.transform.position = _copy.transform.position;
                 Show(_crack, Color.white, Pulse(t, 0f, 0.65f));
-                if (!broken && t >= 0.45f)
-                {
-                    broken = true;
-                    Burst(_shards, _slot.position);
-                }
+                _burst.Draw(_slot.position, Mathf.InverseLerp(0.45f, 1, t), _color, grade.Grade, true);
             });
         }
 
@@ -206,17 +225,10 @@ public class RelicEffectView : MonoBehaviour
         Show(_glow, _color, glow);
     }
 
-    private void Accent(RelicAssetCatalog catalog, string key, AudioClip fallback, Vector3 position)
+    private void Accent(RelicAssetCatalog catalog, string key, AudioClip fallback)
     {
         AudioClip sound = catalog != null ? catalog.GetSound(key) : null;
         Sound(sound != null ? sound : fallback);
-        Burst(_sparks, position);
-        var prefab = catalog != null ? catalog.GetParticles(key) : null;
-        if (prefab != null)
-        {
-            _special = Instantiate(prefab, transform);
-            Burst(_special, position);
-        }
     }
 
     private void Sound(AudioClip clip)
@@ -224,18 +236,6 @@ public class RelicEffectView : MonoBehaviour
         if (_audio != null && clip != null)
         {
             _audio.PlayOneShot(clip);
-        }
-    }
-
-    private void Burst(ParticleSystem particles, Vector3 position)
-    {
-        if (particles != null)
-        {
-            particles.transform.position = position;
-            var main = particles.main;
-            main.startColor = _color;
-            main.useUnscaledTime = true;
-            particles.Play();
         }
     }
 
@@ -303,27 +303,17 @@ public class RelicEffectView : MonoBehaviour
         _shield.transform.localScale = _shieldScale;
         _message.alpha = 0f;
         _message.rectTransform.anchoredPosition = _messageOrigin;
-        Clear(_sparks);
-        Clear(_shards);
+        _burst.Clear();
+        ReleaseProtection();
         if (_audio != null)
         {
             _audio.Stop();
         }
-
-        if (_special != null)
-        {
-            _special.gameObject.SetActive(false);
-            Destroy(_special.gameObject);
-            _special = null;
-        }
     }
 
-    // 연결하지 않은 참조는 ?.로 걸러지지 않으므로 Unity 비교를 쓴다.
-    private static void Clear(ParticleSystem particles)
+    private void ReleaseProtection()
     {
-        if (particles != null)
-        {
-            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
+        _protectionLock?.Dispose();
+        _protectionLock = null;
     }
 }
