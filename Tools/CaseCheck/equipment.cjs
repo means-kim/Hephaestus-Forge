@@ -10,7 +10,6 @@ module.exports = async ctx => {
     old('TC41','CODEX_26','+13→26 세 종류 등록')
     ref('EX16 TC22 TC24 TC25','storage','SWAP99','슬롯 4와 교환, R19 이력 유지, 콤보 0')
     unknown('EX08 EX13 EX18 TC11 TC15 TC16 TC18 TC19 TC28 TC37 TC40 TC47 TC48 TC49','화면·입력·그래픽 확인 필요')
-    unknown('EX25','실제 재접속 필요')
     unknown('EX24','현재 판매 횟수 소모형 유물 없음')
     const {go,prep,save,sell,target,error}=await require('./play.cjs')(ctx)
     const eq=async()=> (await save()).equipment_state
@@ -87,6 +86,12 @@ module.exports = async ctx => {
     const item=items[0]
     await one('select _handle_swap_equipment(auth.uid(),run_id,$1) from game_saves',[{slot_index:item.slot_index,equipment_id:item.instance_id}])
     const swapped=await eq()
+    const saved=await one('select _equipment_snapshot(auth.uid())')
+    const restored=await require('./request.cjs')(ctx).reconnect()
+    assert.deepEqual(restored.active_equipment,saved.active_equipment)
+    assert.deepEqual(restored.storage,saved.storage)
+    check('EX25','교체 뒤 새 모의 세션과 실행 ID로 재접속, 활성·보관 장비 원문 일치와 고유 UUID 수',
+        new Set([restored.active_equipment,...restored.storage].map(x=>x.instance_id)).size,6)
     check('EX10 TC07 TC23 TC26 TC27','교환 UUID 일치·최고·최초·기존 장비 위치',[swapped.instance_id===item.instance_id,swapped.highest_level,swapped.initial_level,
         (await save()).inventory_state.find(i=>i.slot_index===item.slot_index).instance_id===active.instance_id],[true,16,3,true])
     await exec('update game_saves set current_combo=4')

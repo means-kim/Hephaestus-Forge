@@ -30,11 +30,32 @@ module.exports=async ctx=>{
     ref('TC88','game-flow','FAIL RESET','새 회차 유물 배열 비움')
     unknown('EX02','서버 잔액 부족 거절 확인, 화면 안내 미확인')
     unknown('EX03 EX04 EX05 EX21 TC07 TC41 TC68 TC69 TC70 TC71 TC72 TC73 TC74 TC75 TC76 TC77 TC78 TC79 TC80','Unity 화면·입력 확인 필요')
-    unknown('EX23 TC81 TC82 TC83 TC84 TC85','실제 재실행 필요')
+    unknown('EX23 TC85','서버의 새 실행 복원과 별도로 실제 연출 중 강제 종료 확인 필요')
     unknown('EX18 TC87','ADR §2.8에 따라 연쇄 유물 없음')
     const {prep,go,sell,save,balance}=await require('./play.cjs')(ctx)
     const mods=()=>one("select _relic_modifiers(auth.uid(),'enhance')")
     const snap=()=>one('select _relic_snapshot(auth.uid())')
+    await exec('savepoint reload')
+    await prep(50,0,['R11','R18','R07'])
+    // 최초 충전량 2로 초기화돼도 통과하는 것을 막는다.
+    for(let i=0;i<3;i++) await go('success')
+    await go('destroy')
+    await go('slip')
+    const prior=await save()
+    const expected=await snap()
+    const {reconnect}=require('./request.cjs')(ctx)
+    for(let i=0;i<2;i++){
+        const restored=await reconnect()
+        assert.deepEqual(restored.relics,expected)
+        assert.deepEqual((await save()).relic_state,prior.relic_state)
+    }
+    const [guard,charge,growing]=prior.relic_state
+    check('TC81','새 실행 ID 2회 재개 후 UUID·전체 상태 일치, 장착과 슬롯',
+        prior.relic_state.map(x=>[x.relic_id,x.slot_index]),[['R11',0],['R18',1],['R07',2]])
+    check('TC82','재개 뒤 R11 소모 횟수',guard.consumed_uses,1)
+    check('TC83','5회 강화 후 재개한 R18 충전량',charge.current_charges,3)
+    check('TC84','재개 뒤 R07 성장',growing.growth_count,1)
+    await exec('rollback to reload; release reload')
     const equip=(id,slot,price=1)=>one('select _relic_equip(auth.uid(),$1,$2,$3)',[id,slot,price])
     const remove=slot=>one("select _relic_remove(auth.uid(),$1,'replace')",[slot])
     const move=(a,b)=>one('select _handle_move_relic(auth.uid(),run_id,$1) from game_saves',[{from_slot:a,to_slot:b}])

@@ -134,5 +134,18 @@ module.exports = async ctx => {
         const s = (await go('success')).result.auto_action.sale
         check(lv===14?'TC73':'TC72','자동 판매 골드 양수·에테르·갱신',[s.total_gold>0,s.total_ether,s.is_shop_refreshed],[true,lv-14,lv===15])
     }
-    unknown('TC65','SWAP99는 R19 이력만 확인, 최초 도달 이력은 EQ에서 확인 필요')
+    await exec("update game_saves set inventory_state='[]'")
+    await target(90)
+    await prep(9)
+    await go('success')
+    const reached=(await save()).equipment_state
+    ctx.assert(reached.evolution_history.includes(2) && reached.special_attempt_history.includes(10))
+    await exec('select _storage_store_active(auth.uid(),0)')
+    await prep(11)
+    await require('./request.cjs')(ctx).request('swap_equipment',
+        {slot_index:0,equipment_id:reached.instance_id},{replay:true})
+    const back=(await save()).equipment_state
+    check('TC65','+10 보관·재장착·교체 재전송 뒤 UUID·외형·최초 도전 이력',
+        [back.instance_id===reached.instance_id,back.evolution_history,back.special_attempt_history],
+        [true,reached.evolution_history,reached.special_attempt_history])
 }

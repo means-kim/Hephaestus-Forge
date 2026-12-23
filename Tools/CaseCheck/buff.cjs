@@ -12,13 +12,25 @@ module.exports=async ctx=>{
     old('TC20',"'B08'",'하락 방어, 콤보 4 유지, 잔여 1')
     old('TC25','FINAL_BREAK','+49 계승 및 신규 4개')
     ref('TC29 TC30','storage','SWAP99','보관·교체 후 재활성 장비에 귀속 버프 없음')
-    unknown('I02','relic/verify.sql의 free sources·stock에서 유료 적립 및 무료 R08·SB02·최종 제외 확인, T01 경로 미확인')
     ref('I05','relic-synergy','guarantee %','B05에서 SB01만 사용, SB04에서는 SB01·SB03 보존 (B05·guarantee)')
     unknown('I03 I08','game-flow/verify.sql의 동일 실행 유지·타 실행 제거 및 대기 효과 보존 확인. 실제 세션·브라우저 복원 미확인')
     unknown('I07 TC33 TC34 TC35 TC36 TC37 TC38 TC39','B02_SAVE·B02_END로 서버 잔여 3000ms와 만료 확인. 실제 타이머·대기·정지·입력 시점은 Unity 필요')
     unknown('I09 I11 TC40 TC41 TC42 TC43 TC44 TC45 TC46 TC47 TC48 TC49 TC50 TC51 TC52 TC53 TC54','시청 이력·스킵·슬롯·표시·입력은 Unity와 WebGL 필요')
     unknown('I10','P0~P2 전체 범위는 서버 단독 검증 불가')
     const {prep,go,save,sell}=await require('./play.cjs')(ctx)
+    await exec("savepoint first; update player_progress set tutorial_state='{}'")
+    await prep(0,0,['R12'])
+    await exec("select set_config('test.result','success',true),set_config('test.delta','1',true)")
+    const {request}=require('./request.cjs')(ctx)
+    const hit=async()=>request('enhance_equipment',{equipment_id:(await save()).equipment_state.instance_id,buff_timer:null},{replay:true})
+    const tutorial=await hit()
+    const free=(await save()).relic_state[0]
+    const paid=await hit()
+    const next=(await save()).relic_state[0]
+    check('I02','T01 원천·비용·R12 진행과 다음 유료 소비·진행 (relic · free sources, stock)',
+        [tutorial.result.free_source,tutorial.result.actual_cost,free.trigger_progress,paid.result.actual_cost>0,next.trigger_progress],
+        ['T01',0,0,true,1])
+    await exec('rollback to first; release first')
     const buff=(id,lv=1,extra={})=>one('select pg_temp.buff($1,$2,$3)',[id,lv,extra])
     const plan=()=>one('select _enhance_plan(auth.uid(),true)')
     const rates=async()=> (await plan()).probabilities.final
