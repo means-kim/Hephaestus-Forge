@@ -135,6 +135,7 @@
   - 추가한 범위(2026-12-23): 도움말 다시 열기와 고른 도감 카드. 상점·보관함·도감 체류, 미구매 종료, 도움말, `game_error`가 `GameInstaller` 연결 뒤 행동마다 한 건인지 `AnalyticsWiringTests`로 확인했다. 화면 상태를 바꿔 본 시험이고 실제 입력은 아니다.
   - 이전 점검 기록 — `GameInstaller`와 씬 연결(claude-stage2), 연결 뒤 실제 입력으로 확인. 도움말 다시 열기(`TutorialView`가 열림을 알려야 한다), 반복된 버프 연출 건너뛰기, 상점·보관함·도감 화면.
 - [ ] ANA-16 §15에서 요청 ID별 전송 순번·시각·실제 지연·타임아웃·재시도·입력 차단·세션 갱신·충돌·재동기화·장애를 구분한다. 응답 없는 요청의 수신 시각과 응답 코드는 NULL로 둔다.
+  - 서버 거절(2026-12-23) SAV-07(07878c23)의 start_game INVALID_GAME_STATE, 도감(040be7c9)과 BUF-35(f5367b48)의 update_play_state REQUEST_CONFLICT·INVALID_REQUEST를 대조했다. AnalyticsNetworkTests의 .NET 응답 대역 3건에서 각각 요청 ID와 거절 코드를 가진 network_request 실패 한 건만 남았다. 백그라운드 입력 차단은 없었다. load_game 동기화 거절은 기존 시험으로 구분한다. 통합 SQL 실행은 미확인이다.
   - **남은 확인** 실제 재인증·시간 초과·재동기화의 전송 순번과 지연·차단 시간을 대조한다.
   - 끝낸 범위(2026-12-23): 전송 순번·시각·지연·시간 초과·재시도·입력 차단, 세션 갱신, 버전 충돌, 재동기화, 연결 끊김과 복구를 만드는 `AnalyticsNetworkManager`. EditMode 시험으로 확인했다.
   - 추가로 만듦(2026-12-23, EditMode): 처리하지 못한 예외를 `game_error`로 남긴다. 로그인 ID·토큰·요청 본문이 섞인 문구와 호출 스택에서도 허용한 필드만 나가는지 확인했다. `GameInstaller` 연결과 WebGL 빌드의 실제 예외 확인이 남았다.
