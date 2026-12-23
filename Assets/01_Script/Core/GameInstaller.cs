@@ -213,7 +213,7 @@ public class GameInstaller : MonoBehaviour
         var getSynergyInfoUseCase = new GetSynergyInfoUseCase(masterDataManager);
         var buffUseCase = new BuffUseCase(buffManager);
         var getBuffInfoUseCase = new GetBuffInfoUseCase(masterDataManager);
-        var openShopUseCase = new OpenShopUseCase(shopManager);
+        var openShopUseCase = new OpenShopUseCase(shopManager, showCurrencyChangesUseCase);
         var getShopViewUseCase = new GetShopViewUseCase(
             shopManager, getSynergyCandidatesUseCase, previewSynergyChangeUseCase);
         var refreshShopUseCase = new RefreshShopUseCase(shopManager);
