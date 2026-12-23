@@ -262,6 +262,81 @@ public class EnhanceTests
     }
 
     [Test]
+    public void 검을_바꾸거나_회차에_돌아오면_이전_연출을_취소한다()
+    {
+        int cancels = 0;
+        CreateEffects().Cancelled += () => cancels++;
+
+        _equipmentManager.ApplyStateChanges(Parse(EquipmentState(9)));
+        Assert.AreEqual(0, cancels);
+        _equipmentManager.ApplyStateChanges(Parse(EquipmentState(9).Replace(ActiveId.ToString(), Guid.NewGuid().ToString())));
+        Assert.AreEqual(1, cancels);
+        _runState.Restore(Parse("{}"));
+        Assert.AreEqual(2, cancels);
+    }
+
+    [Test]
+    public void 파괴로_받은_새_검은_결과_연출을_취소하지_않는다()
+    {
+        int cancels = 0;
+        CreateEffects().Cancelled += () => cancels++;
+        EnhanceResultDto result = Result("destroy", 10, 10);
+        result.IsDestroyed = true;
+        _repository.Response = Response(result, 0, 0);
+        string changes = _repository.Response.StateChanges.GetRawText().Replace(ActiveId.ToString(), Guid.NewGuid().ToString());
+        _repository.Response.StateChanges = Parse(changes);
+        int reveals = 0;
+
+        var task = _enhanceManager.EnhanceAsync(null, _ => UniTask.CompletedTask, _ =>
+        {
+            reveals++;
+            return UniTask.CompletedTask;
+        });
+        _nowMs = 300;
+        _repository.Complete();
+        task.GetAwaiter().GetResult();
+
+        Assert.AreNotEqual(ActiveId, _equipmentManager.Active.InstanceId);
+        Assert.AreEqual(1, reveals);
+        Assert.AreEqual(0, cancels);
+    }
+
+    [Test]
+    public void 특수_연출_중_회차가_바뀌면_이전_망치질과_뒤_연출을_시작하지_않는다()
+    {
+        PlayEnhanceEffectUseCase effects = CreateEffects();
+        var special = new UniTaskCompletionSource();
+        int strikes = 0;
+        int buffs = 0;
+        effects.SpecialRequested += _ => special.Task;
+        effects.StrikeRequested += _ => strikes++;
+        effects.BuffRequested += _ =>
+        {
+            buffs++;
+            return UniTask.CompletedTask;
+        };
+        EnhanceResultDto result = Result("failure", 49, 49);
+        result.Special = new EnhanceSpecialDto { Boundaries = new[] { 50 }, IsPreStrike = true };
+        EnhanceResultDto jumped = Result("failure", 48, 48);
+        jumped.Special = new EnhanceSpecialDto { Boundaries = new[] { 50 } };
+
+        UniTask strike = effects.StrikeAsync(Plan(result));
+        UniTask reveal = effects.RevealAsync(Plan(jumped));
+        _runState.Restore(Parse("{}"));
+        special.TrySetResult();
+        strike.GetAwaiter().GetResult();
+        reveal.GetAwaiter().GetResult();
+
+        Assert.AreEqual(0, strikes);
+        Assert.AreEqual(0, buffs);
+    }
+
+    private PlayEnhanceEffectUseCase CreateEffects()
+    {
+        return new PlayEnhanceEffectUseCase(_enhanceManager, null, null, null, null, null);
+    }
+
+    [Test]
     public void 회차에_돌아오면_저장된_목표를_반영한_뒤_한번만_알린다()
     {
         var display = new GetEnhanceDisplayUseCase(_enhanceManager);

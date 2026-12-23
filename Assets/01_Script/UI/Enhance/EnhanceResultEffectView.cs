@@ -83,6 +83,7 @@ public class EnhanceResultEffectView : MonoBehaviour
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.ResultRequested += Play;
         _playEnhanceEffectUseCase.StrikeRequested += BeginSwing;
+        _playEnhanceEffectUseCase.Cancelled += Cancel;
         _textOrigin = _resultText.rectTransform.anchoredPosition;
         _textScale = _resultText.rectTransform.localScale;
         _shakeOrigin = _shakeRoot.localPosition;
@@ -99,8 +100,6 @@ public class EnhanceResultEffectView : MonoBehaviour
         _comboInfo.SetComboArt(_gameFeelArt);
         _comboInfo.ComboClosed -= HideCombo;
         _comboInfo.ComboClosed += HideCombo;
-        _comboInfo.Restored -= Cancel;
-        _comboInfo.Restored += Cancel;
         TMP_Text label = _comboInfo.ComboLabel;
         if (label == null)
         {
@@ -164,12 +163,12 @@ public class EnhanceResultEffectView : MonoBehaviour
         {
             _playEnhanceEffectUseCase.ResultRequested -= Play;
             _playEnhanceEffectUseCase.StrikeRequested -= BeginSwing;
+            _playEnhanceEffectUseCase.Cancelled -= Cancel;
         }
 
         if (_comboInfo != null)
         {
             _comboInfo.ComboClosed -= HideCombo;
-            _comboInfo.Restored -= Cancel;
         }
     }
 

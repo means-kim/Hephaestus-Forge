@@ -14,6 +14,7 @@ public class HammerView : MonoBehaviour
         Unsubscribe();
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.StrikeRequested += Strike;
+        _playEnhanceEffectUseCase.Cancelled += ResetImpact;
     }
 
     // ForgeStageView.Advance와 동일한 접촉·잔광 구간. 결과음 시계와 분리한다.
@@ -111,6 +112,7 @@ public class HammerView : MonoBehaviour
         if (_playEnhanceEffectUseCase != null)
         {
             _playEnhanceEffectUseCase.StrikeRequested -= Strike;
+            _playEnhanceEffectUseCase.Cancelled -= ResetImpact;
         }
     }
 }
