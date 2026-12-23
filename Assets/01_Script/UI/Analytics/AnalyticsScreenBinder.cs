@@ -20,6 +20,7 @@ public class AnalyticsScreenBinder : MonoBehaviour
         ProbabilityDetailPopup probabilityDetailPopup, TargetLevelPanel targetLevelPanel)
     {
         _recordScreenUseCase = recordScreenUseCase;
+        _recordScreenUseCase.CollectionStarted += RememberVisibleScreens;
         // 닫기와 단축키로 다시 열기가 한 프레임에 겹쳐도 두 방문을 구분한다.
         _relicBarView = relicBarView;
         _relicBarView.PopupChanged += OnRelicPopupChanged;
@@ -90,6 +91,11 @@ public class AnalyticsScreenBinder : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_recordScreenUseCase != null)
+        {
+            _recordScreenUseCase.CollectionStarted -= RememberVisibleScreens;
+        }
+
         if (_relicBarView != null)
         {
             _relicBarView.PopupChanged -= OnRelicPopupChanged;
@@ -109,6 +115,15 @@ public class AnalyticsScreenBinder : MonoBehaviour
         {
             _endingView.Entered -= SetEndingPhase;
             _endingView.Finished -= FinishEnding;
+        }
+    }
+
+    // 직전 프레임과 참여 응답 사이에 열린 창도 참여 전부터 열려 있던 창이다.
+    private void RememberVisibleScreens()
+    {
+        foreach (Screen screen in _screens)
+        {
+            screen.IsOpen = screen.GetIsOpen();
         }
     }
 

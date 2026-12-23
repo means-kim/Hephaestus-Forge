@@ -402,6 +402,44 @@ public class AnalyticsContentTests
         Assert.That(Flush(), Is.Empty);
     }
 
+    [Test]
+    public void 철회_중에_열고_첫_프레임_전에_재참여한_화면은_다시_열어야_센다()
+    {
+        var root = new GameObject();
+        var detail = new GameObject();
+        root.SetActive(false);
+        detail.SetActive(false);
+        try
+        {
+            var binder = root.AddComponent<AnalyticsScreenBinder>();
+            binder.Initialize(_screen, root.AddComponent<RelicBarView>(), root.AddComponent<SellConfirmPopup>(),
+                detail.AddComponent<ProbabilityDetailPopup>(), root.AddComponent<TargetLevelPanel>());
+            binder.AddContent(_content, null);
+            Assert.That(_consent.ChooseAsync(false).GetAwaiter().GetResult(), Is.True);
+            detail.SetActive(true);
+            Assert.That(_shop.SetOpen(true), Is.True);
+            Assert.That(_consent.ChooseAsync(true).GetAwaiter().GetResult(), Is.True);
+            Update(binder);
+            _nowMs = 5000;
+            detail.SetActive(false);
+            _shop.SetOpen(false);
+            Update(binder);
+            Assert.That(Flush(), Is.Empty);
+
+            detail.SetActive(true);
+            Update(binder);
+            _nowMs += 200;
+            detail.SetActive(false);
+            Update(binder);
+            Assert.That(Flush(), Is.EqualTo(new[] { "screen_open {}", @"screen_close {""duration_ms"":200}" }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(detail);
+        }
+    }
+
     private static void Update(AnalyticsScreenBinder binder)
     {
         typeof(AnalyticsScreenBinder).GetMethod("Update", Fields).Invoke(binder, null);
@@ -513,6 +551,19 @@ public class AnalyticsContentTests
         }
 
         public List<RpcRequestDto> Sent { get; } = new();
+
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, Func<bool> canSend)
+        {
+            return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
+            {
+                Success = true,
+                Result = new AnalyticsPreferenceDto
+                {
+                    ParticipationStatus = request.Payload.GetProperty("status").GetString(),
+                    NoticeVersion = AnalyticsPreference.NoticeVersion
+                }
+            });
+        }
 
         public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
