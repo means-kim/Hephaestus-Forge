@@ -188,7 +188,9 @@ async function codex(){
     await shop(['R07','R01','R03'])
     const growth=()=>one('select _codex_growth(auth.uid())')
     assert.equal((await growth()).registered,54)
-    await purchase({slot_index:0,relic_id:'R07'})
+    const retry=await lost('purchase_relic',{shop_version:(await save()).shop_state.shop_version,
+        slot_index:0,relic_id:'R07',replace_relic_slot:null})
+    await retry()
     const done=await growth()
     assert.deepEqual([done.registered,done.is_complete,done.free_refresh_max],[55,true,2])
     assert.equal(await events('codex_completed'),1)
@@ -198,9 +200,43 @@ async function codex(){
         assert.deepEqual([g.shop_state.free_refresh_remaining,g.current_ether],[n,2])
         if(n) await request('refresh_shop',{shop_version:g.shop_state.shop_version},{replay:true})
     }
-    await load('resume')
+    await reconnect()
+    await retry()
     assert.equal((await save()).shop_state.free_refresh_remaining,0)
+    assert.equal(await events('relic_purchase'),1)
     assert.equal(await events('codex_completed'),1)
+}
+async function lostFinal(){
+    await pause()
+    const g=await save()
+    await draw(.96,.99)
+    const retry=await lost('enhance_final',{equipment_id:g.equipment_state.instance_id,attempt_id:id(),buff_timer:null})
+    const buffs=(await save()).destruction_buffs
+    assert.equal(buffs.length,4)
+    assert.equal(await events('buff_acquired'),4)
+    assert.equal(await events('buff_level_recorded'),4)
+    await reconnect()
+    assert.deepEqual((await save()).destruction_buffs,[])
+    await retry()
+    const removed=await rows("select event_data from game_events where event_type='buff_removed'")
+    assert.equal(removed.length,4)
+    for(const b of buffs){
+        const event=removed.find(x=>x.event_data.instance_id===b.instance_id).event_data
+        assert.deepEqual([event.reason,event.before_uses,event.elapsed_ms],['restarted',b.remaining_uses??null,b.elapsed_ms??null])
+    }
+    assert.equal(await events('buff_triggered'),0)
+    assert.equal(await events('buff_consumed'),0)
+    // 한 거래에서 now()가 고정되므로 서버 시간 상한에 맞게 모의 회차 시작을 앞당긴다.
+    await exec("update game_runs set started_at=now()-interval '5 seconds'")
+    await request('update_play_state',{play_time:{elapsed_ms:5000,active_ms:3000}})
+    assert.equal(await one('select elapsed_ms from game_runs'),5000)
+    const hit=await enhance('success')
+    await retry()
+    assert.equal(await one('select count(*) from enhancement_logs where is_final'),1)
+    assert.deepEqual(await rows(`select destroyed_level,first_retry_ms,recovery_attempts,recovery_gold_cost,
+        recovery_50_ms,recovery_80_ms,recovery_100_ms from destruction_logs`),
+        [{destroyed_level:99,first_retry_ms:5000,recovery_attempts:1,recovery_gold_cost:hit.result.actual_cost,
+            recovery_50_ms:null,recovery_80_ms:null,recovery_100_ms:null}])
 }
 // 최초 응답은 비교에만 쓴다. 이후 진행은 저장을 다시 읽어 결정한다.
 async function lost(name,payload,options){
@@ -344,7 +380,8 @@ async function main(){
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
     await access()
-    for(const test of [spentSale,lostRestart,clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit]) await scenario(test.name,test)
+    for(const test of [spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit])
+        await scenario(test.name,test)
     for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
     for(const table of ['auth.users','game_saves','game_runs','processed_requests','game_events']){
         assert.equal(await one('select count(*) from '+table),0,table+' rollback')
