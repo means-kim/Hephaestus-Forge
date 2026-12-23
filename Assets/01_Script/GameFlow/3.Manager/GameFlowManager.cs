@@ -52,7 +52,9 @@ public class GameFlowManager
         return response?.Success == true ? response.Result?.IsLastChance : null;
     }
 
-    // 결과 화면이 생기기 전까지는 포기한 뒤 타이틀로 나간다.
+    public event Action<string, RunEntryDto> Abandoned;
+
+    // 포기 응답은 요청한 회차의 결과로만 다룬다.
     public async UniTask<bool> AbandonAsync(PlayTimeDto playTime)
     {
         if (_requestStatusManager.IsInputLocked || Recovery?.IsRecoverable != true)
@@ -60,6 +62,7 @@ public class GameFlowManager
             return false;
         }
 
+        string runId = _runManager.Run.RunId;
         RpcResponseDto<RunEntryDto> response = await _repository.AbandonAsync(playTime);
         if (response?.Success != true)
         {
@@ -67,6 +70,7 @@ public class GameFlowManager
         }
 
         _runManager.Leave();
+        Abandoned?.Invoke(runId, response.Result);
         return true;
     }
 

@@ -133,6 +133,120 @@ public class RunManagerTests
         Assert.That(_stages, Is.EqualTo(new[] { (3, false), (4, true) }));
     }
 
+    private static RunResultDto Finished(string id)
+    {
+        return new RunResultDto
+        {
+            RunId = id,
+            Status = "game_over",
+            EndingPhase = "result",
+            Statistics = new RunStatisticsDto(),
+            InitialGrowth = new CodexGrowthDto(),
+            FinalState = new RunFinalStateDto { CodexGrowth = new CodexGrowthDto() }
+        };
+    }
+
+    [Test]
+    public void TitleConfirmsOnlyDisplayedResultAndRejectsDuplicateChoices()
+    {
+        var results = new RunResultManager();
+        var server = new Confirmation();
+        var manager = new RunResultChoiceManager(results, _runManager, _runVersion, server, _ => null);
+        var actions = new ChooseRunResultUseCase(manager);
+        int titles = 0;
+        string failed = null;
+        actions.ReturnedToTitle += () => titles++;
+        actions.Failed += id => failed = id;
+        results.Restore(Finished("old"));
+        actions.Title("unrelated");
+        Assert.IsNull(server.Requested);
+        actions.Title("old");
+        actions.Retry("old");
+        Assert.AreEqual("old", server.Requested);
+        Assert.IsNotNull(results.Current);
+        server.Pending.TrySetResult(new RpcResponseDto<RunEntryDto> { Success = false });
+        Assert.AreEqual("old", failed);
+        Assert.AreEqual(0, titles);
+        Assert.IsNotNull(results.Current);
+        server.Pending = new UniTaskCompletionSource<RpcResponseDto<RunEntryDto>>();
+        actions.Title("old");
+        server.Pending.TrySetResult(new RpcResponseDto<RunEntryDto>
+        {
+            Success = true,
+            Result = new RunEntryDto { Run = new RunSummaryDto { RunId = "old", Status = "game_over" } }
+        });
+        Assert.IsNull(results.Current);
+        Assert.AreEqual(1, titles);
+        Assert.AreEqual(0, _repository.Starts);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RetryStartsOnceAndRecoversLostReplyWithCheckAndResume(bool lost)
+    {
+        var results = new RunResultManager();
+        var server = new Confirmation();
+        var manager = new RunResultChoiceManager(results, _runManager, _runVersion, server, _ => null);
+        results.Restore(Finished("old"));
+        _repository.LoseStart = lost;
+        Assert.IsTrue(manager.ChooseAsync("old", true).GetAwaiter().GetResult());
+        Assert.IsNull(server.Requested);
+        Assert.AreEqual(1, _repository.Starts);
+        Assert.IsNull(_repository.ReplacedRunId);
+        Assert.IsNull(results.Current);
+        Assert.IsTrue(_runManager.IsPlaying);
+        CollectionAssert.AreEqual(lost ? new[] { "check", "resume" } : Array.Empty<string>(), _repository.Modes);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void LostConfirmationRequiresMatchingCheck(bool confirmed)
+    {
+        var results = new RunResultManager();
+        var server = new Confirmation();
+        var report = Finished("run");
+        var manager = new RunResultChoiceManager(results, _runManager, _runVersion, server, _ => report);
+        _repository.Status = "game_over";
+        Run(new CheckRunUseCase(_runManager, manager).ExecuteAsync());
+        Assert.AreSame(report, results.Current.Report);
+        var pending = manager.ChooseAsync("run", false);
+        if (confirmed)
+        {
+            report = null;
+        }
+        server.Pending.TrySetException(new RequestAbandonedException(new TimeoutException()));
+        Assert.AreEqual(confirmed, pending.GetAwaiter().GetResult());
+        Assert.AreEqual(confirmed, results.Current == null);
+        CollectionAssert.AreEqual(new[] { "check", "check" }, _repository.Modes);
+        Assert.AreEqual(0, _repository.Starts);
+    }
+
+    [Test]
+    public void StaleResultCannotReplaceAnExistingRun()
+    {
+        var results = new RunResultManager();
+        var manager = new RunResultChoiceManager(results, _runManager, _runVersion, new Confirmation(), _ => Finished("old"));
+        manager.ReceiveEnd("old", new RunEntryDto());
+        Run(_runManager.CheckAsync());
+        Assert.IsFalse(manager.ChooseAsync("old", true).GetAwaiter().GetResult());
+        Assert.AreEqual(0, _repository.Starts);
+        Assert.IsNotNull(results.Current);
+    }
+
+    private sealed class Confirmation : GameFlowRepository
+    {
+        public Confirmation() : base(null) { }
+
+        public string Requested { get; private set; }
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> Pending { get; set; } = new();
+
+        public override UniTask<RpcResponseDto<RunEntryDto>> ConfirmResultAsync(string runId)
+        {
+            Requested = runId;
+            return Pending.Task;
+        }
+    }
+
     private static void Run(UniTask task)
     {
         task.GetAwaiter().GetResult();
@@ -160,13 +274,20 @@ public class RunManagerTests
         public string ErrorCode { get; set; }
         public long SaveVersion { get; set; } = 5;
         public string ReplacedRunId { get; private set; }
+        public bool LoseStart { get; set; }
+        public int Starts { get; private set; }
         public string ExecutionId { get; private set; }
         public List<string> Modes { get; } = new();
 
         public override UniTask<RpcResponseDto<RunEntryDto>> StartAsync(string executionId, RunVersion replaced)
         {
+            Starts++;
             ReplacedRunId = replaced?.RunId;
             Status = "in_progress";
+            if (LoseStart)
+            {
+                return UniTask.FromException<RpcResponseDto<RunEntryDto>>(new RequestAbandonedException(new TimeoutException()));
+            }
             return Respond(executionId);
         }
 

@@ -18,6 +18,13 @@ public class GameFlowRepository
             "check_recovery", new Dictionary<string, object> { { "action", action } });
     }
 
+    // 종료한 회차 ID는 요청 봉투 대신 payload에만 넣는다.
+    public virtual UniTask<RpcResponseDto<RunEntryDto>> ConfirmResultAsync(string runId)
+    {
+        return _gameRequestManager.EnterAsync<RunEntryDto>(
+            "update_ending_phase", null, null, new { run_id = runId, phase = "confirmed" });
+    }
+
     // 회생 안내가 유효할 때만 서버가 포기로 마감한다.
     public virtual UniTask<RpcResponseDto<RunEntryDto>> AbandonAsync(PlayTimeDto playTime)
     {
