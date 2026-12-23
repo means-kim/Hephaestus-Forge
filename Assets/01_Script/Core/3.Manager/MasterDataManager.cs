@@ -32,9 +32,28 @@ public class MasterDataManager
             return;
         }
 
-        List<BalanceRuleDto> rules = await _requestManager.ExecuteAsync(
-            MasterDataRepository.LoadRulesRpc,
-            () => _authManager.CallWithSessionAsync(() => _masterDataRepository.LoadRulesAsync(balanceVersionId)));
+        PlayerStateDto owner = _authManager.Player;
+        async UniTask<List<BalanceRuleDto>> LoadForOwnerAsync()
+        {
+            if (owner != _authManager.Player)
+            {
+                throw new RequestAbandonedException(null);
+            }
+            try
+            {
+                return await _authManager.CallWithSessionAsync(() => _masterDataRepository.LoadRulesAsync(balanceVersionId));
+            }
+            catch (RequestFailedException exception) when (owner != _authManager.Player)
+            {
+                throw new RequestAbandonedException(exception);
+            }
+        }
+
+        List<BalanceRuleDto> rules = await _requestManager.ExecuteAsync(MasterDataRepository.LoadRulesRpc, LoadForOwnerAsync);
+        if (owner != _authManager.Player)
+        {
+            throw new RequestAbandonedException(null);
+        }
         // 최신 버전으로 대신하면 진행 중인 회차의 규칙이 바뀌므로 멈춘다.
         if (rules == null || rules.Count == 0 || rules.Exists(row => row == null))
         {
