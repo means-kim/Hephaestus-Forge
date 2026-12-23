@@ -103,7 +103,7 @@ public class AudioPreferenceTests
 
     [TestCase(true)]
     [TestCase(false)]
-    public void ReleasingOneDuckKeepsTheOther(bool shopFirst)
+    public void PauseKeepsVolumeAndShopDuck(bool shopFirst)
     {
         var view = Create("Music").AddComponent<ForgeMusicView>();
         object Field(string key) => typeof(ForgeMusicView).GetField(key, Fields).GetValue(view);
@@ -118,12 +118,13 @@ public class AudioPreferenceTests
 
         view.SetShopOpen(true);
         Check(0.4f, 1);
+        // 일시정지 감쇠량은 미정이므로 상점 감쇠만 남아야 한다.
         view.SetPaused(true);
-        Check(0.4f, 0.5f);
+        Check(0.4f, 1);
         if (shopFirst)
         {
             view.SetShopOpen(false);
-            Check(0.4f, 0.5f);
+            Check(0.8f, 1);
             view.SetPaused(false);
         }
         else

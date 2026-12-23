@@ -15,8 +15,9 @@ public sealed class ForgeMusicView : MonoBehaviour
     [SerializeField] private AudioClip _quench;
     [SerializeField] private AudioClip _upgrade;
 
-    // 상점의 승인값. 일시정지도 같은 값을 쓴다.
-    private const float DuckedGain = 0.5f;
+    private const float ShopGain = 0.5f;
+    // 일시정지 감쇠량은 기획 미정이라 줄이지 않는다. 정해지면 이 값만 바꾼다.
+    private const float PausedGain = 1f;
 
     private readonly ForgeAmbience _ambience = new();
     private readonly ContentSoundPlayer _growth = new();
@@ -32,8 +33,8 @@ public sealed class ForgeMusicView : MonoBehaviour
     private bool _paused;
 
     // 겹친 감쇠는 곱하지 않고 가장 큰 감소 하나만 쓴다. 하나가 끝나면 남은 상태로 다시 계산한다.
-    private float MusicGain => _gain * (_shopOpen || _paused ? DuckedGain : 1);
-    private float AmbienceGain => _gain * (_paused ? DuckedGain : 1);
+    private float MusicGain => _gain * Mathf.Min(_shopOpen ? ShopGain : 1, _paused ? PausedGain : 1);
+    private float AmbienceGain => _gain * (_paused ? PausedGain : 1);
 
     private void Awake()
     {
@@ -205,7 +206,7 @@ public sealed class ForgeMusicView : MonoBehaviour
         ApplyVolumes();
     }
 
-    // 일시정지는 음악과 환경음을 함께 줄인다.
+    // 일시정지 상태를 받아 음악과 환경음에 함께 반영한다.
     public void SetPaused(bool paused)
     {
         _paused = paused;
