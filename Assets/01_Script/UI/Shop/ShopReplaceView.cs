@@ -13,12 +13,21 @@ public class ShopReplaceView : MonoBehaviour
 
     private void Awake()
     {
-        _confirm.onClick.AddListener(() => _buy(_selected));
+        _confirm.onClick.AddListener(Confirm);
+    }
+
+    private void Confirm()
+    {
+        if (isActiveAndEnabled && _selected?.Missing == 0)
+        {
+            _buy(_selected);
+        }
     }
 
     public void Show(ShopCard card, Action<ShopReplacement> buy)
     {
         _buy = buy;
+        _selected = null;
         gameObject.SetActive(true);
         _confirm.interactable = false;
         _detail.text = "교체할 유물을 선택하세요.";

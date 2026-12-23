@@ -113,6 +113,8 @@ public class ShopTests
     [TestCase("move")]
     [TestCase("ether")]
     [TestCase("multiplier")]
+    [TestCase("differentOffer")]
+    [TestCase("shortage")]
     [TestCase("unchanged")]
     public void ReplacementRequiresCurrentEquipmentAndSettlement(string change)
     {
@@ -173,7 +175,9 @@ public class ShopTests
         var reply = new RpcResponseDto<ShopResponseDto> { ErrorCode = RpcErrorCode.VersionConflict };
         server.Reply.TrySetResult(reply);
         var purchase = new PurchaseRelicUseCase(shop);
-        var response = purchase.ExecuteAsync(7, card.Slot, card.Choices[2]).GetAwaiter().GetResult();
+        var slot = change == "differentOffer" ? _snapshot.Slots[1] : card.Slot;
+        var option = change == "shortage" ? card.Choices.First(c => c.Missing > 0) : card.Choices[2];
+        var response = purchase.ExecuteAsync(7, slot, option).GetAwaiter().GetResult();
         if (change == "unchanged")
         {
             Assert.AreSame(reply, response);
@@ -182,7 +186,8 @@ public class ShopTests
         }
         else
         {
-            Assert.AreEqual(RpcErrorCode.InvalidRelic, response.ErrorCode);
+            var error = change == "shortage" ? RpcErrorCode.InsufficientEther : RpcErrorCode.InvalidRelic;
+            Assert.AreEqual(error, response.ErrorCode);
             Assert.AreEqual(0, server.Calls);
             Assert.AreEqual(1, redraws);
         }

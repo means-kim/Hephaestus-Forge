@@ -279,13 +279,15 @@ public class ShopManager
         {
             // 인접 증폭까지 달라질 수 있으므로 선택한 칸 외의 이동도 다시 확인한다.
             var current = _relics.GetSlots().Summary(0).Slots;
-            if (!replace.Matches(current, _currency.Balance.Ether))
+            bool matches = replace.Matches(current, _currency.Balance.Ether, slot.RelicId);
+            if (!matches || replace.Missing > 0)
             {
                 Changed?.Invoke();
                 return UniTask.FromResult(new RpcResponseDto<ShopResponseDto>
                 {
-                    ErrorCode = RpcErrorCode.InvalidRelic,
-                    Message = "유물 상태나 에테르 잔액이 변경되었습니다. 교체 대상을 다시 선택하세요."
+                    ErrorCode = matches ? RpcErrorCode.InsufficientEther : RpcErrorCode.InvalidRelic,
+                    Message = matches ? $"교체 후에도 에테르가 {replace.Missing} 부족합니다."
+                        : "상품이나 유물 상태, 에테르 잔액이 변경되었습니다. 교체 대상을 다시 선택하세요."
                 });
             }
         }
