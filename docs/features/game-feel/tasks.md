@@ -94,7 +94,9 @@
 <a id="gf-14"></a>
 
 - [ ] GF-14 [SHP-16·17](../shop/tasks.md)의 잠금 유지·카드 전환·획득에서 [CDX-27~29·33](../codex/tasks.md)의 책 펼침과 통합 완성까지 연결한다. 구매 후 도감 재생 주체는 CDX-29 한 곳이다.
-  - **남은 확인** 잠금 유지·도감 전환·새 상품과 완성 연출을 재생한다.
+  - 갱신은 `ShopTests.RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards`와 `OnlyFreshLegendariesCount`를 참조한다. 잠긴 상품은 뒤집기와 신규 전설 집계에서 제외한다.
+  - [#196](https://github.com/means-kim/Hephaestus-Forge/pull/196)의 `EnhanceStorageTests.ShopScreenCompletionChain`에서 구매 반영 → 유물 → 시너지 → 통합 도감 → 상점 복귀와 중간 종료를 화면 대역으로 검사했다. `CodexTests.CompletionReturnsOnceAfterDetailOrDestruction`은 같은 완료 신호를 QA10·11에서 확인할 때 함께 참조한다.
+  - **Unity 확인 필요**. QA14는 `CodexTests.BookStopsOnLastFrameInBothDirections`의 책 펼침·덮기 경계를, QA15는 [#190](https://github.com/means-kim/Hephaestus-Forge/pull/190)의 `ContentTeardownTests`와 #196의 `QueuedShopCompletionDropsOnLogoutBeforeNextSnapshot`을 참조한다. 실제 재생에서 잠금 유지와 새 상품 전환, 완성 후 입력·음량·표시 복원을 확인한다.
   - 무료·유료 갱신, 신규 전설 3개와 전설 구매를 구분한다. 시너지·전체 도감 동시 완성 5초 한 번과 상점 복귀, 역순 닫기·재접속·반복 개폐 뒤 입자 회수를 확인한다. 시트 마지막 컷은 QA14에서 확인한다.
 
 ## P2. 종료와 최적화
