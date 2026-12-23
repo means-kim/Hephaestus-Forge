@@ -130,6 +130,10 @@ public sealed class ForgeMusicView : MonoBehaviour
         }
     }
 
+    // 단발 환경음을 낼 수 있는 단계. 화면이 꺼졌거나 최종 도전처럼 무음이면 0이다.
+    public int CueStage => isActiveAndEnabled && _gain > 0 ? _stage : 0;
+    public bool IsPaused => _paused;
+
     private void PlayCue(AudioClip clip)
     {
         if (_stage > 0 && _stage < 8 && isActiveAndEnabled)
