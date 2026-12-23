@@ -1,0 +1,285 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+
+public class AnalyticsNetworkTests
+{
+    private const string Rpc = "enhance_equipment";
+
+    private double _nowMs;
+    private string _participation;
+    private FakeRepository _repository;
+    private RequestStatusManager _status;
+    private AnalyticsConsentManager _consent;
+    private AnalyticsEventManager _events;
+    private AnalyticsNetworkManager _network;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _nowMs = 1000;
+        _repository = new FakeRepository();
+        _status = new RequestStatusManager();
+        var requests = new AnalyticsRequestManager(_ => UniTask.CompletedTask);
+        var player = new PlayerStateDto { SessionId = "session", Profile = new ProfileDto { LoginId = "tester" } };
+        _consent = new AnalyticsConsentManager(_repository, requests, () =>
+        {
+            player.Analytics = new AnalyticsPreferenceDto
+            {
+                ParticipationStatus = _participation,
+                NoticeVersion = AnalyticsPreference.NoticeVersion
+            };
+            return player;
+        });
+        _events = new AnalyticsEventManager(_repository, requests, _consent, () => null, GetUtcNow);
+        _network = new AnalyticsNetworkManager(_events, _consent, _status, () => _nowMs, GetUtcNow);
+        SignIn("accepted");
+    }
+
+    [Test]
+    public void 응답한_요청은_시각과_실제_지연과_입력을_막은_시간을_남긴다()
+    {
+        RpcRequestDto request = CreateRequest();
+        _status.Begin();
+        _nowMs += 20;
+        Action<string, Exception> end = _network.StartAttempt(Rpc, request, false);
+        _nowMs += 2000;
+        end(null, null);
+        _nowMs += 5;
+        _status.End();
+
+        JsonElement sent = Flush().Single();
+        Assert.That(sent.GetProperty("event_type").GetString(), Is.EqualTo("network_request"));
+        Assert.That(sent.GetProperty("request_id").GetString(), Is.EqualTo(request.RequestId));
+        Assert.That(sent.GetProperty("data").GetRawText(), Is.EqualTo(
+            @"{""request_type"":""enhance_equipment"",""attempt_index"":1,""sent_at"":""2026-12-23T00:00:01.020Z"","
+            + @"""received_at"":""2026-12-23T00:00:03.020Z"",""latency_ms"":2000,""response_code"":200,""is_success"":true,"
+            + @"""is_timeout"":false,""retry_count"":0,""input_block_ms"":2025}"));
+    }
+
+    [Test]
+    public void 시간_초과한_시도와_다시_보낸_시도를_같은_요청의_순번으로_나눈다()
+    {
+        RpcRequestDto request = CreateRequest();
+        _status.Begin();
+        Action<string, Exception> late = _network.StartAttempt(Rpc, request, false);
+        _nowMs += 6000;
+        Action<string, Exception> end = _network.StartAttempt(Rpc, request, false);
+        // 먼저 보낸 요청의 응답이 늦게 와도 두 번째 시도의 결과로 쓰지 않는다.
+        late(null, null);
+        _nowMs += 100;
+        end(null, null);
+        _status.End();
+
+        JsonElement[] sent = Data(Flush());
+        Assert.That(sent.Select(data => data.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(sent.Select(data => data.GetProperty("retry_count").GetInt32()), Is.EqualTo(new[] { 0, 1 }));
+        AssertUnanswered(sent[0], true, "NETWORK_TIMEOUT");
+        Assert.That(sent[0].TryGetProperty("input_block_ms", out _), Is.False);
+        Assert.That(sent[1].GetProperty("latency_ms").GetInt64(), Is.EqualTo(100));
+        Assert.That(sent[1].GetProperty("input_block_ms").GetInt64(), Is.EqualTo(6100));
+    }
+
+    [Test]
+    public void 다시_보내기를_기다리는_동안_온_늦은_응답도_시간_초과다()
+    {
+        _status.Begin();
+        Action<string, Exception> end = _network.StartAttempt(Rpc, CreateRequest(), false);
+        _nowMs += 5500;
+        end(null, null);
+        _status.End();
+        AssertUnanswered(Data(Flush()).Single(), true, "NETWORK_TIMEOUT");
+    }
+
+    [Test]
+    public void 서버에_닿지_못하면_시간_초과와_구분하고_수신_시각과_코드를_비운다()
+    {
+        Send(CreateRequest(), null, new RequestFailedException(RequestFailure.Transient, new Exception("host name")));
+        AssertUnanswered(Data(Flush()).Single(), false, "NETWORK_ERROR");
+        Assert.That(_repository.Sent[0].Payload.GetRawText(), Does.Not.Contain("host name"));
+    }
+
+    [Test]
+    public void 거절은_응답을_받은_실패로_남기고_버전_충돌은_따로_알린다()
+    {
+        Send(CreateRequest(), RpcErrorCode.InsufficientGold, null);
+        Send(CreateRequest(), RpcErrorCode.VersionConflict, null);
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[] { "network_request", "save_version_conflict", "network_request" }));
+        JsonElement gold = sent[0].GetProperty("data");
+        Assert.That(gold.GetProperty("is_success").GetBoolean(), Is.False);
+        Assert.That(gold.GetProperty("response_code").GetInt32(), Is.EqualTo(200));
+        Assert.That(gold.GetProperty("error_type").GetString(), Is.EqualTo("INSUFFICIENT_GOLD"));
+        Assert.That(sent[1].GetProperty("data").GetProperty("request_type").GetString(), Is.EqualTo(Rpc));
+        Assert.That(sent[1].GetProperty("request_id").GetString(), Is.EqualTo(sent[2].GetProperty("request_id").GetString()));
+    }
+
+    [TestCase("sync", null, 1)]
+    [TestCase("sync", "INVALID_GAME_STATE", 0)]
+    [TestCase("resume", null, 0)]
+    public void 서버_상태로_다시_맞춘_불러오기만_재동기화로_남긴다(string mode, string errorCode, int expected)
+    {
+        Send(CreateRequest(new Dictionary<string, string> { { "mode", mode } }), errorCode, null, "load_game");
+        Assert.That(Types(Flush()).Count(type => type == "state_resynchronized"), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void 자동_재시도까지_응답이_없으면_끊김을_한_번_남기고_응답이_오면_복구를_남긴다()
+    {
+        RpcRequestDto request = CreateRequest();
+        _status.Begin();
+        for (int i = 0; i < 2; i++)
+        {
+            _network.StartAttempt(Rpc, request, false);
+            _nowMs += 5000;
+            _status.AskRetryAsync().Forget();
+            _nowMs += 1000;
+            _status.ChooseRetry(true);
+        }
+
+        Action<string, Exception> end = _network.StartAttempt(Rpc, request, false);
+        end(null, null);
+        _status.End();
+        JsonElement[] sent = Flush();
+        Assert.That(Types(sent), Is.EqualTo(new[]
+        {
+            "connection_lost", "network_request", "network_request", "connection_restored", "network_request"
+        }));
+        Assert.That(sent[3].GetProperty("data").GetProperty("duration_ms").GetInt64(), Is.EqualTo(7000));
+        Assert.That(sent[4].GetProperty("data").GetProperty("attempt_index").GetInt32(), Is.EqualTo(3));
+        Assert.That(sent[4].GetProperty("data").GetProperty("input_block_ms").GetInt64(), Is.EqualTo(12000));
+    }
+
+    [Test]
+    public void 입력을_막지_않는_저장은_겹친_요청과_섞지_않는다()
+    {
+        _status.Begin();
+        Action<string, Exception> endGame = _network.StartAttempt(Rpc, CreateRequest(), false);
+        Action<string, Exception> endSave = _network.StartAttempt("update_play_state", CreateRequest(), true);
+        _nowMs += 10;
+        endGame(null, null);
+        _status.End();
+        _nowMs += 10;
+        endSave(null, null);
+
+        JsonElement[] sent = Data(Flush());
+        Assert.That(sent.Select(data => data.GetProperty("latency_ms").GetInt64()), Is.EqualTo(new[] { 10, 20 }));
+        Assert.That(sent.Select(data => data.GetProperty("attempt_index").GetInt32()), Is.EqualTo(new[] { 1, 1 }));
+        Assert.That(sent[1].TryGetProperty("input_block_ms", out _), Is.False);
+    }
+
+    [TestCase("pending")]
+    [TestCase("declined")]
+    public void 참여하지_않으면_통신도_남기지_않는다(string status)
+    {
+        SignIn(status);
+        Assert.That(_network.StartAttempt(Rpc, CreateRequest(), false), Is.Null);
+        _network.RecordSessionRefreshed();
+        Assert.That(Flush(), Is.Empty);
+    }
+
+    [Test]
+    public void 요청을_기다리는_동안_철회하고_다시_참여하면_그_요청은_남기지_않는다()
+    {
+        _status.Begin();
+        Action<string, Exception> end = _network.StartAttempt(Rpc, CreateRequest(), false);
+        _consent.ChooseAsync(false).GetAwaiter().GetResult();
+        _consent.ChooseAsync(true).GetAwaiter().GetResult();
+        end(null, null);
+        _status.End();
+        Assert.That(Flush(), Is.Empty);
+    }
+
+    [Test]
+    public void 분석_전송은_통신_기록을_만들지_않는다()
+    {
+        _network.RecordSessionRefreshed();
+        Assert.That(Types(Flush()), Is.EqualTo(new[] { "session_refreshed" }));
+        Assert.That(_events.WaitingCount, Is.EqualTo(0));
+    }
+
+    private DateTime GetUtcNow()
+    {
+        return new DateTime(2026, 12, 23, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(_nowMs);
+    }
+
+    private void SignIn(string status)
+    {
+        _participation = status;
+        _consent.SignIn();
+    }
+
+    private static RpcRequestDto CreateRequest(object payload = null)
+    {
+        return new RpcRequestDto(Guid.NewGuid().ToString(), "run", "session", 1, payload ?? new Dictionary<string, string>());
+    }
+
+    private void Send(RpcRequestDto request, string errorCode, Exception exception, string rpcName = Rpc)
+    {
+        _status.Begin();
+        _network.StartAttempt(rpcName, request, false)(errorCode, exception);
+        _status.End();
+    }
+
+    private JsonElement[] Flush()
+    {
+        _events.FlushAsync().GetAwaiter().GetResult();
+        return _repository.Sent.SelectMany(request => request.Payload.GetProperty("events").EnumerateArray()).ToArray();
+    }
+
+    private static JsonElement[] Data(IEnumerable<JsonElement> events)
+    {
+        return events.Select(sent => sent.GetProperty("data")).ToArray();
+    }
+
+    private static string[] Types(IEnumerable<JsonElement> events)
+    {
+        return events.Select(sent => sent.GetProperty("event_type").GetString()).ToArray();
+    }
+
+    private static void AssertUnanswered(JsonElement data, bool isTimeout, string errorType)
+    {
+        Assert.That(data.GetProperty("is_success").GetBoolean(), Is.False);
+        Assert.That(data.GetProperty("is_timeout").GetBoolean(), Is.EqualTo(isTimeout));
+        Assert.That(data.GetProperty("error_type").GetString(), Is.EqualTo(errorType));
+        foreach (string field in new[] { "received_at", "latency_ms", "response_code" })
+        {
+            Assert.That(data.TryGetProperty(field, out _), Is.False, field);
+        }
+    }
+
+    private class FakeRepository : AnalyticsRepository
+    {
+        public FakeRepository() : base(null, null)
+        {
+        }
+
+        public List<RpcRequestDto> Sent { get; } = new();
+
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        {
+            return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
+            {
+                Success = true,
+                Result = new AnalyticsPreferenceDto
+                {
+                    ParticipationStatus = request.Payload.GetProperty("status").GetString(),
+                    NoticeVersion = AnalyticsPreference.NoticeVersion
+                }
+            });
+        }
+
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        {
+            Sent.Add(request);
+            return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>
+            {
+                Success = true,
+                Result = new AnalyticsReceiptDto { Events = new List<AnalyticsEventReceiptDto>() }
+            });
+        }
+    }
+}
