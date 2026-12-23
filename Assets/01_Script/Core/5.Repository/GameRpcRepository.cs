@@ -12,7 +12,7 @@ public class GameRpcRepository
         _client = client;
     }
 
-    public UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
+    public virtual UniTask<RpcResponseDto<TResult>> CallAsync<TResult>(string rpcName, RpcRequestDto request)
     {
         var parameters = new Dictionary<string, object>
         {

@@ -11,6 +11,18 @@ public class SynergyVisualTests
         ReactivationDuration = 0.3m
     };
 
+    [Test]
+    public void RebirthStaysInPurchaseCelebrationButNeverUsesTriggerSlots()
+    {
+        var change = new SynergyChangeDto
+        {
+            Activated = new[] { new SynergyActivationDto { SynergyId = "S05", Tier = "first_completion" } }
+        };
+        CollectionAssert.AreEqual(new[] { "S05" }, SynergyDisplay.CelebrationIds(change, new SynergyStatus[0]));
+        var ids = new[] { "S05", "S06", "S06", null, "S05", "S02" };
+        CollectionAssert.AreEqual(new[] { "S06", "S02" }, SynergyPanelView.TriggerOrder(ids));
+    }
+
     [TestCase("first_completion", 1.5)]
     [TestCase("completed_before", 0.5)]
     [TestCase("reactivated_this_run", 0.3)]

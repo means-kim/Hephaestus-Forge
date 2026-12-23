@@ -145,6 +145,12 @@ public class GameInstaller : MonoBehaviour
         var storageManager = new StorageManager(
             new StorageRepository(gameRequestManager), masterDataManager, equipmentManager, buffManager, sellManager,
             shopManager, currencyManager, relicManager, synergyManager, requestStatusManager);
+        // 이전 회차나 이전 계정의 늦은 응답이 지금 상태를 덮지 않게 한다.
+        Func<(string SessionId, string RunId)> requestContext = () => (authManager.Player?.SessionId, runVersion.RunId);
+        relicManager.RequestContext = requestContext;
+        codexManager.RequestContext = requestContext;
+        shopManager.RequestContext = requestContext;
+        storageManager.RequestContext = requestContext;
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
         var runResultManager = new RunResultManager();
@@ -441,6 +447,10 @@ public class GameInstaller : MonoBehaviour
         _analyticsScreenBinder.Initialize(
             new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
             _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
+        _analyticsScreenBinder.AddContent(
+            new RecordContentUseCase(
+                analyticsEventManager, analyticsConsentManager, runManager, shopManager, currencyManager, codexManager, getNowMs),
+            _storageSlotBarView);
         if (hasResultScreens)
         {
             _analyticsScreenBinder.AddEnding(_endingView, _runResultView, getRunResultUseCase);

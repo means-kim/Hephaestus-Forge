@@ -35,6 +35,10 @@ public class SynergyPanelView : MonoBehaviour
     public void Initialize(GetSynergyStatusUseCase status, GetRelicSummaryUseCase summary, SynergyConfigDto config,
         Func<string, SynergyDto> rule, Func<string, string> relicName, Func<string, string> hint, Func<int> combo)
     {
+        if (_status != null)
+        {
+            CancelPlayback();
+        }
         _status = status.ExecuteAsync;
         _summary = summary.ExecuteAsync;
         _config = config;
@@ -109,7 +113,7 @@ public class SynergyPanelView : MonoBehaviour
         CheckPurchase(change);
 
         var ids = SynergyDisplay.CelebrationIds(change, _snapshot);
-        if (ids.Length > 0)
+        if (ids.Length > 0 && _completion != null)
         {
             float duration = (float)SynergyDisplay.Duration(change, _config);
             await _completion.PlayAsync(_catalog, ids.Select(_rule).ToArray(), duration, _slots);
@@ -126,23 +130,70 @@ public class SynergyPanelView : MonoBehaviour
     }
 
     // 실제 발동한 결과만 전달받는다. 소진 직후 비활성화된 유물도 표시한다.
-    public void PlayTriggers(IEnumerable<string> triggeredIds)
+    public void PlayResult(EnhancePresentationPlan plan)
     {
-        if (!isActiveAndEnabled || _triggers.Length == 0)
+        if (plan?.Result == null)
+        {
+            return;
+        }
+        PlayTriggers(plan.TriggeredSynergyIds, plan.Result);
+    }
+
+    public void PlayTriggers(IEnumerable<string> triggeredIds) => PlayTriggers(triggeredIds, null);
+
+    private void PlayTriggers(IEnumerable<string> triggeredIds, EnhanceResultDto result)
+    {
+        if (!isActiveAndEnabled || _triggers == null)
+        {
+            return;
+        }
+        if (_triggers.Length == 0 || triggeredIds == null)
+        {
+            return;
+        }
+        if (_rule == null)
         {
             return;
         }
 
-        foreach (string id in triggeredIds.Distinct())
+        foreach (string id in TriggerOrder(triggeredIds))
         {
-            _triggers[_nextTrigger].Play(_catalog, _rule(id));
-            _nextTrigger = (_nextTrigger + 1) % _triggers.Length;
+            for (int i = 0; i < _triggers.Length; i++)
+            {
+                var view = _triggers[_nextTrigger % _triggers.Length];
+                _nextTrigger = (_nextTrigger + 1) % _triggers.Length;
+                if (view == null || !view.isActiveAndEnabled)
+                {
+                    continue;
+                }
+                view.Play(_catalog, _rule(id), result);
+                break;
+            }
         }
     }
 
-    private void OnDisable()
+    // S05 구매 완성은 CompleteAsync에 남긴다. 파괴 뒤 재탄생은 GF-08에서만 합성한다.
+    public static IEnumerable<string> TriggerOrder(IEnumerable<string> ids)
+    {
+        return ids.Where(SynergyTriggerEffectView.CanPlay).Distinct();
+    }
+
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
     {
         _revision++;
+        _nextTrigger = 0;
+        if (_triggers != null)
+        {
+            foreach (var view in _triggers)
+            {
+                if (view != null)
+                {
+                    view.CancelPlayback();
+                }
+            }
+        }
         if (_lastChange != null)
         {
             _lastChange = null;
