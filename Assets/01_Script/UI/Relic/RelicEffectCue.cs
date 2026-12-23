@@ -12,16 +12,23 @@ public sealed class RelicEffectCue
     public bool Charging { get; private set; }
     public bool Full { get; private set; }
     public bool Absorbs { get; private set; }
+    public bool BreaksChain => RelicId == "R19" && Absorbs;
+    public bool IsChargingOnly => Charging && !Releases;
+    private bool Releases => Absorbs || Consumed;
     public int Priority => Absorbs ? 0 : RelicId is "R17" or "R18" or "R19" or "R20" ? 1 : 2;
 
     public static RelicEffectCue ForSlot(RelicActionDto changes, EnhanceProtectionDto protection, int index)
     {
+        if (changes == null)
+        {
+            return null;
+        }
         var removed = Array.Find(changes.Removed ?? Array.Empty<RelicEventDto>(),
-            e => e.SlotIndex == index && e.Reason == "depleted");
+            e => e?.SlotIndex == index && e.Reason == "depleted");
         var cue = new RelicEffectCue { RelicId = removed?.RelicId, Depleted = removed != null };
         foreach (var entry in changes.Events ?? Array.Empty<RelicEventDto>())
         {
-            if (entry.SlotIndex != index || string.IsNullOrEmpty(entry.RelicId))
+            if (entry?.SlotIndex != index || string.IsNullOrEmpty(entry.RelicId))
             {
                 continue;
             }
@@ -34,7 +41,15 @@ public sealed class RelicEffectCue
             switch (entry.Type)
             {
                 case "protect":
-                    string type = protection?.RelicId == entry.RelicId ? protection.Type : null;
+                    if (protection?.SlotIndex is int slot && slot != index)
+                    {
+                        continue;
+                    }
+                    if (protection?.RelicId != entry.RelicId)
+                    {
+                        continue;
+                    }
+                    string type = protection.Type;
                     cue.Absorbs = type is "full" or "replace_drop" or "drop_nullify";
                     cue.IsProtection = type == "full";
                     cue.Message = type switch
@@ -57,7 +72,7 @@ public sealed class RelicEffectCue
                 case "charge":
                     cue.Charging = true;
                     var state = Array.Find(changes.Changed ?? Array.Empty<UserRelicDto>(),
-                        x => x.SlotIndex == index && x.RelicId == entry.RelicId);
+                        x => x?.SlotIndex == index && x.RelicId == entry.RelicId);
                     cue.Full = state?.MaxCharges is > 0 && state.CurrentCharges == state.MaxCharges;
                     cue.Message ??= cue.Full ? "충전 완료" : "충전";
                     break;

@@ -30,6 +30,8 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private RectTransform _lava;
     [SerializeField] private RectTransform _counter;
     [SerializeField] private Animator _accentMotion;
+    [SerializeField] private Image[] _echoes = System.Array.Empty<Image>();
+    [SerializeField] private Image[] _smoke = System.Array.Empty<Image>();
 
     private Vector3 _counterRest;
     private Quaternion _energyRest;
@@ -125,7 +127,9 @@ public class RelicEffectView : MonoBehaviour
         ResetLayer();
     }
 
-    private void OnDisable()
+    private void OnDisable() => CancelPlayback();
+
+    internal void CancelPlayback()
     {
         _version++;
         ResetLayer();
@@ -198,8 +202,7 @@ public class RelicEffectView : MonoBehaviour
             string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
             void DrawMotion(float t, float pulse)
             {
-                bool incoming = cue.Charging && !cue.Absorbs;
-                incoming &= !cue.Consumed;
+                bool incoming = cue.IsChargingOnly;
                 Vector3 source = incoming ? _equipment.position : _slot.position;
                 Vector3 target = incoming ? _slot.position : _equipment.position;
                 if (cue.RelicId == "R18" && incoming)
@@ -207,7 +210,7 @@ public class RelicEffectView : MonoBehaviour
                     source = _lava != null ? _lava.position : _slot.position;
                     target = _equipment.position;
                 }
-                if (cue.RelicId is "R17" or "R19")
+                if (cue.RelicId == "R17" || cue.BreaksChain)
                 {
                     if (_path == null)
                     {
@@ -216,10 +219,15 @@ public class RelicEffectView : MonoBehaviour
                     }
                     _path.Draw(cue.RelicId, source, target, t);
                 }
+                if (cue.BreaksChain)
+                {
+                    DrawTrail(_smoke, source, target, t, true);
+                }
                 float travel = Ease(t, 0f, cue.Absorbs ? 0.36f : 0.8f);
                 if (cue.RelicId == "R20")
                 {
-                    travel = Mathf.Sin(Mathf.PI * t);
+                    travel = ReturnTravel(t);
+                    DrawTrail(_echoes, source, target, t, false);
                     _energy.transform.localRotation = _energyRest * Quaternion.Euler(0, 0, -360f * t);
                 }
                 _energy.transform.position = Vector3.Lerp(source, target, travel);
@@ -230,7 +238,7 @@ public class RelicEffectView : MonoBehaviour
                 }
             }
 
-            if (HasMotion())
+            if (!cue.IsChargingOnly && HasMotion())
             {
                 int state = Animator.StringToHash(cue.RelicId);
                 if (_accentMotion.HasState(0, state))
@@ -238,6 +246,7 @@ public class RelicEffectView : MonoBehaviour
                     _accentMotion.Play(state, 0, 0f);
                 }
             }
+            string consumed = cue.Consumed ? message + "  −1" : message;
             void DrawAction(float t)
             {
                 float pulse = Pulse(t, 0f, 0.95f);
@@ -253,7 +262,9 @@ public class RelicEffectView : MonoBehaviour
                     }
                     else
                     {
-                        _burst.Draw(_equipment.position, (t - 0.5f) * 2, _color, grade.Grade, true);
+                        // 보호는 검 파편 대신 푸른 불꽃을 장비 쪽으로 모은다.
+                        _burst.Draw(_equipment.position, 2f * (1f - t), new Color32(98, 207, 255, 255),
+                            grade.Grade, false, accent);
                     }
                 }
                 else
@@ -262,7 +273,7 @@ public class RelicEffectView : MonoBehaviour
                 }
 
                 float rise = Ease(t, cue.IsProtection ? 0.5f : 0f, 1f);
-                _message.text = cue.Consumed && t >= 0.8f ? message + "  −1" : message;
+                _message.text = t >= 0.8f ? consumed : message;
                 _message.rectTransform.anchoredPosition = _messageOrigin + Vector2.up * (64f * rise);
                 _message.alpha = rise > 0f ? 1f - Ease(t, 0.85f, 1f) : 0f;
             }
@@ -309,6 +320,63 @@ public class RelicEffectView : MonoBehaviour
         }
 
         Finish(version);
+    }
+
+    public static float ReturnTravel(float t)
+    {
+        return Mathf.Max(0f, Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)));
+    }
+
+    // 전용 이미지가 준비된 칸만 사용한다. 잔상은 원본이 돌아오는 경로를 뒤따른다.
+    private static void DrawTrail(Image[] images, Vector3 start, Vector3 end, float time, bool smoke)
+    {
+        if (images == null)
+        {
+            return;
+        }
+        for (int i = 0; i < images.Length; i++)
+        {
+            var image = images[i];
+            if (image == null || image.sprite == null)
+            {
+                continue;
+            }
+            float delay = (float)(i + 1) / (images.Length + 1);
+            float t = Mathf.Clamp01(time - delay * 0.22f);
+            float alpha = Pulse(t, 0, 1) * (1 - delay) * (1 - Ease(time, 0.8f, 1f));
+            var rect = image.rectTransform;
+            if (smoke)
+            {
+                rect.position = Vector3.Lerp(start, end, delay);
+                rect.anchoredPosition += new Vector2(Mathf.Sin(i * 3 + t * 7) * 16, t * 96);
+                rect.localScale = Vector3.one * (0.5f + t);
+                Show(image, new Color32(79, 39, 109, 255), alpha);
+            }
+            else
+            {
+                rect.position = Vector3.Lerp(start, end, ReturnTravel(t));
+                rect.localRotation = Quaternion.Euler(0, 0, -360f * t);
+                Show(image, Color.white, alpha);
+            }
+        }
+    }
+
+    private static void ClearTrail(Image[] images)
+    {
+        if (images == null)
+        {
+            return;
+        }
+        foreach (var image in images)
+        {
+            if (image != null)
+            {
+                Hide(image);
+                image.rectTransform.anchoredPosition3D = Vector3.zero;
+                image.rectTransform.localRotation = Quaternion.identity;
+                image.rectTransform.localScale = Vector3.one;
+            }
+        }
     }
 
     private void Protect(float t)
@@ -472,6 +540,8 @@ public class RelicEffectView : MonoBehaviour
 
     private void HideGraphics()
     {
+        ClearTrail(_echoes);
+        ClearTrail(_smoke);
         Hide(_copy);
         Hide(_glow);
         Hide(_energy);

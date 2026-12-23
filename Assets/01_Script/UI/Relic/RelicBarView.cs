@@ -66,9 +66,7 @@ public class RelicBarView : MonoBehaviour
     {
         if (_status != null)
         {
-            _purchaseVersion++;
-            InvalidateLayout();
-            Close();
+            CancelPlayback();
             _state = null;
         }
 
@@ -102,11 +100,24 @@ public class RelicBarView : MonoBehaviour
         }
     }
 
-    private void OnDisable()
+    private void OnDisable() => CancelPlayback();
+
+    private void CancelPlayback()
     {
         _purchaseVersion++;
         InvalidateLayout();
         Close();
+        if (_slots == null)
+        {
+            return;
+        }
+        foreach (var slot in Views)
+        {
+            if (slot.Effects != null)
+            {
+                slot.Effects.CancelPlayback();
+            }
+        }
     }
 
     // 새 배치 또는 화면 전환 뒤에는 이전 요청과 그 finally가 현재 입력을 바꾸지 않는다.
@@ -217,10 +228,15 @@ public class RelicBarView : MonoBehaviour
 
     public void PlayResult(EnhancePresentationPlan plan)
     {
-        PlayActions(plan.Result.RelicChanges, plan.Result.Protection, plan.Result.AppliedDelta);
+        if (plan?.Result == null)
+        {
+            return;
+        }
+        PlayActions(plan.Result.RelicChanges, plan.Result.Protection, plan.Result.AppliedDelta, true);
     }
 
-    public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null, int appliedDelta = 0)
+    public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null, int appliedDelta = 0,
+        bool resultOwnsProtectionSound = false)
     {
         if (!isActiveAndEnabled || changes == null)
         {
@@ -250,8 +266,24 @@ public class RelicBarView : MonoBehaviour
             }
 
             var info = _definition(cue.RelicId);
-            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey,
-                _status, voices++ < 2, appliedDelta).Forget();
+            if (info == null || !slot.Effects.isActiveAndEnabled)
+            {
+                continue;
+            }
+            var grade = _grade(info.Grade);
+            if (grade == null)
+            {
+                continue;
+            }
+            // 강화 결과의 보호음은 EnhanceEffectCatalog에서 한 번만 낸다.
+            bool reserved = cue.Absorbs && resultOwnsProtectionSound;
+            bool audible = !reserved && voices < 2;
+            if (audible)
+            {
+                voices++;
+            }
+            slot.Effects.PlayAsync(cue, Icon(info), grade, _catalog, info.AssetKey,
+                _status, audible, appliedDelta).Forget();
         }
     }
 
@@ -311,7 +343,7 @@ public class RelicBarView : MonoBehaviour
 
     private void Close()
     {
-        if (IsOpen)
+        if (_popup != null && IsOpen)
         {
             CancelDrag(_pointer);
             _popup.SetActive(false);
@@ -373,7 +405,7 @@ public class RelicBarView : MonoBehaviour
     public void HideTooltip()
     {
         _previewVersion++;
-        if (_pointer != null)
+        if (_pointer != null && _slots != null)
         {
             foreach (var slot in Views)
             {
@@ -381,7 +413,10 @@ public class RelicBarView : MonoBehaviour
             }
         }
 
-        _tooltip.transform.parent.gameObject.SetActive(false);
+        if (_tooltip != null && _tooltip.transform.parent != null)
+        {
+            _tooltip.transform.parent.gameObject.SetActive(false);
+        }
     }
 
     public void Begin(int index, PointerEventData data)
@@ -434,7 +469,10 @@ public class RelicBarView : MonoBehaviour
 
         HideTooltip();
         _pointer = null;
-        _ghost.gameObject.SetActive(false);
+        if (_ghost != null)
+        {
+            _ghost.gameObject.SetActive(false);
+        }
     }
 
     public void Drop(int index, PointerEventData data)
