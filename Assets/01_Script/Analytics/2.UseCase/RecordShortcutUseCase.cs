@@ -1,25 +1,35 @@
-// 판매와 유물 단축키를 쓴 것과, 요청이나 연출 때문에 막힌 것을 남긴다. 화면이 같은 입력을 처리하기 전에 부른다.
+// 판매와 유물 단축키를 쓴 것과, 요청이나 연출 때문에 막힌 것을 남긴다. 첫 강화 안내 중에 누른 것은 튜토리얼의 잘못된 입력으로 남긴다.
+// 화면이 같은 입력을 처리하기 전에 부른다.
 public class RecordShortcutUseCase
 {
     private readonly AnalyticsEventManager _eventManager;
     private readonly RunManager _runManager;
     private readonly RequestStatusManager _requestStatusManager;
     private readonly SellManager _sellManager;
+    private readonly TutorialManager _tutorialManager;
 
     public RecordShortcutUseCase(
         AnalyticsEventManager eventManager, RunManager runManager, RequestStatusManager requestStatusManager,
-        SellManager sellManager)
+        SellManager sellManager, TutorialManager tutorialManager = null)
     {
         _eventManager = eventManager;
         _runManager = runManager;
         _requestStatusManager = requestStatusManager;
         _sellManager = sellManager;
+        _tutorialManager = tutorialManager;
     }
 
     public void Execute(string shortcutId)
     {
         if (!_runManager.IsPlaying)
         {
+            return;
+        }
+
+        if (_tutorialManager?.Mandatory == true)
+        {
+            var data = new AnalyticsEventDataDto { Reason = shortcutId };
+            _eventManager.Record(AnalyticsEventType.TutorialInvalidInput, "T01", data, null);
             return;
         }
 
