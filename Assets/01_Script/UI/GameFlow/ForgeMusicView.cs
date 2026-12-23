@@ -15,10 +15,6 @@ public sealed class ForgeMusicView : MonoBehaviour
     [SerializeField] private AudioClip _quench;
     [SerializeField] private AudioClip _upgrade;
 
-    private const float ShopGain = 0.5f;
-    // 일시정지 감쇠량은 기획 미정이라 줄이지 않는다. 정해지면 이 값만 바꾼다.
-    private const float PausedGain = 1f;
-
     private readonly ForgeAmbience _ambience = new();
     private readonly ContentSoundPlayer _growth = new();
     private readonly ForgeMusicMix _mix = new();
@@ -29,12 +25,27 @@ public sealed class ForgeMusicView : MonoBehaviour
     private LeaveRunUseCase _leave;
     private int _stage;
     private float _gain = 1;
-    private bool _shopOpen;
     private bool _paused;
+    private AudioDuckMix _ducks;
+    private float _ambienceLevel;
 
-    // 겹친 감쇠는 곱하지 않고 가장 큰 감소 하나만 쓴다. 하나가 끝나면 남은 상태로 다시 계산한다.
-    private float MusicGain => _gain * Mathf.Min(_shopOpen ? ShopGain : 1, _paused ? PausedGain : 1);
-    private float AmbienceGain => _gain * (_paused ? PausedGain : 1);
+    private AudioDuckMix Ducks
+    {
+        get
+        {
+            if (_ducks == null)
+            {
+                var settings = AudioMixSettings.Load();
+                _ambienceLevel = settings.Ambience;
+                _ducks = new AudioDuckMix(settings.Ducks, settings.DuckSeconds);
+            }
+            return _ducks;
+        }
+    }
+
+    public float MusicDuck => Ducks.Music;
+    private float MusicGain => _gain * Ducks.Music;
+    private float AmbienceGain => _gain * Ducks.Ambience * _ambienceLevel;
 
     private void Awake()
     {
@@ -75,6 +86,7 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void OnEnable()
     {
+        Ducks.Snap();
         if (_stage > 0)
         {
             ShowStage(_stage, false);
@@ -93,6 +105,7 @@ public sealed class ForgeMusicView : MonoBehaviour
         if (grew && stage < 8)
         {
             PlayGrowth();
+            Duck(AudioDuckCause.Growth);
             if (stage == 2)
             {
                 PlayEmber();
@@ -169,14 +182,21 @@ public sealed class ForgeMusicView : MonoBehaviour
         }
     }
 
-    private void Update()
+    private void Update() => Advance(Time.unscaledDeltaTime);
+
+    private void Advance(float delta)
     {
-        _ambience.Advance(Time.unscaledDeltaTime, AmbienceGain);
-        if (!_mix.IsFading)
+        float music = Ducks.Music;
+        Ducks.Advance(delta);
+        _ambience.Advance(delta, AmbienceGain);
+        if (_mix.IsFading)
+        {
+            _mix.Advance(delta);
+        }
+        else if (music == Ducks.Music)
         {
             return;
         }
-        _mix.Advance(Time.unscaledDeltaTime);
         ApplyVolumes();
     }
 
@@ -203,20 +223,16 @@ public sealed class ForgeMusicView : MonoBehaviour
         ApplyVolumes();
     }
 
-    // 상점은 음악만 줄인다. 환경음과 게임 오버 페이드는 기존 gain을 유지한다.
-    public void SetShopOpen(bool open)
-    {
-        _shopOpen = open;
-        ApplyVolumes();
-    }
+    public void SetShopOpen(bool open) => Ducks.Hold(AudioDuckCause.Shop, open);
 
-    // 일시정지 상태를 받아 음악과 환경음에 함께 반영한다.
     public void SetPaused(bool paused)
     {
         _paused = paused;
-        _ambience.Advance(0, AmbienceGain);
-        ApplyVolumes();
+        Ducks.Hold(AudioDuckCause.Paused, _paused);
     }
+
+    // 연출이 시작될 때 한 번 부른다.
+    public void Duck(AudioDuckCause cause) => Ducks.Pulse(cause);
 
     private void ApplyVolumes()
     {
@@ -233,7 +249,9 @@ public sealed class ForgeMusicView : MonoBehaviour
     {
         _stage = 0;
         _gain = 1;
-        _shopOpen = false;
+        Ducks.Hold(AudioDuckCause.Shop, false);
+        Ducks.ClearPulses();
+        Ducks.Snap();
         StopLoops();
     }
 

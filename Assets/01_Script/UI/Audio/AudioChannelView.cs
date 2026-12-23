@@ -13,6 +13,7 @@ public sealed class AudioChannelView : MonoBehaviour
     private bool _unfocused;
     private bool _paused;
     private bool _muting;
+    private float _originalVolume;
 
     public void Initialize(AudioPreferenceUseCase preferences)
     {
@@ -22,6 +23,7 @@ public sealed class AudioChannelView : MonoBehaviour
         }
         _preferences = preferences;
         _preferences.Changed += Apply;
+        ApplyLevels(AudioMixSettings.Load());
         Apply();
     }
 
@@ -90,6 +92,23 @@ public sealed class AudioChannelView : MonoBehaviour
         if (_preferences != null)
         {
             _preferences.Changed -= Apply;
+            AudioListener.volume = _originalVolume;
+        }
+    }
+
+    // 화면들이 음량을 기억하기 전에 한 번만 곱한다. 이후 연출의 저장·복원은 이 값을 기준으로 한다.
+    // 환경음 소스는 재생할 때 만들어지므로 ForgeMusicView가 이득을 넣는다.
+    private void ApplyLevels(AudioMixSettings settings)
+    {
+        _originalVolume = AudioListener.volume;
+        AudioListener.volume = settings.Master;
+        foreach (var source in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            var clip = source.clip;
+            if (clip != null && AudioChannelRule.FromClip(clip.name) == AudioChannel.Music)
+            {
+                source.volume *= settings.Music;
+            }
         }
     }
 }

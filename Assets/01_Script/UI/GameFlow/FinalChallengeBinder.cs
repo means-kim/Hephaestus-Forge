@@ -69,6 +69,7 @@ public sealed class FinalChallengeBinder : MonoBehaviour
                 if (_music != null)
                 {
                     _music.EnterChallenge();
+                    _view.MusicDuck = () => _music.MusicDuck;
                 }
                 _view.Enter(_alreadySeen(), resume);
             }
