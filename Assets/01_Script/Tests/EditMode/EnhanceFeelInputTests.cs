@@ -52,6 +52,44 @@ public class EnhanceFeelInputTests
         Assert.That(Create(result, 20).Has(GameFeelEvent.Blessing), Is.True);
     }
 
+    [Test]
+    public void ReplayedResponseDoesNotNotifyAgainAfterResumeOrHideEqualNewHit()
+    {
+        var version = new RunVersion();
+        version.Start("run", 1);
+        var feel = new GameFeelUseCase(new GameFeelManager());
+        int count = 0;
+        feel.Requested += _ => count++;
+        feel.BeginRun("run");
+
+        bool Deliver(string requestId, long saveVersion)
+        {
+            var response = new RpcResponseDto<EnhanceResultDto>
+            {
+                Success = true,
+                RequestId = requestId,
+                SaveVersion = saveVersion,
+                Result = Result("failure", 20, 20)
+            };
+            if (!version.TryAdvance("run", response.SaveVersion))
+            {
+                return false;
+            }
+            var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 20, 20);
+            var plan = new EnhancePresentationPlan(response.Result, diff, 0);
+            var input = EnhanceFeelInput.Create(plan, "run", response.RequestId, 20);
+            return feel.PlayAsync(input).GetAwaiter().GetResult();
+        }
+
+        Assert.IsTrue(Deliver("first", 2));
+        Assert.IsFalse(Deliver("first", 2));
+        feel.EndRun();
+        feel.BeginRun("run");
+        Assert.IsFalse(Deliver("first", 3));
+        Assert.IsTrue(Deliver("second", 4));
+        Assert.AreEqual(2, count);
+    }
+
     private static GameFeelInput Create(EnhanceResultDto result, int highest)
     {
         var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), result.LevelBefore, result.LevelAfter);
