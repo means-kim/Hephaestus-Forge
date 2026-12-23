@@ -77,7 +77,7 @@ public class BuffDestructionView : MonoBehaviour
         }
     }
 
-    public void Draw(BuffEffectPlan plan, float t, bool skipped = false)
+    public void Draw(BuffEffectPlan plan, float t, bool skipped = false, bool debrisOnly = false)
     {
         bool special = plan.Special;
         float finish = Mathf.InverseLerp(plan.Total - 0.28f, plan.Total, t);
@@ -117,6 +117,12 @@ public class BuffDestructionView : MonoBehaviour
             _played = true;
         }
         _inheritance.alpha = light;
+        if (debrisOnly)
+        {
+            _inheritance.alpha = _fire.alpha = 0;
+            _replacement.enabled = false;
+            return;
+        }
         _replacement.enabled = _replacement.sprite != null && finish > 0;
         _replacement.rectTransform.anchoredPosition = Vector2.up * (210 * (1 - (finish * finish)));
         _fire.alpha = Mathf.InverseLerp(0.5f, 1, finish);

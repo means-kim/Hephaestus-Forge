@@ -11,7 +11,8 @@ public class BuffEffectPlan
     public float Duration { get; }
     public const float SplitSeconds = 0.8f;
     public bool Destroyed { get; }
-    public float Total => Destroyed ? System.Math.Max(SplitSeconds, Start + Duration) : Start + Duration;
+    public float Total => Start + Duration;
+    public float VisualEnd => Destroyed ? System.Math.Max(SplitSeconds, Total) : Total;
     public bool CanSkipAt(float elapsed) => CanSkip && elapsed >= Start;
     public float Flight => Total - 0.16f;
 

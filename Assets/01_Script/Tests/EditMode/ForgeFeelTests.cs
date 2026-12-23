@@ -35,7 +35,8 @@ public class ForgeFeelTests
         for (int count = 0; count <= 4; count++)
         {
             var normal = new BuffEffectPlan(count, true, false, true, false);
-            Assert.IsTrue(normal.Total >= 0.8f);
+            Assert.IsTrue(normal.VisualEnd >= 0.8f);
+            Assert.AreEqual(0.35f + normal.Duration, normal.Total);
             Assert.IsTrue(normal.Total + 0.08f <= 1.5f);
             Assert.IsFalse(normal.CanSkipAt(0));
             Assert.AreEqual(count > 0, normal.CanSkipAt(normal.Start));

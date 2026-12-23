@@ -41,6 +41,7 @@ public class BuffEffectView : MonoBehaviour
     private Vector2 _rest;
     private bool _skipPending;
     private bool _skipped;
+    private bool _debrisOnly;
     private int _session;
 
     private readonly BuffEffectClock _clock = new();
@@ -87,6 +88,7 @@ public class BuffEffectView : MonoBehaviour
             }
             return _finished.Task;
         }
+        CloseDebris();
         _awards.Clear();
         if (events != null)
         {
@@ -192,6 +194,18 @@ public class BuffEffectView : MonoBehaviour
         }
         float delta = Time.unscaledDeltaTime;
         UpdateReaction(delta);
+        if (_debrisOnly)
+        {
+            _time += delta;
+            if (_time >= _plan.VisualEnd)
+            {
+                CloseDebris();
+            }
+            else
+            {
+                _destruction.Draw(_plan, _time, true, true);
+            }
+        }
         foreach (var burst in _pool)
         {
             burst.Tick(delta);
@@ -295,7 +309,17 @@ public class BuffEffectView : MonoBehaviour
         _skip.gameObject.SetActive(false);
         if (_destruction.gameObject.activeSelf)
         {
-            _destruction.Close();
+            // 0~1개 획득은 잔해보다 먼저 끝난다. 잔해만 남기고 입력과 타이머를 돌려준다.
+            bool finished = completed || skipped;
+            _debrisOnly = finished && _time < _plan.VisualEnd;
+            if (_debrisOnly)
+            {
+                _destruction.Draw(_plan, _time, true, true);
+            }
+            else
+            {
+                _destruction.Close();
+            }
         }
         foreach (var burst in _pool)
         {
@@ -386,8 +410,18 @@ public class BuffEffectView : MonoBehaviour
         }
     }
 
+    private void CloseDebris()
+    {
+        if (_debrisOnly)
+        {
+            _debrisOnly = false;
+            _destruction.Close();
+        }
+    }
+
     private void OnDisable()
     {
+        CloseDebris();
         if (_finished != null)
         {
             Finish(false);
