@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -26,8 +27,9 @@ public class EndingView : MonoBehaviour
     private IDisposable _input;
     private EndingSequence _sequence;
     private string[] _lines;
-    private string _codex;
+    private Func<string, UniTask> _completeCodex;
     private int _shown;
+    private Phase? _shownPhase;
     private bool _clicked;
     private bool _paused;
 
@@ -67,6 +69,14 @@ public class EndingView : MonoBehaviour
         string totalTime, string collectionPercent, string categories, bool full, string description, string quote,
         string runId = null)
     {
+        // 기존 호출자는 회차 누적 도감 정보만 넘긴다. 확정 이벤트 없이 완성 연출을 만들지 않는다.
+        Play(requests, start, attempts, destroyed, totalTime, collectionPercent, description, quote, runId, null);
+    }
+
+    public void Play(RequestStatusManager requests, Phase start, long attempts, long destroyed,
+        string totalTime, string collectionPercent, string description, string quote, string runId,
+        Func<string, UniTask> completeCodex)
+    {
         if (!isActiveAndEnabled || _input != null)
         {
             return;
@@ -76,7 +86,7 @@ public class EndingView : MonoBehaviour
             return;
         }
         _runId = runId;
-        _sequence = new EndingSequence(start, !string.IsNullOrEmpty(categories), full);
+        _sequence = new EndingSequence(start, completeCodex != null);
         _input = requests.LockInput();
         _lines = new[]
         {
@@ -88,7 +98,7 @@ public class EndingView : MonoBehaviour
             "그렇다면 자네가 처음 들었던 검을 다시 한번 살펴보게.",
             "달라진 것은 <color=#97712C>자네</color>의 <color=#97712C>손</color>일세."
         };
-        _codex = full ? "신화의 서 완성\n55종의 기록이 모두 모였다." : $"{categories} 도감 완성";
+        _completeCodex = completeCodex;
         _description.text = $"{description}\n\n{quote}\n— 헤파이스토스";
         _clicked = false;
         _continue.onClick.AddListener(Click);
@@ -179,7 +189,7 @@ public class EndingView : MonoBehaviour
         }
         if (_completion != null)
         {
-            _completion.gameObject.SetActive(phase == Phase.Codex);
+            _completion.gameObject.SetActive(false);
         }
         if (_story != null)
         {
@@ -194,6 +204,11 @@ public class EndingView : MonoBehaviour
     private void ShowPhase()
     {
         Phase phase = _sequence.Current;
+        if (_shownPhase == phase)
+        {
+            return;
+        }
+        _shownPhase = phase;
         if (phase == Phase.Done)
         {
             Stop();
@@ -202,15 +217,16 @@ public class EndingView : MonoBehaviour
         }
         // 부모를 먼저 켜면 프리팹 기본값이나 중단 직전의 다른 화면도 잠깐 활성화된다.
         SelectPanels(phase);
-        _overlay.SetActive(true);
+        // 도감이 표시되는 동안 엔딩의 검은 배경과 입력 차단막이 위에 남지 않게 한다.
+        _overlay.SetActive(phase != Phase.Codex);
         switch (phase)
         {
             case Phase.Birth:
                 _birth.Begin(_runId);
                 break;
             case Phase.Codex:
-                _completion.text = _codex;
-                break;
+                WaitForCodexAsync(_sequence).Forget();
+                return;
             case Phase.Story:
                 _birth.PlayMusic();
                 _subtitle.richText = true;
@@ -230,6 +246,32 @@ public class EndingView : MonoBehaviour
         Entered?.Invoke(phase);
     }
 
+    private async UniTask WaitForCodexAsync(EndingSequence current)
+    {
+        var complete = _completeCodex;
+        _completeCodex = null;
+        try
+        {
+            var pending = complete(_runId);
+            if (pending.Status == UniTaskStatus.Pending && _sequence == current)
+            {
+                Entered?.Invoke(Phase.Codex);
+            }
+            await pending;
+        }
+        catch (OperationCanceledException)
+        {
+            // 닫힌 도감의 취소는 새 엔딩으로 전달하지 않는다.
+        }
+        finally
+        {
+            if (_sequence == current && current.CompleteCodex())
+            {
+                ShowPhase();
+            }
+        }
+    }
+
     private void Draw()
     {
         float t = _sequence.Age;
@@ -240,9 +282,6 @@ public class EndingView : MonoBehaviour
                 break;
             case Phase.Detail:
                 _birth.Draw(7 + t);
-                break;
-            case Phase.Codex:
-                _completion.alpha = Mathf.Clamp01(Mathf.Min(t, _sequence.CodexSeconds - t) * 3);
                 break;
             case Phase.Story:
                 DrawStory(t);
@@ -286,6 +325,7 @@ public class EndingView : MonoBehaviour
             return;
         }
         _sequence = null;
+        _shownPhase = null;
         _input.Dispose();
         _input = null;
         if (_birth != null)
@@ -302,7 +342,7 @@ public class EndingView : MonoBehaviour
         }
         _clicked = false;
         _lines = null;
-        _codex = null;
+        _completeCodex = null;
         _runId = null;
         if (_overlay != null)
         {
