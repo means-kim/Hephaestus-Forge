@@ -87,7 +87,7 @@ begin
     perform public._log_event(c,'relic','relic_purchase',jsonb_build_object(
       'price',res->'price','refund',res->'refund','slot_index',res->'relic_slot','order',a.shop_state->'purchase_count',
       'level',b.current_level,'highest_level',b.highest_level,
-      'grade',(select x->'grade' from jsonb_array_elements(b.shop_state->'products') x where x->'relic_id'=res->'relic_id')),
+      'grade',(select x->'grade' from public._relic_rules(a.player_id,'relics') x where x->'relic_id'=res->'relic_id')),
       res->>'relic_id',c.event_id);
     perform public._log_money(c,c.event_id,'ether',case when (res->>'ether_delta')::int>0 then 'relic_refund' else 'relic_purchase' end,
       b.current_ether,a.current_ether,(res->>'ether_overflow')::int,res->>'relic_id');

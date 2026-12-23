@@ -76,5 +76,12 @@ begin
   v:=public.enhance_equipment(gen_random_uuid(),r,s,ver,jsonb_build_object('equipment_id',eq,'buff_timer',null));
   if not exists(select from public.game_events where run_id=r and event_type='target_99_protected'
     and event_data->>'equipment_id'=eq::text) then raise exception 'FAIL 99 %',v#>'{result,level_after}'; end if;
+  select save_version,jsonb_build_object('shop_version',shop_state->'shop_version',
+    'slot_index',0,'relic_id',shop_state#>'{products,0,relic_id}') into ver,p from public.game_saves where player_id=u;
+  req:=gen_random_uuid();
+  v:=public.purchase_relic(req,r,s,ver,p);
+  if not exists(select from public.game_events e join public.currency_logs l on e.event_id=l.source_event_id
+    where e.request_id=req and e.event_type='relic_purchase' and e.event_data->>'grade' is not null
+    and l.delta_amount=-(v#>>'{result,price}')::int) then raise exception 'FAIL BUY %',v->'error_code'; end if;
   raise exception 'LOG_ECONOMY_OK rollback';
 end $test$;
