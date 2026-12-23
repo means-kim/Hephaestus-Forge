@@ -271,6 +271,46 @@ async function spentSale(){
     assert.equal(await one('select count(*) from sale_logs'),1)
     assert.equal(await one("select count(*) from currency_logs where currency_type='ether' and change_type='sale'"),1)
 }
+async function saleRecovery(){
+    await level(50,1000,995)
+    const before=await save()
+    const retry=await lost('sell_equipment',{equipment_id:before.equipment_state.instance_id})
+    const sold=await save()
+    assert.equal(sold.current_ether,999)
+    assert.notEqual(sold.equipment_state.instance_id,before.equipment_state.instance_id)
+    const corrupt=()=>exec(`update game_saves set equipment_state=equipment_state||'{"equipment_id":"EQ-999"}'`)
+    const backup=()=>one('select snapshot from save_backups')
+    // 판매 전 백업만 남은 경우에는 팔린 장비를 되살리지 않는다.
+    assert.deepEqual(await backup(),before)
+    await exec('savepoint before_sync')
+    await corrupt()
+    const damaged=await save()
+    const refused=await request('load_game',{mode:'resume',execution_id:id()},{load:true,success:false})
+    assert.deepEqual([refused.error_code,refused.state_changes.save_recovery],['SAVE_FAILED','unavailable'])
+    await retry()
+    assert.deepEqual(await save(),damaged)
+    assert.deepEqual(await backup(),before)
+    await exec('rollback to before_sync; release before_sync')
+
+    // 같은 판매에서 분기해 판매 후 정상 백업을 만든다.
+    await load('sync')
+    assert.deepEqual(await backup(),sold)
+    await corrupt()
+    const resume=await prepare('load_game',{mode:'resume',execution_id:id()},{load:true})
+    const restored=await resume()
+    assert.equal(restored.result.save_recovered,true)
+    const current=await save()
+    assert.equal(current.save_version,sold.save_version+2)
+    assert.deepEqual([current.equipment_state,current.current_gold,current.current_ether],
+        [sold.equipment_state,sold.current_gold,sold.current_ether])
+    await reconnect()
+    const latest=await save()
+    assert.deepEqual(await resume(),restored)
+    await retry()
+    assert.deepEqual(await save(),latest)
+    assert.equal(await one('select count(*) from sale_logs'),1)
+    assert.equal(await events('run_resume'),2)
+}
 async function lostRestart(){
     await level(0,10)
     const old=await save()
@@ -379,10 +419,17 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    await access()
-    for(const test of [spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit])
-        await scenario(test.name,test)
-    for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
+    const tests=[saleRecovery,spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
+        lastPurchase,chain,codex,cap,logFailure,limit]
+    const selected=new Set(process.argv.slice(2))
+    for(const name of selected) assert(tests.some(test=>test.name===name),'unknown scenario '+name)
+    if(!selected.size) await access()
+    for(const test of tests){
+        if(!selected.size || selected.has(test.name)) await scenario(test.name,test)
+    }
+    if(!selected.size){
+        for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
+    }
     for(const table of ['auth.users','game_saves','game_runs','processed_requests','game_events']){
         assert.equal(await one('select count(*) from '+table),0,table+' rollback')
     }
