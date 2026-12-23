@@ -102,6 +102,8 @@ await Promise.all([a, b].map(async player => {
 const foreign = await a.raw('sell_equipment', a.request({ equipment_id: b.active.instance_id }));
 equal('남의 장비 판매 거절', foreign.error_code, 'INVALID_EQUIPMENT');
 equal('남의 회차 ID로 요청 거절', (await a.raw('enhance_equipment', a.request(a.enhancePayload(), { p_run_id: b.runId }))).error_code, 'INVALID_GAME_STATE');
+equal('남의 회차 확인과 포기 거절', [(await a.raw('check_recovery', a.request({ action: null }, { p_run_id: b.runId }))).error_code,
+    (await a.raw('finish_run', a.request({}, { p_run_id: b.runId }))).error_code], ['INVALID_GAME_STATE', 'INVALID_GAME_STATE']);
 equal('남의 회차 시간 저장 거절', (await a.raw('update_play_state', a.request({}, { p_run_id: b.runId }))).error_code, 'INVALID_GAME_STATE');
 equal('남의 세션 ID로 요청 거절', (await a.raw('enhance_equipment', a.request(a.enhancePayload(), { p_session_id: b.sessionId }))).error_code, 'INVALID_REQUEST');
 const usedByB = b.request({ mode: 'check', execution_id: uuid() }, { p_run_id: null, p_expected_version: null });

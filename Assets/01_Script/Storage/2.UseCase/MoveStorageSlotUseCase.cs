@@ -14,7 +14,12 @@ public class MoveStorageSlotUseCase
 
     public bool Execute(int from, int to)
     {
-        if (!_storage.Available || Requested == null)
+        if (!_storage.Ready || !_storage.Available)
+        {
+            return false;
+        }
+
+        if (Requested == null)
         {
             return false;
         }

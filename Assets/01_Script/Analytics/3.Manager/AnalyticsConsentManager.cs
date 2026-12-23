@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 
 // 로그인한 계정의 분석 참여 상태를 관리한다.
@@ -9,7 +10,10 @@ public class AnalyticsConsentManager
     private readonly AnalyticsRepository _repository;
     private readonly AnalyticsRequestManager _requestManager;
     private readonly Func<PlayerStateDto> _getPlayer;
-    private string _sessionId;
+
+    // 거절했지만 아직 서버에 저장하지 못한 계정. 실행 중에만 기억하고 어디에도 보내지 않는다.
+    private readonly HashSet<string> _unsavedDeclines = new();
+    private string _loginId;
     private int _sequence;
 
     public AnalyticsConsentManager(
@@ -27,20 +31,42 @@ public class AnalyticsConsentManager
     // 로그인이 유지되고 서버가 참여를 확인했을 때만 이벤트를 만들고 보낸다.
     public bool IsCollecting => Status == AnalyticsParticipation.Accepted && IsSignedIn;
 
-    private bool IsSignedIn => _sessionId != null && _getPlayer()?.SessionId == _sessionId;
+    public string SessionId { get; private set; }
+
+    // 이번 로그인에서 마지막으로 저장한 선택의 순번. 아직 고르지 않았으면 0이다.
+    public int SavedSequence { get; private set; }
+
+    private bool IsSignedIn => SessionId != null && _getPlayer()?.SessionId == SessionId;
 
     // 로그인 직후 서버에 저장된 선택을 읽는다.
     public void SignIn()
     {
+        // 같은 상태의 다른 계정으로 바뀌어도 이전 계정의 이벤트를 버리게 한다.
+        SignOut();
         PlayerStateDto player = _getPlayer();
-        _sessionId = player.SessionId;
-        _sequence = 0;
+        SessionId = player.SessionId;
+        _loginId = player.Profile.LoginId;
+        // 서버에는 아직 참여로 남아 있으므로 그 값을 쓰지 않고 거절을 다시 보낸다.
+        if (_unsavedDeclines.Contains(_loginId))
+        {
+            ChooseAsync(false).Forget();
+            return;
+        }
+
         SetStatus(AnalyticsPreference.Parse(player.Analytics));
     }
 
     public void SignOut()
     {
-        _sessionId = null;
+        SessionId = null;
+        _sequence = 0;
+        SavedSequence = 0;
+        Reset();
+    }
+
+    // 서버가 참여를 인정하지 않으면 다시 고르거나 로그인할 때까지 수집하지 않는다.
+    public void Reset()
+    {
         SetStatus(AnalyticsParticipation.Pending);
     }
 
@@ -52,14 +78,26 @@ public class AnalyticsConsentManager
             return false;
         }
 
-        if (!isAccepted)
+        // 이미 참여 중이면 다시 저장할 것이 없다.
+        if (isAccepted && Status == AnalyticsParticipation.Accepted)
         {
+            return true;
+        }
+
+        string loginId = _loginId;
+        if (isAccepted)
+        {
+            _unsavedDeclines.Remove(loginId);
+        }
+        else
+        {
+            _unsavedDeclines.Add(loginId);
             SetStatus(AnalyticsParticipation.Declined);
         }
 
-        string sessionId = _sessionId;
+        string sessionId = SessionId;
         int sequence = ++_sequence;
-        bool IsLatest() => IsSignedIn && (sessionId, sequence) == (_sessionId, _sequence);
+        bool IsLatest() => IsSignedIn && (sessionId, sequence) == (SessionId, _sequence);
         RpcRequestDto request = CreateRequest(isAccepted, sequence);
         RpcResponseDto<AnalyticsPreferenceDto> response = await _requestManager.SendAsync(
             RequestPolicy.GetLimit(RpcName), () => _repository.SaveParticipationAsync(request), IsLatest);
@@ -70,6 +108,8 @@ public class AnalyticsConsentManager
             return false;
         }
 
+        _unsavedDeclines.Remove(loginId);
+        SavedSequence = sequence;
         SetStatus(AnalyticsPreference.Parse(response.Result));
         return true;
     }
@@ -82,7 +122,7 @@ public class AnalyticsConsentManager
             NoticeVersion = AnalyticsPreference.NoticeVersion,
             Sequence = sequence
         };
-        return new RpcRequestDto(Guid.NewGuid().ToString(), null, _sessionId, null, payload);
+        return new RpcRequestDto(Guid.NewGuid().ToString(), null, SessionId, null, payload);
     }
 
     private void SetStatus(AnalyticsParticipation status)

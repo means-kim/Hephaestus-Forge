@@ -19,6 +19,12 @@ public class ShopPopupView : MonoBehaviour
     [SerializeField] private Button _refresh;
     [SerializeField] private AudioSource _music;
     [SerializeField] private InputActionReference _cancel;
+    [SerializeField] private GameObject _warning;
+    [SerializeField] private TMP_Text _warningMessage;
+    [SerializeField] private Button _proceed;
+    [SerializeField] private Button _back;
+    private CheckLastChanceUseCase _lastChance;
+    private UniTaskCompletionSource<bool> _choice;
     private OpenShopUseCase _open;
     private LeaveRunUseCase _leave;
     private GetShopViewUseCase _view;
@@ -33,9 +39,13 @@ public class ShopPopupView : MonoBehaviour
     public event Action<long> Displayed;
 
     public void Bind(OpenShopUseCase open, GetShopViewUseCase view, RefreshShopUseCase redraw,
-        PurchaseRelicUseCase buy, ToggleShopLockUseCase toggle, LeaveRunUseCase leave)
+        PurchaseRelicUseCase buy, ToggleShopLockUseCase toggle, LeaveRunUseCase leave, CheckLastChanceUseCase lastChance)
     {
         BindLifetime(open, leave);
+        _lastChance = lastChance;
+        _warning.SetActive(false);
+        _proceed.onClick.AddListener(() => _choice?.TrySetResult(true));
+        _back.onClick.AddListener(() => _choice?.TrySetResult(false));
         _view = view;
         _redraw = redraw;
         _buy = buy;
@@ -105,6 +115,12 @@ public class ShopPopupView : MonoBehaviour
 
     private async UniTask CloseAsync()
     {
+        if (_choice != null)
+        {
+            _choice.TrySetResult(false);
+            return;
+        }
+
         if (!_open.CanInteract)
         {
             return;
@@ -157,6 +173,7 @@ public class ShopPopupView : MonoBehaviour
     // 타이틀 복귀는 요청 중에도 발생한다. 일반 닫기의 입력 차단과 교체창 단계를 거치지 않는다.
     private void ResetPopup()
     {
+        _choice?.TrySetResult(false);
         if (!_volume.HasValue)
         {
             return;
@@ -213,14 +230,44 @@ public class ShopPopupView : MonoBehaviour
 
     private async UniTask PurchaseAsync(long version, ShopSlotDto slot, ShopReplacement target)
     {
-        ShowResult(await _buy.ExecuteAsync(version, slot, target, _effects.PurchaseAsync));
+        int? removed = target?.Move.Removed.SlotIndex;
+        if (await _open.ApproveAsync(version,
+            () => _lastChance.ForPurchaseAsync(slot.SlotIndex, slot.RelicId, removed), ConfirmLossAsync))
+        {
+            ShowResult(await _buy.ExecuteAsync(version, slot, target, _effects.PurchaseAsync));
+        }
     }
 
     private async UniTask RefreshAsync()
     {
-        if (!_replace.gameObject.activeSelf)
+        if (_replace.gameObject.activeSelf || !_data.CanRefresh)
         {
-            ShowResult(await _redraw.ExecuteAsync(_data.Version, r => _effects.RefreshAsync(_view.Config, r)));
+            return;
+        }
+
+        long version = _data.Version;
+        if (await _open.ApproveAsync(version, _lastChance.ForRefreshAsync, ConfirmLossAsync))
+        {
+            ShowResult(await _redraw.ExecuteAsync(version, r => _effects.RefreshAsync(_view.Config, r)));
+        }
+    }
+
+    private async UniTask<bool> ConfirmLossAsync()
+    {
+        _choice = new UniTaskCompletionSource<bool>();
+        try
+        {
+            _warningMessage.text = "강화할 방법이 모두 사라질 수 있습니다. 계속하시겠습니까?";
+            _warning.SetActive(true);
+            return await _choice.Task;
+        }
+        finally
+        {
+            _choice = null;
+            if (_warning != null)
+            {
+                _warning.SetActive(false);
+            }
         }
     }
 
