@@ -62,6 +62,7 @@ public class StorageDetailPopup : MonoBehaviour
         {
             _description.text += "\n전설 등급 이상 장비 포함";
         }
+        _description.text += "\n" + StorageGuide.Detail(view, ids.Count, preview);
         _selectAll.interactable = view.Slots.BulkCandidates.Any();
         _swap.interactable = ids.Count == 1 && view.Slots.CanStore;
         _sell.interactable = preview != null && preview.ConfirmLevel != SaleConfirmLevel.Blocked;
