@@ -63,6 +63,28 @@ public class ForgeTeardownTests
         Disable(view);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 최종_축복은_정상_종료에서만_전용_음원을_활성으로_남긴다(bool completed)
+    {
+        _root.transform.SetParent(_external.transform, false);
+        var layer = _root.AddComponent<BuffDestructionView>();
+        var sound = new GameObject("Blessing").AddComponent<AudioSource>();
+        sound.transform.SetParent(_root.transform, false);
+        Set(layer, "_blessing", sound);
+        _root.SetActive(true);
+        Set(layer, "_played", true);
+
+        layer.Close(completed);
+
+        Assert.IsFalse(_root.activeSelf);
+        Assert.AreEqual(completed, sound.gameObject.activeInHierarchy);
+        Assert.AreEqual(completed, layer.HasBlessingTail);
+        Assert.AreEqual(1f, sound.pitch);
+        layer.StopBlessing();
+        Assert.IsFalse(layer.HasBlessingTail);
+    }
+
     [Test]
     public void 보호된_판정의_획득_이벤트는_축복이나_잠금을_시작하지_않는다()
     {
@@ -103,7 +125,14 @@ public class ForgeTeardownTests
         Assert.IsTrue(view.ConsumeEnhanceInput());
         Assert.IsTrue(view.ConsumeEnhanceInput());
         Assert.AreEqual(0, input.Count);
+        // 스킵 예약 후 Update가 먼저 와도 대기 중인 획득을 새로 시작하지 않는다.
+        var awards = (System.Collections.Generic.List<BuffEventDto>)typeof(BuffEffectView)
+            .GetField("_awards", Fields).GetValue(view);
+        awards.Add(new BuffEventDto { Type = "acquire", BuffId = "B01" });
         Set(view, "_time", plan.Total);
+        typeof(BuffEffectView).GetMethod("Update", Fields).Invoke(view, null);
+        Assert.AreEqual(0, typeof(BuffEffectView).GetField("_spawned", Fields).GetValue(view));
+        Assert.AreEqual(0, input.Count);
         typeof(BuffEffectView).GetMethod("LateUpdate", Fields).Invoke(view, null);
         Assert.IsFalse(view.IsPlaying);
         Assert.AreEqual(UniTaskStatus.Succeeded, done.Task.Status);
