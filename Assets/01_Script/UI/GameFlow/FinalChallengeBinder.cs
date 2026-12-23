@@ -6,6 +6,7 @@ public sealed class FinalChallengeBinder : MonoBehaviour
     [SerializeField] private FinalChallengeView _view;
     [SerializeField] private HoldButtonView _hold;
     [SerializeField] private ForgeMusicBinder _music;
+    [SerializeField] private FinalImpactView _impact;
 
     private GetEnhanceDisplayUseCase _display;
     private LeaveRunUseCase _leave;
@@ -27,11 +28,20 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         _display.Changed += Refresh;
         _leave.Left += Stop;
         _view.EntryFinished += _recordSeen;
+        if (_impact != null)
+        {
+            _impact.Finished += Refresh;
+        }
         Refresh();
     }
 
     private void Refresh()
     {
+        // 방어 결과가 먼저 반영돼도 보호막이 사라지기 전에 +99 진입을 반복하지 않는다.
+        if (_impact != null && _impact.IsPlaying)
+        {
+            return;
+        }
         var display = _display.Execute();
         if (display.State == EnhanceState.TargetReached && display.Preview != null)
         {
@@ -122,5 +132,9 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         _display.Changed -= Refresh;
         _leave.Left -= Stop;
         _view.EntryFinished -= _recordSeen;
+        if (_impact != null)
+        {
+            _impact.Finished -= Refresh;
+        }
     }
 }
