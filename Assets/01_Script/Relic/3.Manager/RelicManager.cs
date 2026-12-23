@@ -32,19 +32,24 @@ public class RelicManager
 
     public async UniTask<RpcResponseDto<MoveRelicResponseDto>> MoveAsync(int from, int to)
     {
-        if (_status.IsInputLocked)
+        if (_status.IsInputLocked || !GetSlots().CanMove(from, to))
         {
             return null;
         }
 
-        var payload = new Dictionary<string, int> { { "from_slot", from }, { "to_slot", to } };
-        var response = await _requests.SendAsync<MoveRelicResponseDto>("move_relic", payload);
+        var response = await SendMoveAsync(from, to);
         if (response?.Success == true)
         {
             Apply(response.StateChanges.Deserialize<RelicChangesDto>());
         }
 
         return response;
+    }
+
+    protected virtual UniTask<RpcResponseDto<MoveRelicResponseDto>> SendMoveAsync(int from, int to)
+    {
+        var payload = new Dictionary<string, int> { { "from_slot", from }, { "to_slot", to } };
+        return _requests.SendAsync<MoveRelicResponseDto>("move_relic", payload);
     }
 
     public RelicDto GetRelic(int number)

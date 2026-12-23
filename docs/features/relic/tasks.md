@@ -50,7 +50,7 @@
 ## 클라이언트와 화면
 
 - [ ] REL-14 기획·사용자·이벤트·이동 응답 DTO와 공통 `GameRequestManager`를 사용하는 `RelicManager`를 만든다. `MoveRelicUseCase`는 이동 응답으로 슬롯과 강화 미리보기를 함께 갱신한다.
-  - 공통 GameRequestManager, 입력 잠금, DTO와 성공 응답 반영을 구현했다. [PR #9](https://github.com/means-kim/Hephaestus-Forge/pull/9)에서 GameInstaller에 유물 객체가 연결됐다. 서버의 `_enhance_preview` 연결이 남았다.
+  - 공통 GameRequestManager, 입력 잠금, DTO와 성공 응답 반영을 구현했다. [PR #9](https://github.com/means-kim/Hephaestus-Forge/pull/9)에서 GameInstaller에 유물 객체가 연결됐다. 이동 직후 `_enhance_state`를 반환하는 마이그레이션과 verify-move-preview.sql, MoveAppliesLayoutAndPreviewOnlyOnSuccess를 작성했다. 적용·롤백 시험과 Unity 확인은 남았다.
 - [x] REL-15 `AmplificationCalculator`와 횟수·반환 계산을 이동·교체 미리보기 및 종합 능력치 UseCase에 연결한다. 서버와 같은 예제로 수치와 손실되는 성장량을 비교한다.
   - 이동·교체 전후 수치, 성장 손실, 반환액과 종합 능력치를 계산한다. 증폭·주기·판매 후보는 서버와 일치했다. v3과 EditMode에서 R07 성장 손실 0.035와 증폭 R11 교체 반환액 1이 일치했다.
 - [ ] REL-16 슬롯 바, R키 상세 팝업, 툴팁과 드래그를 구현한다. `RelicAssetCatalog`와 `RelicEffectView`에 획득·발동·보호·소멸 연출을 연결하고 요청 실패 시 원래 배치를 유지한다.
