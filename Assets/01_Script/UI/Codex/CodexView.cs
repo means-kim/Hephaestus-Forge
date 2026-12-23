@@ -39,6 +39,9 @@ public class CodexView : MonoBehaviour
     private bool _listening;
     private int _session;
 
+    internal bool SharedCancel { get; set; }
+    internal event Action Opened;
+
     public void Bind(OpenCodexUseCase open, EnterCodexCategoryUseCase enter, GetCodexViewUseCase get,
         NavigateCodexLinkUseCase navigateLink)
     {
@@ -82,7 +85,10 @@ public class CodexView : MonoBehaviour
 
         _listening = true;
         _toggle.action.performed += ToggleKey;
-        _cancel.action.performed += Cancel;
+        if (!SharedCancel)
+        {
+            _cancel.action.performed += Cancel;
+        }
         _navigate.action.performed += Navigate;
         _wheel.action.performed += Wheel;
         _get.Changed += Redraw;
@@ -163,6 +169,7 @@ public class CodexView : MonoBehaviour
 
         int session = ++_session;
         _book.SetActive(true);
+        Opened?.Invoke();
         _effects?.SetComplete(_get.Growth.IsComplete);
         if (!_open.CoverSeen)
         {
@@ -375,7 +382,10 @@ public class CodexView : MonoBehaviour
 
         _listening = false;
         _toggle.action.performed -= ToggleKey;
-        _cancel.action.performed -= Cancel;
+        if (!SharedCancel)
+        {
+            _cancel.action.performed -= Cancel;
+        }
         _navigate.action.performed -= Navigate;
         _wheel.action.performed -= Wheel;
         _get.Changed -= Redraw;

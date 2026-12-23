@@ -21,6 +21,13 @@ public class TutorialUseCase
         _manager.FirstSucceeded += firstSucceeded;
     }
 
+    public void Unbind(Action<string[], bool> load, Action<string[]> enqueue, Action firstSucceeded)
+    {
+        _manager.Loaded -= load;
+        _manager.Queued -= enqueue;
+        _manager.FirstSucceeded -= firstSucceeded;
+    }
+
     public void Complete(string id) => _manager.Complete(id);
     public void Skip() => _manager.Skip();
 

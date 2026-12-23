@@ -43,6 +43,18 @@ public class StorageSlotBarView : MonoBehaviour
     private bool _busy;
 
     public bool Ready => _input?.Ready == true;
+    internal bool SharedCancel { get; set; }
+    internal event Action Opened;
+
+    internal bool TryDismiss()
+    {
+        if (!BlocksGameplay)
+        {
+            return false;
+        }
+        Cancel();
+        return true;
+    }
 
     public bool BlocksGameplay => _busy || HasInteraction;
 
@@ -191,6 +203,7 @@ public class StorageSlotBarView : MonoBehaviour
             _pause = _input.Pause();
             _selecting = action == StorageAction.EnterSlotSelection;
             _full.gameObject.SetActive(!_selecting);
+            Opened?.Invoke();
             _notice.text = _selecting ? "빈 슬롯을 선택하세요." : "교체하거나 판매할 장비를 선택하세요.";
             Render();
             return;
@@ -235,6 +248,7 @@ public class StorageSlotBarView : MonoBehaviour
 
         _pause = _input.Pause();
         _detail.gameObject.SetActive(true);
+        Opened?.Invoke();
         Render();
     }
 
@@ -484,11 +498,17 @@ public class StorageSlotBarView : MonoBehaviour
         }
 
         _toggle.action.performed -= ToggleKey;
-        _cancel.action.performed -= CancelKey;
+        if (!SharedCancel)
+        {
+            _cancel.action.performed -= CancelKey;
+            if (attach)
+            {
+                _cancel.action.performed += CancelKey;
+            }
+        }
         if (attach)
         {
             _toggle.action.performed += ToggleKey;
-            _cancel.action.performed += CancelKey;
         }
     }
 
