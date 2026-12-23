@@ -447,6 +447,10 @@ public class GameInstaller : MonoBehaviour
         _analyticsScreenBinder.Initialize(
             new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
             _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
+        _analyticsScreenBinder.AddContent(
+            new RecordContentUseCase(
+                analyticsEventManager, analyticsConsentManager, runManager, shopManager, currencyManager, codexManager, getNowMs),
+            _storageSlotBarView);
         if (hasResultScreens)
         {
             _analyticsScreenBinder.AddEnding(_endingView, _runResultView, getRunResultUseCase);
