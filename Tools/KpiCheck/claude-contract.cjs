@@ -278,6 +278,172 @@ async function beforeConsent() {
         `참여 후 첫 회차의 is_first: 앞 회차가 끝났으면 ${finished.isFirst}, 교체했으면 ${replaced.isFirst}`)
 }
 
+const logTables = ['game_events', 'enhancement_logs', 'sale_logs', 'currency_logs', 'destruction_logs']
+// 참여 상태와 무관하게 같은 순서로 재현되는 난수다.
+let seed = 20261223
+const pick = n => (seed = (seed * 48271) % 2147483647) % n
+const inventory = state => state.inventory_state.map(e => e.instance_id)
+
+// 활성 장비를 원하는 단계로 맞춘다. 판매와 보관에 필요한 단계를 확률에 맡기지 않는다.
+async function setLevel(level) {
+    await rows(`update game_saves set current_level=$1,highest_level=greatest(highest_level,$1),
+        equipment_state=equipment_state||jsonb_build_object('current_level',$1::int,'highest_level',$1::int,
+            'equipment_id','EQ-'||lpad(($1::int/5+1)::text,3,'0')) where player_id=auth.uid()`, [level])
+}
+
+// 유물·판매·장비 요청 하나를 만든다. 지금 상태에서 할 수 없으면 null이다.
+async function action(kind) {
+    // 목표 바로 아래에서 강화해야 자동 보관과 자동 판매가 일어난다.
+    const progress = await first('select target_enabled,target_level from player_progress where player_id=auth.uid()')
+    if (['enhance', 'store', 'sell', 'swap'].includes(kind))
+        await setLevel(kind === 'enhance' && progress.target_enabled ? progress.target_level - 1 : 20 + pick(40))
+    // 한 거래 안에서는 now()가 멈춰 있으므로 강화 간격만 지난 것으로 만든다.
+    await rows("update processed_requests set processed_at=processed_at-interval '1 second' where player_id=auth.uid()")
+    const balance = pick(4) ? [1000000 + pick(1000), 100 + pick(50)] : [99999999990, 998]
+    await rows('update game_saves set current_gold=$1,current_ether=$2 where player_id=auth.uid()', balance)
+    const state = await saved()
+    const active = state.equipment_state.instance_id
+    const stored = state.inventory_state[0]
+    const shop = { shop_version: state.shop_state.shop_version }
+    const product = state.shop_state.products.find(p => !p.is_purchased)
+    const empty = [0, 1, 2, 3, 4].find(i => !state.inventory_state.some(e => e.slot_index === i))
+    if (kind === 'enhance') {
+        const timed = state.destruction_buffs.find(b => b.duration_ms)
+        const buff_timer = timed ? { instance_id: timed.instance_id, elapsed_ms: timed.elapsed_ms } : null
+        return ['enhance_equipment', { equipment_id: active, buff_timer }]
+    }
+    if (kind === 'sell') return ['sell_equipment', { equipment_id: active }]
+    if (kind === 'target') return ['update_target_level', pick(5) ? { target_level: 21 + pick(40), is_enabled: true }
+        : { target_level: null, is_enabled: false }]
+    if (kind === 'refresh') return ['refresh_shop', shop]
+    if (kind === 'store') return empty === undefined
+        ? ['store_equipment', { equipment_id: active, slot_index: stored.slot_index, sell_equipment_id: stored.instance_id }]
+        : ['store_equipment', { equipment_id: active, slot_index: empty }]
+    if (kind === 'buy') return product && ['purchase_relic', { ...shop, slot_index: product.slot_index, relic_id: product.relic_id,
+        replace_relic_slot: state.relic_state.length === 5 ? pick(5) : null }]
+    if (!stored) return null
+    if (kind === 'swap') return ['swap_equipment', { equipment_id: stored.instance_id, slot_index: stored.slot_index }]
+    if (kind === 'sellStored') return ['sell_equipment', { equipment_id: stored.instance_id }]
+    return ['sell_equipment_batch', { equipment_ids: inventory(state) }]
+}
+
+const lastSequence = async () => (await first('select last_value from analytics_server_sequence')).last_value
+const logged = async after => Object.fromEntries(await Promise.all(logTables.map(async t =>
+    [t, await rows(`select * from ${t} where event_source='server' and event_sequence>$1 order by event_sequence`, [after])])))
+
+// 한 요청이 남긴 행을 저장 전후의 잔액과 응답에 맞춘다.
+function compare(name, before, after, result, now) {
+    for (const unit of ['gold', 'ether']) {
+        let balance = +before['current_' + unit]
+        for (const row of now.currency_logs.filter(r => r.currency_type === unit)) {
+            assert.equal(+row.amount_before, balance, `${name} ${unit} ${row.change_type}`)
+            balance += +row.delta_amount
+            assert.equal(+row.amount_after, balance)
+        }
+        assert.equal(balance, +after['current_' + unit], `${name} ${unit} 최종 잔액`)
+    }
+    const count = type => now.game_events.filter(e => e.event_type === type).length
+    const sale = result.sold ? result : result.sale ?? result.auto_action?.sale
+    assert.equal(now.sale_logs.length, sale?.sold.length ?? 0, name)
+    if (sale) {
+        assert.equal(now.sale_logs.reduce((n, r) => n + +r.final_price, 0), +sale.total_gold + +sale.gold_overflow)
+        for (const row of now.sale_logs) assert.equal(row.gold_after - row.gold_before, +sale.total_gold)
+        assert.deepEqual(now.sale_logs.map(r => r.equipment_instance_id).sort(), sale.sold.map(x => x.equipment_id).sort())
+    }
+    const isStored = result.auto_action?.type === 'stored'
+    assert.deepEqual({ hits: now.enhancement_logs.length, bought: count('relic_purchase'), removed: count('relic_remove'),
+        stored: count('equipment_store'), auto: count('target_auto_store'), swapped: count('equipment_swap'), bulk: count('equipment_batch_sell'),
+        full: count('inventory_full') }, { hits: +(name === 'enhance_equipment'), bought: +(name === 'purchase_relic'),
+        removed: +Boolean(result.replaced_relic_id), stored: +(name === 'store_equipment'), auto: +isStored,
+        swapped: +(name === 'swap_equipment'), bulk: +(name === 'sell_equipment_batch'),
+        full: +(before.inventory_state.length < 5 && after.inventory_state.length === 5) }, name)
+}
+
+// 참여를 유지한 구간에서 저장으로 센 값과 KPI가 같아야 한다. 시작 골드 1,000은 KPI의 획득에 들어간다.
+async function economy(sum) {
+    const [money] = await report('27-economy.sql')
+    const [actions] = await report('27-actions.sql')
+    assert.deepEqual({ gold: money.gained - money.spent, items: +money.items, bought: +actions.purchases, removed: +actions.removals },
+        { ...sum, gold: sum.gold + 1000 })
+    console.log('economy OK', JSON.stringify(sum))
+}
+
+// 유물 구매·교체, 네 가지 판매, 보관·교체를 무작위로 이어 하며 참여와 철회를 오간다.
+async function transactions(isToggling, required) {
+    let sequence = 1, isAccepted = true
+    await consent('accepted', sequence)
+    await start()
+    const done = {}, kinds = ['enhance', 'enhance', 'enhance', 'store', 'store', 'store', 'sell', 'swap', 'target', 'target', 'refresh', 'buy', 'buy', 'sellStored', 'bulk']
+    let old = [], cursor = await lastSequence()
+    const fresh = async () => {
+        const now = await logged(cursor)
+        cursor = await lastSequence()
+        return now
+    }
+    const isEmpty = now => Object.values(now).every(list => list.length === 0)
+    const sum = { gold: 0, items: 0, bought: 0, removed: 0 }
+    for (let i = 0; i < 160; i++) {
+        if (isToggling && i % 20 === 19) {
+            isAccepted = !isAccepted
+            await consent(isAccepted ? 'accepted' : 'declined', ++sequence)
+            // 상태가 바뀐 뒤 앞 구간의 요청을 다시 보내도 새로 남기거나 지우지 않는다.
+            for (const [name, payload, state, id, response] of old) assert.deepEqual(await call(name, payload, state, id), response)
+            assert(isEmpty(await fresh()), '참여 상태를 바꾼 뒤의 재전송')
+            old = []
+        }
+        // 뒤 절반은 보관 장비를 팔지 않아 만석에서 자동 판매가 일어나게 한다.
+        const kind = kinds[pick(kinds.length - (i < 80 ? 0 : 2))]
+        const made = await action(kind)
+        if (!made) continue
+        const before = await saved(), id = randomUUID()
+        await rows('select setseed($1)', [pick(1000) / 1000])
+        const response = await call(...made, before, id)
+        const now = await fresh(), after = await saved()
+        old.push([...made, before, id, response])
+        const total = logTables.reduce((n, t) => n + now[t].length, 0)
+        if (!response.success || !isAccepted) assert.equal(total, 0, made[0])
+        else {
+            compare(made[0], before, after, response.result, now)
+            sum.gold += after.current_gold - before.current_gold
+            sum.items += now.sale_logs.length
+            sum.bought += +(made[0] === 'purchase_relic')
+            sum.removed += +Boolean(response.result.replaced_relic_id)
+        }
+        assert.deepEqual(await call(...made, before, id), response)
+        assert(isEmpty(await fresh()), made[0] + ' 재전송')
+        const auto = response.result?.auto_action?.type
+        const label = [isAccepted ? 'on' : 'off', kind, auto, response.result?.replaced_relic_id && 'replace', response.error_code].filter(Boolean).join(':')
+        done[label] = (done[label] ?? 0) + 1
+        if (after.ending_phase) await start()
+    }
+    // 난수가 바뀌어 중요한 경로를 지나지 않으면 통과로 보지 않는다.
+    for (const label of required) assert(done[label], label + ' 경로를 시험하지 못함')
+    if (!isToggling) await economy(sum)
+    console.log('transactions OK', isToggling ? '참여·철회 반복' : '계속 참여', JSON.stringify(done))
+}
+
+// 철회 중에 판 골드는 기록이 없다. 강화와 달리 저장 횟수와 대조하지 않아 온전한 표본으로 집계된다.
+async function saleWhileDeclined() {
+    await consent('accepted', 1)
+    await start()
+    const sell = async () => {
+        await setLevel(30)
+        const state = await saved()
+        return rpc('sell_equipment', { equipment_id: state.equipment_state.instance_id }, state)
+    }
+    await sell()
+    await consent('declined', 2)
+    const hidden = (await sell()).result.total_gold
+    await consent('accepted', 3)
+    await sell()
+    const [money] = await report('27-economy.sql')
+    const breaks = await first(`select count(*)::int as n from (select amount_before,lag(amount_after) over w as prior from currency_logs
+        where currency_type='gold' window w as (partition by run_id order by event_sequence)) x where amount_before<>prior`)
+    assert.equal(breaks.n, 1)
+    gap('economy-consent-gap', money !== undefined && money.gained - money.spent !== +(await saved()).current_gold,
+        `철회 중 판매 ${hidden}골드가 빠진 회차: 27-economy의 runs=${money?.runs}, 획득 ${+money?.gained}, 실제 잔액 ${(await saved()).current_gold}. 잔액이 이어지지 않는 곳 ${breaks.n}곳`)
+}
+
 async function main() {
     const begun = performance.now()
     await db.exec(read('Tools/CaseCheck/auth.sql'))
@@ -286,7 +452,9 @@ async function main() {
     await db.exec(`update player_progress set tutorial_state='{"completed":["T01"]}'`)
     const { claims } = await first('select auth.jwt() as claims')
     const unsentInKpi = await names()
-    const cases = [participation, accounts, ending, () => tutorial(unsentInKpi), inputInterval, missingAttempt, beforeConsent]
+    const cases = [participation, accounts, ending, () => tutorial(unsentInKpi), inputInterval, missingAttempt, beforeConsent, saleWhileDeclined,
+        () => transactions(false, ['on:buy', 'on:buy:replace', 'on:enhance:stored', 'on:enhance:sold', 'on:bulk', 'on:swap', 'on:sell', 'on:sellStored']),
+        () => transactions(true, ['on:enhance', 'on:sell', 'on:buy:replace', 'off:enhance', 'off:sell', 'off:buy:replace'])]
     for (const run of cases) {
         await db.exec('begin')
         await run()
