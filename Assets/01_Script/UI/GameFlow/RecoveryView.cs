@@ -86,7 +86,10 @@ public class RecoveryView : MonoBehaviour
             {
                 _flame.alpha = _heat;
             }
-            _warning?.Stop();
+            if (_warning != null)
+            {
+                _warning.Stop();
+            }
             _current = null;
         }
         _storageGlow.alpha = _saleGlow.alpha = _shopGlow.alpha = _relicGlow.alpha = 0;
@@ -144,7 +147,10 @@ public class RecoveryView : MonoBehaviour
         }
         _age = 0;
         _shortage.transform.localScale = _labelScale;
-        _warning?.Play();
+        if (_warning != null)
+        {
+            _warning.Play();
+        }
     }
 
     private void Update()
