@@ -4,6 +4,58 @@ using NUnit.Framework;
 
 public class GameFeelTests
 {
+    [TestCase("OnApplicationFocus", false)]
+    [TestCase("OnApplicationPause", true)]
+    public void HidingGreatSuccessRestoresPoseWithoutRepeatingRequest(string signal, bool hidden)
+    {
+        var root = new UnityEngine.GameObject("GreatSuccess", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var frame = (UnityEngine.RectTransform)root.transform;
+            var flash = root.AddComponent<UnityEngine.CanvasGroup>();
+            var hit = root.AddComponent<UnityEngine.Animator>();
+            var view = root.AddComponent<GameFeelView>();
+            flash.alpha = 0.12f;
+            hit.speed = 1.25f;
+            var scale = frame.localScale;
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Bind(string name, object value) => typeof(GameFeelView).GetField(name, Flags).SetValue(view, value);
+            void Call(string name, params object[] args) => typeof(GameFeelView).GetMethod(name, Flags).Invoke(view, args);
+            void AssertRestored()
+            {
+                Assert.AreEqual(scale, frame.localScale);
+                Assert.AreEqual(0.12f, flash.alpha, 0.0001f);
+                Assert.AreEqual(1.25f, hit.speed);
+            }
+            Bind("_frame", frame);
+            Bind("_flash", flash);
+            Bind("_hit", hit);
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            feel.BeginRun("run");
+            view.Initialize(feel);
+            var input = new GameFeelInput("run", "hit", GameFeelResult.GreatSuccess, GameFeelEvent.Growth);
+            Assert.IsTrue(feel.PlayAsync(input).GetAwaiter().GetResult());
+            Call("Advance", 0.1f, true);
+            Call("Advance", 0.05f, true);
+            Assert.Greater(frame.localScale.x, scale.x);
+            Assert.Greater(flash.alpha, 0.12f);
+            Assert.Zero(hit.speed);
+            Call(signal, hidden);
+            AssertRestored();
+            Call(signal, !hidden);
+            Call("Advance", 0.01f, true);
+            Assert.Greater(flash.alpha, 0.12f);
+            Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
+            feel.EndRun();
+            AssertRestored();
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void FinalZoomResumesOnlyAfterBothSignals(bool focusFirst)
