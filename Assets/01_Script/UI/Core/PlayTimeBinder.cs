@@ -29,6 +29,12 @@ public class PlayTimeBinder : MonoBehaviour
         NotifyAway();
     }
 
+    // 포커스를 잃지 않고 종료할 때도 마지막 저장을 요청한다. 이미 이탈했다면 관리자가 중복을 막는다.
+    private void OnApplicationQuit()
+    {
+        _trackPlayTimeUseCase?.SetAway(true);
+    }
+
     private void NotifyAway()
     {
         _trackPlayTimeUseCase?.SetAway(_isUnfocused || _isPaused);
