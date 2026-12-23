@@ -2626,6 +2626,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8494134798616828661}
   - component: {fileID: 7270966945522739}
+  - component: {fileID: 3482744161430327192}
   m_Layer: 5
   m_Name: AnalyticsConsent
   m_TagString: Untagged
@@ -2666,3 +2667,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::AnalyticsBinder
   _consentView: {fileID: 3962619945178708755}
+--- !u!114 &3482744161430327192
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8863444534528569009}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f85dbd3a39143394bbf73ab4d7e6ccde, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::AnalyticsFlushBinder
