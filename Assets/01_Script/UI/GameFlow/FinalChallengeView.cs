@@ -44,9 +44,9 @@ public sealed class FinalChallengeView : MonoBehaviour
     private void OnEnable() => Enabled?.Invoke();
 
     // 활성 장비가 최종 도전 화면에 실제로 진입했을 때만 호출한다.
-    public void Enter(bool alreadySeen)
+    public void Enter(bool alreadySeen, bool resume = false)
     {
-        if (!isActiveAndEnabled || !_sequence.Enter(alreadySeen))
+        if (!isActiveAndEnabled || !_sequence.Enter(alreadySeen, resume))
         {
             return;
         }
