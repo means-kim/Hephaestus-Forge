@@ -63,15 +63,21 @@ public static class GameFeelArtAssignment
         Debug.Log("프리팹 필드 확인 완료");
     }
 
-    private static void CheckTargets(GameFeelArtCatalog catalog, GameFeelArtCatalog.Entry[] entries)
+    private static void CheckTargets(GameFeelArtCatalog catalog, GameFeelArtCatalog.Entry[] entries, bool initial = false)
     {
         var errors = new List<string>();
-        VisitPrefabs(catalog, entries.Single(e => e.Id == "UI25").Frames[0], Mode.Preflight, errors);
+        VisitPrefabs(catalog, entries.Single(e => e.Id == "UI25").Frames[0], Mode.Preflight, errors, initial);
         RequireValid(errors);
     }
 
     [MenuItem(Menu + "2 Assign Approved Art")]
-    private static void Assign()
+    private static void Assign() => AssignArt(false);
+
+    // 화면 담당자의 필드가 모두 합쳐지기 전에는 이미 있는 두 화면만 지정한다.
+    [MenuItem(Menu + "Assign Catalog and UI25 and R17 Only")]
+    private static void AssignInitial() => AssignArt(true);
+
+    private static void AssignArt(bool initial)
     {
         if (EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode)
         {
@@ -92,7 +98,7 @@ public static class GameFeelArtAssignment
             throw new InvalidOperationException("저장하지 않은 카탈로그 변경을 확인하세요.");
         }
         var button = entries.Single(e => e.Id == "UI25").Frames[0];
-        CheckTargets(catalog, entries);
+        CheckTargets(catalog, entries, initial);
 
         if (catalog == null)
         {
@@ -108,17 +114,19 @@ public static class GameFeelArtAssignment
             AssetDatabase.SaveAssetIfDirty(catalog);
         }
         var errors = new List<string>();
-        VisitPrefabs(catalog, button, Mode.Write, errors);
+        VisitPrefabs(catalog, button, Mode.Write, errors, initial);
         RequireValid(errors);
-        RequireValid(AssignedErrors());
-        Debug.Log("그림 30종과 프리팹 6개 확인 완료. GameScene은 별도로 연결하고 검사하세요.");
+        RequireValid(AssignedErrors(initial));
+        Debug.Log(initial ? "그림 30종과 UI25·R17 지정 완료. 나머지 화면은 전체 할당이 필요합니다."
+            : "그림 30종과 프리팹 6개 확인 완료. GameScene은 별도로 연결하고 검사하세요.");
     }
 
     private enum Mode { Preflight, Write, Verify }
 
-    private static void VisitPrefabs(GameFeelArtCatalog catalog, Sprite button, Mode mode, List<string> errors)
+    private static void VisitPrefabs(GameFeelArtCatalog catalog, Sprite button, Mode mode, List<string> errors, bool initial)
     {
-        foreach (var group in Targets.GroupBy(t => t.File))
+        var targets = initial ? Targets.Where(t => t.View == typeof(RelicEffectView) || t.View == typeof(FinalChallengeView)) : Targets;
+        foreach (var group in targets.GroupBy(t => t.File))
         {
             string path = "Assets/02_Prefab/" + group.Key + ".prefab";
             var root = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -261,12 +269,12 @@ public static class GameFeelArtAssignment
         }
     }
 
-    public static List<string> AssignedErrors()
+    public static List<string> AssignedErrors(bool initial = false)
     {
         var sources = ReadSources();
         var catalog = AssetDatabase.LoadAssetAtPath<GameFeelArtCatalog>(CatalogPath);
         var errors = CatalogErrors(catalog, sources).ToList();
-        VisitPrefabs(catalog, sources.Single(e => e.Id == "UI25").Frames[0], Mode.Verify, errors);
+        VisitPrefabs(catalog, sources.Single(e => e.Id == "UI25").Frames[0], Mode.Verify, errors, initial);
         return errors;
     }
 

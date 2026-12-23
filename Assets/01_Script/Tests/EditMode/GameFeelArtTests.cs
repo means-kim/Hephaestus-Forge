@@ -74,6 +74,13 @@ public class GameFeelArtTests
         }
     }
 
+    [Test]
+    public void CatalogAndExistingRelicAndFinalButtonReferencesMatch()
+    {
+        var errors = GameFeelArtAssignment.AssignedErrors(true);
+        Assert.IsEmpty(errors, string.Join("\n", errors));
+    }
+
     // 승인된 일괄 할당을 마친 뒤 이 시험을 직접 선택한다. 시험 자체는 아무것도 저장하지 않는다.
     [Test, Explicit("Assign Approved Art 실행 후 카탈로그와 프리팹 검사")]
     public void AssignedCatalogAndAllPrefabSlotsMatchApprovedSources()
