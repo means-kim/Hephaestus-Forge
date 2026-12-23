@@ -195,7 +195,7 @@ public class GameInstaller : MonoBehaviour
             new RunRepository(gameRequestManager), runVersion, masterDataManager, gameRequestManager, requestStatusManager,
             buffManager, enhanceManager, runStateManager);
         // 화면이 없어도 조건을 모아 저장하고, 화면을 배치하면 미뤄 둔 안내부터 보여 준다.
-        var tutorialManager = new TutorialManager(buffManager);
+        var tutorialManager = new TutorialManager(buffManager, masterDataManager);
         runStateManager.Restored += tutorialManager.Restore;
         runManager.Left += tutorialManager.Leave;
         playTimeManager = new PlayTimeManager(
