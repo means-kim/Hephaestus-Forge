@@ -273,6 +273,67 @@ public class AnalyticsEventTests
         Assert.That(_events.WaitingCount, Is.EqualTo(0));
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void 재참여_직후_재로그인하면_이전_응답과_무관하게_새_세션의_첫_행동만_한_번_보낸다(
+        bool switchAccount, bool lateConsent)
+    {
+        SignIn("accepted");
+        var batch = _repository.HoldEvents();
+        _repository.Statuses.Enqueue(index => index == 0 ? "retry" : "saved");
+        Record(31);
+        Choose(false);
+        var choice = new UniTaskCompletionSource<RpcResponseDto<AnalyticsPreferenceDto>>();
+        _repository.HeldParticipation = choice;
+        UniTask<bool> rejoin = _consent.ChooseAsync(true);
+        Record(30);
+        Flush();
+        Assert.That(_events.WaitingCount, Is.Zero);
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30 }));
+
+        if (!lateConsent)
+        {
+            choice.TrySetResult(FakeRepository.Saved("accepted"));
+            Assert.That(rejoin.GetAwaiter().GetResult(), Is.True);
+            Record(1);
+        }
+
+        _consent.SignOut();
+        _repository.HeldParticipation = null;
+        // 같은 계정은 새 로그인 응답에서 참여가 확인됐고, 다른 계정은 아직 선택 전이다.
+        SignIn(switchAccount ? "pending" : "accepted", "session-2", switchAccount ? "tester2" : "tester1");
+        if (lateConsent)
+        {
+            choice.TrySetResult(FakeRepository.Saved("accepted"));
+            Assert.That(rejoin.GetAwaiter().GetResult(), Is.False);
+        }
+
+        Assert.That(_consent.IsCollecting, Is.EqualTo(!switchAccount));
+        if (switchAccount)
+        {
+            Record(30);
+            Flush();
+            Assert.That(_events.WaitingCount, Is.Zero);
+            Choose(true);
+        }
+
+        batch.TrySetResult(true);
+        _repository.Gate = null;
+        Flush();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30 }));
+        _events.Record(AnalyticsEventType.KeyboardEnhance, null, null, null);
+        Flush();
+        Flush();
+        Assert.That(Sizes(), Is.EqualTo(new[] { 30, 1 }));
+        Assert.That(_repository.Sent[1].SessionId, Is.EqualTo("session-2"));
+        Assert.That(ParticipationSequence(1), Is.EqualTo(switchAccount ? 1 : 0));
+        Assert.That(Events(1).Single().GetProperty("event_type").GetString(), Is.EqualTo("keyboard_enhance"));
+        Assert.That(Ids(0), Does.Not.Contain(Ids(1).Single()));
+        Assert.That(_events.WaitingCount, Is.Zero);
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void 계정이_바뀌면_이전_계정의_이벤트를_보내지_않는다(bool signsOut)
