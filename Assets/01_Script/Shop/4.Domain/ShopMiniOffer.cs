@@ -11,9 +11,7 @@ public class ShopMiniOffer
         Locked = slot.IsLocked;
         Legendary = !slot.IsPurchased && relic.Grade == "legendary";
         Candidate = !slot.IsPurchased && card.Candidates.Length > 0;
-        bool drawn = slot.IsNewSlot && !slot.IsLocked;
-        bool unread = hasNew && !Purchased;
-        Fresh = unread && drawn;
+        Fresh = hasNew && card.IsFresh;
         Tooltip = $"{grade.Name} · {card.Description(compact: true)}";
     }
 
