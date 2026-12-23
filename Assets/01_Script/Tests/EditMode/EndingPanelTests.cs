@@ -110,9 +110,10 @@ public class EndingPanelTests
         }
     }
 
-    [TestCase(1920)]
-    [TestCase(1440)]
-    public void CreditsRemeasureBeforeFinishingAfterLayoutLoss(int width)
+    [TestCase(1920, false)]
+    [TestCase(1440, false)]
+    [TestCase(1920, true)]
+    public void CreditsRemeasureBeforeFinishingAfterLayoutLoss(int width, bool waitForResult)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
         var instance = Object.Instantiate(prefab);
@@ -126,7 +127,7 @@ public class EndingPanelTests
             var requests = new RequestStatusManager();
             int finished = 0;
             view.Finished += () => finished++;
-            view.Play(requests, Phase.Credits, 1, 0, "1분", "100", "", false, "", "");
+            view.Play(requests, Phase.Credits, 1, 0, "1분", "100", "", "", "run", null, waitForResult);
             const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
             void Frame() => typeof(EndingView).GetMethod("Advance", Flags).Invoke(view, new object[] { 0.1f, true });
@@ -145,6 +146,17 @@ public class EndingPanelTests
             Frame();
             Assert.AreEqual(1, finished);
             Assert.AreEqual(body.rect.height + viewport.rect.height, body.anchoredPosition.y, 0.01f);
+            Assert.AreEqual(waitForResult, requests.IsInputLocked);
+            Assert.AreEqual(waitForResult, instance.transform.Find("Overlay").gameObject.activeSelf);
+            Assert.IsFalse(viewport.gameObject.activeSelf);
+            if (waitForResult)
+            {
+                // 결과 수신 시 EndingBinder가 호출한다. 늦은 프레임이 완료를 다시 보내면 안 된다.
+                view.Stop();
+                Frame();
+                Assert.AreEqual(1, finished);
+                Assert.IsFalse(instance.transform.Find("Overlay").gameObject.activeSelf);
+            }
             Assert.IsFalse(requests.IsInputLocked);
         }
         finally
