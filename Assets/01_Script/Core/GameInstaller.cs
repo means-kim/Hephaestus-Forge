@@ -44,6 +44,9 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private AnalyticsBinder _analyticsBinder;
     [SerializeField] private AnalyticsFlushBinder _analyticsFlushBinder;
 
+    [SerializeField] private AnalyticsInputBinder _analyticsInputBinder;
+    [SerializeField] private AnalyticsScreenBinder _analyticsScreenBinder;
+
     // 화면 프리팹을 배치하기 전에는 비어 있다. 비어 있으면 회차가 끝난 뒤 타이틀로 나간다.
     [SerializeField] private RunResultBinder _runResultBinder;
     [SerializeField] private EndingBinder _endingBinder;
@@ -112,6 +115,10 @@ public class GameInstaller : MonoBehaviour
             analyticsRepository, analyticsRequestManager, analyticsConsentManager,
             () => runManager.IsPlaying ? new AnalyticsRunContext(runManager.Run.RunId, playTimeManager.Current) : null,
             () => DateTime.UtcNow);
+        var analyticsNetworkManager = new AnalyticsNetworkManager(
+            analyticsEventManager, analyticsConsentManager, requestStatusManager, getNowMs, () => DateTime.UtcNow);
+        gameRequestManager.AttemptStarted = analyticsNetworkManager.StartAttempt;
+        authManager.SessionRefreshed += analyticsNetworkManager.RecordSessionRefreshed;
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -169,8 +176,7 @@ public class GameInstaller : MonoBehaviour
         var watchRunUseCase = new WatchRunUseCase(runManager, runResultManager, authManager, gameRequestManager);
         // 상점 화면을 연결할 때 넘긴다.
         var checkLastChanceUseCase = new CheckLastChanceUseCase(gameFlowManager);
-        // 화면별 이벤트를 연결할 때(ANA-15) 넘긴다.
-        var recordAnalyticsEventUseCase = new RecordAnalyticsEventUseCase(analyticsEventManager);
+        var recordFinalChargeUseCase = new RecordFinalChargeUseCase(analyticsEventManager, enhanceManager, getNowMs);
 
         // UI
         _requestStatusView.Initialize(requestStatusUseCase);
@@ -232,5 +238,12 @@ public class GameInstaller : MonoBehaviour
         _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager));
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
+        _analyticsInputBinder.Initialize(
+            new RecordEnhanceInputUseCase(analyticsEventManager, runManager, enhanceManager, getNowMs),
+            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager),
+            recordFinalChargeUseCase, _finalEnhancePanel);
+        _analyticsScreenBinder.Initialize(
+            new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
+            _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
     }
 }
