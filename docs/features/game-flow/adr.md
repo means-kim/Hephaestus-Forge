@@ -172,6 +172,7 @@
 **판정은 `state_changes.flow`로 온다.** 값은 `{"status","gold","cost","shortage","is_chance","first_action"}`이다.
 
 - 오는 요청: `start_game`, `load_game`(`check` 제외), `enhance_equipment`, `enhance_final`, `sell_equipment`, `sell_equipment_batch`, `store_equipment`, `swap_equipment`, `purchase_relic`, `refresh_shop`, `toggle_shop_lock`, `move_relic`. `_run_request`가 처리 함수를 마친 뒤 `_flow_after_request`를 한 번 부르므로 각 기능은 판정을 부르지 않는다. 다음 강화에 영향을 주는 새 요청은 이 함수의 목록에 더한다.
+- 강화 요청의 응답에서 `preview.is_affordable`이 `true`면 다시 계산하지 않고 바로 `ready`로 답한다. 0.2초마다 오는 요청의 서버 부하를 줄이기 위해서이고, 결과는 전체 판정과 같다(`20261223040000_enhance_interval`).
 - `first_action`은 `recoverable`에만 있다. `type`은 `store_equipment`, `swap_equipment`, `sell_equipment`, `move_relic`, `purchase_relic`, `refresh_shop`이고, 종류에 따라 `equipment_id`, `slot_index`, `gold_gain`, `relic_id`, `replace_relic_slot`, `ether_cost`가 있다. 안내일 뿐이며 자동으로 실행하지 않는다.
 - `exhausted`면 같은 거래에서 게임 오버로 마감하고 `result.run_result`를 더한다. 원래 요청의 결과는 그대로 둔다. 요청의 payload에 `play_time`이 있으면 그 시간까지 센다. 지금은 두 강화만 보내고, 나머지는 마지막으로 저장한 시간(최대 5초 전)으로 마감한다.
 
