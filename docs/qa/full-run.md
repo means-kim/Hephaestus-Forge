@@ -49,7 +49,7 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 | --- | --- | --- |
 | 19:24:53 | Mini0 → `local-shop4.png` `BC9E87AFAEA5` | 상점 열림. `local-shop1440.png`는 유물 관리 화면이므로 제외 |
 | 19:25:08~19 | `local-locks.txt`·`local-locks2.txt` | 일시정지 중 네 번 모두 blocked Panel. 잠금 요청 성공으로 세지 않음 |
-| 19:26:01~08 | Resume 후 Lock 두 번. `local-locking.txt` · `local-lockA.png` `0EEF689E2720` · `local-lockB.png` `46328EB094A2` | 첫 상품에서 두 번째 상품으로 잠금 이동. 두 번째에만 자물쇠와 잠금 해제 표시. 에테르 0, 1 에테르 부족. 구매 미확인 |
+| 19:26:01~08 | Resume 후 Lock 두 번. `local-locking.txt` · `local-lockA.png` `0EEF689E2720` · `local-lockB.png` `46328EB094A2` | 첫 상품에서 두 번째 상품으로 잠금 이동. 두 번째에만 자물쇠와 잠금 해제 표시. 당시 에테르 0, 1 에테르 부족. 이후 +15 판매 뒤 구매 |
 | 19:26:16 | SellButton → `local-sell.png` `61C3C13DAA8C` | +1 판매가 11G와 잔액 증가 일치. 1,000 → 1,011G, 활성 +0, 에테르 0, 두 번째 상품 잠금 표시 유지 |
 | 19:26:31~54 | 다시 +1 → Store → T06 Next → Store → Slot0. `local-store.png` `8D014C57C47F` · `local-stored.png` `2E3F37F042C6` | 1,001G, 1번 칸 +1, 활성 +0. Next 전에는 T06이 3~5번 슬롯 하단과 겹쳤다. 입력 차단은 미확인. stage2가 튜토리얼 담당에게 전달 |
 | 19:27:22~58 | 활성 +0에서 Swap 차단 → Space → Tab → Slot0 → Swap → Escape → Swap 재진입. `local-realconfirm.png` `14220B2BCE91` · `local-realcancel.png` `DBDDC1BCD65B` | +1 두 자루, 991G, 1콤보 초기화 경고. 취소 후 선택 화면 복귀. `local-accept.txt`의 blocked Details와 `local-swapped.png`는 여전히 확인창이다. 이 시도로 교체 확정을 판정하지 않는다 |
@@ -57,6 +57,19 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 **상세창과 다른 직접 교체 경로** · 19:29:23 상세창을 닫고 보관대 Slot0 → Accept를 눌렀다. `local-rackaccept.txt`에서 Accept가 먼저 검출됐다. visual은 직접 교체 성공을 보고했고 `rpc-names.txt`에 `swap_equipment` 응답이 있다. `local-rackdone.png` `1AE6C2E35FFE`에서 확인창이 닫히고 콤보 표시가 사라졌다. 991G와 +1 두 자루가 보인다. 같은 외형·단계여서 이 화면만으로 개별 검의 위치 교환은 확인할 수 없다. 상세창 차단은 별개다.
 
 19:29:40 visual이 약 0.2초 간격으로 Space 5회를 보냈다(`local-burst.txt`). 교체 뒤 `rpc-names.txt`의 강화 응답 로그는 3건 늘었고 `audio-burst.txt`의 피크는 0.6205였다. `local-burst.png` `0A909F8B8F5F`에서 +3, 956G, 1 COMBO가 보인다. 응답 순서만으로 나머지 두 입력의 처리 원인, 접촉 프레임, 예약·중복음은 판단할 수 없다. 이후 B → Next → Card0 → Escape 한 번에 도감만 닫히고 대장간 버튼 목록이 돌아왔다(`local-book.txt`, `local-book2.txt`, `local-cardclose.txt`). 도감 완성이나 엔딩 복귀로 집계하지 않는다.
+
+### 후속 거래·성장 · 같은 격리 Play
+
+| 시각·해상도 | 실제 입력과 결과 | 근거 |
+| --- | --- | --- |
+| 19:31:16~36 · 1440×1080 | +15 → Next → SellButton → Next. 646G에 판매가 525G를 더한 1,171G와 일치. 에테르 0 → 1, 활성 +0. 배경 유지, 검 주변 청록색 효과 해제 | `local-reached.png` `6246FC8A5B3C` · `local-ether.png` `B81C779C30D9` |
+| 19:31:42~49 · 1440×1080 | Mini0 → 세 번째 카드 Buy. 행운의 청동 동전이 첫 슬롯에 표시됐다. 에테르 1 → 0, 1,171G와 두 번째 상품 잠금 유지 | `local-buyopen.png` `E23EA4E7D3EF` · `local-bought.png` `FA291C426016` |
+| 19:32:04~22 · 1440×1080 → 1920×1080 | R → Next → 첫 슬롯에서 네 번째로 드래그 → 해상도 변경. 동전 이동과 `rpc-names.txt`의 sell_equipment → purchase_relic → move_relic 순서를 확인했다 | `local-beforemove.png` `305300E1723C` · `local-moved.png` `975B20D76AD2` · `local-moved1920.png` `A679B0D49254` |
+| 19:32:59 · 1920×1080 | 관리창 종료 후 추가 강화. +22, 8 COMBO, 376G, 에테르 0, 판매가 1,600G. 네 번째 동전과 첫 칸 보관 검 +1 유지 | `local-high2.png` `9AA5B5AAF0A4` |
+
+`local-end.txt`의 19:33:12 조회는 반환 0건, 누적 오류 1건·경고 1건이다. 개별 거래와의 관련성은 미확인이다.
+
+[Claude 독립 검토 #284](https://github.com/means-kim/Hephaestus-Forge/pull/284) `28fdf72c`와 19:33:12까지의 기록을 대조했다. +19 → +22에서 578 → 376G로 202G를 썼고 콤보는 5 → 8이었다(`local-high.png` `FC081B0202D5`와 `local-high2.png`). 구매·이동 응답은 각각 1건이다. QA09의 정지 화면은 성장 전후 참고용이다. +13 → +26 다중 돌파와 자동 판매 전환은 미확인이다.
 
 ### 실제 플레이 재개 순서
 
@@ -72,8 +85,10 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 ### 결함과 담당 전달
 
 - **가입 안내 겹침** — 원본과 후보 두 해상도에서 폼을 열면 제목과 안내가 분리되어야 하나 겹친다. UI/Core·씬 담당 integration에 두 해상도 재현을 전달했다. `f99e700d`에서 제목 겹침 해소를 확인했다. 등록을 제출하지 않고 Back으로 닫는다.
-- **QA08 교체 확정 차단** — `f99e700d` 1440×1080에서 1번 칸과 활성 검이 모두 +1일 때 Tab → Slot0 → Swap → 확인창의 교체 버튼 중앙을 누른다. 위치만 교체돼야 하나 `local-blocked2.txt`와 `local-hitdepth.txt`에서 활성 상태인 Accept(깊이 6)보다 뒤쪽 Details(깊이 18)가 먼저 검출됐다. 차단된 시도의 캡처는 교체 근거에서 제외했다. stage2·integration에 전달했다. stage2 확인 결과 #280에서도 Swap·Detail·Full의 Canvas 정렬값은 모두 2다. 수정 후보에서 같은 입력으로 확인창 종료, 두 검의 위치, 콤보 초기화, 잔액 유지를 검증한다.
-- **QA01·07 기록음** — [독립 검토 #284](https://github.com/means-kim/Hephaestus-Forge/pull/284)의 CPR-01은 0.32초 뒤 예정된 SE25가 0.2초 뒤의 다음 타격에 의해 취소되는 코드 재현이다. flow에 전달했다. 이번 첫 강화의 실제 연타·청취 결과는 없다.
+- **화면 가독성** — #284의 CPR-03 시너지 카드 줄 끝, CPR-05 보관함 선택 표시, CPR-06 안내판과 슬롯·구매 버튼 중첩, CPR-08 품절 문구, CPR-09 장비명과 모루 겹침은 같은 해상도의 수정 후 화면으로 다시 확인한다.
+- **QA08 상품 표시** — 1440×1080의 `local-bought.png`에서 첫째·셋째 상품 가격의 마지막 글자 `르`가 한 줄에 홀로 남는다. stage2에 전달했다.
+- **QA08 상세창 교체 차단(CPR-07) · 씬 수정 후 Play 미확인** — `f99e700d` 1440×1080에서 1번 칸과 활성 검이 모두 +1일 때 Tab → Slot0 → Swap → 확인창의 교체 버튼 중앙을 누른다. 위치만 교체돼야 하나 `local-blocked2.txt`와 `local-hitdepth.txt`에서 활성 상태인 Accept(깊이 6)보다 뒤쪽 Details(깊이 18)가 먼저 검출됐다. 차단된 시도의 캡처는 교체 근거에서 제외했다. stage2·integration에 전달했다. stage2 확인 결과 #280에서도 Swap·Detail·Full의 Canvas 정렬값은 모두 2였다. 통합의 `c532410e`에서 Swap만 3으로 올렸다. `7ced9867`과 `dd4f0dcc` 모두 이 변경을 포함한다. 통합 담당이 제품 구성이 같은 `7ced9867`에서 Swap 3·Book 4 확인을 visual에 요청했다. EditMode 결과로 클릭 성공을 판정할 수 없다. 같은 입력으로 Accept 우선 검출, 확인창 종료, 두 검의 위치, 콤보 초기화, 잔액 유지를 확인하고 만석 경로도 별도로 대조한다.
+- **QA01·07 기록음** — [독립 검토 #284](https://github.com/means-kim/Hephaestus-Forge/pull/284)의 CPR-01은 0.32초 뒤 예정된 SE25가 0.2초 뒤의 다음 타격에 의해 취소되는 코드 재현이다. flow가 [#291](https://github.com/means-kim/Hephaestus-Forge/pull/291)에서 수정과 대역 11건 통과를 보고했다. 위 연속 입력은 수정 전이며 개별 SE25 횟수는 미확인이다.
 - **첫 강화 가독성(CPR-02)** — `local-first.png`의 1 COMBO 중앙에 금색 테두리가 겹치고 장비명 뒤로 모루 선이 지나간다. `local-hud1440.png`에서도 같은 현상을 visual이 확인했다. forge는 38pt 글자 위 고정 96×48 테두리를 확인했다. [#287](https://github.com/means-kim/Hephaestus-Forge/pull/287)의 `7e6ef0c5` 포함 후보에서 두 해상도로 재확인한다. 장비명은 visual이 씬 담당에게 전달한다.
 - **QA07·13·15 공통 효과** — flow 제보와 `f024de16` GameScene을 대조했다. GameInstaller가 가리키는 GameFeelView(2086096486)의 `_hit`·`_particles`·`_flash`가 모두 fileID 0이다. 씬 담당에게 의도와 연결 확인을 요청했다. 일반 망치 정지나 ForgeSparkView만으로 공통 Animator·풀·섬광을 판정하지 않는다. 연결 후 flow·visual이 타격 중 이탈과 복귀를 확인한다.
 
@@ -85,6 +100,20 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 | --- | ---: | ---: | --- |
 | `Logs/core-743c0ec2-20261223-190715.xml` | 1,254/1,254 | 13/13 | 통합 담당 확인. `integration/next` `d57f3e8b` 및 [#274](https://github.com/means-kim/Hephaestus-Forge/pull/274) `main` `7d5e6586`과 트리 `f4f077d05370` 동일 |
 | `Logs/core-71d357a7-20261223-190603.xml` | 1,257/1,257 | 13/13 | 주기 저장 변경 `e8087bd1` 포함 별도 후보. #274 전체 결과로 사용하지 않는다 |
+
+### 통합 후보의 최초 실패 8건과 재검증
+
+**재검증 결과** · `Logs/core-dd4f0dcc-20261223-194239.xml`에서 1,306/1,306 통과했다. 실패·미결·건너뜀은 각각 0건이다. 아래 최초 실패 8건을 전체 시험명과 매개변수로 대조해 각각 한 번씩 통과했음을 확인했다. FullRunTests는 두 배치 모두 13/13이다. QA08 상세창 교체는 수정된 씬에서 실제 입력 확인이 남아 있다.
+
+`Logs/core-7ced9867-20261223-193407.xml`에서 전체 1,303건 중 1,295건 통과, 8건 실패, 미결·건너뜀 0건이다. #272 최종 `031b525b`가 포함됐고 FullRunTests 13건은 모두 통과했다. 아래는 이 XML의 실패만 분류한 것이다.
+
+| 시험 | 최초 실패 | `dd4f0dcc`에서 바뀐 시험 조건 |
+| --- | --- | --- |
+| AnalyticsQueueTests 5건 | 인증 갱신 뒤 declined·rejoined·switched에서 예상 1회, 실제 2회. unchanged와 갱신 전 거절에서 NullReferenceException | 인증 대역의 `_refreshOwner`를 현재 플레이어로 지정 |
+| AnalyticsWiringTests 1건 | 계정 전환 후 이벤트 목록에서 `tutorial_help_open` 누락 | 실제 로그아웃 흐름처럼 튜토리얼 이력을 초기화 |
+| PlayTimeTests 2건 | 동시 포커스·일시정지의 두 순서에서 `ShouldRunBehaviour()` 단언 발생 | 전체 오브젝트에 SendMessage를 보내던 시험을 PlayTimeBinder의 해당 메서드만 호출하도록 변경 |
+
+두 후보의 제품 코드와 씬은 동일하다. 재검증 후보에는 [#284](https://github.com/means-kim/Hephaestus-Forge/pull/284) `28fdf72c`의 독립 시험 3건과 검토 문서도 추가됐다. 기존 1,303건은 그대로이며 추가된 3건은 ClaudePlayRegressionTests의 단일 타격 기록음·기록 없는 타격·최소 간격 연타 시험이다. 모두 통과했으며 실제 오디오 청취와는 구분한다.
 
 ### 이전 기준선
 
@@ -114,7 +143,7 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 
 | 우선순위·담당 | 확인한 근거 | 재개 조건과 남은 판정 |
 | --- | --- | --- |
-| integration | #272 최종 SHA 포함 회차 13/13 통과, `f99e700d` 전용 환경 전달 | `f99e700d`의 격리 Play에서 첫 강화를 확인했다. 종료 후 영속성은 별도 환경이 필요하다 |
+| integration | #272 최종 SHA 포함 회차 13/13 통과, `f99e700d` 전용 환경 전달 | `f99e700d`의 격리 Play에서 +22까지 확인했다. CPR-07은 `c532410e` 포함 후보에서 상세창·만석 입력을 재검증한다. 종료 후 영속성은 별도 환경이 필요하다 |
 | P0 · visual·flow·forge·stage2 | [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242) 입력·잠금, [#243](https://github.com/means-kim/Hephaestus-Forge/pull/243) 거래 복귀, [#246](https://github.com/means-kim/Hephaestus-Forge/pull/246) 최종·종료 경계의 기능 시험과 대조 | 같은 후보의 두 해상도 녹화 수령 시 QA01~12·15 대조. 실제 홀드·잔여음·늦은 콜백과 중복 보상부터 확인한다 |
 | 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 후 [#267 정적 대조](../parallel/audio-map.md)에서 음원 75/139종과 승인 그림 30/30종 참조. 두 해상도 유물·배지 미리보기는 원본 `7972111` 기준 | QA14는 변경된 후보 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
 | 저장·서버 · save·kpi | 모의 응답은 저장 결과를 주입한다. [기존 서버 사례](cases/data-save.md)의 SAV-TC-19는 확정 요청 재전송을 다룬다 | 동일 버전 서버 근거 수령 시 포기 응답 유실, 최종 판정·보상 중복 여부를 대조한다. 실서버 직접 검증은 수행하지 않았다 |
@@ -150,7 +179,7 @@ Play를 종료하면 데이터가 초기화된다. 같은 Play에서 회차를 �
 
 ## QA01~15 대응과 화면 요청
 
-`743c0ec2` XML에서 아래 기능 시험 클래스 18개를 중복 없이 집계해 401/401 통과했다. 회차 13건과 별도다. #267의 같은 클래스는 399건이었다. 아래 입력은 실제 화면에서 확인할 절차다.
+아래 기능 시험 18개 클래스를 중복 없이 대조했다. `7ced9867`과 `dd4f0dcc`는 각각 421/421, `743c0ec2`는 401/401 통과했다. 회차 13건과 별도다. #267의 같은 클래스는 399건이었다. 아래 입력은 실제 화면에서 확인할 절차다.
 
 visual에 두 해상도의 기록과 구간별 재개 요청을 전달했다. 원본 캡처·정적 음원 연결·EditMode 결과를 후보의 화면 통과로 집계하지 않는다.
 
@@ -158,18 +187,18 @@ visual에 두 해상도의 기록과 구간별 재개 요청을 전달했다. �
 | --- | --- | --- | --- | --- |
 | QA01 | 순차 강화만. EnhanceTests·RunVersionTests | 첫 +1, 약 0.2초 간격 5회에 응답 로그 +3건. 지연별 판정 미확인. CPR-01은 코드 재현 | 0·100·300ms 지연에서 0.2초 연타·재전송. 예약 0, 접촉·결과 각 1회. SE01과 접촉 프레임 비교 | forge·flow |
 | QA02 | 최종 확정 전 중단과 콜백 0회. EnhanceTests | 타격 전 오류 미관찰 | 타격 직전 통신 중단 후 복귀. 실패·파괴음 없이 다시 입력 가능 | forge·save |
-| QA03 | 성공·대성공·방어·파괴 상태만. ForgeFeelTests | 무음 식별 미확인 | 무음 8종 비교. 방향·형태로 판독하고 실제 파괴만 검 분리 | forge |
+| QA03 | 성공·대성공·방어·파괴 상태만. ForgeFeelTests | 일반 성공만 화면 확인. 무음 8종 식별 미확인 | 무음 8종 비교. 방향·형태로 판독하고 실제 파괴만 검 분리 | forge |
 | QA04 | 미포함. BuffEffectVisualTests | R19·S05 미도달 | R19와 S05 동시 조건에서 감소만 표시, 파괴·계승·축복 0회 | forge·visual |
 | QA05 | +99→49와 SB04 복구. BuffPresentationTests | 계승·특별 축복 미도달 | S05 기본 +0, +51→25·+99→49. 지급 0~4개, 새 검 한 번, 일반 1.5초 이내 | forge |
-| QA06 | 교체만, 콤보 0 고정. ComboVersionTests | 1 COMBO 테두리 겹침(CPR-02). 상위 경계 미확인 | 1·5·10·20·30·50 전후와 건너뛰기, S06 잔여·교체 비교. 도착 구간만 강조 | forge |
+| QA06 | 교체만, 콤보 0 고정. ComboVersionTests | 1·5·8 COMBO 테두리 겹침(CPR-02). 경계별 강조 미확인 | 1·5·10·20·30·50 전후와 건너뛰기, S06 잔여·교체 비교. 도착 구간만 강조 | forge |
 | QA07 | 중첩 없음. GameFeelTests | 중첩 미도달. 공통 참조 확인 필요 | 대성공·50콤보·승급·기록 동시 달성. 확대·섬광 각 한 번, 슬롯·알림 전부 표시 | flow·visual |
-| QA08 | ClearAfterTradeResumeAndRetry 거래·복귀. EnhanceStorageTests·SellTests | 11G 판매·보관·취소 관찰. 상세창 확정 차단, 보관대 직접 입력 도달. 구매·일괄·만석 미확인 | 같은 경로에 4→5칸, 만석 판매 후 보관, 교체 취소, 5개 일괄·자동·연속 판매, 상한·0 보상·재전송 추가. 슬롯·실수령·B02 복원과 입자 중복 확인 | stage2·forge |
-| QA09 | 최고 단계와 활성 검 구분. RunManagerTests·ForgeMotionTests | 배경·오라 전환 미도달 | +13→26 뒤 자동 판매·하락·교체·복귀. 최고 배경 유지, 오라만 현재 검 추종 | flow·forge |
+| QA08 | ClearAfterTradeResumeAndRetry 거래·복귀. EnhanceStorageTests·SellTests | +1·+15 판매, 구매·이동, 보관·취소와 직접 교체 관찰. 상세창 CPR-07은 씬 수정 후 클릭 대기. 일괄·자동·연속 판매와 만석 미확인 | 같은 경로에 4→5칸, 만석 판매 후 보관, 교체 취소, 5개 일괄·자동·연속 판매, 상한·0 보상·재전송 추가. 슬롯·실수령·B02 복원과 입자 중복 확인 | stage2·forge |
+| QA09 | 최고 단계와 활성 검 구분. RunManagerTests·ForgeMotionTests | +15 → 판매 후 +0 → +22 표본. 배경 유지·검 주변 효과 변화 관찰. 다중 돌파 시간 미확인 | +13→26 뒤 자동 판매·하락·교체·복귀. 최고 배경 유지, 오라만 현재 검 추종 | flow·forge |
 | QA10 | +99 중단·성공·방어·파괴 후 장비와 입력 상태. HoldButtonViewTests·FinalChallengeSequenceTests | 홀드와 세 분기 미도달 | 홀드 도중 이탈 후 복귀. 소모·자동 시도 0, 새 홀드 필요. 성공·방어·파괴 첫 1초 동일, 방어 2.5초·파괴 3초 | flow·forge·save |
 | QA11 | ClearAfterTradeResumeAndRetry·QuitBeforeStoryReturnsToTitleAfterClear. 도감 완료는 신호 대역. EndingVisualTests·CodexTests | 카드 열람까지. 도감 완성·본편·크레딧 미도달 | 초심 7초 → 입력 해제 후 상세 확인 → 동시 완성 5초 한 번 → 본편 20초 → 자동 크레딧 → 결과. 각 구간 중단 후 위 복귀 기준과 비교, 보상 재지급 0 | flow·stage2·save |
 | QA12 | 회생 불가·포기·게임 오버 중단·응답 유실 후 타이틀 확인. RecoveryVisualTests | 회생·포기·재도전 미도달 | 회생 가능·불가·포기 비교. 불가만 3초 차단, 포기 직행, 재도전 승인 후 재점화 | flow |
 | QA13 | 미포함 | 플랫폼별 실측 없음 | PC·모바일·웹 동일 60초 강화·판매 입력. 효과량과 프레임 시간·GC·풀 최고치 기록 | flow·visual |
-| QA14 | [#204](https://github.com/means-kim/Hephaestus-Forge/pull/204) 임시 Canvas 104/104 재사용 | 승인 효과 마지막 컷·경계 미확인 | 변경된 실제 화면에서 마지막 컷·피벗·행 순서·가림과 셰이더 경계 확인. 미승인 마스크 별도 보류 | visual |
+| QA14 | [#204](https://github.com/means-kim/Hephaestus-Forge/pull/204) 임시 Canvas 104/104 재사용 | 성공 효과·HUD 일부 관찰. 승인 효과 마지막 컷·경계 미확인 | 변경된 실제 화면에서 마지막 컷·피벗·행 순서·가림과 셰이더 경계 확인. 미승인 마스크 별도 보류 | visual |
 | QA15 | 이탈 잠금·늦은 게임 오버 및 최종 성공 완료. ForgeTeardownTests·ContentTeardownTests | 강화 후 포커스 복귀 시 일시정지 유지. Save → 타이틀 → Resume에서 +1 유지. 줌·풀 미확인 | 확대 도중 타이틀 후 재진입. 카메라·색·음량·속도·풀·입력 복원, 이전 콜백 영향 없음 | flow·visual |
 
 첫 시작은 빈 저장 조회부터 검증한다. T01 화면, 실제 홀드와 입력 장치, 도감 표시 시간, 서버 지급·동일 요청 재전송은 모의 시험의 판정 대상에서 제외했다. 재도전 응답 유실은 기존 RunManagerTests.RetryStartsOnceAndRecoversLostReplyWithCheckAndResume을 재사용한다.
