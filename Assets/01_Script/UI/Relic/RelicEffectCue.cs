@@ -17,6 +17,12 @@ public sealed class RelicEffectCue
     private bool Releases => Absorbs || Consumed;
     public int Priority => Absorbs ? 0 : RelicId is "R17" or "R18" or "R19" or "R20" ? 1 : 2;
 
+    // 공통 보호음은 슬롯 음성을 쓰지 않는다. 마지막 횟수에는 그 뒤의 균열음만 배정한다.
+    public bool CanPlaySound(bool resultOwnsProtectionSound, int voices)
+    {
+        return voices < 2 && (Depleted || !Absorbs || !resultOwnsProtectionSound);
+    }
+
     public static RelicEffectCue ForSlot(RelicActionDto changes, EnhanceProtectionDto protection, int index)
     {
         if (changes == null)

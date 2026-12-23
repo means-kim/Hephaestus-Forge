@@ -276,9 +276,7 @@ public class RelicBarView : MonoBehaviour
             {
                 continue;
             }
-            // 강화 결과의 보호음은 EnhanceEffectCatalog에서 한 번만 낸다.
-            bool reserved = cue.Absorbs && resultOwnsProtectionSound;
-            bool audible = !reserved && voices < 2;
+            bool audible = cue.CanPlaySound(resultOwnsProtectionSound, voices);
             if (audible)
             {
                 voices++;

@@ -9,6 +9,21 @@ using UnityEngine.UI;
 
 public class RelicOverlayTests
 {
+    [TestCase(false, true, 0, false)]
+    [TestCase(false, false, 0, true)]
+    [TestCase(true, true, 1, true)]
+    [TestCase(true, true, 2, false)]
+    public void LastShieldReservesOnlyDissolveWithinVoiceLimit(bool depleted, bool common, int voices, bool expected)
+    {
+        var changes = new RelicActionDto
+        {
+            Events = new[] { new RelicEventDto { SlotIndex = 2, RelicId = "R11", Type = "protect" } },
+            Removed = depleted ? new[] { new RelicEventDto { SlotIndex = 2, RelicId = "R11", Reason = "depleted" } } : null
+        };
+        var cue = RelicEffectCue.ForSlot(changes, new EnhanceProtectionDto { RelicId = "R11", Type = "full" }, 2);
+        Assert.AreEqual(expected, cue.CanPlaySound(common, voices));
+    }
+
     [UnityTest]
     public IEnumerator ReplacingAcquiredInstanceRestoresSlotBeforeNextFrame() => WithOverlay(async (view, icon, copy, artwork) =>
     {
