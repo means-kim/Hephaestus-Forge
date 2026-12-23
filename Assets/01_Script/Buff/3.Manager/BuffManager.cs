@@ -23,6 +23,8 @@ public class BuffManager
     // 목록이 바뀌거나 B02가 만료되면 알린다.
     public event Action Changed;
 
+    public BuffPresentationManager Presentation { get; } = new();
+
     // 표시 순서대로 돌려준다. 만료된 B02는 서버가 지우기 전에도 빼고, 보관 장비의 효과도 뺀다.
     public IReadOnlyList<BuffStateDto> Buffs => BuffDisplayOrder.Sort(_buffs.Where(IsShown));
 
