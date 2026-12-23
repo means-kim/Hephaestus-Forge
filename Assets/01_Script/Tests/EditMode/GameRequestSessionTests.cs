@@ -70,6 +70,33 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 주기_저장은_요청한_회차에서만_성공을_알린다([Values] bool replace) => UniTask.ToCoroutine(async () =>
+    {
+        var saving = _requests.SendBackgroundAsync("update_play_state", null);
+        if (replace)
+        {
+            _version.Start("run-new", 1);
+        }
+        _rpc.Complete(null);
+        Assert.That(await saving, Is.EqualTo(!replace));
+        Assert.That(_version.SaveVersion, Is.EqualTo(1L));
+    });
+
+    [UnityTest]
+    public IEnumerator 주기_저장의_로그아웃_대기_중_시작된_세션은_중단하지_않는다() => UniTask.ToCoroutine(async () =>
+    {
+        _authRepository.SignOutPending = new UniTaskCompletionSource();
+        var saving = _requests.SendBackgroundAsync("update_play_state", null);
+        _rpc.Complete(RpcErrorCode.SessionReplaced);
+        Assert.That(_authRepository.SignOuts, Is.EqualTo(1));
+        SignIn("new", "run-new");
+        _authRepository.SignOutPending.TrySetResult();
+        Assert.That(await saving, Is.False);
+        Assert.That(_interrupted, Is.Zero);
+        Assert.That(_version.RunId, Is.EqualTo("run-new"));
+    });
+
+    [UnityTest]
     public IEnumerator 현재_회차의_버전_충돌은_한_번_다시_불러온다() => UniTask.ToCoroutine(async () =>
     {
         UniTask<bool> request = SendAsync();
@@ -149,13 +176,14 @@ public class GameRequestSessionTests
         }
 
         public int SignOuts { get; private set; }
+        public UniTaskCompletionSource SignOutPending { get; set; }
 
         public override DateTime? SessionExpiresAt => null;
 
         public override UniTask SignOutAsync()
         {
             SignOuts++;
-            return UniTask.CompletedTask;
+            return SignOutPending?.Task ?? UniTask.CompletedTask;
         }
     }
 

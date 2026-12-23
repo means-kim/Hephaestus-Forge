@@ -72,6 +72,7 @@ public class GameRequestManager
     // 입력을 막지 않고 한 번만 보낸다. 저장 버전을 바꾸지 않고, 못 보내면 다음 저장이 대신하는 요청에만 쓴다.
     public async UniTask<bool> SendBackgroundAsync(string rpcName, object payload)
     {
+        string sessionId = _authManager.Player?.SessionId;
         try
         {
             RpcRequestDto request = CreateRequest(_runVersion.RunId, null, payload);
@@ -83,7 +84,8 @@ public class GameRequestManager
             }
 
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
-            return response.Success;
+            // 이전 회차의 저장 완료로 새 회차의 변경 표시를 지우지 않는다.
+            return response.Success && request.RunId == _runVersion.RunId;
         }
         catch (RequestFailedException)
         {
@@ -91,7 +93,11 @@ public class GameRequestManager
         }
         catch (AuthFailureException)
         {
-            Interrupt();
+            // 로그아웃 통신이 끝나기 전에 새로 로그인했을 수 있다.
+            if (_authManager.Player == null || _authManager.Player.SessionId == sessionId)
+            {
+                Interrupt();
+            }
             return false;
         }
     }
