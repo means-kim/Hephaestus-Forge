@@ -5,6 +5,16 @@ public sealed class ForgeMusicView : MonoBehaviour
     [Tooltip("1단계 리라부터 순서대로 배치한 전용 AudioSource. 없는 단계는 비워 둡니다.")]
     [SerializeField] private AudioSource[] _layers = new AudioSource[ForgeMusicMix.LayerCount];
 
+    [SerializeField] private AudioClip _fireLoop;
+    [SerializeField] private AudioClip _ember;
+    [SerializeField] private AudioClip _bellows;
+    [SerializeField] private AudioClip _lavaLoop;
+    [SerializeField] private AudioClip _cool;
+    [SerializeField] private AudioClip _chain;
+    [SerializeField] private AudioClip _sanctumLoop;
+    [SerializeField] private AudioClip _quench;
+    [SerializeField] private AudioClip _upgrade;
+
     private readonly ForgeMusicMix _mix = new();
     private readonly AudioSource[] _playing = new AudioSource[ForgeMusicMix.LayerCount];
     private readonly AudioClip[] _clips = new AudioClip[ForgeMusicMix.LayerCount];

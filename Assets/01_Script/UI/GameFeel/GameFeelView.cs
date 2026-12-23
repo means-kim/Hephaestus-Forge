@@ -9,6 +9,8 @@ public sealed class GameFeelView : MonoBehaviour
     [SerializeField] private GameFeelParticleView _particles;
     [SerializeField] private GameFeelAudioView _audio;
 
+    [SerializeField] private AudioClip _record;
+
     private GameFeelUseCase _feel;
     private GameFeelPlan _plan;
     private Vector2 _position;

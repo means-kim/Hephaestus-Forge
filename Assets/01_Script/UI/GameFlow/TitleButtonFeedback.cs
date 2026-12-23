@@ -5,6 +5,10 @@ public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
     IPointerDownHandler, IPointerUpHandler
 {
     [SerializeField] private AudioSource _metal;
+    [SerializeField] private AudioClip _hoverSound;
+    [SerializeField] private AudioClip _wood;
+    [SerializeField] private AudioClip _paper;
+
     private Vector3 _rest;
     private bool _hover;
     private bool _pressed;
