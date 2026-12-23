@@ -327,6 +327,203 @@ public class EnhanceStorageTests
         }
     }
 
+    private sealed class PurchaseServer : ShopRepository
+    {
+        public PurchaseServer() : base(null) { }
+
+        public UniTaskCompletionSource<RpcResponseDto<ShopResponseDto>> Reply { get; } = new();
+        public int Calls { get; private set; }
+
+        public override UniTask<RpcResponseDto<ShopResponseDto>> PurchaseAsync(long version, ShopSlotDto slot, int? replace)
+        {
+            Calls++;
+            return Reply.Task;
+        }
+    }
+
+    // CDX-29. 판정은 고정하고 화면의 실제 구매 진입점, 연출 인계, 닫기와 재진입을 검사한다.
+    [TestCase("normal")]
+    [TestCase("skipRelic")]
+    [TestCase("skipSynergy")]
+    [TestCase("closeRelic")]
+    [TestCase("closeSynergy")]
+    [TestCase("closeCodex")]
+    public void ShopScreenCompletionChain(string mode)
+    {
+        var runs = ResumeWithShop();
+        var recovery = new FailedRecovery
+        {
+            Reply = new RpcResponseDto<RecoveryCheckDto> { Success = true, Result = new RecoveryCheckDto() }
+        };
+        var flow = new GameFlowManager(recovery, _requests, runs, _runState, _status);
+        var server = new PurchaseServer();
+        var relics = new RelicManager(_master, null, _status);
+        var synergy = new SynergyManager(_master, relics);
+        var book = new CodexManager(_master, null, _buffs, _status, null, relics);
+        var shop = new ShopManager(server, _master, _status, _currency, relics, synergy, _buffs, book);
+        shop.Restore(_shop.Snapshot);
+        var slot = shop.Snapshot.Slots[0];
+        var open = new OpenShopUseCase(shop);
+        var root = new UnityEngine.GameObject("ShopChain");
+        var popup = new UnityEngine.GameObject("Shop");
+        popup.transform.SetParent(root.transform);
+        var stages = new List<string>();
+        var relicEnd = new UniTaskCompletionSource();
+        var synergyEnd = new UniTaskCompletionSource();
+        var bookEnd = new UniTaskCompletionSource();
+        try
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var view = root.AddComponent<ShopPopupView>();
+            var effects = root.AddComponent<ShopEffectView>();
+            var music = root.AddComponent<UnityEngine.AudioSource>();
+            var message = new UnityEngine.GameObject("Error", typeof(UnityEngine.RectTransform));
+            message.transform.SetParent(root.transform);
+            void Set(string field, object value) => typeof(ShopPopupView).GetField(field, flags).SetValue(view, value);
+            object Call(string name, params object[] args) => typeof(ShopPopupView).GetMethod(name, flags).Invoke(view, args);
+            Set("_open", open);
+            Set("_lastChance", new CheckLastChanceUseCase(flow));
+            Set("_buy", new PurchaseRelicUseCase(shop));
+            Set("_popup", popup);
+            Set("_effects", effects);
+            Set("_music", music);
+            Set("_error", message.AddComponent<TMPro.TextMeshProUGUI>());
+            Set("_data", new ShopViewData
+            {
+                Version = 1,
+                Cards = new[] { new ShopCard { Slot = slot, Relic = new RelicDto { Grade = "common" } } }
+            });
+            effects.Acquire = result =>
+            {
+                Assert.AreEqual(ShopState.Animating, shop.State);
+                Assert.IsTrue(shop.Snapshot.Slots[0].IsPurchased);
+                CollectionAssert.Contains(relics.GetEquippedIds(), result.RelicId);
+                Assert.AreEqual("S01", synergy.Pending.Single().SourceSynergyId);
+                Assert.AreEqual(2, book.Unread);
+                stages.Add("relic");
+                return mode == "skipRelic" ? UniTask.CompletedTask : relicEnd.Task;
+            };
+            effects.CompleteSynergy = change =>
+            {
+                stages.Add("synergy");
+                return mode == "skipSynergy" ? UniTask.CompletedTask : synergyEnd.Task;
+            };
+            effects.CompleteCodex = new PlayCodexEventsUseCase(book, item =>
+            {
+                stages.Add("codex");
+                CollectionAssert.AreEquivalent(new[] { "relic", "synergy" }, item.Categories);
+                CollectionAssert.AreEquivalent(new[] { slot.RelicId, "S01" }, item.RegisteredIds);
+                Assert.AreEqual(mode == "normal" ? 5f : 3f, item.Seconds);
+                Assert.AreSame(book.Growth, item.Growth);
+                return bookEnd.Task;
+            }).ExecuteAsync;
+            Assert.IsTrue(shop.SetOpen(true));
+            Call("ShowPopup");
+            var pending = (UniTask)Call("PurchaseAsync", 1L, slot, null);
+            Assert.AreEqual(1, server.Calls);
+            Assert.IsEmpty(stages);
+            Assert.IsTrue(_status.IsInputLocked);
+            server.Reply.TrySetResult(ChainReply(shop.Snapshot, mode == "normal"));
+            string[] order = { "relic", "synergy", "codex" };
+            var ends = new[] { relicEnd, synergyEnd, bookEnd };
+            int closed = -1;
+            for (int i = 0; i < order.Length; i++)
+            {
+                if ((i == 0 && mode == "skipRelic") || (i == 1 && mode == "skipSynergy"))
+                {
+                    continue;
+                }
+                CollectionAssert.AreEqual(order.Take(i + 1), stages);
+                Assert.AreEqual(UniTaskStatus.Pending, pending.Status);
+                Assert.IsTrue(_status.IsInputLocked);
+                Assert.IsTrue(_buffs.IsTimerPaused);
+                Assert.AreEqual(i == 2, book.Completing);
+                // 일반 닫기와 재구매로 진행 중인 연출을 끊지 않는다.
+                view.Close();
+                Assert.IsTrue(popup.activeSelf);
+                ((UniTask)Call("PurchaseAsync", 1L, slot, null)).GetAwaiter().GetResult();
+                Assert.AreEqual(1, server.Calls);
+                if (mode.Equals("close" + order[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    closed = i;
+                    Call("OnDisable");
+                    Assert.IsFalse(popup.activeSelf);
+                    Assert.Catch<OperationCanceledException>(() => pending.GetAwaiter().GetResult());
+                    Assert.AreEqual(ShopState.Closed, shop.State);
+                    Assert.AreEqual(i == 2, _status.IsInputLocked);
+                    ends[i].TrySetResult();
+                    Assert.IsFalse(_status.IsInputLocked);
+                    Assert.IsFalse(_buffs.IsTimerPaused);
+                    Assert.IsTrue(shop.SetOpen(true));
+                    Call("ShowPopup");
+                    break;
+                }
+                ends[i].TrySetResult();
+            }
+            if (closed < 0)
+            {
+                pending.GetAwaiter().GetResult();
+            }
+            CollectionAssert.AreEqual(order.Take(closed < 0 ? 3 : closed + 1), stages);
+            Assert.IsTrue(shop.CanInteract);
+            Assert.IsTrue(popup.activeSelf);
+            Assert.IsTrue(shop.Snapshot.Slots[0].IsPurchased);
+            Assert.IsFalse(_status.IsInputLocked);
+            Assert.IsFalse(book.Completing);
+            Assert.IsTrue(_buffs.IsTimerPaused);
+            Call("OnDisable");
+            Assert.IsFalse(_buffs.IsTimerPaused);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    private static RpcResponseDto<ShopResponseDto> ChainReply(ShopStateDto snapshot, bool complete)
+    {
+        var slots = snapshot.Slots.ToArray();
+        string id = slots[0].RelicId;
+        slots[0] = new ShopSlotDto { RelicId = id, IsPurchased = true };
+        var categories = new[] { "relic", "synergy" };
+        return new RpcResponseDto<ShopResponseDto>
+        {
+            Success = true,
+            Result = new ShopResponseDto
+            {
+                RelicId = id,
+                Synergy = JsonSerializer.Deserialize<SynergyChangeDto>(@"{""activated"":[{""synergy_id"":""S01""}]}"),
+                CodexEvents = JsonSerializer.SerializeToElement(new[]
+                {
+                    new CodexEventDto { RegisteredIds = new[] { id }, CompletedCategories = new[] { "relic" } },
+                    new CodexEventDto { RegisteredIds = new[] { "S01" }, CompletedCategories = new[] { "synergy" }, IsComplete = complete }
+                })
+            },
+            StateChanges = JsonSerializer.SerializeToElement(new
+            {
+                shop = new ShopStateDto { ShopVersion = 2, Slots = slots },
+                relics = new[] { new UserRelicDto { RelicId = id } },
+                synergy_records = Array.Empty<SynergyRecordDto>(),
+                synergy = new { pending = new[] { new PendingEffectDto { SourceSynergyId = "S01", RemainingUses = 1 } } },
+                codex = new CodexStateDto
+                {
+                    Growth = new CodexGrowthDto
+                    {
+                        Target = 55,
+                        Registered = complete ? 55 : 54,
+                        IsComplete = complete,
+                        CompletedCategories = categories
+                    },
+                    Entries = new[]
+                    {
+                        new CodexEntryDto { Category = "relic", ContentId = id, Status = "registered", IsNew = true },
+                        new CodexEntryDto { Category = "synergy", ContentId = "S01", Status = "registered", IsNew = true }
+                    }
+                }
+            })
+        };
+    }
+
     [Test]
     public void ShopCompletionAndReadingPauseOnlyActiveTimeAndBlockOtherActions()
     {

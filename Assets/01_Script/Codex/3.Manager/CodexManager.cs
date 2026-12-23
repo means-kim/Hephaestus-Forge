@@ -16,6 +16,8 @@ public class CodexManager
     private readonly HashSet<string> _pendingArt = new();
     private UniTaskCompletionSource _completion;
     private int _resumeVersion;
+    private string _detailRun;
+    private CodexEventDto[] _detailEvents;
     private readonly Func<IDisposable> _pausePlay;
     private IDisposable _buffPause;
     private IDisposable _playPause;
@@ -54,6 +56,8 @@ public class CodexManager
     {
         ApplySnapshot(snapshot, true);
         _history.Resume(snapshot);
+        _detailRun = null;
+        _detailEvents = null;
         _resumeVersion++;
         Resumed?.Invoke();
         Changed?.Invoke();
@@ -65,6 +69,46 @@ public class CodexManager
         var table = _master.Rules.GetAll("shop", "shop_probability_table").Select(BalanceRuleSet.Read<ShopProbabilityDto>);
         var basis = ShopGradeWeightCalculator.Calculate(table, highest, new[] { "common", "rare", "legendary" });
         return CodexGrowthRow.Build(Growth, Config, Items("equipment").Sum(i => i.StartGold), currency, basis);
+    }
+
+    public UniTask AfterEnhanceAsync(string runId, EnhanceResultDto result, Func<CodexPresentation, UniTask> show)
+    {
+        if (result?.CodexEvents == null || result.CodexEvents.Length == 0)
+        {
+            return UniTask.CompletedTask;
+        }
+        if (!result.IsCleared)
+        {
+            return PlayAsync(result.CodexEvents, show);
+        }
+        if (string.IsNullOrEmpty(runId))
+        {
+            throw new ArgumentException("초심 상세 확인에는 회차 키가 필요합니다.", nameof(runId));
+        }
+        _detailRun = runId;
+        _detailEvents = result.CodexEvents;
+        return UniTask.CompletedTask;
+    }
+
+    public async UniTask AfterDetailAsync(string runId, Func<CodexPresentation, UniTask> show)
+    {
+        if (_detailEvents == null || _detailRun != runId)
+        {
+            return;
+        }
+        var events = _detailEvents;
+        try
+        {
+            await PlayAsync(events, show);
+        }
+        finally
+        {
+            if (_detailEvents == events)
+            {
+                _detailRun = null;
+                _detailEvents = null;
+            }
+        }
     }
 
     public async UniTask PlayAsync(CodexEventDto[] events, Func<CodexPresentation, UniTask> show)

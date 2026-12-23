@@ -11,9 +11,12 @@ public class CodexEventHistory
 
     public void Resume(CodexStateDto snapshot)
     {
+        // 전체 복원은 로그인한 계정의 확정 이력으로 교체한다.
+        _registered.Clear();
+        _categories.Clear();
+        _complete = snapshot.Growth.IsComplete;
         _registered.UnionWith(snapshot.Entries.Where(e => e.Status == "registered").Select(e => e.ContentId));
         _categories.UnionWith(snapshot.Growth.CompletedCategories ?? Array.Empty<string>());
-        _complete |= snapshot.Growth.IsComplete;
     }
 
     public CodexPresentation Take(CodexEventDto[] events, CodexConfigDto config, CodexGrowthDto growth)
