@@ -7,6 +7,40 @@ using Phase = EndingSequence.Phase;
 
 public class EndingPanelTests
 {
+    [TestCase(Phase.Story, true)]
+    [TestCase(Phase.Story, false)]
+    [TestCase(Phase.Credits, true)]
+    [TestCase(Phase.Credits, false)]
+    public void RestoredPanelWaitsForBothFocusAndResume(Phase start, bool focusFirst)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<EndingView>();
+            var requests = new RequestStatusManager();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Signal(string name, bool value) =>
+                typeof(EndingView).GetMethod(name, Flags).Invoke(view, new object[] { value });
+            bool Hidden() => (bool)typeof(EndingView).GetProperty("Hidden", Flags).GetValue(view);
+            Signal("OnApplicationFocus", false);
+            Signal("OnApplicationPause", true);
+            view.Play(requests, start, 1, 0, "1분", "100", "", false, "", "");
+            Signal(focusFirst ? "OnApplicationFocus" : "OnApplicationPause", focusFirst);
+            Assert.IsTrue(Hidden());
+            Assert.IsTrue(requests.IsInputLocked);
+            Signal(focusFirst ? "OnApplicationPause" : "OnApplicationFocus", !focusFirst);
+            Assert.IsFalse(Hidden());
+            Assert.IsTrue(instance.transform.Find($"Overlay/{start}").gameObject.activeInHierarchy);
+            view.Stop();
+            Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [Test]
     public void DestroyingOverlayFirstStillReleasesInput()
     {

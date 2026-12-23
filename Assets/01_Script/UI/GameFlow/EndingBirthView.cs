@@ -126,6 +126,29 @@ public class EndingBirthView : MonoBehaviour
         }
     }
 
+    public void SetAudioPaused(bool paused)
+    {
+        SetPaused(_music, paused);
+        SetPaused(_strike, paused);
+        SetPaused(_birthSound, paused);
+    }
+
+    internal static void SetPaused(AudioSource source, bool paused)
+    {
+        if (source == null)
+        {
+            return;
+        }
+        if (paused)
+        {
+            source.Pause();
+        }
+        else
+        {
+            source.UnPause();
+        }
+    }
+
     public void StopAudio()
     {
         if (_birthSound != null)

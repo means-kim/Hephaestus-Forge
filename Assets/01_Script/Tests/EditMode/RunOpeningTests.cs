@@ -5,8 +5,11 @@ using UnityEngine;
 
 public class RunOpeningTests
 {
-    [Test]
-    public void InterruptedOpeningRestoresHiddenAndTranslucentGroups()
+    [TestCase(false, 30)]
+    [TestCase(true, 60)]
+    [TestCase(true, 120)]
+    [TestCase(true, 144)]
+    public void OpeningReleasesInputOnBoundaryAndRestoresInterruptedGroups(bool retry, int fps)
     {
         var root = new GameObject("Opening");
         try
@@ -35,10 +38,34 @@ public class RunOpeningTests
             fields.ApplyModifiedPropertiesWithoutUndo();
 
             var requests = new RequestStatusManager();
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            int finished = 0;
+            int started = 0;
+            int equipment = 0;
+            int cancelled = 0;
+            view.Started += () => started++;
+            view.EquipmentRequested += () => equipment++;
+            view.Cancelled += () => cancelled++;
+            view.Finished += () => finished++;
+            view.Play(requests, retry);
+            view.Play(requests, retry);
+            Assert.AreEqual(1, started);
+            Assert.AreEqual(retry ? 1 : 0, equipment);
+            var advance = typeof(RunOpeningView).GetMethod("Advance", Flags);
+            for (int i = 0; i < fps * (retry ? 1 : 5); i++)
+            {
+                Assert.IsTrue(requests.IsInputLocked);
+                advance.Invoke(view, new object[] { 1f / fps });
+                Assert.AreEqual(retry || i + 1 >= fps * 2 ? 1 : 0, equipment);
+            }
+            Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
+            view.Cancel();
+            Assert.Zero(cancelled);
+
             view.Play(requests, false);
             Assert.IsTrue(requests.IsInputLocked);
             Assert.AreEqual(0, forge.alpha);
-            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(RunOpeningView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.IsFalse(requests.IsInputLocked);
             Assert.AreEqual(0.45f, forge.alpha);
@@ -53,6 +80,10 @@ public class RunOpeningTests
             typeof(RunOpeningView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.AreEqual(0.7f, hidden.alpha);
             Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
+            Assert.AreEqual(3, started);
+            Assert.AreEqual(2, cancelled);
+            Assert.AreEqual(2, equipment);
         }
         finally
         {

@@ -27,7 +27,7 @@
 
 - [ ] GF-02 회차와 확정 요청별로 전면 효과를 한 번 선택한다(AN39). 실제 발동 슬롯과 알림은 모두 남긴다. QA01·07에서 요청 재전송과 동시 발동을 확인한다.
   - **남은 확인** #167의 공통 계획이 실제 겹친 판정과 재전송에서 한 번만 실행되는지 확인한다.
-  - 통합 브랜치 `ef8cb42`의 `GameFeelTests`와 `WatchGameFeelUseCase`를 대조한다. 타격 알림마다 ID를 새로 만들므로 동일 응답을 재전송해도 알림이 한 번만 오는지 호출 지점부터 확인한다.
+  - [후속 격리 검사](../game-flow/final-check.md#후속-검사--5deca4f)에서 현행 WatchGameFeelUseCase는 plan.RequestId를 전달하며 EnhanceFeelInputTests와 RunVersionTests로 회차 복귀 후 중복 요청과 새 요청을 구분했다. 실제 슬롯 동시 발동은 미확인이다.
   - [#154](https://github.com/means-kim/Hephaestus-Forge/pull/154)에서 `GameRequestManager.SendAsync` → `RunVersion.TryAdvance` → `EnhanceManager.PresentAsync` → `StrikeRequested`를 대조했다. 같은 저장 버전은 타격 전에 탈락한다. 같은 회차를 이어 할 때도 처리한 요청을 기억한다. `RunVersionTests`·`EnhanceFeelInputTests`·`GameFeelTests`를 참조한다.
   - Unity 확인 필요. `ae60742`의 `WatchGameFeelUseCase`는 여전히 알림마다 ID를 만든다. [원래 요청 ID 전달 요청](https://github.com/means-kim/Hephaestus-Forge/pull/154#issuecomment-7983085412) 반영 뒤 QA01·07에서 타격과 실제 슬롯을 함께 확인한다.
 
@@ -86,7 +86,7 @@
 
 - [ ] GF-09 [FLW-53·54](../game-flow/tasks.md)의 홀드·취소와 UI25·AN41을 연결하고 결과 공개 전 색과 소리를 통일한다. 첫 1초 뒤 파괴는 GF-08, 성공은 GF-16으로 넘긴다. 세 결과의 시간 비교는 QA10에서 한 번 녹화한다.
   - `FinalChallengeSequenceTests`에서 첫 1초 경계와 복귀 프레임을 비교한다. `FinalImpactView`는 같은 시도 ID를 다시 받지 않는다. 파괴는 `WaitForStrikeAsync` 뒤 기존 버프 경로, 성공은 `WaitForResultAsync` 뒤 초심 공개로 이어진다. Unity 확인 필요.
-  - **남은 확인** 최종 홀드 취소·세 결과 공통 타격과 전용 음향을 비교한다.
+  - [GF-02·03·09·11·16·17 격리 시험과 재현 절차](../game-flow/final-check.md)를 기록했다. 실제 홀드 취소·세 결과 공통 타격과 전용 음향 비교는 미확인이다.
 
 ## P1. 성장과 거래
 
@@ -149,6 +149,7 @@
 <a id="gf-17"></a>
 
 - [ ] GF-17 QA13의 측정값으로 공통 입자 상한과 풀 크기를 검토한다. 조정했다면 같은 입력으로 변경 전후를 비교한다. 화면 종료 시 회수 결과는 QA15 기록을 참조한다.
+  - 5deca4f에서 공통 취소·화면 비활성화 후 입자 정지와 슬롯 재사용을 대역으로 확인했다. QA13 실측 전까지 상한은 유지한다.
   - [#184](https://github.com/means-kim/Hephaestus-Forge/pull/184)의 독립 .NET 측정은 대장간 음악 슬롯 선택만 대상으로 했다. 실제 프레임과 입자 풀 최고치는 미측정이므로 상한과 풀 크기는 유지한다. Unity 확인 필요.
   - **남은 확인** 동일한 입력으로 세 플랫폼의 풀 회수·할당·상한을 측정한다.
   - 강화·장비·버프·판매 측 진행. 장비는 오라·입자·왜곡을 종류별 한 개씩 재사용한다. 강화 시간·음원은 원본과 분리해 값으로 전달하고 버프 조회와 판매 슬롯 대조의 임시 할당을 줄였다. Unity 확인 필요. QA13에서 14↔16 반복과 판매·연속 강화를 비교하고 QA15에서 비활성화와 잔여 입자 회수를 확인한다. 공통 상한은 변경하지 않았다.

@@ -32,6 +32,29 @@ public class FinalChallengeSequenceTests
         Assert.AreEqual(defended, sequence.Defending);
         Assert.AreEqual(result.IsCleared, sequence.Finished);
         Assert.AreEqual(total, sequence.Duration);
+        for (int frame = 10; frame < (int)(total * 10); frame++)
+        {
+            Assert.IsFalse(sequence.Finished);
+            sequence.Advance(0.1f, true);
+        }
+        Assert.IsTrue(sequence.Finished);
+        Assert.AreEqual(total, sequence.Age);
+    }
+
+    [Test]
+    public void DefenseReturnsToReadyWithoutEntryOrStaleCharge()
+    {
+        var sequence = Ready();
+        sequence.ObserveGauge(1);
+        sequence.Leave();
+        Assert.IsTrue(sequence.Enter(true, resume: true));
+        Assert.IsFalse(sequence.Entering);
+        Assert.IsFalse(sequence.AdvanceEntry(0.1f));
+        sequence.ObserveGauge(1);
+        AssertRestored(sequence);
+        sequence.ObserveGauge(0);
+        sequence.ObserveGauge(0.2f);
+        Assert.AreEqual(0.3f, sequence.ChargeSeconds, 0.001f);
     }
 
     [TestCase(0.35f, 0)]

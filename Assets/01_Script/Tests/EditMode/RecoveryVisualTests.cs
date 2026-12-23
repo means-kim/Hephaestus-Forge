@@ -105,6 +105,38 @@ public class RecoveryVisualTests
         }
     }
 
+    [TestCase(10)]
+    [TestCase(30)]
+    [TestCase(60)]
+    [TestCase(120)]
+    public void GameOverReleasesInputOnThreeSecondBoundary(int fps)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/GameOver.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            instance.SetActive(true);
+            var view = instance.GetComponent<GameOverView>();
+            var requests = new RequestStatusManager();
+            int finished = 0;
+            view.Finished += () => finished++;
+            view.Play(requests, 99);
+            for (int frame = 1; frame < 3 * fps; frame++)
+            {
+                InvokeView(view, "Advance", 1f / fps);
+            }
+            Assert.IsTrue(requests.IsInputLocked);
+            Assert.AreEqual(0, finished);
+            InvokeView(view, "Advance", 1f / fps);
+            Assert.IsFalse(requests.IsInputLocked);
+            Assert.AreEqual(1, finished);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void GameOverWithoutSceneEffectsReleasesWaiterOnce(bool active)
