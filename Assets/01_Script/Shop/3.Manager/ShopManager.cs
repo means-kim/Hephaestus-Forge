@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
@@ -208,7 +209,7 @@ public class ShopManager
         return new ShopViewData
         {
             Version = Snapshot.ShopVersion,
-            Cards = Snapshot.Slots.Select(s => Card(s, catalog[s.RelicId], slots, owned.Contains(s.RelicId), ether, combo)).ToArray(),
+            Cards = Snapshot.Slots.Select(s => Card(s, catalog, slots, owned.Contains(s.RelicId), ether, combo)).ToArray(),
             Probability = ShopGradeWeightCalculator.Calculate(table, highest, grades, rareBonus, legendaryBonus),
             Free = Snapshot.FreeRefreshRemaining,
             Cost = Snapshot.FreeRefreshRemaining > 0 ? 0 : Config.RefreshCost,
@@ -296,8 +297,10 @@ public class ShopManager
         return RunAsync(version, () => _repository.PurchaseAsync(version, slot, target), play);
     }
 
-    private ShopCard Card(ShopSlotDto slot, RelicDto relic, RelicSlots slots, bool owned, int ether, int combo)
+    private ShopCard Card(ShopSlotDto slot, IReadOnlyDictionary<string, RelicDto> catalog, RelicSlots slots,
+        bool owned, int ether, int combo)
     {
+        var relic = catalog[slot.RelicId];
         var card = new ShopCard { Slot = slot, Relic = relic };
         bool space = slots.FirstEmpty.HasValue;
         bool needsSwap = !space || ether < relic.Price;
@@ -306,7 +309,7 @@ public class ShopManager
         {
             int limit = _currency.Config.MaxEther;
             card.Choices = slots.Summary(combo).Slots.Select(s =>
-                new ShopReplacement(slots.Replace(s.SlotIndex, relic, combo), ether, relic.Price, limit)).ToArray();
+                new ShopReplacement(slots.Replace(s.SlotIndex, relic, combo), ether, relic.Price, limit, catalog)).ToArray();
         }
 
         card.Evaluate(owned, space, ether);
