@@ -178,6 +178,11 @@ public class TitleBinder : MonoBehaviour
         _titleView.gameObject.SetActive(true);
         _menu.alpha = hasMenu ? 1f : 0f;
         _menu.blocksRaycasts = hasMenu;
+        _menu.interactable = hasMenu;
+        if (!hasMenu)
+        {
+            _titleView.Show(false, false);
+        }
     }
 
     private async UniTaskVoid RunAsync(Func<UniTask> action)

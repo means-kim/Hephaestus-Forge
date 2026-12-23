@@ -37,13 +37,13 @@ public class ContentArtTests
             node.transform.SetParent(_root.transform, false);
             cards[i] = node.AddComponent<ShopCardView>();
         }
-        Call(effects, "BindCards", new object[] { cards });
+        Call(effects, "BindCards", new object[] { cards, _root.transform, null });
         Assert.IsNull(_root.GetComponent<ShopFlipView>());
         foreach (var card in cards)
         {
             Set(card, "_gameFeelArt", _catalog);
         }
-        Call(effects, "BindCards", new object[] { cards });
+        Call(effects, "BindCards", new object[] { cards, _root.transform, null });
         var result = new ShopResponseDto();
         ShopRefreshSummary.CountFresh(result, new[]
         {
