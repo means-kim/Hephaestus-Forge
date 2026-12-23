@@ -153,8 +153,9 @@ public class EnhanceManager
             }
             if (response?.Success == true)
             {
-                await PresentAsync(response, strike, reveal, pause, target);
-                if (target.Session != InputTarget.Session)
+                bool applied = await PresentAsync(response, strike, reveal, pause, target);
+                // 폐기한 최종 성공으로 교체된 검의 회차를 종료하지 않는다.
+                if (!applied || target.Session != InputTarget.Session)
                 {
                     return null;
                 }
@@ -177,7 +178,7 @@ public class EnhanceManager
         }
     }
 
-    private async UniTask PresentAsync(
+    private async UniTask<bool> PresentAsync(
         RpcResponseDto<EnhanceResultDto> response,
         Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal, IDisposable pause,
         (int Session, Guid? EquipmentId) target)
@@ -189,7 +190,7 @@ public class EnhanceManager
             // 일반 결과는 바로 반영하고 연출은 다음 입력과 겹쳐 재생한다.
             Apply(response.StateChanges);
             StrikeAndRevealAsync(plan, strike, reveal, target).Forget();
-            return;
+            return true;
         }
 
         using IDisposable inputLock = _requestStatusManager.LockInput();
@@ -215,6 +216,7 @@ public class EnhanceManager
         {
             await reveal(plan);
         }
+        return applied;
     }
 
     private async UniTask StrikeAndRevealAsync(
