@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class SellTests
 {
@@ -91,6 +92,46 @@ public class SellTests
             Assert.AreEqual(1, _repository.Calls);
             Assert.IsTrue(_sellManager.CanSell);
             Assert.IsFalse(_buffManager.IsTimerPaused);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void SalePressCannotCarryAcrossBlessingOrEquipmentSwap()
+    {
+        void Equip() => _equipmentManager.ApplySnapshot(new EquipmentSnapshotDto
+        {
+            ActiveEquipment = new EquipmentInstanceDto { InstanceId = Guid.NewGuid(), CurrentLevel = 10 },
+            Storage = new List<EquipmentInstanceDto>()
+        });
+        var root = new GameObject("SellButton");
+        try
+        {
+            Equip();
+            var sale = new SellActiveEquipmentUseCase(_sellManager, _equipmentManager, null);
+            var guard = root.AddComponent<SellButtonPressGuard>();
+            guard.Initialize(() => sale.InputTarget);
+            var data = new PointerEventData(null) { eligibleForClick = true };
+            using (_status.LockInput())
+            {
+                guard.OnPointerDown(data);
+            }
+            guard.OnPointerUp(data);
+            Assert.IsFalse(data.eligibleForClick);
+
+            data.eligibleForClick = true;
+            guard.OnPointerDown(data);
+            Equip();
+            guard.OnPointerUp(data);
+            Assert.IsFalse(data.eligibleForClick);
+
+            data.eligibleForClick = true;
+            guard.OnPointerDown(data);
+            guard.OnPointerUp(data);
+            Assert.IsTrue(data.eligibleForClick);
         }
         finally
         {
