@@ -276,6 +276,60 @@ public class RunManagerTests
         Assert.IsNotNull(results.Current);
     }
 
+    [Test]
+    public void 행동의_응답에서만_회차_결과를_꺼낸다()
+    {
+        string report = JsonSerializer.Serialize(Finished("run"));
+        RpcResponseDto<EnhanceResultDto> ended = RpcResponseReader.Read<EnhanceResultDto>(
+            $@"{{""success"":true,""result"":{{""level_after"":12,""run_result"":{report}}}}}");
+        Assert.That(ended.Result.LevelAfter, Is.EqualTo(12));
+        Assert.That(ended.RunResult.RunId, Is.EqualTo("run"));
+
+        Assert.That(RpcResponseReader.Read<RunEntryDto>(@"{""result"":{""run_result"":null}}").RunResult, Is.Null);
+        Assert.That(RpcResponseReader.Read<RunEntryDto>(@"{""success"":false,""result"":null}").RunResult, Is.Null);
+        Assert.That(
+            RpcResponseReader.Read<RunEntryDto>($@"{{""result"":{{""run_result"":{report}}}}}").Result.RunResult.RunId,
+            Is.EqualTo("run"));
+    }
+
+    [Test]
+    public void 받은_결과는_회차에서_나올_때_한_번만_넘긴다()
+    {
+        var results = new RunResultManager();
+        var end = new RunEndManager(_gameRequestManager, _runManager, results);
+        var watch = new WatchRunUseCase(_runManager, results, null, _gameRequestManager);
+        bool hadResult = false;
+        _runManager.Left += () => hadResult = watch.HasResult;
+        Run(_runManager.ResumeAsync());
+        end.Keep("run", Finished("run"));
+        Assert.That(watch.HasResult, Is.False);
+
+        _runManager.Leave();
+        Assert.That(hadResult, Is.True);
+        Assert.That(watch.IsEnding, Is.False);
+
+        // 같은 결과를 다음 회차에서 다시 열지 않는다.
+        watch.CloseResult();
+        Run(_runManager.ResumeAsync());
+        _runManager.Leave();
+        Assert.That(watch.HasResult, Is.False);
+    }
+
+    [Test]
+    public void 방금_클리어한_결과는_엔딩부터_보여_준다()
+    {
+        var results = new RunResultManager();
+        var end = new RunEndManager(_gameRequestManager, _runManager, results);
+        var watch = new WatchRunUseCase(_runManager, results, null, _gameRequestManager);
+        RunResultDto report = Finished("run");
+        report.Status = "cleared";
+        report.EndingPhase = "birth";
+        Run(_runManager.ResumeAsync());
+        end.Keep("run", report);
+        _runManager.Leave();
+        Assert.That(watch.IsEnding, Is.True);
+    }
+
     private sealed class Confirmation : GameFlowRepository
     {
         public Confirmation() : base(null) { }

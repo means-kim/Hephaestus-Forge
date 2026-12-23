@@ -14,5 +14,10 @@ public class RunEntryDto
     [JsonPropertyName("is_codex_complete")]
     public bool IsCodexComplete { get; set; }
 
+    // 끝났지만 아직 확인하지 않은 회차의 결과. 없으면 null이다.
+    [Preserve]
+    [JsonPropertyName("run_result")]
+    public RunResultDto RunResult { get; set; }
+
     public bool HasRunInProgress => Run?.IsInProgress == true;
 }

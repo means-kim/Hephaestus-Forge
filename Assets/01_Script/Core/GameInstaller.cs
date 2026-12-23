@@ -44,6 +44,10 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private AnalyticsBinder _analyticsBinder;
     [SerializeField] private AnalyticsFlushBinder _analyticsFlushBinder;
 
+    // 화면 프리팹을 배치하기 전에는 비어 있다. 비어 있으면 회차가 끝난 뒤 타이틀로 나간다.
+    [SerializeField] private RunResultBinder _runResultBinder;
+    [SerializeField] private EndingBinder _endingBinder;
+
     private void Awake()
     {
         // Repository
@@ -87,6 +91,18 @@ public class GameInstaller : MonoBehaviour
             new PausableClock(getNowMs));
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
+        var runResultManager = new RunResultManager();
+        var runResultChoiceManager = new RunResultChoiceManager(
+            runResultManager, runManager, runVersion, new GameFlowRepository(gameRequestManager), entry => entry.RunResult);
+        var endingProgressManager = new EndingProgressManager(
+            runResultManager, new EndingProgressRepository(gameRequestManager));
+        bool hasResultScreens = _runResultBinder != null && _endingBinder != null;
+        if (hasResultScreens)
+        {
+            // Left를 화면보다 먼저 받도록 여기서 만든다.
+            new RunEndManager(gameRequestManager, runManager, runResultManager);
+        }
+
         // 게임 요청과 줄을 나눠 보내므로 분석이 느리거나 실패해도 게임을 막지 않는다.
         var analyticsRepository = new AnalyticsRepository(gameRpcRepository, authManager);
         var analyticsRequestManager = new AnalyticsRequestManager(delay => UniTask.Delay(delay, DelayType.Realtime));
@@ -148,6 +164,9 @@ public class GameInstaller : MonoBehaviour
         var getRecoveryUseCase = new GetRecoveryUseCase(gameFlowManager);
         var abandonRunUseCase = new AbandonRunUseCase(gameFlowManager, playTimeManager);
         var playGameOverUseCase = new PlayGameOverUseCase(gameFlowManager, runStateManager);
+        var getRunResultUseCase = new GetRunResultUseCase(runResultManager);
+        var checkRunUseCase = new CheckRunUseCase(runManager, hasResultScreens ? runResultChoiceManager : null);
+        var watchRunUseCase = new WatchRunUseCase(runManager, runResultManager, authManager, gameRequestManager);
         // 상점 화면을 연결할 때 넘긴다.
         var checkLastChanceUseCase = new CheckLastChanceUseCase(gameFlowManager);
         // 화면별 이벤트를 연결할 때(ANA-15) 넘긴다.
@@ -197,8 +216,19 @@ public class GameInstaller : MonoBehaviour
         _probabilityDetailPopup.Initialize(getEnhanceDisplayUseCase);
         _targetLevelPanel.Initialize(setEnhanceTargetUseCase, getEnhanceDisplayUseCase);
         _finalEnhancePanel.Initialize(finalEnhanceUseCase, getEnhanceDisplayUseCase);
+        if (hasResultScreens)
+        {
+            _runResultBinder.Initialize(
+                getRunResultUseCase, new ChooseRunResultUseCase(runResultChoiceManager), getRelicInfoUseCase,
+                getSynergyInfoUseCase, runVersion, requestStatusManager);
+            _endingBinder.Initialize(
+                getRunResultUseCase, new AdvanceEndingUseCase(endingProgressManager), requestStatusManager);
+            _runResultBinder.ReturnedToTitle += _titleBinder.Open;
+        }
+
         _titleBinder.Initialize(
-            new CheckRunUseCase(runManager), new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase);
+            checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
+            watchRunUseCase, _endingBinder);
         _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager));
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);

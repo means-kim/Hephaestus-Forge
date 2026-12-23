@@ -24,6 +24,9 @@ public class GameRequestManager
     // 성공한 응답의 state_changes. 여러 기능의 응답에 실려 오는 상태(강화 미리보기)를 받을 때 쓴다.
     public event Action<JsonElement> StateChangesReceived;
 
+    // 이번 요청으로 회차가 끝났다. 요청한 회차의 ID와 결과를 넘긴다.
+    public event Action<string, RunResultDto> RunEnded;
+
     // 통신에 끝내 실패했거나 세션이 끝나 회차를 이어 갈 수 없다.
     public event Action Interrupted;
 
@@ -41,6 +44,11 @@ public class GameRequestManager
             if (!_runVersion.TryAdvance(request.RunId, response.SaveVersion))
             {
                 return null;
+            }
+
+            if (response.RunResult != null)
+            {
+                RunEnded?.Invoke(request.RunId, response.RunResult);
             }
 
             StateChangesReceived?.Invoke(response.StateChanges);

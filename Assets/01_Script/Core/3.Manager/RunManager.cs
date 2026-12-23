@@ -50,6 +50,12 @@ public class RunManager
     {
         RpcResponseDto<RunEntryDto> response = await _runRepository.LoadAsync("check", _executionId);
         ThrowIfRejected(response);
+        if (response.Result.RunResult != null)
+        {
+            // 결과 화면이 유물과 시너지의 이름을 읽으므로 끝난 회차의 규칙을 먼저 받는다.
+            await _masterDataManager.LoadAsync(response.Result.Run.BalanceVersionId);
+        }
+
         SetVersion(response);
         return response.Result;
     }
