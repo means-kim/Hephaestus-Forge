@@ -15,7 +15,8 @@ public class BuffEffectPlan
         Count = count;
         Special = destroyed && special;
         CanSkip = count > 0 && (Special ? seenSpecial : seenNormal);
-        Start = destroyed ? (Special ? 1.4f : 0.5f) : 0;
+        // 앞선 타격 0.08초와 프레임 경계를 위해 전체 상한에서 0.15초를 비워 둔다.
+        Start = destroyed ? (Special ? 1.25f : 0.35f) : 0;
         Duration = count switch
         {
             0 => 0,
@@ -30,6 +31,42 @@ public class BuffEffectPlan
     public float Appear(int index)
     {
         return Special ? Start : Start + (index * (Duration - 0.3f) / System.Math.Max(1, Count - 1));
+    }
+
+    public static bool UsesDecreased(IReadOnlyList<BuffStateDto> previous, BuffStateDto current)
+    {
+        if (previous == null || !current.RemainingUses.HasValue)
+        {
+            return false;
+        }
+
+        foreach (BuffStateDto old in previous)
+        {
+            if (old.SourceId == current.SourceId && old.InstanceId == current.InstanceId)
+            {
+                return old.RemainingUses > current.RemainingUses;
+            }
+        }
+
+        return false;
+    }
+
+    public static float EndDelay(BuffEventDto ending, IReadOnlyList<BuffEventDto> events)
+    {
+        foreach (BuffEventDto item in events)
+        {
+            if (item.Type != "consume" || item.BuffId != ending.BuffId)
+            {
+                continue;
+            }
+
+            if (item.InstanceId == ending.InstanceId)
+            {
+                return 0.24f;
+            }
+        }
+
+        return 0;
     }
 
     public static int FindSlot(IReadOnlyList<BuffStateDto> items, BuffEventDto item)

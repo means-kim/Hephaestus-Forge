@@ -107,8 +107,11 @@ public class BuffEffectView : MonoBehaviour
         _time = 0;
         _skipPending = false;
         _skip.gameObject.SetActive(_plan.CanSkip);
-        _destruction.Begin(replacement, inheritance);
-        _destruction.Draw(_plan, 0);
+        if (destroyed)
+        {
+            _destruction.Begin(replacement, inheritance);
+            _destruction.Draw(_plan, 0);
+        }
         return _finished.Task;
     }
 
@@ -120,17 +123,7 @@ public class BuffEffectView : MonoBehaviour
         }
         var slot = _bar.EffectTarget(item);
         bool trigger = item.Type == "consume";
-        float delay = 0;
-        if (!trigger)
-        {
-            foreach (var other in events)
-            {
-                if (other.Type == "consume" && other.InstanceId == item.InstanceId)
-                {
-                    delay = 0.24f;
-                }
-            }
-        }
+        float delay = trigger ? 0 : BuffEffectPlan.EndDelay(item, events);
         Spawn(item, slot.position, trigger ? _anvil.position : slot.position, delay);
         if (trigger && item.BuffId == "B06")
         {
@@ -151,10 +144,6 @@ public class BuffEffectView : MonoBehaviour
             "consume" => style?.Consume,
             _ => style?.End
         };
-        if (clip != null)
-        {
-            _sound.PlayOneShot(clip);
-        }
         var burst = Array.Find(_pool, entry => !entry.Busy);
         if (burst == null && item.Type == "acquire")
         {
@@ -162,7 +151,7 @@ public class BuffEffectView : MonoBehaviour
         }
         if (burst != null)
         {
-            burst.Begin(item, _catalog, style?.Energy, Tint(item.BuffId), from, to, delay);
+            burst.Begin(item, _catalog, style?.Energy, Tint(item.BuffId), from, to, delay, _sound, clip);
         }
     }
 
@@ -192,7 +181,10 @@ public class BuffEffectView : MonoBehaviour
             return;
         }
         _time += delta;
-        _destruction.Draw(_plan, _time);
+        if (_destruction.gameObject.activeSelf)
+        {
+            _destruction.Draw(_plan, _time);
+        }
         while (_spawned < _awards.Count && _time >= _plan.Appear(_spawned))
         {
             var item = _awards[_spawned];
@@ -237,7 +229,10 @@ public class BuffEffectView : MonoBehaviour
         _finished = null;
         _skipPending = false;
         _skip.gameObject.SetActive(false);
-        _destruction.Close();
+        if (_destruction.gameObject.activeSelf)
+        {
+            _destruction.Close();
+        }
         foreach (var burst in _pool)
         {
             if (burst.Acquisition || !completed)
