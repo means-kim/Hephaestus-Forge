@@ -194,6 +194,31 @@ public class EnhanceTests
         Assert.That(Plan(sold).IsBlocking, Is.True);
     }
 
+    [Test]
+    public void 새로_얻은_효과의_시너지만_발동으로_본다()
+    {
+        EnhanceResultDto result = Result("success", 10, 11);
+        result.SynergyChanges = new EnhanceSynergyDto
+        {
+            Consumed = new[] { "SB02" },
+            Granted = new[] { new PendingEffectDto { EffectId = "SB01", SourceSynergyId = "S02" } }
+        };
+
+        Assert.That(Plan(result).TriggeredSynergyIds, Is.EqualTo(new[] { "S02" }));
+        Assert.That(Plan(Result("success", 10, 11)).TriggeredSynergyIds, Is.Empty);
+    }
+
+    [TestCase("failure", 7, 1)]
+    [TestCase("failure", 0, 0)]
+    [TestCase("success", 7, 0)]
+    public void 일반_실패에도_콤보가_남으면_영원의_망치질이_발동했다(string type, int combo, int expected)
+    {
+        EnhanceResultDto result = Result(type, 10, 10);
+        result.NewCombo = combo;
+
+        Assert.That(Plan(result).TriggeredSynergyIds.Count(id => id == "S06"), Is.EqualTo(expected));
+    }
+
     [TestCase("full", ProtectionKind.FullProtection)]
     [TestCase("replace_drop", ProtectionKind.DropReplacement)]
     [TestCase("drop_nullify", ProtectionKind.DropNullified)]
