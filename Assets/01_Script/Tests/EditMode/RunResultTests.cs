@@ -179,6 +179,34 @@ public class RunResultTests
     }
 
     [Test]
+    public void LogoutThenSameCreditsCheckCanFinishWithoutAcceptingOldSave()
+    {
+        var results = new RunResultManager();
+        var choices = new RunResultChoiceManager(results, null, null, null, entry => entry.RunResult);
+        var old = new UniTaskCompletionSource<RpcResponseDto<EndingProgressDto>>();
+        var repository = new ProgressRepository { Pending = old };
+        var progress = new EndingProgressManager(results, repository);
+        results.Restore(At("credits"));
+        var saving = progress.AdvanceAsync("one", "result");
+        results.Restore(null);
+        Assert.IsFalse(results.Receive("one", At("result")));
+        choices.RestoreCheck(new RunEntryDto
+        {
+            Run = new RunSummaryDto { RunId = "one" },
+            RunResult = At("credits")
+        });
+        old.TrySetResult(ProgressRepository.Reply(At("result")));
+        saving.GetAwaiter().GetResult();
+        Assert.AreEqual("credits", results.Current.Report.EndingPhase);
+        progress.AdvanceAsync("one", "result").GetAwaiter().GetResult();
+        Assert.IsTrue(results.Current.CanChoose);
+        CollectionAssert.AreEqual(new[] { "result", "result" }, repository.Sent);
+        results.Acknowledge("one");
+        Assert.IsFalse(results.Receive("one", At("result")));
+        Assert.IsNull(results.Current);
+    }
+
+    [Test]
     public void LateEndingSaveCannotAdvanceReplacementRun()
     {
         var results = new RunResultManager();
