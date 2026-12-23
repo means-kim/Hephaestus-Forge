@@ -207,6 +207,43 @@ public class RecoveryVisualTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GameOverEffectsWaitForBothResumeSignals(bool focusFirst)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/GameOver.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            instance.SetActive(true);
+            var view = instance.GetComponent<GameOverView>();
+            var lava = new GameObject("Lava").AddComponent<Animator>();
+            lava.transform.SetParent(instance.transform);
+            lava.speed = 2;
+            typeof(GameOverView).GetField("_lava", Flags).SetValue(view, lava);
+            var requests = new RequestStatusManager();
+            view.Play(requests, 99);
+            InvokeView(view, "OnApplicationFocus", true);
+            InvokeView(view, "OnApplicationFocus", false);
+            InvokeView(view, "OnApplicationPause", true);
+            Assert.AreEqual(0, lava.speed);
+            InvokeView(view, focusFirst ? "OnApplicationFocus" : "OnApplicationPause", focusFirst);
+            Assert.AreEqual(0, lava.speed);
+            Assert.IsTrue(requests.IsInputLocked);
+            InvokeView(view, focusFirst ? "OnApplicationPause" : "OnApplicationFocus", !focusFirst);
+            Assert.AreEqual(2, lava.speed);
+
+            InvokeView(view, "OnApplicationFocus", false);
+            InvokeView(view, "OnDisable");
+            Assert.AreEqual(2, lava.speed);
+            Assert.IsFalse(requests.IsInputLocked);
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [TestCase(10)]
     [TestCase(30)]
     [TestCase(60)]
