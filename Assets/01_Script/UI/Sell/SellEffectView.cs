@@ -24,6 +24,7 @@ public class SellEffectView : MonoBehaviour
     [SerializeField] private RectTransform _soldSilhouette;
 
     private SaleSummary _last;
+    private Vector3? _silhouetteScale;
 
     private PlaySaleEffectUseCase _playSaleEffectUseCase;
 
@@ -97,7 +98,9 @@ public class SellEffectView : MonoBehaviour
         var limits = summary.ParticleLimits();
         // 보관 장비는 실수령이 없어도 판매된 칸을 거래당 한 번의 연출로 표시한다.
         bool hasReward = limits != (0, 0);
-        if (!hasReward && !summary.IsStorage)
+        bool shrink = summary.IsFreeReplacement && _soldSilhouette != null;
+        bool showSlots = summary.IsStorage || shrink;
+        if (!hasReward && !showSlots)
         {
             return;
         }
@@ -118,6 +121,10 @@ public class SellEffectView : MonoBehaviour
             _sound.Play();
         }
         int count = summary.IsStorage ? summary.SoldSlots.Length : 1;
+        if (shrink)
+        {
+            _silhouetteScale = _soldSilhouette.localScale;
+        }
         var spin = _gameFeelArt?.Find("SS16");
         int shown = -1;
         for (float elapsed = 0; elapsed < seconds; elapsed += Time.unscaledDeltaTime)
@@ -139,6 +146,11 @@ public class SellEffectView : MonoBehaviour
                 }
             }
 
+            if (shrink)
+            {
+                // 장비 착지(전체 60%) 전에 사라지고 같은 0.2초 안에 끝낸다.
+                _soldSilhouette.localScale = _silhouetteScale.Value * (1 - Mathf.Clamp01(progress / 0.6f));
+            }
             float move = Mathf.InverseLerp(MoveStart, MoveEnd, progress);
             if (spin != null)
             {
@@ -180,19 +192,18 @@ public class SellEffectView : MonoBehaviour
             float delay = Stagger * i / count;
             if (summary.IsStorage)
             {
-                int slots = summary.SoldSlots.Length;
-                if (slots == 0)
+                int index = summary.RewardIndex(i, ether);
+                if (index < 0)
                 {
                     return;
                 }
-                int index = i % slots;
                 RectTransform slot = Slot(summary.SoldSlots[index]);
                 if (slot == null || !slot.gameObject.activeSelf)
                 {
                     continue;
                 }
                 origin = slot.position;
-                delay = (float)index / slots;
+                delay = (float)index / summary.SoldSlots.Length;
             }
             if (p < delay)
             {
@@ -237,7 +248,12 @@ public class SellEffectView : MonoBehaviour
         if (_soldSilhouette != null)
         {
             _soldSilhouette.gameObject.SetActive(false);
+            if (_silhouetteScale.HasValue)
+            {
+                _soldSilhouette.localScale = _silhouetteScale.Value;
+            }
         }
+        _silhouetteScale = null;
     }
 
     private static void Hide(RectTransform[] pool)

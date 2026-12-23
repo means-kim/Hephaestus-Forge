@@ -86,6 +86,71 @@ public class SellTests
     }
 
     [Test]
+    public void 무상_교체는_전액_초과나_보관_판매와_구별한다()
+    {
+        var balance = new CurrencyBalance(new CurrencySnapshotDto());
+        var receipt = new SoldItemDto { Kind = "normal", Gold = 230 };
+        var response = new SellResponseDto
+        {
+            SaleType = "active",
+            Sold = new[] { receipt },
+            NewEquipmentId = Guid.NewGuid(),
+            GoldOverflow = 230
+        };
+        Assert.IsFalse(new SaleSummary(response, balance).IsFreeReplacement);
+        response.GoldOverflow = 0;
+        receipt.Gold = 0;
+        receipt.Kind = "zero_value";
+        var free = new SaleSummary(response, balance);
+        Assert.IsTrue(free.IsFreeReplacement);
+        Assert.AreEqual((0, 0), free.ParticleLimits());
+        response.SaleType = "stored";
+        response.NewEquipmentId = null;
+        Assert.IsFalse(new SaleSummary(response, balance).IsFreeReplacement);
+    }
+
+    [Test]
+    public void 선택_순서와_무상_슬롯을_혼합_판매_영수증에_맞춘다()
+    {
+        var selection = new BulkSaleSelection();
+        var free = Equipment(40, 40, 4);
+        var paid = Equipment(15, 0, 0);
+        var gold = Equipment(10, 0, 2);
+        var storage = new[] { paid, null, gold, null, free };
+        foreach (var item in new[] { free, gold, paid })
+        {
+            Assert.IsTrue(selection.Toggle(item, Config));
+        }
+        var items = selection.Resolve(storage, Config);
+        CollectionAssert.AreEqual(new[] { free, gold, paid }, items);
+        var response = new SellResponseDto
+        {
+            SaleType = "bulk",
+            TotalGold = 755,
+            TotalEther = 1,
+            Sold = new[]
+            {
+                new SoldItemDto { EquipmentId = paid.InstanceId, Gold = 525, Ether = 1 },
+                new SoldItemDto { EquipmentId = gold.InstanceId, Gold = 230 },
+                new SoldItemDto { EquipmentId = free.InstanceId, Kind = "zero_value" }
+            }
+        };
+        var selected = items.Select(item => (item.InstanceId, item.SlotIndex.Value)).ToArray();
+        var balance = new CurrencyBalance(new CurrencySnapshotDto { Gold = 755, Ether = 999 });
+        var summary = new SaleSummary(response, balance, selected);
+        CollectionAssert.AreEqual(new[] { 4, 2, 0 }, summary.SoldSlots);
+        Assert.AreEqual(1, summary.RewardIndex(0, false));
+        Assert.AreEqual(2, summary.RewardIndex(1, false));
+        Assert.AreEqual(1, summary.RewardIndex(2, false));
+        Assert.AreEqual(2, summary.RewardIndex(0, true));
+        response.TotalEther = 0;
+        response.EtherOverflow = 1;
+        Assert.AreEqual(-1, new SaleSummary(response, balance, selected).RewardIndex(0, true));
+        storage[2] = null;
+        Assert.IsEmpty(selection.Resolve(storage, Config));
+    }
+
+    [Test]
     public void 미리보기는_무상_장비를_빼고_유물_배율과_에테르를_더한다()
     {
         // R03(+25%)과 R13(+75%, 에테르 +2)

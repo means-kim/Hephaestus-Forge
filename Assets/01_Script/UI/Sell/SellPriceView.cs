@@ -13,11 +13,15 @@ public class SellPriceView : MonoBehaviour
 
     public void Initialize(GetSalePreviewUseCase getSalePreviewUseCase)
     {
+        Unsubscribe();
         _getSalePreviewUseCase = getSalePreviewUseCase;
         _getSalePreviewUseCase.Changed += Show;
+        Show();
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_getSalePreviewUseCase != null)
         {
