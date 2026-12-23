@@ -107,6 +107,22 @@ public class BuffTests
         Assert.That(_manager.RemainingMs, Is.Zero);
     }
 
+    [Test]
+    public void SyncDoesNotLoseTimeBetweenClockReads()
+    {
+        double clock = 0;
+        var timer = new BuffTimer(() => clock++);
+        Guid id = Guid.Parse(First);
+        timer.Sync(id, 5000, 0);
+        double start = clock - 1;
+        for (int i = 0; i < 100; i++)
+        {
+            timer.Sync(id, 5000, 0);
+        }
+        long elapsed = timer.GetSample().ElapsedMs;
+        Assert.AreEqual((long)(clock - 1 - start), elapsed);
+    }
+
     private static string Timed(string instanceId, int remainingMs)
     {
         return $@"{{""source_type"":""destruction"",""source_id"":""B02"",""instance_id"":""{instanceId}"",""level"":1,

@@ -79,7 +79,13 @@ public class EnhanceResultEffectView : MonoBehaviour
         }
     }
 
-    private void StopSound() => _audioSource?.Stop();
+    private void StopSound()
+    {
+        if (_audioSource != null)
+        {
+            _audioSource.Stop();
+        }
+    }
 
     private void PlaySound(AudioClip clip)
     {
@@ -93,7 +99,11 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         if (isActiveAndEnabled && _sounds.Reveal(plan, _catalog, PlaySound))
         {
-            PlayAsync(plan, _catalog.Get(plan)).Forget();
+            // 최종 도전의 반동과 문구는 전용 화면이 맡고 타격음은 그대로 둔다.
+            if (!plan.Result.IsFinal)
+            {
+                PlayAsync(plan, _catalog.Get(plan)).Forget();
+            }
         }
     }
 

@@ -67,6 +67,40 @@ public class EnhanceTests
     }
 
     [Test]
+    public void BlockedInputDoesNotShowShortageUntilPopupCloses()
+    {
+        // ENH-EX-04·07, ENH-TC-31
+        _enhanceManager.ApplyStateChanges(Parse(EnhanceChange(3, false)));
+        var changes = new ShowCurrencyChangesUseCase(_currencyManager);
+        var notices = new List<CurrencyNoticeType>();
+        changes.NoticeRequested += notice => notices.Add(notice.Type);
+        var enhance = new EnhanceUseCase(_enhanceManager, null, null, changes);
+        using (_status.LockInput())
+        {
+            enhance.ExecuteAsync().GetAwaiter().GetResult();
+            Assert.IsEmpty(notices);
+        }
+        enhance.ExecuteAsync().GetAwaiter().GetResult();
+        Assert.That(notices, Is.EqualTo(new[] { CurrencyNoticeType.GoldInsufficient }));
+        Assert.AreEqual(EnhanceState.Idle, _enhanceManager.State);
+    }
+
+    [Test]
+    public void PopupBlocksEnhancementWithoutResettingComboAfterLongIdle()
+    {
+        // ENH-EX-07, ENH-TC-54·55
+        var display = new GetEnhanceDisplayUseCase(_enhanceManager);
+        using (_status.LockInput())
+        {
+            _nowMs += 3600000;
+            Assert.AreEqual(EnhanceBlock.Unavailable, _enhanceManager.Judge(false));
+            Assert.AreEqual("3 COMBO", EnhanceText.GetCombo(display.Execute().Combo));
+        }
+        Assert.AreEqual(EnhanceBlock.None, _enhanceManager.Judge(false));
+        Assert.AreEqual("3 COMBO", EnhanceText.GetCombo(display.Execute().Combo));
+    }
+
+    [Test]
     public void 미리보기가_없으면_강화하지_않는다()
     {
         Assert.That(EnhanceGate.Judge(EnhanceState.Idle, EnhanceState.Idle, null, false), Is.EqualTo(EnhanceBlock.Unavailable));
@@ -165,6 +199,17 @@ public class EnhanceTests
         Assert.That(plan.HasSpecialBeforeStrike, Is.EqualTo(isPreStrike));
         Assert.That(plan.HasSpecialOnReveal, Is.EqualTo(!isPreStrike));
         Assert.That(plan.EquipmentEffect, Is.EqualTo(EquipmentEffect.None));
+    }
+
+    [Test]
+    public void FinalDefenseBlocksEvenWhenEquipmentDoesNotChange()
+    {
+        var result = Result("destroy", 99, 99);
+        result.Protection = new EnhanceProtectionDto { Type = "full" };
+        result.IsFinal = true;
+        var plan = Plan(result);
+        Assert.AreEqual(EquipmentEffect.None, plan.EquipmentEffect);
+        Assert.IsTrue(plan.IsBlocking);
     }
 
     [Test]
@@ -524,6 +569,53 @@ public class EnhanceTests
         Assert.That(_buffManager.TimerSample.ElapsedMs, Is.EqualTo(30000));
     }
 
+    [Test]
+    public void ExpiredPreviewStaysUntimedAfterServerRemovesBuff()
+    {
+        _buffManager.ApplyStateChanges(Parse($@"{{""buffs"":[{{""source_id"":""B02"",""instance_id"":""{Guid.NewGuid()}"",
+            ""duration_ms"":5000,""remaining_ms"":1}}]}}"));
+        _enhanceManager.ApplyStateChanges(Parse(@"{""enhance"":{""preview"":{
+            ""probabilities"":{""great_success"":0.15},""steps"":[],
+            ""without_timed"":{""probabilities"":{""great_success"":0.1},""steps"":[]}}}}"));
+        decimal Rate() => _enhanceManager.GetDisplay().Breakdown.Final.GreatSuccess;
+        Assert.AreEqual(15m, Rate());
+        _nowMs = 1;
+        _buffManager.RefreshTimer();
+        Assert.AreEqual(10m, Rate());
+        _buffManager.ApplyStateChanges(Parse(@"{""buffs"":[]}"));
+        Assert.AreEqual(10m, Rate());
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AcceptedSamplePrecedesRequestCallbacksAndFailureReleasesOnlyItsPause(bool final)
+    {
+        _buffManager.ApplyStateChanges(Parse($@"{{""buffs"":[{{""source_id"":""B02"",""instance_id"":""{Guid.NewGuid()}"",
+            ""duration_ms"":5000,""remaining_ms"":2000}}]}}"));
+        _enhanceManager.Changed += () =>
+        {
+            if (_enhanceManager.State == EnhanceState.Requesting)
+            {
+                _nowMs += 50;
+            }
+        };
+        _repository.Response = new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.InsufficientGold };
+        UniTask Ignore(EnhancePresentationPlan _) => UniTask.CompletedTask;
+        var task = final
+            ? _enhanceManager.EnhanceFinalAsync(Guid.NewGuid(), null, Ignore, Ignore)
+            : _enhanceManager.EnhanceAsync(null, Ignore, Ignore);
+        Assert.AreEqual(3000L, _repository.Sample.ElapsedMs);
+        _nowMs = 300;
+        var menu = _buffManager.PauseTimer();
+        _repository.Complete();
+        task.GetAwaiter().GetResult();
+        _nowMs += 100;
+        Assert.AreEqual(2000, _buffManager.RemainingMs);
+        menu.Dispose();
+        _nowMs += 1;
+        Assert.AreEqual(1999, _buffManager.RemainingMs);
+    }
+
     private static EnhancePresentationPlan Plan(EnhanceResultDto result)
     {
         return new EnhancePresentationPlan(
@@ -611,6 +703,14 @@ public class EnhanceTests
 
         public RpcResponseDto<EnhanceResultDto> Response { get; set; }
 
+        public BuffTimerSampleDto Sample { get; private set; }
+
+        public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
+            Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
+        {
+            return EnhanceAsync(equipmentId, buffTimer, playTime);
+        }
+
         public void Complete()
         {
             _completion.TrySetResult(Response);
@@ -619,6 +719,7 @@ public class EnhanceTests
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
             Guid equipmentId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
         {
+            Sample = buffTimer;
             return _completion.Task;
         }
     }

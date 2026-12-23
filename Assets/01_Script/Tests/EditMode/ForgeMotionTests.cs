@@ -71,6 +71,52 @@ public class ForgeMotionTests
     }
 
     [Test]
+    public void InterruptedGrowthKeepsCurrentLightingAndRestoreClearsDecorations()
+    {
+        var gods = new GameObject("Gods", typeof(CanvasGroup)).GetComponent<CanvasGroup>();
+        var pattern = new GameObject("Pattern", typeof(CanvasGroup)).GetComponent<CanvasGroup>();
+        gods.transform.SetParent(_frame);
+        pattern.transform.SetParent(_frame);
+        var fields = new SerializedObject(_view);
+        fields.FindProperty("_silhouettes").objectReferenceValue = gods;
+        fields.FindProperty("_pattern").objectReferenceValue = pattern;
+        fields.ApplyModifiedPropertiesWithoutUndo();
+
+        _view.ShowStage(1);
+        _view.ShowStage(7, true);
+        Advance(0.36f);
+        Assert.AreEqual(0.5f, gods.alpha, 0.001f);
+        Assert.IsFalse(gods.blocksRaycasts);
+        Assert.IsFalse(pattern.interactable);
+        _view.ShowStage(8, true);
+        Assert.AreEqual(0.5f, gods.alpha, 0.001f);
+        InvokeView("OnDisable");
+        Assert.AreEqual(0, gods.alpha);
+        Assert.AreEqual(0, pattern.alpha);
+        AssertStage("BG08_");
+        _view.ShowStage(6);
+        Assert.Greater(gods.alpha, 0);
+        _view.ShowStage(1);
+        Assert.AreEqual(0, gods.alpha);
+        Assert.AreEqual(0, pattern.alpha);
+        AssertRest();
+    }
+
+    [Test]
+    public void ForgeBrightensUntilTheFinalFireSettles()
+    {
+        for (int stage = 2; stage <= 7; stage++)
+        {
+            var previous = ForgeLighting.At(stage - 1);
+            var current = ForgeLighting.At(stage);
+            Assert.Greater(current.Heat, previous.Heat);
+            Assert.Greater(current.Brightness, previous.Brightness);
+        }
+        Assert.Less(ForgeLighting.At(8).Heat, ForgeLighting.At(7).Heat);
+        Assert.AreEqual(ForgeLighting.At(7).Brightness, ForgeLighting.At(8).Brightness, 0.001f);
+    }
+
+    [Test]
     public void DisableClearsGrowthAndStrike()
     {
         _view.ShowStage(8, true);

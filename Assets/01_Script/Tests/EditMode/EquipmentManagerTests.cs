@@ -180,6 +180,58 @@ public class EquipmentManagerTests
         Assert.That(catalog.DistortionPrefab != null, "공간 왜곡");
     }
 
+    // EQ-TC-11·16·47·49, ENH-TC-61·82
+    [TestCase(14, 15)]
+    [TestCase(0, 100)]
+    public void EquipmentViewChangesEffectsAcrossGradeBoundary(int from, int to)
+    {
+        var root = new UnityEngine.GameObject("Equipment");
+        var effects = new UnityEngine.GameObject("Effects").transform;
+        effects.SetParent(root.transform, false);
+        var body = root.AddComponent<UnityEngine.SpriteRenderer>();
+        var view = root.AddComponent<EquipmentView>();
+        try
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(
+                "Assets/07_Data/Equipment/EquipmentVisualCatalog.asset");
+            void Set(string name, object value)
+            {
+                typeof(EquipmentView).GetField(name, System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance).SetValue(view, value);
+            }
+            Set("_catalog", catalog);
+            Set("_body", body);
+            Set("_effectRoot", effects);
+            void Show(int level) => Apply(Active.Replace("\"current_level\":17", $"\"current_level\":{level}"));
+            Show(from);
+            view.Initialize(new GetActiveEquipmentDisplayUseCase(_manager));
+            Assert.AreEqual(0, effects.childCount);
+            var before = body.sprite;
+            Assert.IsTrue(before != null);
+            Show(to);
+            if (to == 100)
+            {
+                Assert.AreSame(before, body.sprite);
+                Assert.AreEqual(1, effects.childCount);
+                StringAssert.StartsWith(catalog.DistortionPrefab.name, effects.GetChild(0).name);
+                return;
+            }
+
+            Assert.AreEqual(2, effects.childCount);
+            var aura = effects.GetChild(0).GetComponent<UnityEngine.SpriteRenderer>();
+            float alpha = aura.color.a;
+            float scale = aura.transform.localScale.x;
+            Show(16);
+            Assert.AreEqual(2, effects.childCount);
+            Assert.Greater(aura.color.a, alpha);
+            Assert.Greater(aura.transform.localScale.x, scale);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     private void Apply(string active)
     {
         string stored = Active.Replace("0b8f5ad2", "1b8f5ad2").Replace("{", @"{""slot_index"":1,""stored_order"":0,");

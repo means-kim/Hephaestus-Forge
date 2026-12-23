@@ -16,7 +16,7 @@ const First = [true, 'T01', true, 1];
 
 if (before.total_attempts === 0) {
     const started = await player.startNew();
-    equal('첫 회차의 미리보기: 0골드, 성공 100%', [started.error_code, ...offer(), player.state.flow.status], [null, ...First, 'ready']);
+    equal('첫 회차의 미리보기: 0골드, 성공 100%', [started.error_code, ...offer(), player.state.flow.status, player.state.tutorial.first_completed], [null, ...First, 'ready', false]);
     // 거절된 입력과 다시 로그인은 기회를 쓰지 않는다.
     const refused = await player.raw('enhance_equipment', player.request({ equipment_id: uuid(), buff_timer: null }));
     const stale = await player.raw('enhance_equipment', player.request(player.enhancePayload(), { p_expected_version: player.version - 1 }));
@@ -45,7 +45,7 @@ if (before.total_attempts === 0) {
     check('재로그인 뒤 재전송해도 최초 응답', same(again, group[0]));
     await player.load('resume', uuid());
     equal('재전송 뒤 저장은 그대로', [differences({ currency: player.currency, active: player.active }, { currency: saved.currency, active: first.state_changes.active_equipment }), player.state.enhance.attempt_count], [[], 1]);
-    equal('누적 통계도 1회', (await readStatistics(player)).total_attempts, 1);
+    equal('누적 통계도 1회, 첫 강화 완료로 기록', [(await readStatistics(player)).total_attempts, player.state.tutorial.first_completed], [1, true]);
 } else {
     skip('첫 강화', `${LoginId}은 이미 ${before.total_attempts}번 강화했다. 강화한 적이 없는 계정이 필요하다`);
 }
@@ -54,6 +54,15 @@ if (before.total_attempts === 0) {
 const next = () => [preview().is_free, preview().free_source, preview().cost, Number(preview().probabilities.success) < 1];
 if (before.total_attempts === 0) {
     equal('두 번째 강화는 일반 비용과 확률', next(), [false, null, rules.get('enhance_costs', player.active.current_level).cost, true]);
+    // 같은 회차의 두 번째 강화는 실제로 비용을 낸다.
+    const second = rules.get('enhance_costs', player.active.current_level).cost;
+    const paid = player.request(player.enhancePayload());
+    const held = player.currency.gold;
+    const answer = await player.raw('enhance_equipment', paid);
+    player.apply(answer);
+    equal('두 번째 강화의 실제 비용', [answer.error_code, answer.result.actual_cost, answer.result.is_free, answer.result.is_tutorial_adjusted, held - answer.result.actual_cost + answer.result.refund_gold],
+        [null, second, false, false, player.currency.gold]);
+    check('두 번째 강화를 다시 보내도 최초 응답', (await copies(() => player.raw('enhance_equipment', paid), 3)).every(item => same(item, answer)));
 }
 await player.startNew();
 equal('새 회차에서 다시 주지 않는다', next(), [false, null, cost, true]);

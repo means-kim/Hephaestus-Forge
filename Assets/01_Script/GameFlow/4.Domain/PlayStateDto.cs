@@ -10,6 +10,10 @@ public class PlayStateDto
     public TutorialHistoryDto Tutorial { get; set; }
 
     [Preserve]
+    [JsonPropertyName("shop")]
+    public ShopSeenDto Shop { get; set; }
+
+    [Preserve]
     [JsonPropertyName("play_time")]
     public PlayTimeDto PlayTime { get; set; }
 

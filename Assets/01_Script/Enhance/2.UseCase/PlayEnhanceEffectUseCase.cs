@@ -64,9 +64,12 @@ public class PlayEnhanceEffectUseCase
 
         await PlayAsync(BuffRequested, plan);
         // 파괴 연출은 새 장비가 떨어지는 장면까지 보여 준다.
-        if (plan.EquipmentEffect != EquipmentEffect.None && !plan.Result.IsDestroyed)
+        if (!plan.Result.IsFinal && !plan.Result.IsDestroyed)
         {
-            await _playEquipmentEffectUseCase.ExecuteAsync(plan.EquipmentEffect);
+            if (plan.EquipmentEffect != EquipmentEffect.None)
+            {
+                await _playEquipmentEffectUseCase.ExecuteAsync(plan.EquipmentEffect);
+            }
         }
 
         if (plan.AutoSale != null)

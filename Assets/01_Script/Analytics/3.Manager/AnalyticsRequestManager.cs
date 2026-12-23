@@ -24,6 +24,12 @@ public class AnalyticsRequestManager
             }
             catch (RequestFailedException exception)
             {
+                // 다시 보내도 같은 결과이므로 형식 오류처럼 확정 거절로 본다. 붙들고 있으면 뒤의 묶음을 보내지 못한다.
+                if (exception.Failure == RequestFailure.Unexpected)
+                {
+                    return new RpcResponseDto<T> { Success = false, ErrorCode = RpcErrorCode.InvalidRequest };
+                }
+
                 bool isTransient = exception.Failure == RequestFailure.Transient;
                 if (!isTransient || retries == RequestPolicy.RetryDelays.Count)
                 {

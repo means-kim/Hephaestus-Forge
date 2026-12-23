@@ -41,6 +41,31 @@ public class PlayTimeTests
         _playTime = new PlayTimeManager(_saves, _runManager, _buffs, _status, new PausableClock(() => _nowMs), _tutorial);
     }
 
+    // FLW-61의 모의 평균 4.68분과 목표 범위 양끝. 목표 시간은 종료 조건이나 저장 상한이 아니다.
+    [TestCase(280800)]
+    [TestCase(600000)]
+    [TestCase(1200000)]
+    [TestCase(1200001)]
+    public void 회차_시간_목표와_무관하게_실제_누계를_저장하고_진행한다(int elapsedMs)
+    {
+        Enter(0, 0);
+        using (_playTime.PauseBuffs())
+        {
+            _nowMs += 5000;
+        }
+        _nowMs += elapsedMs - 5000;
+        _playTime.SaveIfDue();
+
+        Assert.AreEqual(1, _saves.Sent.Count);
+        var saved = _saves.Sent[0];
+        Assert.AreEqual(elapsedMs, saved.PlayTime.ElapsedMs);
+        Assert.AreEqual(elapsedMs - 5000, saved.PlayTime.ActiveMs);
+        Assert.IsFalse(saved.Suspend);
+        Assert.IsTrue(_runManager.IsPlaying);
+        _nowMs += 1;
+        AssertTime(saved.PlayTime.ElapsedMs + 1, saved.PlayTime.ActiveMs + 1);
+    }
+
     [Test]
     public void 저장된_시간에서_이어_재고_회차_밖의_시간은_빼며_다시_들어가면_새_저장값을_쓴다()
     {

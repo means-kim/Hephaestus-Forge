@@ -86,3 +86,7 @@
 - REL-21 → [CDX-06](../codex/tasks.md)
 - REL-22 → [CDX-10](../codex/tasks.md)
 - REL-23 → [ANA-11](../analytics/tasks.md)
+
+## 게임필 연동 · 발동 슬롯과 보호
+
+- [ ] [GF-08·12](../game-feel/tasks.md) REL-16에서 장착·재접속·마지막 소모 및 R17~20 전용 효과를 비교한다. R19와 S05 동시 조건에서 파괴·재탄생 0회를 확인한다.

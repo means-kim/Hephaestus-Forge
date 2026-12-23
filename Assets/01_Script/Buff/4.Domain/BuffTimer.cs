@@ -16,6 +16,8 @@ public class BuffTimer
         _clock = new PausableClock(getNowMs);
     }
 
+    public bool IsActive => _instanceId.HasValue && RemainingMs > 0;
+
     public bool IsPaused => _clock.IsPaused;
 
     // B02가 없어도 흐르는 누계. 실제 플레이 시간은 B02와 정지 사유가 같다.
@@ -37,9 +39,10 @@ public class BuffTimer
     // 같은 버프를 다시 받으면 서버 기록과 로컬 누계 중 큰 값을 쓴다. 늦은 응답이 시간을 되돌리지 않는다.
     public void Sync(Guid instanceId, double durationMs, double serverElapsedMs)
     {
-        bool isSame = _instanceId == instanceId;
-        double elapsedMs = isSame ? Math.Max(GetElapsedMs(), serverElapsedMs) : serverElapsedMs;
-        _startedAtMs = _clock.RunningMs - elapsedMs;
+        // 두 번 읽으면 두 시점 사이의 시간이 동기화할 때마다 사라진다.
+        double now = _clock.RunningMs;
+        double elapsedMs = _instanceId == instanceId ? Math.Max(now - _startedAtMs, serverElapsedMs) : serverElapsedMs;
+        _startedAtMs = now - elapsedMs;
         _instanceId = instanceId;
         _durationMs = durationMs;
     }

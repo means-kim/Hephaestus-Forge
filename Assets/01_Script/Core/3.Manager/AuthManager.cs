@@ -22,6 +22,9 @@ public class AuthManager
         _requestManager = requestManager;
     }
 
+    // 로그인을 유지한 채 인증 세션을 갱신했다.
+    public event Action SessionRefreshed;
+
     // 로그인하지 않았으면 null이다.
     public PlayerStateDto Player { get; private set; }
 
@@ -120,6 +123,8 @@ public class AuthManager
             EndReason = AuthFailure.SessionExpired;
             throw new AuthFailureException(AuthFailure.SessionExpired, exception);
         }
+
+        SessionRefreshed?.Invoke();
     }
 
     // 인증하고 계정 상태를 받는다. 제한 시간이 지난 뒤 늦게 끝나도 로그인되지 않도록 Player는 마지막에 정한다.

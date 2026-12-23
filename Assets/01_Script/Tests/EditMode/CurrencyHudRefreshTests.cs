@@ -33,6 +33,84 @@ public class CurrencyHudRefreshTests
     [TearDown]
     public void TearDown() => Object.DestroyImmediate(_hud);
 
+    // CUR-TC-47~51. 같은 잔액에서 비용과 무료 여부만 바꿔 아이콘과 글자색을 함께 확인한다.
+    [Test]
+    public void CostChangesRepaintWarningWithoutBalanceChanges()
+    {
+        var gold = _hud.GetComponentInChildren<GoldView>(true);
+        gold.Initialize(_display, _changes);
+        Apply(500, 0);
+        var warning = (GameObject)Reference(gold, "_warningIcon");
+        var label = Reference(gold, "_goldText");
+        void Check(int cost, bool free, bool visible, string color)
+        {
+            _manager.SetEnhanceCost(cost, free);
+            Assert.AreEqual(visible, warning.activeSelf);
+            var expected = new SerializedObject(gold).FindProperty(color).colorValue;
+            Assert.AreEqual((Color32)expected, (Color32)(Color)label.GetType().GetProperty("color").GetValue(label));
+            Assert.AreEqual("500 G", Text(gold, "_goldText"));
+        }
+
+        Check(101, false, true, "_warningColor");
+        Check(100, false, false, "_normalColor");
+        Check(501, false, true, "_insufficientColor");
+        Check(501, true, false, "_normalColor");
+        Check(501, false, true, "_insufficientColor");
+    }
+
+    // CUR-TC-33, 53. 잔액과 실제로 사라진 양은 서로 다른 표시다.
+    [Test]
+    public void EtherAtCapUpdatesImmediatelyAndShowsOnlySixLost()
+    {
+        var ether = _hud.GetComponentInChildren<EtherView>(true);
+        var notice = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        ether.Initialize(_display);
+        notice.Initialize(_changes);
+        Apply(0, 995);
+        Assert.AreEqual("995", Text(ether, "_etherText"));
+        Apply(0, 999);
+        _changes.Execute(new CurrencyChangeDto
+        {
+            Currency = "ether",
+            Reason = "equipment_sale",
+            Previous = 995,
+            Current = 999,
+            Requested = 10,
+            Actual = 4,
+            Overflow = 6
+        });
+        Assert.AreEqual("999", Text(ether, "_etherText"));
+        Assert.AreEqual("초과된 에테르 6개가 소멸했습니다.", Text(notice, "_noticeText"));
+    }
+
+    // CUR-TC-62, 63의 공통 통계 영역. 결과 화면 진입은 별도로 확인한다.
+    [Test]
+    public void ResultColumnsKeepRunAndLifetimeTotalsSeparate()
+    {
+        var view = _hud.AddComponent<CurrencyResultStatsView>();
+        var gold = _hud.GetComponentInChildren<GoldView>(true);
+        var ether = _hud.GetComponentInChildren<EtherView>(true);
+        var serialized = new SerializedObject(view);
+        serialized.FindProperty("_runText").objectReferenceValue = Reference(gold, "_goldText");
+        serialized.FindProperty("_lifetimeText").objectReferenceValue = Reference(ether, "_etherText");
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        view.Initialize(new GetRunCurrencyStatisticsUseCase(_manager));
+        _manager.ApplySnapshot(new CurrencySnapshotDto
+        {
+            RunStats = new CurrencyRunStatsDto { GoldEarned = 9999, GoldSpent = 0, EtherEarned = 4, EtherSpent = 1 },
+            LifetimeStats = new CurrencyLifetimeStatsDto
+            {
+                GoldEarned = 100000000,
+                GoldSpent = 10000,
+                EtherEarned = 12345,
+                EtherSpent = 2345
+            }
+        });
+        view.Show();
+        Assert.AreEqual("9,999 G\n0 G\n4\n1", Text(view, "_runText"));
+        Assert.AreEqual("1.00억 G\n1.00만 G\n12,345\n2,345", Text(view, "_lifetimeText"));
+    }
+
     [Test]
     public void SameBalanceDoesNotRestartCountAndSpendingIsImmediate()
     {

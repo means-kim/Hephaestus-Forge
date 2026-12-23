@@ -1,9 +1,17 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
 public class RecoveryVisualTests
 {
+    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    private static void InvokeView(GameOverView view, string method, params object[] arguments)
+    {
+        typeof(GameOverView).GetMethod(method, Flags).Invoke(view, arguments);
+    }
+
     [TestCase("store_equipment", "맡겨")]
     [TestCase("swap_equipment", "바꿔")]
     [TestCase("sell_equipment", "팔아")]
@@ -64,20 +72,19 @@ public class RecoveryVisualTests
         try
         {
             var view = root.AddComponent<GameOverView>();
-            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            var method = typeof(GameOverView).GetMethod("CanAdvance", flags);
+            var method = typeof(GameOverView).GetMethod("CanAdvance", Flags);
             bool CanAdvance(bool focused) => (bool)method.Invoke(view, new object[] { focused });
 
             Assert.IsFalse(CanAdvance(false));
             Assert.IsFalse(CanAdvance(true));
             Assert.IsTrue(CanAdvance(true));
-            view.SendMessage("OnApplicationPause", true);
+            InvokeView(view, "OnApplicationPause", true);
             Assert.IsFalse(CanAdvance(true));
-            view.SendMessage("OnApplicationPause", false);
+            InvokeView(view, "OnApplicationPause", false);
             Assert.IsFalse(CanAdvance(true));
             Assert.IsTrue(CanAdvance(true));
-            view.SendMessage("OnApplicationFocus", false);
-            view.SendMessage("OnApplicationFocus", true);
+            InvokeView(view, "OnApplicationFocus", false);
+            InvokeView(view, "OnApplicationFocus", true);
             Assert.IsFalse(CanAdvance(true));
             Assert.IsTrue(CanAdvance(true));
         }
@@ -104,8 +111,8 @@ public class RecoveryVisualTests
             Assert.AreEqual(active, requests.IsInputLocked);
             if (active)
             {
-                view.SendMessage("OnDisable");
-                view.SendMessage("OnDisable");
+                InvokeView(view, "OnDisable");
+                InvokeView(view, "OnDisable");
             }
             Assert.IsFalse(requests.IsInputLocked);
             Assert.AreEqual(1, finished);

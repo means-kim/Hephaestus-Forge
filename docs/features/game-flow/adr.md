@@ -96,7 +96,7 @@
 
 `supabase/migrations/20261223000000_play_state.sql`에 있다. 시험은 [verify-play-state.sql](./verify-play-state.sql)이다.
 
-`update_play_state`의 payload는 `{"play_time": {"elapsed_ms","active_ms"}, "buff_timer": {"instance_id","elapsed_ms"}, "codex": {"seen","last_category","cover_seen"}}`이고 세 항목은 모두 생략할 수 있다. 응답의 `result`와 `state_changes`는 비어 있다.
+`update_play_state`의 payload는 `{"play_time": {"elapsed_ms","active_ms"}, "buff_timer": {"instance_id","elapsed_ms"}, "codex": {"seen","last_category","cover_seen"}, "shop": {"seen_version"}}`이고 모두 생략할 수 있다. `shop`은 [상점 ADR](../shop/adr.md)의 "상점 NEW 확인"을 따른다. 응답의 `result`와 `state_changes`는 비어 있다.
 
 - **저장 버전을 비교하거나 올리지 않는다.** 5초마다 강화 입력을 막거나 동시에 보낸 강화가 `VERSION_CONFLICT`로 거절되지 않게 하기 위해서다. 재화·장비처럼 버전으로 지키는 값은 바꾸지 않고, 순서는 계정 행 잠금으로 정한다.
 - **시간은 회차 누계를 보내고 서버는 커질 때만 받는다.** 세션별 순번을 따로 두지 않는다. 재전송과 늦은 도착이 시간을 다시 더하지 않으므로 `processed_requests`에도 남기지 않는다. 회차 시작 뒤 실제로 흐른 시간과 전체 시간을 각각 상한으로 쓴다. 늘어난 만큼만 `player_statistics.total_play_ms`에 더한다.
@@ -320,3 +320,9 @@ FLW-35의 탭 감지는 기존 PlayTimeBinder 하나로 유지한다. TrackPlayT
 ### FLW-34·50 안내 이력
 
 기존 TutorialView는 표시만 맡는다. 회차마다 초기화하고 Restored로 받은 tutorial을 먼저 읽는다. TutorialManager는 이력 수신 전 조건을 모으고 T01 중 버프 시간을 멈춘다. 한 거래에서 생긴 조건은 함께 전달한다. T01은 강화 성공 확인만 반영하고 저장하지 않는다. update_play_state는 T02~14 완료와 미확인 목록 및 전체 스킵을 보낸다. 서버는 player_progress.tutorial_state.completed에 T01을 보존하며 완료 목록을 합치고 완료·스킵한 안내를 제외한다. 전송 중 변경되면 다음 저장 때 다시 보낸다.
+
+## 게임필 연동 · 대장간과 종료 화면
+
+ForgeStageView는 배경 단계와 타격을 따로 제어하고 승급과 카메라 효과를 공유한다. 첫 전환과 즉시 복원을 구분한다. 초심 완료 통지 하나로 상세 확인을 시작한다. 독백 클릭 진행과 타이틀 직행은 보류한다. 기존 본편·크레딧·결과 복구 지점은 유지하고 재시작 승인 후에만 재점화한다.
+
+공통 재생과 회수는 [ADR-014](../game-feel/adr.md)를 따른다.

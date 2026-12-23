@@ -60,8 +60,14 @@ public class RunOpeningView : MonoBehaviour
         _age += FrameSeconds(Time.unscaledDeltaTime, Application.isFocused && !_paused);
         if (CrossedImpact(before) && !_retry)
         {
-            _impact?.Play();
-            _sparks?.Play();
+            if (_impact != null)
+            {
+                _impact.Play();
+            }
+            if (_sparks != null)
+            {
+                _sparks.Play();
+            }
         }
         Draw();
         if (_age >= Duration(_retry))
