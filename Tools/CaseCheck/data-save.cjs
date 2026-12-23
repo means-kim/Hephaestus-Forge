@@ -61,17 +61,16 @@ async function main(){
         balance=active.rows[0].balance_version_id
         await require('./save-probes.cjs')({db,check,unknown,balance})
     } finally {await db.close()}
-    unknown(1,'예약 도메인 가입과 로그인','ID와 비밀번호로 가입 성공','실제 Auth와 비밀번호 처리 필요')
-    unknown(2,'대소문자만 다른 ID로 가입','중복 거절, 최초 ID 표기 유지','실제 Auth 중복 처리와 최초 표기 확인 필요')
-    unknown(3,'가입 직후 세션 확인','자동 로그인 후 타이틀 이동','실제 가입 및 클라이언트 전환 필요')
-    unknown(4,'완전 종료 후 로그인 화면 확인','자동 로그인 없이 인증 요구','클라이언트 세션 복원 확인 필요')
+    unknown(1,'모의 인증 식별자와 다른 표시는 식별자 caseb로 초기화','ID와 비밀번호로 가입 성공','실제 Auth와 비밀번호 처리 필요')
+    unknown(2,'프로필 CaseA와 casea 충돌 23505, 인증 메타데이터 변경 후 최초 표기 유지','중복 거절, 최초 ID 표기 유지','실제 Auth 가입 중복 처리 미확인')
+    unknown(3,'모의 세션과 initialize_player의 세션 ID 일치','자동 로그인 후 타이틀 이동','실제 가입 및 클라이언트 전환 필요')
+    unknown(4,'계정 ID만 있고 세션 ID가 없으면 AUTH_REQUIRED, 결과 없음','자동 로그인 없이 인증 요구','실제 재실행과 세션 복원 확인 필요')
     known(7,'game-flow/verify','FAIL RUN','새 회차 시작과 장비·재화·상점 초기화','진행 중, 최고 +0, 대장간 1단계, 초기 상태 검사 통과')
-    unknown(11,'PLAY_OK에서 시간·읽음 저장 확인','변경분을 5초마다 저장','실제 5초 주기와 종료 직전 전송 미확인')
     known(14,'game-flow/verify','FAIL KEEP','재실행 후 유물과 대기 효과 유지','R12 무료 1회와 SB02 1회 유지')
     known(15,'game-flow/verify','FAIL RESTART','새 실행 ID에서 파괴 버프만 제거','파괴 버프 0건, restarted')
     known(16,'game-flow/verify','FAIL SAME_EXECUTION','같은 실행 ID 재개 시 파괴 버프 유지','파괴 버프 1건, 제거 이벤트 없음')
-    unknown(17,'일시 장애와 필수 저장 실패','1·2·4초 후 재시도, 실패 시 진행 중지와 수동 재시도·타이틀 제공','실제 통신과 클라이언트 시계 필요')
-    unknown(23,'경고와 3초 홀드 후 전체 초기화','계정 유지, 진행 초기화와 세션·백업 무효화','SAVE_RESET_OK에서 모의 계정 유지와 초기화 확인. 실제 인증·경고·3초 홀드 미확인')
+    unknown(17,'시간·도감 저장 도중 예외로 원복, 장애 제거 후 같은 ID와 본문으로 성공','1·2·4초 후 재시도, 실패 시 진행 중지와 수동 재시도·타이틀 제공','실제 통신과 재시도 간격·화면 미확인')
+    unknown(23,'SAVE_RESET_OK와 새 모의 세션의 계정 UUID·인증 식별자·최초 표기·분석 ID 보존, 저장 없음','계정 유지, 진행 초기화와 세션·백업 무효화','실제 인증·경고·3초 홀드 미확인')
     for(let i=1;i<=24;i++) assert(results.has(key(i)),key(i))
     assert.equal(results.size,39)
     const body=['# SAV-29 · CDX-22 저장과 복구 대조','',
