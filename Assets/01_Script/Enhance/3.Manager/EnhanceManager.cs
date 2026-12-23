@@ -75,6 +75,10 @@ public class EnhanceManager
 
     public EnhanceBlock Judge(bool isFinal)
     {
+        if (!EnhanceGate.Matches(_equipmentManager.Active, _data.Preview, isFinal))
+        {
+            return EnhanceBlock.Unavailable;
+        }
         EnhanceState required = isFinal ? EnhanceState.TargetReached : EnhanceState.Idle;
         return EnhanceGate.Judge(State, required, _data.Preview, !_sellManager.CanSell);
     }

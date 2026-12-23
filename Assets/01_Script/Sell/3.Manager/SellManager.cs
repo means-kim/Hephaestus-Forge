@@ -125,9 +125,14 @@ public class SellManager
         {
             if (preview.ConfirmLevel != SaleConfirmLevel.None)
             {
-                SetState(SaleState.AwaitingConfirmation);
-                // 확인을 기다리는 사이 다른 요청이나 입력 잠금이 시작될 수 있다.
-                if (!await confirm(preview) || IsBlockedByOthers)
+                bool confirmed;
+                using (_requestStatusManager.LockInput())
+                {
+                    SetState(SaleState.AwaitingConfirmation);
+                    confirmed = await confirm(preview);
+                }
+                // 확인창의 잠금만 반환한 뒤 외부 잠금을 다시 검사한다.
+                if (!confirmed || IsBlockedByOthers)
                 {
                     return null;
                 }
@@ -137,6 +142,7 @@ public class SellManager
             RpcResponseDto<SellResponseDto> response = await send();
             if (response?.Success == true)
             {
+                using IDisposable animationLock = _requestStatusManager.LockInput();
                 _runStateManager.Apply(response.StateChanges);
                 SetState(SaleState.Animating);
                 await play(new SaleSummary(response.Result, _currencyManager.Balance, selected));

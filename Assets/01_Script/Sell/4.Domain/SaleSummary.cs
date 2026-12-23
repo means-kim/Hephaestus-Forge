@@ -12,6 +12,8 @@ public class SaleSummary
         IsStorage = response.SaleType is "stored" or "bulk";
         SoldSlots = MatchSlots(response.Sold, selected);
         HasNewEquipment = response.NewEquipmentId.HasValue;
+        bool single = response.Sold is { Length: 1 };
+        IsFreeReplacement = HasNewEquipment && single ? response.Sold[0].Kind == "zero_value" : false;
         IsShopRefreshed = response.IsShopRefreshed;
         string reason = GetReason(response.SaleType);
         Changes = new[]
@@ -22,7 +24,10 @@ public class SaleSummary
     }
 
     // 보관함은 최대 다섯 칸이다. 거래마다 해시 집합과 열거자를 만들지 않고 선택 순서로 대조한다.
-    private static int[] MatchSlots(SoldItemDto[] sold, IReadOnlyList<(Guid Id, int Slot)> selected)
+    private readonly List<int> _goldSources = new();
+    private readonly List<int> _etherSources = new();
+
+    private int[] MatchSlots(SoldItemDto[] sold, IReadOnlyList<(Guid Id, int Slot)> selected)
     {
         if (sold == null || selected == null)
         {
@@ -46,6 +51,14 @@ public class SaleSummary
                     {
                         slots = new int[selected.Count];
                     }
+                    if (receipt.Gold > 0)
+                    {
+                        _goldSources.Add(count);
+                    }
+                    if (receipt.Ether > 0)
+                    {
+                        _etherSources.Add(count);
+                    }
                     slots[count++] = item.Slot;
                 }
                 break;
@@ -67,6 +80,17 @@ public class SaleSummary
 
     public int[] SoldSlots { get; }
 
+    // 실수령이 있는 재화만 해당 보상을 발생시킨 판매 순번에서 출발한다.
+    public int RewardIndex(int particle, bool ether)
+    {
+        var sources = ether ? _etherSources : _goldSources;
+        if (sources.Count == 0 || (ether ? Ether : Gold) <= 0)
+        {
+            return -1;
+        }
+        return sources[particle % sources.Count];
+    }
+
     // 금액 경계가 결정되기 전에는 최소 규모의 상한만 사용한다.
     public (int Coins, int Gems) ParticleLimits(int size = 1)
     {
@@ -82,6 +106,7 @@ public class SaleSummary
     }
 
     public bool HasNewEquipment { get; }
+    public bool IsFreeReplacement { get; }
 
     public bool IsShopRefreshed { get; }
 

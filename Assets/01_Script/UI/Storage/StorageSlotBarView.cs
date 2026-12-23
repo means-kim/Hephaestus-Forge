@@ -51,6 +51,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     public bool Ready => _input?.Ready == true;
     internal bool SharedCancel { get; set; }
+    internal TutorialUseCase Tutorial { private get; set; }
     internal event Action Opened;
 
     internal bool TryDismiss()
@@ -69,7 +70,12 @@ public class StorageSlotBarView : MonoBehaviour
 
     private bool HasInteraction => _pause != null || _dragPause != null;
 
-    private bool Available => !BlocksRequest && _input.Available;
+    // 버튼 리스너는 컴포넌트를 꺼도 호출될 수 있다.
+    private bool AcceptsInput => enabled && Tutorial?.AllowsOtherInput != false;
+
+    private bool Available => AcceptsInput && RequestAvailable;
+
+    private bool RequestAvailable => !BlocksRequest && _input.Available;
 
     private bool BlocksRequest => _busy || _dragPause != null;
 
@@ -387,9 +393,10 @@ public class StorageSlotBarView : MonoBehaviour
         _busy = true;
         try
         {
+            UniTask<bool> Confirm(SalePreview sale) => _input.ConfirmStoredSaleAsync(sale, ConfirmSaleAsync);
             var response = _selected >= 0
-                ? await _sell.ExecuteAsync(_input.View.Slots[_selected].InstanceId, ConfirmSaleAsync)
-                : await _bulk.ExecuteAsync(ConfirmSaleAsync);
+                ? await _sell.ExecuteAsync(_input.View.Slots[_selected].InstanceId, Confirm)
+                : await _bulk.ExecuteAsync(Confirm);
             Report(response);
         }
         finally
@@ -457,6 +464,16 @@ public class StorageSlotBarView : MonoBehaviour
         finally
         {
             _confirmingSale = false;
+        }
+    }
+
+    // 탭 이탈 시 미확정 입력만 취소하고 기존 메뉴와 전송한 거래는 유지한다.
+    internal void CancelPendingInput()
+    {
+        CancelConfirmation();
+        if (_dragInput != null && !_busy)
+        {
+            EndDrag();
         }
     }
 

@@ -93,6 +93,24 @@ public class GameFeelTests
     }
 
     [Test]
+    public void FinalClockExcludesHiddenTimeAndFirstFrameBack()
+    {
+        var clock = new FinalImpactClock();
+        for (int i = 0; i < 9; i++)
+        {
+            clock.Advance(0.1f, true);
+        }
+        clock.Advance(20, false);
+        clock.Advance(10, true);
+        Assert.Less(clock.Age, FinalImpactClock.StrikeSeconds);
+        clock.Suspend();
+        clock.Advance(0.1f, true);
+        Assert.Less(clock.Age, FinalImpactClock.StrikeSeconds);
+        clock.Advance(0.1f, true);
+        Assert.AreEqual(FinalImpactClock.StrikeSeconds, clock.Age);
+    }
+
+    [Test]
     public void ReplacementSuppressesBlessingAndFullCodexReplacesCategory()
     {
         var flags = GameFeelEvent.Blessing | GameFeelEvent.FullCodex | GameFeelEvent.Category;

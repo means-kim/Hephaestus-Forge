@@ -18,11 +18,20 @@ public class StorageBinder : MonoBehaviour
         }
         _tutorial = tutorial ?? throw new ArgumentNullException(nameof(tutorial));
         _bar.SharedCancel = true;
+        _bar.Tutorial = tutorial;
         _bar.Initialize(input, store, swap, move, combined, sell, bulk, sprite, combo);
         _bar.Opened += Opened;
     }
 
     public bool TryDismiss() => BlocksGameplay && _bar.TryDismiss();
+
+    internal void CancelPendingInput()
+    {
+        if (BlocksGameplay)
+        {
+            _bar.CancelPendingInput();
+        }
+    }
 
     private void Opened() => _tutorial.Notify(TutorialTrigger.Storage);
 

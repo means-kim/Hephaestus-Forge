@@ -8,14 +8,15 @@ public class TutorialTests
     private TutorialUseCase _actions;
     private TutorialDisplayQueue _queue;
     private BuffManager _buffs;
+    private RequestStatusManager _status;
 
     [SetUp]
     public void SetUp()
     {
-        var status = new RequestStatusManager();
-        _buffs = new BuffManager(status, new BuffTimer(() => 0));
+        _status = new RequestStatusManager();
+        _buffs = new BuffManager(_status, new BuffTimer(() => 0));
         _tutorial = new TutorialManager(_buffs);
-        _actions = new TutorialUseCase(_tutorial, status);
+        _actions = new TutorialUseCase(_tutorial, _status);
         _queue = new TutorialDisplayQueue();
         _actions.Bind(_queue.Load, _queue.Enqueue, () => _queue.Close(true));
     }
@@ -60,6 +61,28 @@ public class TutorialTests
     }
 
     [Test]
+    public void MenuInputWaitsForFirstSuccessAndUnlockInEitherOrder()
+    {
+        Assert.IsFalse(_actions.AllowsOtherInput);
+        _tutorial.Load(new TutorialHistoryDto());
+        using (_status.LockInput())
+        {
+            Assert.IsFalse(_actions.CanStrike);
+            Assert.IsFalse(_actions.AllowsOtherInput);
+        }
+        Assert.IsTrue(_actions.CanStrike);
+        Assert.IsFalse(_actions.AllowsOtherInput);
+        using (_status.LockInput())
+        {
+            _tutorial.FirstConfirmed();
+            Assert.IsFalse(_actions.AllowsOtherInput);
+        }
+        Assert.IsTrue(_actions.AllowsOtherInput);
+        _tutorial.Leave();
+        Assert.IsFalse(_actions.AllowsOtherInput);
+    }
+
+    [Test]
     public void CompletionDuringSaveSurvivesLateReplyAndSkipSurvivesNewRun()
     {
         _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true, Completed = new[] { "T02" } });
@@ -83,6 +106,23 @@ public class TutorialTests
         _tutorial.Observe(TutorialTrigger.Codex, 99);
         Assert.IsNull(_queue.Current);
         Assert.IsTrue(_actions.AllowsOtherInput);
+    }
+
+    [Test]
+    public void ReloadDuringPlusFifteenKeepsActiveGuideAheadOfStorage()
+    {
+        var history = new TutorialHistoryDto { FirstCompleted = true, Completed = new[] { "T02" } };
+        _tutorial.Load(history);
+        _tutorial.Observe(TutorialTrigger.None, 15);
+        Assert.AreEqual("T04", _queue.Current);
+        _tutorial.Load(history);
+        Assert.AreEqual("T04", _queue.Current);
+        _actions.Complete(_queue.Close(false));
+        Assert.AreEqual("T05", _queue.Current);
+        _tutorial.Load(history);
+        Assert.AreEqual("T05", _queue.Current);
+        _actions.Complete(_queue.Close(false));
+        Assert.IsNull(_queue.Current);
     }
 
     [Test]

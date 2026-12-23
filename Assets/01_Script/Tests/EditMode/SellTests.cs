@@ -25,6 +25,7 @@ public class SellTests
     private RelicManager _relicManager;
     private SellManager _sellManager;
     private RequestStatusManager _status;
+    private BatchRepository _repository;
 
     [SetUp]
     public void SetUp()
@@ -37,8 +38,9 @@ public class SellTests
         var synergy = new SynergyManager(masterData, _relicManager);
         _buffManager = new BuffManager(_status, new BuffTimer(() => 0));
         var shop = new ShopManager(null, masterData, _status, currency, _relicManager, synergy, _buffManager);
+        _repository = new BatchRepository();
         _sellManager = new SellManager(
-            null, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
+            _repository, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
             new RunStateManager(currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
     }
 
@@ -84,6 +86,71 @@ public class SellTests
     }
 
     [Test]
+    public void 무상_교체는_전액_초과나_보관_판매와_구별한다()
+    {
+        var balance = new CurrencyBalance(new CurrencySnapshotDto());
+        var receipt = new SoldItemDto { Kind = "normal", Gold = 230 };
+        var response = new SellResponseDto
+        {
+            SaleType = "active",
+            Sold = new[] { receipt },
+            NewEquipmentId = Guid.NewGuid(),
+            GoldOverflow = 230
+        };
+        Assert.IsFalse(new SaleSummary(response, balance).IsFreeReplacement);
+        response.GoldOverflow = 0;
+        receipt.Gold = 0;
+        receipt.Kind = "zero_value";
+        var free = new SaleSummary(response, balance);
+        Assert.IsTrue(free.IsFreeReplacement);
+        Assert.AreEqual((0, 0), free.ParticleLimits());
+        response.SaleType = "stored";
+        response.NewEquipmentId = null;
+        Assert.IsFalse(new SaleSummary(response, balance).IsFreeReplacement);
+    }
+
+    [Test]
+    public void 선택_순서와_무상_슬롯을_혼합_판매_영수증에_맞춘다()
+    {
+        var selection = new BulkSaleSelection();
+        var free = Equipment(40, 40, 4);
+        var paid = Equipment(15, 0, 0);
+        var gold = Equipment(10, 0, 2);
+        var storage = new[] { paid, null, gold, null, free };
+        foreach (var item in new[] { free, gold, paid })
+        {
+            Assert.IsTrue(selection.Toggle(item, Config));
+        }
+        var items = selection.Resolve(storage, Config);
+        CollectionAssert.AreEqual(new[] { free, gold, paid }, items);
+        var response = new SellResponseDto
+        {
+            SaleType = "bulk",
+            TotalGold = 755,
+            TotalEther = 1,
+            Sold = new[]
+            {
+                new SoldItemDto { EquipmentId = paid.InstanceId, Gold = 525, Ether = 1 },
+                new SoldItemDto { EquipmentId = gold.InstanceId, Gold = 230 },
+                new SoldItemDto { EquipmentId = free.InstanceId, Kind = "zero_value" }
+            }
+        };
+        var selected = items.Select(item => (item.InstanceId, item.SlotIndex.Value)).ToArray();
+        var balance = new CurrencyBalance(new CurrencySnapshotDto { Gold = 755, Ether = 999 });
+        var summary = new SaleSummary(response, balance, selected);
+        CollectionAssert.AreEqual(new[] { 4, 2, 0 }, summary.SoldSlots);
+        Assert.AreEqual(1, summary.RewardIndex(0, false));
+        Assert.AreEqual(2, summary.RewardIndex(1, false));
+        Assert.AreEqual(1, summary.RewardIndex(2, false));
+        Assert.AreEqual(2, summary.RewardIndex(0, true));
+        response.TotalEther = 0;
+        response.EtherOverflow = 1;
+        Assert.AreEqual(-1, new SaleSummary(response, balance, selected).RewardIndex(0, true));
+        storage[2] = null;
+        Assert.IsEmpty(selection.Resolve(storage, Config));
+    }
+
+    [Test]
     public void 미리보기는_무상_장비를_빼고_유물_배율과_에테르를_더한다()
     {
         // R03(+25%)과 R13(+75%, 에테르 +2)
@@ -117,6 +184,61 @@ public class SellTests
     }
 
     [Test]
+    public void 무상_일괄_판매는_확인과_연출_중_재입력을_막고_외부_잠금은_보존한다()
+    {
+        var item = Equipment(50, 50, 2);
+        var animation = new UniTaskCompletionSource();
+        var pending = _sellManager.SellBatchAsync(new[] { item }, _ =>
+        {
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsTrue(_buffManager.IsTimerPaused);
+            return UniTask.FromResult(true);
+        }, summary =>
+        {
+            Assert.AreEqual((0, 0), summary.ParticleLimits());
+            CollectionAssert.AreEqual(new[] { 2 }, summary.SoldSlots);
+            return animation.Task;
+        });
+        Assert.AreEqual(SaleState.Animating, _sellManager.State);
+        Assert.IsTrue(_status.IsInputLocked);
+        Assert.IsTrue(_buffManager.IsTimerPaused);
+        Assert.IsNull(_sellManager.SellBatchAsync(new[] { item }, null, null).GetAwaiter().GetResult());
+        Assert.AreEqual(1, _repository.Calls);
+        using (_status.LockInput())
+        {
+            animation.TrySetResult();
+            Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsFalse(_buffManager.IsTimerPaused);
+        }
+        Assert.IsTrue(_sellManager.CanSell);
+    }
+
+    private sealed class BatchRepository : SellRepository
+    {
+        public BatchRepository() : base(null)
+        {
+        }
+
+        public int Calls { get; private set; }
+
+        public override UniTask<RpcResponseDto<SellResponseDto>> SellBatchAsync(IReadOnlyList<Guid> equipmentIds)
+        {
+            Calls++;
+            return UniTask.FromResult(new RpcResponseDto<SellResponseDto>
+            {
+                Success = true,
+                StateChanges = Parse(@"{""currency"":{""run_stats"":{},""lifetime_stats"":{}}}"),
+                Result = new SellResponseDto
+                {
+                    SaleType = "bulk",
+                    Sold = new[] { new SoldItemDto { EquipmentId = equipmentIds[0] } }
+                }
+            });
+        }
+    }
+
+    [Test]
     public void 취소하면_요청_없이_끝나고_확인하는_동안_B02를_멈춘다()
     {
         var states = new List<SaleState>();
@@ -133,6 +255,7 @@ public class SellTests
 
         Assert.That(response, Is.Null);
         Assert.That(isPausedWhileConfirming, Is.True);
+        Assert.IsFalse(_status.IsInputLocked);
         Assert.That(canSellWhileConfirming, Is.False);
         Assert.That(_buffManager.IsTimerPaused, Is.False);
         Assert.That(states, Is.EqualTo(new[] { SaleState.AwaitingConfirmation, SaleState.Idle }));

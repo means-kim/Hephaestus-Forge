@@ -27,7 +27,7 @@
 
 - [ ] GF-02 회차와 확정 요청별로 전면 효과를 한 번 선택한다(AN39). 실제 발동 슬롯과 알림은 모두 남긴다. QA01·07에서 요청 재전송과 동시 발동을 확인한다.
   - **남은 확인** #167의 공통 계획이 실제 겹친 판정과 재전송에서 한 번만 실행되는지 확인한다.
-  - 통합 브랜치 `ef8cb42`의 `GameFeelTests`와 `WatchGameFeelUseCase`를 대조한다. 타격 알림마다 ID를 새로 만들므로 동일 응답을 재전송해도 알림이 한 번만 오는지 호출 지점부터 확인한다.
+  - [후속 격리 검사](../game-flow/final-check.md#후속-검사--5deca4f)에서 현행 WatchGameFeelUseCase는 plan.RequestId를 전달하며 EnhanceFeelInputTests와 RunVersionTests로 회차 복귀 후 중복 요청과 새 요청을 구분했다. 실제 슬롯 동시 발동은 미확인이다.
   - [#154](https://github.com/means-kim/Hephaestus-Forge/pull/154)에서 `GameRequestManager.SendAsync` → `RunVersion.TryAdvance` → `EnhanceManager.PresentAsync` → `StrikeRequested`를 대조했다. 같은 저장 버전은 타격 전에 탈락한다. 같은 회차를 이어 할 때도 처리한 요청을 기억한다. `RunVersionTests`·`EnhanceFeelInputTests`·`GameFeelTests`를 참조한다.
   - Unity 확인 필요. `ae60742`의 `WatchGameFeelUseCase`는 여전히 알림마다 ID를 만든다. [원래 요청 ID 전달 요청](https://github.com/means-kim/Hephaestus-Forge/pull/154#issuecomment-7983085412) 반영 뒤 QA01·07에서 타격과 실제 슬롯을 함께 확인한다.
 
@@ -41,6 +41,7 @@
 <a id="gf-04"></a>
 
 - [ ] GF-04 QA01 녹화에서 0·100·300ms 응답별 접촉·결과·SE01 프레임을 비교한다. [ENH-24](../enhance/tasks.md)의 입력 제한은 유지한다. 사용자 결정 전에는 현행 0.08초를 변경하지 않는다.
+  - 12/23 c9d32a1 · .NET 입력 모사에서 대기 중 눌러 같은 프레임에 풀린 입력 1건 → 0건. 0·100·300ms 대기 계산 통과. 음향과 영상 실측은 미확인.
   - 현행 SE01은 응답 후 80ms, ForgeStageView 접촉은 동작 시작 후 140ms다. Unity 확인 필요. QA01 한 번의 녹화에서 지연별 실제 프레임을 비교한다.
   - **남은 확인** 현행 0.08초를 유지하고 지연별 접촉·결과·음향 프레임을 비교한다.
 
@@ -54,6 +55,8 @@
 <a id="gf-06"></a>
 
 - [ ] GF-06 [ENH-24·26](../enhance/tasks.md)의 확정 판정과 [FLW-58](../game-flow/tasks.md)의 망치 동작을 연결한다. 일반 준비 → 접촉 → 복원, SE32 → SE01 → 결과음 한 가지(SE02~09)를 맞춘다. 시점 비교는 GF-04, 파괴 분기는 GF-08, 결과 판독은 QA01~03·07을 따른다.
+  - 12/23 후속 · SE32·01·02~09 매핑을 카탈로그 GUID와 대조했다. .NET 음원 모사에서 같은 ID의 다른 객체를 연속 수신하면 SE32·01·결과음이 반복됐다. 수정 후 성공·완전 보호·대체·파괴 4건에서 요청 A → A → B의 결과음은 각각 2회다. 실제 클립 재생은 미확인.
+  - 12/23 c9d32a1 · NUnitLite ForgeFeelTests 판정 분기 통과. 300ms 후 보호·대체·파괴의 1회 전달은 EnhanceTests에 추가했으며 Unity 실행은 미확인.
   - 접촉 FX15~17·SS05와 미끄러짐 FX18, 대성공 FX19·SS06, 대실패 SS07 재생 코드 작성. Unity 확인 필요. 기존 0.14초 접촉에서 연타와 중단을 확인한다. 타격음은 그대로 둔다.
   - #164에서 보호·대체와 T01·B05 보장 성공을 포함한 8종, 직전 망치 원본 제외, SE32 → SE01 → 결과음 한 개와 최종 SE29를 분리했다. ForgeFeelTests.ImpactUsesAppliedGuaranteeAndProtection과 EnhanceTests의 음원·취소 시험을 사용한다. Unity 확인 필요. QA01~03·07에서 9개 기존 클립과 추가 결과음, 전용 소스 피치, 비활성화·재초기화·연타, 5단위와 10단위가 겹칠 때의 판독을 확인한다.
   - **남은 확인** 일반 타격 8종의 결과·입력 잠금과 종료 시 참조 해제를 확인한다.
@@ -62,6 +65,8 @@
 <a id="gf-07"></a>
 
 - [ ] GF-07 [ENH-01·26](../enhance/tasks.md)의 회차별 구간에 AN33, UI26·27과 SE10을 연결한다. 도착 구간만 강조하고 [S06](../relic-synergy/tasks.md)의 잔여 콤보와 0 파쇄를 구분한다. QA06에서 검증한다.
+  - 12/23 후속 · 실제 재생 분기와 대체 클립으로 29→50 진입음 1회, 50→51과 50→10 추가음 0회, 50→0 종료음 1회를 확인했다. GameScene의 결과 전용 _comboText와 _comboAura 연결은 통합에 요청했다.
+  - 12/23 NUnitLite ComboVersionTests 2건 통과. 구버전·신버전 경계, 건너뛴 구간, 50 → 10 유지와 1 → 0 종료를 확인했다. 소리와 UI는 미확인.
   - UI26·27은 기존 콤보 표시를 따라가고 SS11·12는 성공 강조 구간에만 재생한다. Unity 확인 필요. 결과 화면의 _comboInfo 지정 뒤 교체·잔여 콤보와 50 도달을 확인한다.
   - **남은 확인** #162·#173으로 서버 조회를 확인했다. 7행의 화면·효과음과 S06 복귀를 재생한다.
   - [#162](https://github.com/means-kim/Hephaestus-Forge/pull/162)의 기획 데이터와 [기존 검증 SQL](./verify-combo-tiers.sql)을 사용한다. 같은 버전을 다시 적용하지 않는다. 구버전 5행·신규 7행 조회는 기존 `ComboVersionTests`를 재사용하고 빠진 경계만 보완한다.
@@ -71,15 +76,17 @@
 <a id="gf-08"></a>
 
 - [ ] GF-08 [REL-16](../relic/tasks.md)의 보호·대체와 실제 파괴를 분리하고 AN31·32를 연결한다. [SYN-15·17](../relic-synergy/tasks.md)의 S05와 [BUF-32·33](../buff/tasks.md)의 축복을 한 시간표에 합성한다. 새 검은 한 번만 공개한다. 0~4개 지급과 최대 지급·계승 동시 조건은 QA04·05·10에서 확인한다.
+  - 12/23 후속 · 71ba6e9에서 세션 전환 시 파괴·예약 스킵 취소를 보강했다. 일반·최종 각각 Update와 LateUpdate 직전 교체 모사 통과. 재로그인 영구화는 공용 저장 DTO와 서버 계약 마련까지 보류한다.
+  - 12/23 366d977 · NUnitLite에서 일반·최종 × S05 유무 × 지급 0~4개의 공개 시작 각 1회, 일반 최대 1.43초·최종 3초 계획 확인. 종료 프레임 이중 스킵 모사에서 입력·B02 각 1회 반환. EQ-11·12 관련 EquipmentDomainTests 35건 통과. 실제 검 표시와 시간은 미확인.
   - 보호 SS09와 실제 파괴 SS07·08을 분리하고 S05 SS14·15를 기존 계승 시간표에 연결했다. Unity 확인 필요. 일반·최종의 분리와 건너뛰기, 새 검 단일 공개를 확인한다.
-  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. S05는 실제 파괴와 계승 응답이 모두 있을 때만 잔불·수렴·회오리·날개를 겹치고 기존 검 한 장을 실루엣으로 쓴다. BuffEffectVisualTests의 FinalDestructionRevealsOneBladeAcrossAllAwardCounts·InheritanceStagesShareTheExistingBladeReveal과 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
+  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. S05는 실제 파괴와 계승 응답이 모두 있을 때만 잔불·수렴·회오리·날개를 겹치고 기존 검 한 장을 실루엣으로 쓴다. BuffEffectVisualTests의 DestructionRevealsOneBladeAcrossAllAwardCounts·InheritanceStagesShareTheExistingBladeReveal과 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
   - **남은 확인** 보호·대체·실제 파괴의 연출 분기와 축복 시간 상한을 재생한다.
 
 <a id="gf-09"></a>
 
 - [ ] GF-09 [FLW-53·54](../game-flow/tasks.md)의 홀드·취소와 UI25·AN41을 연결하고 결과 공개 전 색과 소리를 통일한다. 첫 1초 뒤 파괴는 GF-08, 성공은 GF-16으로 넘긴다. 세 결과의 시간 비교는 QA10에서 한 번 녹화한다.
   - `FinalChallengeSequenceTests`에서 첫 1초 경계와 복귀 프레임을 비교한다. `FinalImpactView`는 같은 시도 ID를 다시 받지 않는다. 파괴는 `WaitForStrikeAsync` 뒤 기존 버프 경로, 성공은 `WaitForResultAsync` 뒤 초심 공개로 이어진다. Unity 확인 필요.
-  - **남은 확인** 최종 홀드 취소·세 결과 공통 타격과 전용 음향을 비교한다.
+  - [GF-02·03·09·11·16·17 격리 시험과 재현 절차](../game-flow/final-check.md)를 기록했다. 실제 홀드 취소·세 결과 공통 타격과 전용 음향 비교는 미확인이다.
 
 ## P1. 성장과 거래
 
@@ -107,6 +114,8 @@
 <a id="gf-13"></a>
 
 - [ ] GF-13 [SEL-14](../sell/tasks.md)의 판매 결과와 [STO-11~13](../storage/tasks.md)의 선택 슬롯을 [CUR-10](../currency/tasks.md)의 최신 잔액에 맞춰 표시한다(AN37·38). 선택 강조와 교체 화살표를 구분한다. 보상 규모별 금액 경계는 결정 전까지 보류한다. 거래 검증은 QA08에서 수행한다.
+  - 12/23 후속 · 269519d에서 선택 4→2→0과 재화별 영수증 출발점, 무상 교체와 전액 초과를 구분했다. 보관 슬롯 강조·에테르·실루엣 참조를 통합에 요청했다.
+  - 12/23 9280d55 · NUnitLite 영수증 대조 및 선택·가격·확인 규칙 통과. 별도 판매 모사에서 중복 요청 차단과 외부 잠금 보존 확인. 무상 일괄 판매 슬롯 강조와 0.2초 실측은 미확인.
   - 기존 금화 풀에 SS16을 연결했다. Unity 확인 필요. 일반·일괄·자동 판매와 중단 시 금화 원상 복귀를 확인한다.
   - #164에서 선택 순서와 판매 UUID를 대조하고 실수령만 금화 분산·흡수와 에테르 상승으로 표시한다. 경계 결정 전에는 최소 상한 3개·1개를 사용한다. ForgeFeelTests.SaleUsesReceiptsAndConfirmedSelectionOrder와 SellTests.판매_금화_도착점이_없으면_이동을_생략한다를 사용한다. Unity 확인 필요. QA08에서 #159 CurrencyHudRefreshTests와 함께 도착점 누락, 에테르만 지급, 전액 초과와 0.2초 거래를 함께 확인한다.
   - **남은 확인** 정산·보관·환급 수치와 실제 입자 도착점을 대조한다.
@@ -114,6 +123,8 @@
 <a id="gf-14"></a>
 
 - [ ] GF-14 [SHP-16·17](../shop/tasks.md)의 잠금 유지·카드 전환·획득에서 [CDX-27~29·33](../codex/tasks.md)의 책 펼침과 통합 완성까지 연결한다. 구매 후 도감 재생 주체는 CDX-29 한 곳이다.
+  - [x] `CodexTests.RestoredFinalDetailDoesNotWaitForOldShopOrLoseItsLockToLateCallback`에서 이전 상점의 미완료 콜백을 남긴 채 다음 회차를 복원했다. +100 상세 전 미재생, 상세 후 장비·버프·전체 동시 완성 5초 설정 1회, 이전 콜백 도착 시 새 잠금 유지와 종료 시 해제를 확인했다. 실제 화면 전환은 미확인이다.
+  - [x] GF-14 거래 로직(2026-12-23). 기존 구매 응답 대역을 재사용한 `EnhanceStorageTests.FullBookReplayKeepsLockedOfferAndReturnsToShopOnce`에서 잠긴 2번 상품 유지, 구매 1회 → 유물 → 시너지 → 전체 도감 5초 설정 1회 → 상점 입력 복귀를 확인했다. 도감 대기 중 동일 이벤트 재전달 및 재구매도 포함한다. ShopTests·CodexTests와 상점 연동 2건을 합쳐 별도 .NET NUnitLite 105건 통과. 시험 복사본의 Application.dataPath는 로컬 Assets 경로로 대체했다. 실제 5초 경과·화면·음향·+100 동시 완성은 미확인이다.
   - 갱신은 `ShopTests.RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards`와 `OnlyFreshLegendariesCount`를 참조한다. 잠긴 상품은 뒤집기와 신규 전설 집계에서 제외한다.
   - [#196](https://github.com/means-kim/Hephaestus-Forge/pull/196)의 `EnhanceStorageTests.ShopScreenCompletionChain`에서 구매 반영 → 유물 → 시너지 → 통합 도감 → 상점 복귀와 중간 종료를 화면 대역으로 검사했다. `CodexTests.CompletionReturnsOnceAfterDetailOrDestruction`은 같은 완료 신호를 QA10·11에서 확인할 때 함께 참조한다.
   - **Unity 확인 필요**. QA14는 `CodexTests.BookStopsOnLastFrameInBothDirections`의 책 펼침·덮기 경계를, QA15는 [#190](https://github.com/means-kim/Hephaestus-Forge/pull/190)의 `ContentTeardownTests`와 #196의 `QueuedShopCompletionDropsOnLogoutBeforeNextSnapshot`을 참조한다. 실제 재생에서 잠금 유지와 새 상품 전환, 완성 후 입력·음량·표시 복원을 확인한다.
@@ -138,6 +149,7 @@
 <a id="gf-17"></a>
 
 - [ ] GF-17 QA13의 측정값으로 공통 입자 상한과 풀 크기를 검토한다. 조정했다면 같은 입력으로 변경 전후를 비교한다. 화면 종료 시 회수 결과는 QA15 기록을 참조한다.
+  - 5deca4f에서 공통 취소·화면 비활성화 후 입자 정지와 슬롯 재사용을 대역으로 확인했다. QA13 실측 전까지 상한은 유지한다.
   - [#184](https://github.com/means-kim/Hephaestus-Forge/pull/184)의 독립 .NET 측정은 대장간 음악 슬롯 선택만 대상으로 했다. 실제 프레임과 입자 풀 최고치는 미측정이므로 상한과 풀 크기는 유지한다. Unity 확인 필요.
   - **남은 확인** 동일한 입력으로 세 플랫폼의 풀 회수·할당·상한을 측정한다.
   - 강화·장비·버프·판매 측 진행. 장비는 오라·입자·왜곡을 종류별 한 개씩 재사용한다. 강화 시간·음원은 원본과 분리해 값으로 전달하고 버프 조회와 판매 슬롯 대조의 임시 할당을 줄였다. Unity 확인 필요. QA13에서 14↔16 반복과 판매·연속 강화를 비교하고 QA15에서 비활성화와 잔여 입자 회수를 확인한다. 공통 상한은 변경하지 않았다.

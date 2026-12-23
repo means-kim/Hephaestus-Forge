@@ -261,7 +261,7 @@ public class AnalyticsErrorTests
 
         public List<RpcRequestDto> Sent { get; } = new();
 
-        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, Func<bool> canSend)
         {
             return UniTask.FromResult(new RpcResponseDto<AnalyticsPreferenceDto>
             {
@@ -274,7 +274,7 @@ public class AnalyticsErrorTests
             });
         }
 
-        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>

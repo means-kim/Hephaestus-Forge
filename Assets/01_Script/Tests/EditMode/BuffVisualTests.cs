@@ -3,6 +3,21 @@ using UnityEditor;
 
 public class BuffVisualTests
 {
+    [Test]
+    public void 정렬_뒤에는_포인터_아래_칸의_최신_효과만_표시한다()
+    {
+        var old = new BuffStateDto { SourceId = "B03", RemainingUses = 2 };
+        var previous = new[] { old };
+        var updated = new BuffStateDto { SourceId = "B03", RemainingUses = 1 };
+        var next = new BuffStateDto { SourceId = "B05" };
+        Assert.AreSame(updated, BuffDisplayText.RefreshHover(previous, new[] { updated }, old));
+        Assert.AreSame(next, BuffDisplayText.RefreshHover(previous, new[] { next, updated }, old));
+        Assert.IsNull(BuffDisplayText.RefreshHover(previous, new BuffStateDto[0], old));
+        var overflow = new BuffStateDto[BuffDisplayText.Capacity + 1];
+        overflow[BuffDisplayText.Capacity] = old;
+        Assert.IsNull(BuffDisplayText.RefreshHover(overflow, overflow, old));
+    }
+
     [TestCase(5001, 6, false)]
     [TestCase(5000, 5, true)]
     [TestCase(1, 1, true)]

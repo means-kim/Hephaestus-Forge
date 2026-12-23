@@ -24,7 +24,15 @@ public class TutorialDisplayQueue
         _skipped = skipped;
         _loaded = true;
         _pending.ExceptWith(_seen);
-        _active = _seen.Contains("T01") ? null : "T01";
+        // 같은 회차의 재동기화로 진행 중인 안내를 다음 안내 뒤로 보내지 않는다.
+        if (!_seen.Contains("T01"))
+        {
+            _active = "T01";
+        }
+        else if (_skipped || _seen.Contains(_active))
+        {
+            _active = null;
+        }
         Advance();
     }
 

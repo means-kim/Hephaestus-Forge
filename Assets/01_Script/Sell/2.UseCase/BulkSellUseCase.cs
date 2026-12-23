@@ -54,14 +54,8 @@ public class BulkSellUseCase
 
     private List<EquipmentInstance> GetSelected()
     {
-        List<EquipmentInstance> items = _equipmentManager.Storage.Where(item => item != null)
-            .Where(item => _selection.Ids.Contains(item.InstanceId)).ToList();
-        // 선택 뒤 슬롯이 바뀌었다면 남은 장비만 팔지 않는다.
-        if (items.Count != _selection.Ids.Count || items.Any(item => !BulkSaleSelection.CanSelect(item, _sellManager.Config)))
-        {
-            return new List<EquipmentInstance>();
-        }
-
-        return items;
+        return _selection.Ids.Count == 0
+            ? new List<EquipmentInstance>()
+            : _selection.Resolve(_equipmentManager.Storage, _sellManager.Config);
     }
 }

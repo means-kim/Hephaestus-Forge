@@ -19,7 +19,7 @@ public class AnalyticsWiringTests
     private static readonly string[] OncePerAction =
     {
         "shop_open", "shop_close", "shop_exit_without_purchase", "inventory_open", "inventory_close", "codex_open",
-        "codex_close", "tutorial_help_open", "game_error"
+        "codex_content_viewed", "codex_close", "tutorial_help_open", "game_error"
     };
 
     private Scene _scene;
@@ -140,6 +140,7 @@ public class AnalyticsWiringTests
 
         Set(_codex, "_buffPause", pause);
         Call(_screenBinder, "Update");
+        ((Action<string>)Get(Find<CodexView>(), "ContentSelected")).Invoke("R20");
         Set(_codex, "_buffPause", null);
         Call(_screenBinder, "Update");
 
@@ -235,7 +236,7 @@ public class AnalyticsWiringTests
 
         public List<RpcRequestDto> Sent { get; } = new();
 
-        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request)
+        public override UniTask<RpcResponseDto<AnalyticsReceiptDto>> SubmitEventsAsync(RpcRequestDto request, Func<bool> canSend)
         {
             Sent.Add(request);
             return UniTask.FromResult(new RpcResponseDto<AnalyticsReceiptDto>

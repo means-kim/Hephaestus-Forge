@@ -31,8 +31,13 @@ public class ShopReplacement
     }
 
     // 같은 배치라도 사용 횟수와 성장, 증폭이 바뀌면 반환액이나 교체 효과가 달라진다.
-    public bool Matches(UserRelicDto[] current, int ether)
+    public bool Matches(UserRelicDto[] current, int ether, string offeredId)
     {
+        var incoming = Move.After.Slots.FirstOrDefault(item => item.SlotIndex == Move.Removed.SlotIndex);
+        if (incoming?.RelicId != offeredId)
+        {
+            return false;
+        }
         return ether == _ether && current.Select(PreviewState).SequenceEqual(Move.Before.Slots.Select(PreviewState));
     }
 

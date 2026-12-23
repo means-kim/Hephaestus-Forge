@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
@@ -330,6 +331,37 @@ public class EnhanceTests
     }
 
     [Test]
+    public void 같은_응답을_새_객체로_받아도_결과음은_한번만_재생한다()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            var playback = new EnhanceSoundPlayback();
+            var clips = new List<AudioClip>();
+            int stops = 0;
+            EnhancePresentationPlan Hit(string id) => new(Result("success", 10, 11),
+                new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 11), 0, requestId: id);
+            bool Swing(EnhancePresentationPlan plan) => playback.BeginSwing(plan, catalog, () => stops++, clips.Add);
+            var first = Hit("first");
+            var duplicate = Hit("first");
+            Assert.IsTrue(Swing(first));
+            Assert.IsFalse(Swing(duplicate));
+            Assert.IsFalse(playback.Reveal(duplicate, catalog, clips.Add));
+            Assert.IsTrue(playback.Reveal(first, catalog, clips.Add));
+            Assert.IsFalse(Swing(Hit("first")));
+            var next = Hit("second");
+            Assert.IsTrue(Swing(next));
+            Assert.IsTrue(playback.Reveal(next, catalog, clips.Add));
+            Assert.AreEqual(2, stops);
+            Assert.AreEqual(2, clips.Count(clip => clip == catalog.Resolve(first).Sound));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
     public void 취소와_다음_타격_뒤에는_이전_결과를_버리고_같은_클립을_한번만_재생한다()
     {
         var catalog = CopyCatalog();
@@ -628,6 +660,116 @@ public class EnhanceTests
         result.Protection = new EnhanceProtectionDto { Type = type };
 
         Assert.That(Plan(result).Protection, Is.EqualTo(expected));
+    }
+
+    [TestCase("full", EnhanceImpact.Protection)]
+    [TestCase("replace_drop", EnhanceImpact.Protection)]
+    [TestCase(null, EnhanceImpact.Destruction)]
+    public void 지연된_파괴_판정은_한번만_공개하고_새_검은_버프_연출에_맡긴다(string protection, EnhanceImpact expected)
+    {
+        bool destroyed = protection == null;
+        var result = Result("destroy", 10, destroyed ? 0 : 10);
+        result.IsDestroyed = destroyed;
+        result.Protection = destroyed ? null : new EnhanceProtectionDto { Type = protection };
+        _repository.Response = Response(result, result.LevelAfter, 0);
+        var equipment = new PlayEquipmentEffectUseCase(_equipmentManager);
+        var effects = new PlayEnhanceEffectUseCase(_enhanceManager, null, _sellManager, null, equipment, null);
+        var pending = new UniTaskCompletionSource();
+        var impacts = new List<EnhanceImpact>();
+        int strikes = 0;
+        int replacements = 0;
+        int extraPlays = 0;
+        effects.ResultRequested += plan => impacts.Add(plan.Impact);
+        effects.BuffRequested += plan =>
+        {
+            if (!plan.Result.IsDestroyed)
+            {
+                return UniTask.CompletedTask;
+            }
+            replacements++;
+            return pending.Task;
+        };
+        equipment.Requested += _ =>
+        {
+            extraPlays++;
+            return UniTask.CompletedTask;
+        };
+        var task = _enhanceManager.EnhanceAsync(null, _ =>
+        {
+            strikes++;
+            return UniTask.CompletedTask;
+        }, effects.RevealAsync);
+        _nowMs = 300;
+        Assert.AreEqual(EnhanceBlock.Unavailable, _enhanceManager.Judge(false));
+        Assert.AreEqual(0, strikes);
+        Assert.IsEmpty(impacts);
+        _repository.Complete();
+        Assert.AreEqual(destroyed, _buffManager.IsTimerPaused);
+        Assert.AreEqual(!destroyed, _sellManager.CanSell);
+        pending.TrySetResult();
+        task.GetAwaiter().GetResult();
+        Assert.AreEqual(1, strikes);
+        CollectionAssert.AreEqual(new[] { expected }, impacts);
+        Assert.AreEqual(destroyed ? 1 : 0, replacements);
+        Assert.AreEqual(0, extraPlays);
+        Assert.IsFalse(_buffManager.IsTimerPaused);
+        Assert.IsTrue(_sellManager.CanSell);
+        Assert.AreEqual(EnhanceBlock.None, _enhanceManager.Judge(false));
+    }
+
+    [Test]
+    public void 특수_연출을_다시_연결하면_이전_구독은_남지_않는다()
+    {
+        var root = new GameObject();
+        try
+        {
+            var view = root.AddComponent<SpecialEnhanceEffectView>();
+            var old = new PlayEnhanceEffectUseCase(null, null, null, null, null, null);
+            var current = new PlayEnhanceEffectUseCase(null, null, null, null, null, null);
+            view.Initialize(old);
+            view.Initialize(current);
+            view.Initialize(current);
+            var field = typeof(PlayEnhanceEffectUseCase).GetField(nameof(current.SpecialRequested),
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNull(field.GetValue(old));
+            Assert.AreEqual(1, ((Delegate)field.GetValue(current)).GetInvocationList().Length);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void 응답_직전_입력은_같은_프레임에_잠금이_풀려도_남지_않는다()
+    {
+        var root = new GameObject();
+        root.SetActive(false);
+        try
+        {
+            var view = root.AddComponent<EnhanceInputView>();
+            view.Initialize(new EnhanceUseCase(_enhanceManager, null, null, null));
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var capture = typeof(EnhanceInputView).GetMethod("CaptureInput", flags);
+            var key = typeof(EnhanceInputView).GetField("_isKeyPressed", flags);
+            var pointer = typeof(EnhanceInputView).GetField("_isPointerPressed", flags);
+            _repository.Response = Response(Result("failure", 10, 10), 10, 0);
+            var task = _enhanceManager.EnhanceAsync(null, _ => UniTask.CompletedTask, _ => UniTask.CompletedTask);
+            _nowMs = 300;
+            capture.Invoke(view, new object[] { false });
+            capture.Invoke(view, new object[] { true });
+            _repository.Complete();
+            task.GetAwaiter().GetResult();
+            Assert.AreEqual(false, key.GetValue(view));
+            Assert.AreEqual(false, pointer.GetValue(view));
+
+            capture.Invoke(view, new object[] { false });
+            Assert.AreEqual(true, key.GetValue(view));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     [Test]

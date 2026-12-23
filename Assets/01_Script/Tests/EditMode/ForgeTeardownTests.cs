@@ -64,6 +64,86 @@ public class ForgeTeardownTests
     }
 
     [Test]
+    public void 보호된_판정의_획득_이벤트는_축복이나_잠금을_시작하지_않는다()
+    {
+        var view = _root.AddComponent<BuffEffectView>();
+        var layer = new GameObject("파괴");
+        layer.transform.SetParent(_root.transform);
+        Set(view, "_destruction", layer.AddComponent<BuffDestructionView>());
+        Set(view, "_pool", Array.Empty<BuffBurstView>());
+        Set(view, "_skip", _external.AddComponent(typeof(BuffEffectView).GetField("_skip", Fields).FieldType));
+        _root.SetActive(true);
+        Assert.IsTrue(view.isActiveAndEnabled);
+        var events = new[] { new BuffEventDto { Type = "acquire", BuffId = "B01" } };
+        var task = view.PlayAsync(events, false, false, true, true, null, null);
+        Assert.AreEqual(UniTaskStatus.Succeeded, task.Status);
+        Assert.IsFalse(view.IsPlaying);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 마지막_프레임_스킵은_입력을_소비하고_잠금을_한번만_반환한다(bool special)
+    {
+        var view = _root.AddComponent<BuffEffectView>();
+        var plan = new BuffEffectPlan(4, true, special, true, true, hasInheritance: true);
+        var pause = new Token();
+        var input = new Token();
+        var done = new UniTaskCompletionSource();
+        var button = typeof(BuffEffectView).GetField("_skip", Fields).FieldType;
+        Set(view, "_skip", _external.AddComponent(button));
+        Set(view, "_destruction", _root.AddComponent<BuffDestructionView>());
+        Set(view, "_pool", Array.Empty<BuffBurstView>());
+        Set(view, "_finished", done);
+        Set(view, "_pause", pause);
+        Set(view, "_lock", input);
+        Set(view, "_plan", plan);
+        Set(view, "_time", plan.Total - 0.001f);
+        int skipped = 0;
+        view.SpecialSkipped += () => skipped++;
+        Assert.IsTrue(view.ConsumeEnhanceInput());
+        Assert.IsTrue(view.ConsumeEnhanceInput());
+        Assert.AreEqual(0, input.Count);
+        Set(view, "_time", plan.Total);
+        typeof(BuffEffectView).GetMethod("LateUpdate", Fields).Invoke(view, null);
+        Assert.IsFalse(view.IsPlaying);
+        Assert.AreEqual(UniTaskStatus.Succeeded, done.Task.Status);
+        Disable(view);
+        Assert.AreEqual(special ? 1 : 0, skipped);
+        Assert.AreEqual(1, pause.Count);
+        Assert.AreEqual(1, input.Count);
+    }
+
+    [Test]
+    public void 계정이_바뀌면_이전_파괴_잠금만_반환하고_시청을_기록하지_않는다()
+    {
+        var status = new RequestStatusManager();
+        var manager = new BuffManager(status, new BuffTimer(() => 0));
+        var view = _root.AddComponent<BuffEffectView>();
+        view.Initialize(new BuffUseCase(manager), status);
+        var done = new UniTaskCompletionSource();
+        Set(view, "_session", manager.Presentation.BeginAccount());
+        Set(view, "_finished", done);
+        Set(view, "_pause", manager.PauseTimer());
+        Set(view, "_lock", status.LockInput());
+        Set(view, "_skipPending", true);
+        int notifications = 0;
+        view.Watched += _ => notifications++;
+        view.SpecialSkipped += () => notifications++;
+        manager.Presentation.BeginAccount();
+        using (status.LockInput())
+        {
+            typeof(BuffEffectView).GetMethod("Update", Fields).Invoke(view, null);
+            Assert.IsTrue(status.IsInputLocked);
+            Assert.IsFalse(manager.IsTimerPaused);
+            Assert.AreEqual(UniTaskStatus.Succeeded, done.Task.Status);
+        }
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(view.IsPlaying);
+        Assert.IsNull(manager.Presentation.Changes());
+        Assert.AreEqual(0, notifications);
+    }
+
+    [Test]
     public void DestroyedBuffLayersDoNotKeepInputOrTimerLocked()
     {
         var view = _root.AddComponent<BuffEffectView>();

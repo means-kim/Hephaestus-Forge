@@ -19,12 +19,15 @@ public class SpecialEnhanceEffectView : MonoBehaviour
 
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
+        Unsubscribe();
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.SpecialRequested += PlayAsync;
         gameObject.SetActive(false);
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playEnhanceEffectUseCase != null)
         {

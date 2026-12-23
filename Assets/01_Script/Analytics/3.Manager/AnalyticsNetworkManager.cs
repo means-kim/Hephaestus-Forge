@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 
 // 게임 요청의 전송 시도와 통신 상태를 이벤트로 남긴다. 분석 전송은 GameRequestManager를 거치지 않으므로 여기로 오지 않는다.
 public class AnalyticsNetworkManager
@@ -40,6 +41,12 @@ public class AnalyticsNetworkManager
     // 다시 보낼 때는 같은 request를 넘긴다.
     public Action<string, Exception> StartAttempt(string rpcName, RpcRequestDto request, bool isBackground)
     {
+        // 인증 갱신이나 재시도를 기다리다 이전 세션의 요청이 늦게 시작할 수 있다.
+        if (request.SessionId != _consentManager.SessionId)
+        {
+            return null;
+        }
+
         // 도중에 참여해도 전송 순번이 맞도록 횟수는 항상 센다.
         int index = ++_sendCounts.GetValue(request, _ => new StrongBox<int>()).Value;
         if (!_consentManager.IsCollecting)
@@ -163,11 +170,17 @@ public class AnalyticsNetworkManager
     {
         _waiting.Clear();
         _blocking = null;
+        _blockedAtMs = null;
         _lostAtMs = null;
     }
 
     private static bool IsSync(RpcRequestDto request)
     {
-        return request.Payload.TryGetProperty("mode", out var mode) && mode.GetString() == "sync";
+        if (request.Payload.ValueKind != JsonValueKind.Object || !request.Payload.TryGetProperty("mode", out var mode))
+        {
+            return false;
+        }
+
+        return mode.ValueKind == JsonValueKind.String && mode.GetString() == "sync";
     }
 }

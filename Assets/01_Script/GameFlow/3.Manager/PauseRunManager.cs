@@ -24,6 +24,7 @@ public class PauseRunManager
     }
 
     public event Action Changed;
+    public event Action CancelPendingInput;
     public PauseState State { get; private set; }
     public bool Available => !_away && _run.IsPlaying;
 
@@ -58,6 +59,8 @@ public class PauseRunManager
         }
         if (away)
         {
+            // 확인창과 드래그는 사용자가 응답해야 풀리므로 대기 화면을 띄우기 전에 취소한다.
+            CancelPendingInput?.Invoke();
             Enter();
         }
         else
@@ -77,6 +80,7 @@ public class PauseRunManager
         if (State == PauseState.Playing)
         {
             Freeze();
+            Refresh();
         }
         if (State != PauseState.Saving)
         {

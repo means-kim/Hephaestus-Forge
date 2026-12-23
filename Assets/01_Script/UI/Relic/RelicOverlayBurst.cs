@@ -2,13 +2,40 @@ using System;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 슬롯마다 미리 연결한 Image를 재사용한다. 연출의 정규화된 시간만 사용해 취소 후 남는 입자가 없다.
+// 슬롯이 깨어날 때 준비한 Image를 연출 종료와 취소 후에도 재사용한다.
 [Serializable]
 public sealed class RelicOverlayBurst
 {
     [SerializeField] private Image[] _images = Array.Empty<Image>();
     [SerializeField] private Sprite _spark;
     [SerializeField] private Sprite[] _fragments = Array.Empty<Sprite>();
+
+    internal void Prepare(Image anchor)
+    {
+        if (_images.Length == 0 && _spark != null)
+        {
+            _images = CreateImages(anchor, "Relic spark", Count("legendary"), 14);
+        }
+    }
+
+    internal static Image[] CreateImages(Image anchor, string name, int count, float size)
+    {
+        var images = new Image[count];
+        for (int i = 0; i < count; i++)
+        {
+            var node = new GameObject(name, typeof(RectTransform));
+            node.layer = anchor.gameObject.layer;
+            node.transform.SetParent(anchor.transform.parent, false);
+            node.transform.SetSiblingIndex(anchor.transform.GetSiblingIndex());
+            var image = node.AddComponent<Image>();
+            image.enabled = false;
+            image.raycastTarget = false;
+            image.preserveAspect = true;
+            image.rectTransform.sizeDelta = Vector2.one * size;
+            images[i] = image;
+        }
+        return images;
+    }
 
     public static int Count(string grade) => grade switch
     {

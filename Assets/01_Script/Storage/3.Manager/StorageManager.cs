@@ -75,6 +75,19 @@ public class StorageManager
 
     public SaleSummary Summary(SellResponseDto sale) => _sell.CreateSummary(sale);
 
+    // 개별·일괄 판매 확인 중에는 상점 등 다른 메뉴를 열지 못하게 한다.
+    public async UniTask<bool> ConfirmStoredSaleAsync(SalePreview sale, Func<SalePreview, UniTask<bool>> confirm)
+    {
+        var original = _equipment.Storage;
+        var context = RequestContext?.Invoke();
+        using var input = _status.LockInput();
+        if (confirm == null || !await confirm(sale))
+        {
+            return false;
+        }
+        return original == _equipment.Storage && context == RequestContext?.Invoke();
+    }
+
     public async UniTask<RpcResponseDto<StorageResponseDto>> MoveAsync(int from, int to, Func<StorageResponseDto, UniTask> play)
     {
         if (!Ready || !Available)
@@ -178,6 +191,7 @@ public class StorageManager
         {
             SaleConfirmLevel.Blocked => UniTask.FromResult(false),
             SaleConfirmLevel.None => UniTask.FromResult(true),
+            _ when confirm == null => UniTask.FromResult(false),
             _ => confirm(new SalePreview(sale.Equipments, sale.Gold, sale.Ether, level, lost))
         };
     }
@@ -191,11 +205,20 @@ public class StorageManager
         }
 
         StorageSlots slots = Slots;
+        if (action == StorageAction.ConfirmSwap && confirm == null)
+        {
+            return null;
+        }
         if (!slots.CanStore || !slots.Contains(index))
         {
             return null;
         }
 
+        // 만석 화면의 이전 선택으로 빈칸이 생긴 뒤에도 판매하지 않는다.
+        if (action == StorageAction.OpenFullManagement && slots.EmptyCount != 0)
+        {
+            return null;
+        }
         EquipmentInstance target = slots[index];
         if ((target == null) != (action == StorageAction.Store))
         {

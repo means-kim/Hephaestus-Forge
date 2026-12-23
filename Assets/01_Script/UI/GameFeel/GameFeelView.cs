@@ -22,6 +22,7 @@ public sealed class GameFeelView : MonoBehaviour
     private float _alpha;
     private float _speed;
     private float _age;
+    private FinalImpactClock _finalClock;
     private bool _sounded;
     private bool _burst;
     private bool _paused;
@@ -66,6 +67,14 @@ public sealed class GameFeelView : MonoBehaviour
         }
         RestoreFrame();
         _plan = plan;
+        if (plan.Focus == GameFeelFocus.Final)
+        {
+            _finalClock = new FinalImpactClock();
+            if (_paused || !Application.isFocused)
+            {
+                _finalClock.Suspend();
+            }
+        }
         _age = 0;
         _burst = false;
         _sounded = false;
@@ -78,7 +87,22 @@ public sealed class GameFeelView : MonoBehaviour
         _speed = _hit == null ? 0 : _hit.speed;
     }
 
-    private void OnApplicationPause(bool paused) => _paused = paused;
+    private void OnApplicationPause(bool paused)
+    {
+        _paused = paused;
+        if (paused)
+        {
+            _finalClock?.Suspend();
+        }
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+        {
+            _finalClock?.Suspend();
+        }
+    }
 
     private void Update()
     {
@@ -88,11 +112,19 @@ public sealed class GameFeelView : MonoBehaviour
         }
         if (!Application.isFocused)
         {
+            _finalClock?.Suspend();
             return;
         }
-
-        _age += Mathf.Min(0.1f, Time.unscaledDeltaTime);
-        bool final = _plan.Focus == GameFeelFocus.Final;
+        bool final = _finalClock != null;
+        if (final)
+        {
+            _finalClock.Advance(Time.unscaledDeltaTime, true);
+            _age = _finalClock.Age;
+        }
+        else
+        {
+            _age += Mathf.Min(0.1f, Time.unscaledDeltaTime);
+        }
         float contact = final ? 0.9f : 0.14f;
         float elapsed = _age - contact;
         if (_plan.Focus is GameFeelFocus.GreatSuccess or GameFeelFocus.Final)
@@ -139,7 +171,7 @@ public sealed class GameFeelView : MonoBehaviour
             float pulse = elapsed < 0 ? 0 : 1 - Mathf.Clamp01(elapsed / 0.1f);
             _flash.alpha = Mathf.Lerp(_alpha, 1, pulse);
         }
-        if (_age >= (final ? 1 : 0.32f))
+        if (_age >= (final ? FinalImpactClock.StrikeSeconds : 0.32f))
         {
             // 공통 타격이 끝나기 전에는 최종 결과를 소리로 알리지 않는다.
             if (_record != null && _plan.Input.Has(GameFeelEvent.Record))
@@ -163,6 +195,7 @@ public sealed class GameFeelView : MonoBehaviour
         }
         _focusLines.Hide();
         _plan = null;
+        _finalClock = null;
         if (_frame != null)
         {
             _frame.anchoredPosition = _position;

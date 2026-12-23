@@ -18,6 +18,7 @@ public class EvolutionEffectView : MonoBehaviour
 
     private const float Transition = 0.3f;
     private System.Guid? _owner;
+    private int _arrival;
     private float _elapsed;
     private float _duration;
     private Vector3 _rest;
@@ -34,13 +35,14 @@ public class EvolutionEffectView : MonoBehaviour
 
     private void BeginGrowth(System.Guid owner, float duration)
     {
-        if (!isActiveAndEnabled)
+        if (!isActiveAndEnabled || _playEquipmentEffectUseCase.ActiveLevel is not int arrival)
         {
             return;
         }
 
         CancelPlayback();
         _owner = owner;
+        _arrival = arrival;
         _duration = duration;
         _elapsed = 0;
         _rest = _equipment.localScale;
@@ -57,7 +59,9 @@ public class EvolutionEffectView : MonoBehaviour
         }
 
         _elapsed += Time.unscaledDeltaTime;
-        if (_owner != _playEquipmentEffectUseCase.ActiveId || _elapsed >= _duration)
+        // 긴 승급 잔광 도중 같은 검이 하락해도 이전 등급의 빛을 남기지 않는다.
+        bool changed = _owner != _playEquipmentEffectUseCase.ActiveId || _playEquipmentEffectUseCase.ActiveLevel < _arrival;
+        if (changed || _elapsed >= _duration)
         {
             CancelPlayback();
             return;

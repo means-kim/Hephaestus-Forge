@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // 일괄 판매할 보관 장비를 고른다.
 public class BulkSaleSelection
@@ -33,5 +34,23 @@ public class BulkSaleSelection
     public void Clear()
     {
         _ids.Clear();
+    }
+
+    // 슬롯 정렬이 바뀌어도 확인창과 판매 연출은 사용자가 선택한 순서를 따른다.
+    public List<EquipmentInstance> Resolve(IReadOnlyList<EquipmentInstance> storage, SellConfigDto config)
+    {
+        var items = new List<EquipmentInstance>(_ids.Count);
+        foreach (Guid id in _ids)
+        {
+            var item = storage.FirstOrDefault(candidate => candidate?.InstanceId == id);
+            if (!CanSelect(item, config))
+            {
+                // 누락되거나 +99가 된 장비가 있으면 부분 판매하지 않는다.
+                items.Clear();
+                break;
+            }
+            items.Add(item);
+        }
+        return items;
     }
 }

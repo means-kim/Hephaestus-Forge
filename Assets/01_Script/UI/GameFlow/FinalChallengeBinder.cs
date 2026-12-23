@@ -15,6 +15,7 @@ public sealed class FinalChallengeBinder : MonoBehaviour
     private Action _recordSeen;
     private bool _active;
     private bool _submitted;
+    private Guid? _equipmentId;
 
     public void Initialize(GetEnhanceDisplayUseCase display, LeaveRunUseCase leave,
         RecordFinalChargeUseCase charge, Func<bool> alreadySeen, Action recordSeen)
@@ -48,21 +49,28 @@ public sealed class FinalChallengeBinder : MonoBehaviour
             return;
         }
         var display = _display.Execute();
-        if (display.State == EnhanceState.TargetReached && display.Preview != null)
+        if (display.FinalEquipmentId is Guid equipmentId)
         {
             if (!_view.isActiveAndEnabled)
             {
                 return;
             }
+            if (_active && _equipmentId != equipmentId)
+            {
+                Leave();
+            }
             if (!_active || !_view.IsActive)
             {
+                // 방어 또는 요청 거절로 같은 장비가 돌아오면 진입 시간을 다시 부과하지 않는다.
+                bool resume = _submitted && _equipmentId == equipmentId;
+                _equipmentId = equipmentId;
                 _active = true;
                 _submitted = false;
                 if (_music != null)
                 {
                     _music.EnterChallenge();
                 }
-                _view.Enter(_alreadySeen());
+                _view.Enter(_alreadySeen(), resume);
             }
             return;
         }

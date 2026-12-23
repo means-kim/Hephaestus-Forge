@@ -33,9 +33,11 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private Animator _accentMotion;
     [SerializeField] private Image[] _echoes = System.Array.Empty<Image>();
     [SerializeField] private Image[] _smoke = System.Array.Empty<Image>();
+    [SerializeField] private Sprite[] _smokeFrames = System.Array.Empty<Sprite>();
 
     private Vector3 _counterRest;
     private Quaternion _energyRest;
+    private Sprite _energySprite;
     private string _owner;
     private string _playing;
     private int _version;
@@ -112,6 +114,20 @@ public class RelicEffectView : MonoBehaviour
         }
 
         _energyRest = _energy.transform.localRotation;
+        _energySprite = _energy.sprite;
+        _burst.Prepare(_energy);
+        if (_smoke.Length == 0 && _smokeFrames.Length > 0)
+        {
+            _smoke = RelicOverlayBurst.CreateImages(_energy, "R19 Smoke", _smokeFrames.Length, 48);
+            for (int i = 0; i < _smoke.Length; i++)
+            {
+                _smoke[i].sprite = _smokeFrames[i];
+            }
+        }
+        if (_echoes.Length == 0)
+        {
+            _echoes = RelicOverlayBurst.CreateImages(_energy, "R20 Echo", 3, 48);
+        }
         if (_counter != null)
         {
             _counterRest = _counter.localScale;
@@ -206,6 +222,17 @@ public class RelicEffectView : MonoBehaviour
             bool fork = cue.RelicId == "R17" && !cue.IsChargingOnly;
             var lightning = fork && _gameFeelArt != null ? _gameFeelArt.Find("SS13") : null;
             bool useSheet = lightning?.FrameAt(0) != null;
+            if (cue.RelicId == "R20" && icon != null)
+            {
+                _energy.sprite = icon;
+                foreach (var echo in _echoes)
+                {
+                    if (echo != null)
+                    {
+                        echo.sprite = icon;
+                    }
+                }
+            }
             void DrawMotion(float t, float pulse)
             {
                 bool incoming = cue.IsChargingOnly;
@@ -525,6 +552,7 @@ public class RelicEffectView : MonoBehaviour
         if (_energy != null)
         {
             _energy.transform.localRotation = _energyRest;
+            _energy.sprite = _energySprite;
         }
         for (int i = 0; i < _moving.Length; i++)
         {

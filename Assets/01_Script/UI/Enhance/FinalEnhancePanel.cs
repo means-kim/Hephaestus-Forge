@@ -15,6 +15,11 @@ public class FinalEnhancePanel : MonoBehaviour
 
     public void Initialize(FinalEnhanceUseCase finalEnhanceUseCase, GetEnhanceDisplayUseCase getEnhanceDisplayUseCase)
     {
+        if (_getEnhanceDisplayUseCase != null)
+        {
+            _holdButton.CancelHold();
+            Unsubscribe();
+        }
         _finalEnhanceUseCase = finalEnhanceUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
@@ -24,7 +29,9 @@ public class FinalEnhancePanel : MonoBehaviour
 
     private void Challenge() => ChallengeAsync().Forget();
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_holdButton != null)
         {
