@@ -116,7 +116,11 @@ public class ShopPopupView : MonoBehaviour
 
     private void Cancel(InputAction.CallbackContext context) => TryDismiss();
 
-    internal void CancelWarning() => _choice?.TrySetResult(false);
+    internal void CancelWarning()
+    {
+        _open?.CancelApproval();
+        _choice?.TrySetResult(false);
+    }
 
     internal bool TryDismiss()
     {
@@ -142,14 +146,9 @@ public class ShopPopupView : MonoBehaviour
 
     private async UniTask CloseAsync()
     {
-        if (_choice != null)
+        if (_choice != null || !_open.CanInteract)
         {
             CancelWarning();
-            return;
-        }
-
-        if (!_open.CanInteract)
-        {
             return;
         }
 
