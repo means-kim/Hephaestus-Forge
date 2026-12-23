@@ -460,6 +460,32 @@ public class CodexTests
         manager.Close();
     }
 
+    [TestCase("basic", "success_add", true, "기본 축복 · +99 최종 강화 적용", "횟수를 모두 사용")]
+    [TestCase("enhanced", "great_success_add", false, "강화 축복 · +99 최종 강화 미적용", "지속 시간 만료")]
+    [TestCase("basic", "break_reduction", true, "기본 축복 · +99 최종 강화 적용", "횟수를 모두 사용")]
+    [TestCase("basic", "slip_great_fail_reduction", false, "기본 축복 · +99 최종 강화 미적용", "그 장비를 판매")]
+    [TestCase("special", "guaranteed_success", false, "특수 축복 · +99 최종 강화 미적용", "횟수를 모두 사용")]
+    [TestCase("enhanced", "great_success_level_add", false, "강화 축복 · +99 최종 강화 미적용", "대성공할 때만")]
+    [TestCase("special", "success_level_add", false, "특수 축복 · +99 최종 강화 미적용", "목표 단계 도달")]
+    [TestCase("enhanced", "drop_protection", false, "강화 축복 · +99 최종 강화 미적용", "실제로 막을 때만")]
+    public void BuffDetailExplainsEffectAndConditionsOnlyAfterRegistration(
+        string category, string effect, bool final, string heading, string condition)
+    {
+        var source = JsonSerializer.SerializeToElement(new
+        {
+            name = "축복",
+            description = "효과 설명",
+            category,
+            effect_type = effect,
+            applies_final = final
+        });
+        var item = new CodexItemDto { Category = "buff", ContentId = "B01", DisplayId = "B01", Hint = "힌트" };
+        string detail = CodexCard.Create(item, new CodexEntryDto { Status = "registered" }, source).DetailText();
+        StringAssert.Contains($"{heading}\n효과 설명\n발동 · ", detail);
+        StringAssert.Contains(condition, detail);
+        StringAssert.DoesNotContain("효과 설명", CodexCard.Create(item, null, source).PreviewText());
+    }
+
     [Test]
     public void GrowthRowsUseRuleLimitsAndUnroundedWeights()
     {
