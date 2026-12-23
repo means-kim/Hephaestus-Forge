@@ -25,9 +25,23 @@ public class ContentEventTests
             Set("_detail", root.AddComponent<TextMeshProUGUI>());
             var card = CodexCard.Create(new CodexItemDto { ContentId = "R20", Category = "relic" }, null, default);
             Set("_page", new CodexPage { Cards = new[] { card } });
-            view.Bind(new OpenCodexUseCase(null), null, null, null);
+            var status = new RequestStatusManager();
+            var buffs = new BuffManager(status, new BuffTimer(() => 0));
+            var manager = new CodexManager(null, null, buffs, status, null);
+            manager.Resume(new CodexStateDto
+            {
+                Entries = System.Array.Empty<CodexEntryDto>(),
+                Growth = new CodexGrowthDto { Target = 55 }
+            });
+            var open = new OpenCodexUseCase(manager);
+            view.Bind(open, null, null, null);
+            Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
             var events = new List<string>();
             view.ContentSelected += events.Add;
+            open.SyncPause(true, false);
+            button.onClick.Invoke();
+            Assert.IsEmpty(events);
+            open.SyncPause(false, true);
             button.onClick.Invoke();
             var select = typeof(CodexView).GetMethod("Select", flags);
             select.Invoke(view, new object[] { 0, false });
@@ -35,6 +49,8 @@ public class ContentEventTests
             Set("_showingCover", true);
             button.onClick.Invoke();
             CollectionAssert.AreEqual(new[] { "R20" }, events);
+            open.Close();
+            Assert.IsFalse(status.IsInputLocked);
         }
         finally
         {
