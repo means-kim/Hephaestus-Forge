@@ -1,5 +1,33 @@
 # 음원 연결표
 
+## 2026-12-23 격리 Play 3차 · GF-01, QA02·04·08·10~12
+
+`72d1cd62` GameScene, Unity 6000.3.22f1, 20:03~20:17 KST. 모의 인증과 PGlite 메모리 DB에 #313 `0e08afed`와 일치하는 cases.cjs를 사용했다. 시작 상태와 판정은 모의 설정이다. 이어하기에서 READY 11종을 확인한 뒤 Game View에서 Input System 키·마우스와 EventSystem 포인터로 조작했다. 아래 파일은 로컬 `Logs/visual-play/`에만 있다. 응답은 `qa3-cases.txt`, 콘솔 누계는 `qa3-boot.txt`와 `qa3-end.txt`를 대조한다.
+
+| 구간 | 관찰 및 재현 | 근거 |
+| --- | --- | --- |
+| 1920×1080 최종 도전 | +98 → +99. 1초 홀드를 놓자 게이지 0, 최종 응답 없음. 새 1.62초 홀드에서 +100. R11 방어는 4.35초간 누른 채로 5/5 → 4/5 한 번, +99 유지. 다시 누르면 +100. | qa3-cancel99-events.txt, qa3-win.txt, qa3-defense.txt, qa3-rehold.txt |
+| 최종음 | 성공 두 번 모두 공통 타격 소스가 0.123초와 0.113초 만에 꺼진 프레임에 SE25 전용 소스가 켜졌다. 첫 성공 혼합음에서 SE29 잔향이 끊기고 SE25가 들렸다. 방어와 파괴에서는 타격 소스가 약 1초 유지됐다. #336 전 관찰이다. | qa3-win.wav, qa3-break.wav, qa3-{win,rehold,def,break,legacy}-events.txt |
+| 1440×1080 파괴 | 일반 파괴는 새 +0, S05는 +49와 대성공 100%. 축복 4개, SE39 피치 1 활성 구간 각 0.830초와 0.834초. 파괴 혼합음에서 축복음 확인. 1920×1080 후속 강화는 각각 10G로 +4, 대성공으로 +70. | qa3-newblade.png, qa3-legacybless.png, qa3-legacyhud.png, qa3-postDnext.txt, qa3-postI2.txt |
+| 엔딩 | 첫 상세에서 입력이 풀리지 않아 Esc 후 계속하기로 진행했다. 다음 회차에서 마우스 입력만으로 상세까지 진행하니 계속하기가 활성화됐다. 플레이어 프레임 51208에 새 Space로 본편 진입, 51209에 해제. 첫 정지는 제품 결함으로 확정할 수 없다. 첫 본편 MU06 소스 20초, MU07 소스 약 19.97초, 감사 문구 → 결과 → 타이틀 → 새 게임. 크레딧에서 Esc와 탭 왕복 시 저장 메뉴 없음. Play 종료 시 DB가 사라져 강제 종료 복원은 미확인. | qa3-mouseDetail-frames.txt, qa3-newSpace-frames.txt, qa3-newstory-events.txt, qa3-thanks2.png, qa3-result.png, qa3-creditAway.txt |
+| 회생과 소진 | 1440×1080 소진 결과와 재도전 확인. 회생에서는 부족액 10G와 상점 2번 안내. 두 해상도에서 가격은 별도 줄이고 구매와 잠금 버튼이 보였다. 1920×1080 포기 중 Esc로 일시정지 중첩, 계속하기 뒤 포기 확인 유지. 승인하면 finish_run 응답 1건. 별도 회생에서 R08 구매 후 0G 무료 강화 +1. | qa3-overend.png, qa3-prices1440.png, qa3-prices1920.png, qa3-giveEsc.png, qa3-yes.txt, qa3-free.txt |
+| 거래·복귀 | +21 자동 판매 1,001,483G와 2에테르, 보관 +10~14 유지. 5개 일괄 판매 1,429G 추가 후 재진입 1,002,912G와 2에테르. +99는 자동 판매 정지. 처리 전 4회 유실 뒤 수동 재시도, 처리 후 1회 유실 뒤 자동 재시도 모두 +41, 999,547G. R19와 S05 동시 보유 시 파괴 대신 +50 → +40. | qa3-autobatch.png, qa3-batch.txt, qa3-target99.png, qa3-retried.txt, qa3-restored.txt, qa3-r19input.txt |
+
+시작 오류·경고 0건에서 종료 오류 4건과 경고 1건으로 늘었다. 검색 인덱싱 예외 1건, equipment_021 키 누락 3건, 폰트 임포트 경고 1건이다. 장비 도감 두 번째 페이지 E21 그림 공백은 `qa3-e21detail.png`, +99 재화 가림은 `qa3-target99.png`, 결과 성장과 엔딩 겹침은 `qa3-result.png`에 남겼다. 이 후보 이후 수정분은 재생 검증에 포함하지 않았다.
+
+## 2026-12-23 격리 Play 2차 · GF-01 일부
+
+Unity 6000.3.22f1에서 `7ced9867`의 GameScene을 19:51~19:56 KST에 재생했다. 인증은 고정 대역, RPC는 PGlite 메모리 DB였다. 입력은 Input System 키 큐와 EventSystem 중앙 레이캐스트 후 포인터 이벤트 전달을 사용했다. 아래 파일은 codex-visual의 로컬 `Logs/visual-play/`에 있다.
+
+| 화면과 입력 | 실제 관찰 | 근거 |
+| --- | --- | --- |
+| 1920×1080 첫 강화 안내 | Esc, Scene 탭 왕복, 일시정지 버튼에서 각각 계속하기가 안내보다 먼저 적중했다. 강화 응답 없이 +0 유지 후 새 Space로 +1. 두 해상도에서 콤보 테두리가 1 COMBO를 가리지 않았다. | qa2-esc.txt, qa2-pause.txt, qa2-first.png, qa2-first1440.png |
+| 1440×1080 연속 Space | 간격 0.194초에서 강화 응답 1건, 0.257초에서 2건 증가했다. 두 번째 표본에서 SE25 전용 소스는 첫 입력 0.012초, 다음 입력 0.269초 뒤 0.367~0.946초에 재생 상태였다. | qa2-pair.txt, qa2-pair26.txt, qa2-pair26-events.txt |
+| 1440×1080 보관함 | 상세에서 Esc로 확인만 취소 후 다시 교체했다. 상세와 만석 모두 Accept 정렬 3이 뒤 패널 2보다 먼저 적중했고 각각 교체 응답 1건, 활성과 첫 칸 +1 ID 교차 일치, 콤보 표시 해제. 상세 교체 후 저장과 이어하기에서 회차·위치·990G 유지. 만석 5번 판매 후 보관과 이어하기에서 새 +0과 5번 +1 및 915G 유지. 5개 일괄 판매 뒤 982G. | qa2-confirm.txt, qa2-swap.txt, qa2-resume.txt, qa2-fullswap.txt, qa2-sellresume.txt, qa2-all.png, qa2-bulk.png |
+| 상점 | 1920×1080과 1440×1080 첫 상품 3개의 가격 끝 글자가 단독 줄로 떨어지지 않았다. #293 적용 전 표본이다. | qa2-shop1920.png, qa2-shop1440.png |
+
+첫 연타의 혼합 출력 `qa2-pair.wav`에서 금속 타격과 배경 음악을 들었다. SE25 단독 청취와 개별 재생 횟수, 두 번째 응답 시각은 미확인이다. RPC 수는 응답 로그 줄 수다. 콘솔 오류는 시작 전 0건, 종료 직후 1건으로 검색 인덱싱 중 UnityEditor.Search.SearchDatabase에서 ArgumentOutOfRangeException이 기록됐다. `qa2-boot.txt`와 `qa2-end.txt`의 누적 수를 사용했다.
+
 ## 2026-12-23 마감 후보 · GF-01
 
 #267의 `7b198c2`와 `df4fdca`는 같은 트리다. 전용 추출본 `hf-visual-7b198c2`의 Assets·Packages·ProjectSettings 3,595개 파일을 Git 객체와 비교했다. 줄바꿈 정규화 후 차이는 0건이다. WAV 139종의 .meta GUID를 Assets 전체의 .unity, .prefab, .asset, .anim과 대조했다. 직접 참조는 **75종**, 미참조는 **64종**이다. 중복 GUID는 한 번만 세었다. 동적 로드와 실제 출력은 미확인이다. 아래의 108종 표는 과거 기록이다.
