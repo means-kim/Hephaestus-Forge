@@ -38,6 +38,7 @@ public class RelicEffectView : MonoBehaviour
     private Vector3 _counterRest;
     private Quaternion _energyRest;
     private Sprite _energySprite;
+    private Vector2 _energySize;
     private string _owner;
     private string _ownerRelicId;
     private string _playing;
@@ -121,6 +122,7 @@ public class RelicEffectView : MonoBehaviour
         _pathParent = bar != null ? bar.transform : _energy.transform.parent;
         _energyRest = _energy.transform.localRotation;
         _energySprite = _energy.sprite;
+        _energySize = _energy.rectTransform.sizeDelta;
         _burst.Prepare(_energy);
         if (_smoke.Length == 0 && _smokeFrames.Length > 0)
         {
@@ -237,14 +239,20 @@ public class RelicEffectView : MonoBehaviour
             bool fork = cue.RelicId == "R17" && !cue.IsChargingOnly;
             var lightning = fork && _gameFeelArt != null ? _gameFeelArt.Find("SS13") : null;
             bool useSheet = lightning?.FrameAt(0) != null;
-            if (cue.RelicId == "R20" && icon != null)
+            var chain = cue.BreaksChain && _gameFeelArt != null ? _gameFeelArt.Find("FX25")?.FrameAt(0) : null;
+            var sigil = cue.RelicId == "R20" && _gameFeelArt != null ? _gameFeelArt.Find("FX26")?.FrameAt(0) : null;
+            if (cue.RelicId == "R20")
             {
-                _energy.sprite = icon;
+                _energy.sprite = sigil != null ? sigil : icon ?? _energySprite;
+                if (sigil != null)
+                {
+                    _energy.rectTransform.sizeDelta = sigil.rect.size;
+                }
                 foreach (var echo in _echoes)
                 {
                     if (echo != null)
                     {
-                        echo.sprite = icon;
+                        echo.sprite = _energy.sprite;
                     }
                 }
             }
@@ -269,7 +277,7 @@ public class RelicEffectView : MonoBehaviour
                         _path = RelicPathGraphic.Create(_pathParent);
                         _path.transform.SetAsFirstSibling();
                     }
-                    _path.Draw(cue.RelicId, source, target, t);
+                    _path.Draw(cue.RelicId, source, target, t, chain);
                 }
                 if (cue.BreaksChain)
                 {
@@ -283,7 +291,8 @@ public class RelicEffectView : MonoBehaviour
                     _energy.transform.localRotation = _energyRest * Quaternion.Euler(0, 0, -360f * t);
                 }
                 _energy.transform.position = Vector3.Lerp(source, target, travel);
-                Show(_energy, cue.Absorbs ? new Color32(98, 207, 255, 255) : _color, pulse);
+                Color tint = cue.Absorbs ? new Color32(98, 207, 255, 255) : _color;
+                Show(_energy, sigil != null ? Color.white : tint, pulse);
                 if (_counter != null && (cue.Charging || cue.Absorbs))
                 {
                     _counter.localScale = _counterRest * (1f + 0.25f * Pulse(t, cue.Absorbs ? 0.8f : 0.5f, 1f));
@@ -532,7 +541,7 @@ public class RelicEffectView : MonoBehaviour
         ReleaseProtection();
         if (_path != null)
         {
-            _path.enabled = false;
+            _path.ClearPath();
         }
         if (_playing != null && HasMotion())
         {
@@ -563,6 +572,7 @@ public class RelicEffectView : MonoBehaviour
         {
             _energy.transform.localRotation = _energyRest;
             _energy.sprite = _energySprite;
+            _energy.rectTransform.sizeDelta = _energySize;
         }
         for (int i = 0; i < _moving.Length; i++)
         {

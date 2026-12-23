@@ -8,6 +8,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
     [SerializeField] private RectTransform _motion;
 
     [SerializeField] private Animator _motionLayer;
+    [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     [SerializeField] private Accent[] _accents = System.Array.Empty<Accent>();
 
     // 전용 클립이 없는 경우에만 지정된 UI 그림을 움직인다.
@@ -24,6 +25,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
     private Vector2 _origin;
     private Vector3 _rest;
     private float _remaining;
+    internal string PlayingId { get; private set; }
 
     internal static bool CanPlay(string id) => !string.IsNullOrEmpty(id) && id != "S05";
 
@@ -53,8 +55,9 @@ public class SynergyTriggerEffectView : MonoBehaviour
             {
                 continue;
             }
-            accent.Parts = new Image[accent.Sprites.Length];
-            for (int i = 0; i < accent.Sprites.Length; i++)
+            var sprites = TriggerSprites(accent.Id, accent.Sprites);
+            accent.Parts = new Image[sprites.Length];
+            for (int i = 0; i < sprites.Length; i++)
             {
                 var node = new GameObject(accent.Id, typeof(RectTransform));
                 node.layer = _motion.gameObject.layer;
@@ -63,14 +66,45 @@ public class SynergyTriggerEffectView : MonoBehaviour
                 image.raycastTarget = false;
                 image.enabled = false;
                 image.preserveAspect = true;
-                image.sprite = accent.Sprites[i];
+                image.sprite = sprites[i];
                 image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0);
-                image.rectTransform.sizeDelta = accent.Id == "S06" && i > 0
-                    ? new Vector2(18, 18) : new Vector2(128, 56);
+                image.rectTransform.sizeDelta = PartSize(accent.Id, i);
                 accent.Parts[i] = image;
             }
         }
     }
+
+    private Sprite[] TriggerSprites(string id, Sprite[] original)
+    {
+        if (_gameFeelArt == null || original.Length == 0)
+        {
+            return original;
+        }
+        if (id == "S01")
+        {
+            var feather = _gameFeelArt.Find("FX23")?.FrameAt(0);
+            return feather != null ? new[] { original[0], feather, feather } : original;
+        }
+        if (id == "S06")
+        {
+            var loop = _gameFeelArt.Find("FX27")?.FrameAt(0);
+            if (loop != null)
+            {
+                var sprites = (Sprite[])original.Clone();
+                sprites[0] = loop;
+                return sprites;
+            }
+        }
+        return original;
+    }
+
+    private static Vector2 PartSize(string id, int index) => id switch
+    {
+        "S01" when index > 0 => new Vector2(24, 24),
+        "S06" when index > 0 => new Vector2(18, 18),
+        "S06" => new Vector2(128, 64),
+        _ => new Vector2(128, 56)
+    };
 
     public void Play(SynergyVisualCatalog catalog, SynergyDto rule, EnhanceResultDto result = null)
     {
@@ -88,6 +122,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
         }
         ResetPose();
 
+        PlayingId = rule.SynergyId;
         string detail = rule.SynergyId == "S06" && result != null ? $"{result.NewCombo} 콤보 유지" : "발동!";
         _badge.Show(catalog, rule, false, detail);
         bool animated = false;
@@ -244,6 +279,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
 
     private void ResetPose()
     {
+        PlayingId = null;
         _remaining = 0;
         ClearAccents();
         if (HasMotion())

@@ -8,6 +8,9 @@ public sealed class RelicPathGraphic : MaskableGraphic
     private Vector2 _from;
     private Vector2 _to;
     private float _age;
+    private Sprite _chain;
+
+    public override Texture mainTexture => _chain != null ? _chain.texture : base.mainTexture;
 
     public static RelicPathGraphic Create(Transform parent)
     {
@@ -22,8 +25,19 @@ public sealed class RelicPathGraphic : MaskableGraphic
         return path;
     }
 
-    public void Draw(string id, Vector3 from, Vector3 to, float age)
+    public void ClearPath()
     {
+        enabled = false;
+        _chain = null;
+    }
+
+    public void Draw(string id, Vector3 from, Vector3 to, float age, Sprite chain = null)
+    {
+        if (_chain != chain)
+        {
+            _chain = chain;
+            SetMaterialDirty();
+        }
         _id = id;
         _from = rectTransform.InverseTransformPoint(from);
         _to = rectTransform.InverseTransformPoint(to);
@@ -62,6 +76,11 @@ public sealed class RelicPathGraphic : MaskableGraphic
 
         // R19의 두 사슬 끝은 흡수 순간에 갈라진다.
         float split = Mathf.InverseLerp(0.36f, 1, _age);
+        if (_chain != null)
+        {
+            DrawChain(mesh, axis, normal, split);
+            return;
+        }
         for (int i = 0; i < 12; i++)
         {
             float side = i < 6 ? -1 : 1;
@@ -75,6 +94,31 @@ public sealed class RelicPathGraphic : MaskableGraphic
                 Segment(mesh, center - end, center + sign * edge, 3, tint);
                 Segment(mesh, center + sign * edge, center + end, 3, tint);
             }
+        }
+    }
+
+    // 그림 중앙의 절단면을 기준으로 두 조각을 분리한다. 매 프레임 새 스프라이트를 만들지 않는다.
+    private void DrawChain(VertexHelper mesh, Vector2 axis, Vector2 normal, float split)
+    {
+        Vector4 uv = UnityEngine.Sprites.DataUtility.GetOuterUV(_chain);
+        float middle = (uv.x + uv.z) * 0.5f;
+        Vector2 center = (_from + _to) * 0.5f;
+        Vector2 edge = normal * (_chain.rect.height * 0.5f);
+        Color tint = new Color(1, 1, 1, Mathf.Clamp01((1 - _age) * 3));
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector2 shift = (side * axis * 82 + Vector2.down * (split * 90)) * split;
+            Vector2 a = (side < 0 ? _from : center) + shift;
+            Vector2 b = (side < 0 ? center : _to) + shift;
+            float left = side < 0 ? uv.x : middle;
+            float right = side < 0 ? middle : uv.z;
+            int start = mesh.currentVertCount;
+            mesh.AddVert(a - edge, tint, new Vector2(left, uv.y));
+            mesh.AddVert(a + edge, tint, new Vector2(left, uv.w));
+            mesh.AddVert(b + edge, tint, new Vector2(right, uv.w));
+            mesh.AddVert(b - edge, tint, new Vector2(right, uv.y));
+            mesh.AddTriangle(start, start + 1, start + 2);
+            mesh.AddTriangle(start, start + 2, start + 3);
         }
     }
 
