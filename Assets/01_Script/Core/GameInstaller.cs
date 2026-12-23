@@ -348,6 +348,8 @@ public class GameInstaller : MonoBehaviour
         if (_forgeMusicBinder != null)
         {
             _forgeMusicBinder.Initialize(getForgeStageUseCase, leaveRunUseCase);
+            _forgeMusicBinder.gameObject.AddComponent<ForgeCueBinder>().Initialize(
+                new WatchForgeCueUseCase(playEnhanceEffectUseCase, equipmentManager));
         }
 
         if (_finalChallengeBinder != null)
