@@ -506,9 +506,9 @@ MonoBehaviour:
   m_fontSize: 16
   m_fontSizeBase: 16
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 0
-  m_fontSizeMax: 0
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 12
+  m_fontSizeMax: 16
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -520,7 +520,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -842,8 +842,9 @@ MonoBehaviour:
   _message: {fileID: 8720311523886709993}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -853,10 +854,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 4060541178307745746}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &384320212481195275
 GameObject:
   m_ObjectHideFlags: 0
@@ -3054,8 +3060,9 @@ MonoBehaviour:
   _message: {fileID: 8944824570321844799}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -3065,10 +3072,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 547866084271299258}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &1884439699992607274
 GameObject:
   m_ObjectHideFlags: 0
@@ -4650,9 +4662,9 @@ MonoBehaviour:
   m_fontSize: 16
   m_fontSizeBase: 16
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 0
-  m_fontSizeMax: 0
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 12
+  m_fontSizeMax: 16
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -4664,7 +4676,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -5162,9 +5174,9 @@ MonoBehaviour:
   m_fontSize: 16
   m_fontSizeBase: 16
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 0
-  m_fontSizeMax: 0
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 12
+  m_fontSizeMax: 16
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -5176,7 +5188,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -6822,7 +6834,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 190, y: 150}
+  m_AnchoredPosition: {x: 210, y: 150}
   m_SizeDelta: {x: 340, y: 96}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!225 &8634636146565039265
@@ -6853,7 +6865,31 @@ MonoBehaviour:
   _group: {fileID: 8634636146565039265}
   _motion: {fileID: 2574592466853292800}
   _motionLayer: {fileID: 0}
-  _accents: []
+  _accents:
+  - Id: S01
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 4e7a91380c68c00439d4af734e89264f, type: 3}
+  - Id: S02
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+  - Id: S03
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
+    - {fileID: 21300000, guid: f84f3f36fd5148a49a43ffa5c2c820b9, type: 3}
+  - Id: S04
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 697100c95d3a8684d9d01e561d83ec0d, type: 3}
+  - Id: S06
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: a8b4183772149944a9ba4d11a2658b57, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
 --- !u!1 &4549669781008826108
 GameObject:
   m_ObjectHideFlags: 0
@@ -6923,8 +6959,9 @@ MonoBehaviour:
   _message: {fileID: 8624511068994802628}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -6934,10 +6971,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 2997208904449130094}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &4566029500528536814
 GameObject:
   m_ObjectHideFlags: 0
@@ -7033,9 +7075,9 @@ MonoBehaviour:
   m_fontSize: 16
   m_fontSizeBase: 16
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 0
-  m_fontSizeMax: 0
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 12
+  m_fontSizeMax: 16
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -7047,7 +7089,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -7431,8 +7473,9 @@ MonoBehaviour:
   _message: {fileID: 543776491013599272}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -7442,10 +7485,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 6498608789832816468}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &4705347474146509997
 GameObject:
   m_ObjectHideFlags: 0
@@ -7555,7 +7603,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -90, y: -92}
+  m_AnchoredPosition: {x: -90, y: -100}
   m_SizeDelta: {x: 136, y: 136}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6955074648336038941
@@ -8449,9 +8497,9 @@ MonoBehaviour:
   m_fontSize: 16
   m_fontSizeBase: 16
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 0
-  m_fontSizeMax: 0
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 12
+  m_fontSizeMax: 16
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -8463,7 +8511,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -8525,7 +8573,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -214, y: -92}
+  m_AnchoredPosition: {x: -214, y: -100}
   m_SizeDelta: {x: 136, y: 136}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7883646019987902378
@@ -9867,7 +9915,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -190, y: 150}
+  m_AnchoredPosition: {x: -210, y: 150}
   m_SizeDelta: {x: 340, y: 96}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!225 &7152891207846416935
@@ -9898,7 +9946,31 @@ MonoBehaviour:
   _group: {fileID: 7152891207846416935}
   _motion: {fileID: 3834998420789868697}
   _motionLayer: {fileID: 0}
-  _accents: []
+  _accents:
+  - Id: S01
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 4e7a91380c68c00439d4af734e89264f, type: 3}
+  - Id: S02
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+    - {fileID: 21300000, guid: b1d7982dda49d1f429503e2ad5c9ec46, type: 3}
+  - Id: S03
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 8b1d1d1fb206fc4428886c1c64c49e0e, type: 3}
+    - {fileID: 21300000, guid: f84f3f36fd5148a49a43ffa5c2c820b9, type: 3}
+  - Id: S04
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: 697100c95d3a8684d9d01e561d83ec0d, type: 3}
+  - Id: S06
+    Parts: []
+    Sprites:
+    - {fileID: 21300000, guid: a8b4183772149944a9ba4d11a2658b57, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    - {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
 --- !u!1 &6160664253386234819
 GameObject:
   m_ObjectHideFlags: 0
@@ -10253,7 +10325,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 158, y: -92}
+  m_AnchoredPosition: {x: 158, y: -100}
   m_SizeDelta: {x: 136, y: 136}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7697943960274490854
@@ -10963,9 +11035,9 @@ MonoBehaviour:
   m_fontSize: 16
   m_fontSizeBase: 16
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 0
-  m_fontSizeMax: 0
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 12
+  m_fontSizeMax: 16
   m_fontStyle: 0
   m_HorizontalAlignment: 1
   m_VerticalAlignment: 256
@@ -10977,7 +11049,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 0
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -12602,7 +12674,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 34, y: -92}
+  m_AnchoredPosition: {x: 34, y: -100}
   m_SizeDelta: {x: 136, y: 136}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3071492432172691411
@@ -12701,6 +12773,7 @@ MonoBehaviour:
   _badges:
   - {fileID: 7823701662159591908}
   - {fileID: 5400464994722903926}
+  _slotRoot: {fileID: 4705352318150808631}
   _slotGlows:
   - {fileID: 8394873749420966637}
   - {fileID: 6068114897812341968}
@@ -13079,8 +13152,9 @@ MonoBehaviour:
   _message: {fileID: 1073134285062915214}
   _burst:
     _images: []
-    _spark: {fileID: 0}
-    _fragments: []
+    _spark: {fileID: 21300000, guid: d449348d2f5b285469134d2ca50c6928, type: 3}
+    _fragments:
+    - {fileID: 21300000, guid: 7651f75471b44304bb9db93f610ca20c, type: 3}
   _audio: {fileID: 0}
   _common: {fileID: 0}
   _rare: {fileID: 0}
@@ -13090,10 +13164,15 @@ MonoBehaviour:
   _deplete: {fileID: 0}
   _protectSeconds: 0.5
   _lava: {fileID: 0}
-  _counter: {fileID: 0}
+  _counter: {fileID: 328834190486295177}
   _accentMotion: {fileID: 0}
   _echoes: []
   _smoke: []
+  _smokeFrames:
+  - {fileID: -1427778226, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 98808316, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: 861431430, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
+  - {fileID: -620650628, guid: 9b75b476c7264c143b97833081aa90a9, type: 3}
 --- !u!1 &7964563205206290889
 GameObject:
   m_ObjectHideFlags: 0
@@ -14919,7 +14998,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: -338, y: -92}
+  m_AnchoredPosition: {x: -338, y: -100}
   m_SizeDelta: {x: 136, y: 136}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &592066527300609089

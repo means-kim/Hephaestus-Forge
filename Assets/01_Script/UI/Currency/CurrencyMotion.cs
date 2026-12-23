@@ -21,9 +21,12 @@ internal sealed class CurrencyMotion
     {
         _target = target;
         _trail = trail;
-        _amount = Create<TextMeshProUGUI>(parent, "Change", new Vector2(280, 44));
+        _amount = Create<TextMeshProUGUI>(parent, "Change", new Vector2(150, 20));
         _amount.font = font;
-        _amount.fontSize = 26;
+        _amount.enableAutoSizing = true;
+        _amount.fontSizeMin = 12;
+        _amount.fontSizeMax = 20;
+        _amount.textWrappingMode = TextWrappingModes.NoWrap;
         _amount.alignment = TextAlignmentOptions.Left;
         _token = Create<Image>(parent, "Reward", new Vector2(32, 32));
         _token.preserveAspect = true;
@@ -97,7 +100,9 @@ internal sealed class CurrencyMotion
 
         _amount.enabled = _spent || t >= 1;
         _amount.rectTransform.position = _target.transform.position;
-        _amount.rectTransform.anchoredPosition += new Vector2(_spent ? 540 : 340, (_spent ? -32 : 24) * fade);
+        // 4:3에서도 유물 바 왼쪽에 머물도록 각 재화의 환급과 지출을 위아래로 나눈다.
+        float offset = 11f + 2f * fade;
+        _amount.rectTransform.anchoredPosition += new Vector2(295, _spent ? -offset : offset);
         _amount.transform.localScale = Vector3.one * (_spent ? 1 - 0.6f * fade : 1);
         Color color = _gold ? new Color32(255, 197, 66, 255) : new Color32(91, 236, 255, 255);
         color.a = 1 - fade;

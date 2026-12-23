@@ -16,6 +16,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
     {
         public string Id;
         public Image[] Parts;
+        public Sprite[] Sprites;
     }
 
     private Accent _active;
@@ -35,7 +36,40 @@ public class SynergyTriggerEffectView : MonoBehaviour
         _origin = _motion.anchoredPosition;
         _rest = _motion.localScale;
         _group.blocksRaycasts = false;
+        PrepareAccents();
         ResetPose();
+    }
+
+    // 이름과 콤보 수치를 가리지 않도록 배지 아래에 두고 다음 발동에도 재사용한다.
+    private void PrepareAccents()
+    {
+        if (_accents == null)
+        {
+            return;
+        }
+        foreach (var accent in _accents)
+        {
+            if (accent?.Sprites == null || accent.Parts is { Length: > 0 })
+            {
+                continue;
+            }
+            accent.Parts = new Image[accent.Sprites.Length];
+            for (int i = 0; i < accent.Sprites.Length; i++)
+            {
+                var node = new GameObject(accent.Id, typeof(RectTransform));
+                node.layer = _motion.gameObject.layer;
+                node.transform.SetParent(_motion, false);
+                var image = node.AddComponent<Image>();
+                image.raycastTarget = false;
+                image.enabled = false;
+                image.preserveAspect = true;
+                image.sprite = accent.Sprites[i];
+                image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0.5f, 0);
+                image.rectTransform.sizeDelta = accent.Id == "S06" && i > 0
+                    ? new Vector2(18, 18) : new Vector2(128, 56);
+                accent.Parts[i] = image;
+            }
+        }
     }
 
     public void Play(SynergyVisualCatalog catalog, SynergyDto rule, EnhanceResultDto result = null)
@@ -108,7 +142,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
         return _motionLayer.runtimeAnimatorController != null;
     }
 
-    // 각 부분은 중앙 앵커를 사용한다. 첫 칸은 대표 그림, 나머지는 좌우 한 쌍씩이다.
+    // 첫 칸은 대표 그림, 나머지는 좌우 한 쌍씩이다.
     private void DrawAccent(float t)
     {
         if (_active?.Parts == null)
@@ -148,7 +182,12 @@ public class SynergyTriggerEffectView : MonoBehaviour
                     rotation = side * 45;
                     break;
                 case "S03":
-                    if (i > 0)
+                    if (i > 0 && _active.Parts.Length == 2)
+                    {
+                        // UI27은 좌우 월계관이 하나의 그림이다.
+                        scale.x = Mathf.Lerp(1.4f, 1f, pulse);
+                    }
+                    else if (i > 0)
                     {
                         position.x = side * Mathf.Lerp(90, 42, pulse);
                         rotation = side * 30 * (1 - pulse);
@@ -165,7 +204,7 @@ public class SynergyTriggerEffectView : MonoBehaviour
                     }
                     break;
             }
-            rect.anchoredPosition = position;
+            rect.anchoredPosition = position + Vector2.down * 64;
             rect.localRotation = Quaternion.Euler(0, 0, rotation);
             rect.localScale = scale * pulse;
         }
