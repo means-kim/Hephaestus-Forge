@@ -40,7 +40,7 @@ public class ShopCardView : MonoBehaviour
     [SerializeField] private Button _purchase;
     [SerializeField] private Button _toggle;
 
-    public void Bind(Action purchase, Action toggle)
+    public void Bind(Action purchase, Action toggle, Action shortage = null)
     {
         // 가격 줄과 시너지 안내가 함께 들어가도 설명이 구매 버튼까지 넘치지 않게 한다.
         if (!_description.enableAutoSizing)
@@ -49,6 +49,10 @@ public class ShopCardView : MonoBehaviour
             _description.enableAutoSizing = true;
         }
         _purchase.onClick.AddListener(() => purchase());
+        if (shortage != null)
+        {
+            ShopShortageView.Bind(_purchase, shortage);
+        }
         _toggle.onClick.AddListener(() => toggle());
     }
 
