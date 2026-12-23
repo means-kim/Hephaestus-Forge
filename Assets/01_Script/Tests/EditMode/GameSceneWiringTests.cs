@@ -26,14 +26,13 @@ public class GameSceneWiringTests
         ["SynergyBadgeView"] = new[] { "_details" },
         ["RelicSlotView"] = new[] { "_rightLink", "_previewLink" },
         ["CurrencyNoticeView"] = new[] { "_etherTrail" },
-        ["RelicEffectView"] = new[] { "_counter", "_accentMotion", "_burst._spark", "_audio", "_common", "_rare", "_legendary", "_trigger", "_protect", "_deplete" },
-        ["SynergyActivationEffectView"] = new[] { "_audio" },
+        ["RelicEffectView"] = new[] { "_counter", "_accentMotion", "_burst._spark" },
+        ["SynergyActivationEffectView"] = new[] { "_accents.Particles" },
         ["SynergyTriggerEffectView"] = new[] { "_motionLayer" },
         ["FinalChallengeView"] = new[] { "_challengeButton", "_chargeSound", "_cancelSound" },
         ["FinalImpactView"] = new[] { "_hud", "_circle", "_bolts" },
         ["BuffEffectView"] = new[] { "_styles.Acquire", "_styles.Consume", "_styles.End" },
         ["BuffDestructionView"] = new[] { "_ambient", "_activeBlade", "_smoke" },
-        ["SellEffectView"] = new[] { "_soldSilhouette" },
         ["GameOverView"] = new[] { "_music", "_lava", "_hud", "_monochrome", "_ash", "_extinguish" },
         ["EndingView"] = new[] { "_creditsMusic" },
         ["EndingBirthView"] = new[] { "_birthSound", "_ring", "_whiteSword" },
@@ -256,7 +255,19 @@ public class GameSceneWiringTests
     [Test]
     public void 판매_연출은_금화_소리를_낸다()
     {
-        var sound = (AudioSource)new SerializedObject(Find<SellEffectView>()).FindProperty("_sound").objectReferenceValue;
+        var sale = new SerializedObject(Find<SellEffectView>());
+        var slots = sale.FindProperty("_storageHighlights");
+        Assert.That(slots.arraySize, Is.EqualTo(5));
+        for (int i = 0; i < slots.arraySize; i++)
+        {
+            var slot = (RectTransform)slots.GetArrayElementAtIndex(i).objectReferenceValue;
+            Assert.That(slot.parent.name, Is.EqualTo("Slot" + i));
+            Assert.That(slot.gameObject.activeSelf, Is.False);
+            Assert.That(slot.GetComponent<UnityEngine.UI.Image>().raycastTarget, Is.False);
+        }
+        var gem = (RectTransform)sale.FindProperty("_ether").GetArrayElementAtIndex(0).objectReferenceValue;
+        Assert.That(gem.GetComponent<UnityEngine.UI.Image>().sprite, Is.Not.Null);
+        var sound = (AudioSource)sale.FindProperty("_sound").objectReferenceValue;
         Assert.That(sound.clip != null, Is.True);
         Assert.That(sound.clip.name, Is.EqualTo("SE16_Gold"));
         Assert.That(sound.playOnAwake, Is.False);

@@ -162,6 +162,7 @@ public class GameInstaller : MonoBehaviour
         relicManager.RequestContext = requestContext;
         codexManager.RequestContext = requestContext;
         shopManager.RequestContext = requestContext;
+        shopManager.CurrentSaveVersion = () => runVersion.SaveVersion;
         storageManager.RequestContext = requestContext;
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
@@ -212,7 +213,7 @@ public class GameInstaller : MonoBehaviour
         var getSynergyInfoUseCase = new GetSynergyInfoUseCase(masterDataManager);
         var buffUseCase = new BuffUseCase(buffManager);
         var getBuffInfoUseCase = new GetBuffInfoUseCase(masterDataManager);
-        var openShopUseCase = new OpenShopUseCase(shopManager);
+        var openShopUseCase = new OpenShopUseCase(shopManager, showCurrencyChangesUseCase);
         var getShopViewUseCase = new GetShopViewUseCase(
             shopManager, getSynergyCandidatesUseCase, previewSynergyChangeUseCase);
         var refreshShopUseCase = new RefreshShopUseCase(shopManager);
@@ -523,7 +524,8 @@ public class GameInstaller : MonoBehaviour
             analyticsEventManager, runManager, enhanceManager, getNowMs);
         _analyticsInputBinder.Initialize(
             recordEnhanceInputUseCase,
-            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager, tutorialManager),
+            new RecordShortcutUseCase(analyticsEventManager, runManager, requestStatusManager, sellManager,
+                tutorialManager, () => _relicBarView.CanToggleManagement),
             recordFinalChargeUseCase, _finalEnhancePanel);
         if (_equipmentClickView != null)
         {
