@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -37,7 +38,8 @@ public class RunOpeningTests
             view.Play(requests, false);
             Assert.IsTrue(requests.IsInputLocked);
             Assert.AreEqual(0, forge.alpha);
-            view.SendMessage("OnDisable");
+            const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(RunOpeningView).GetMethod("OnDisable", Flags).Invoke(view, null);
             Assert.IsFalse(requests.IsInputLocked);
             Assert.AreEqual(0.45f, forge.alpha);
             Assert.AreEqual(0, hidden.alpha);

@@ -29,7 +29,10 @@ public class TitleButtonFeedback : MonoBehaviour, IPointerEnterHandler, IPointer
         _pressed = data.button == PointerEventData.InputButton.Left;
         if (_pressed)
         {
-            _metal?.Play();
+            if (_metal != null)
+            {
+                _metal.Play();
+            }
         }
     }
 
