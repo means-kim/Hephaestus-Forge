@@ -205,7 +205,20 @@ public class TutorialView : MonoBehaviour
         PlacePanel();
         var copy = TutorialCopy.Get(_id);
         _line.text = copy.Line;
-        _hint.text = _id == "T14" ? $"{copy.Hint}\n{_finalRates()}" : copy.Hint;
+        _hint.text = copy.Hint;
+        ShowFinalRates();
+    }
+
+    // 안내를 읽는 동안에도 유물 구매나 버프 만료로 확률이 바뀐다. 최종 강화 화면과 같은 값을 유지한다.
+    private void ShowFinalRates()
+    {
+        if (_id != "T14")
+        {
+            return;
+        }
+        string hint = TutorialCopy.Get(_id).Hint;
+        string rates = _finalRates();
+        _hint.text = string.IsNullOrEmpty(rates) ? hint : $"{hint}\n{rates}";
     }
 
     // 유물 안내(T08~T10)는 상점이나 유물 창 위에 뜬다. 세로 중앙은 구매 버튼과 창 닫기 버튼 사이다.
@@ -249,6 +262,7 @@ public class TutorialView : MonoBehaviour
         {
             return;
         }
+        ShowFinalRates();
         var target = _target(_id);
         bool visible = target != null && target.gameObject.activeInHierarchy;
         visible &= _glow != null && _arrow != null;

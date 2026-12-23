@@ -142,6 +142,81 @@ public class TutorialTests
         CollectionAssert.AreEqual(Enumerable.Range(2, 13).Select(i => $"T{i:00}"), _tutorial.Changes(out _).Pending);
     }
 
+    // 서버 응답 하나에서 나오는 조건을 안내 번호와 하나씩 대조한다. T06·T13은 화면을 열 때 알린다.
+    [TestCase(4, "")]
+    [TestCase(5, "T02")]
+    [TestCase(14, "T02")]
+    [TestCase(15, "T02,T04,T05")]
+    [TestCase(98, "T02,T04,T05")]
+    [TestCase(99, "T02,T04,T05,T14")]
+    public void EnhanceLevelDecidesLevelGuides(int level, string expected)
+    {
+        _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        Watch().Enhance(new EnhanceResultDto { LevelAfter = level });
+        Assert.AreEqual(expected, Pending());
+    }
+
+    [TestCase(@"{""level_after"":1,""codex_events"":[]}", "")]
+    [TestCase(@"{""level_after"":1,""codex_events"":[{""registered_ids"":[],""completed_categories"":[""buff""]}]}", "")]
+    [TestCase(@"{""level_after"":1,""codex_events"":[{""registered_ids"":[""EQ-002""]}]}", "T03")]
+    [TestCase(@"{""level_after"":3,""is_destroyed"":true,""buff_events"":[]}", "T11")]
+    [TestCase(@"{""level_after"":3,""is_destroyed"":true,""buff_events"":[{""type"":""acquire"",""reason"":""destroyed""}]}", "T11,T12")]
+    [TestCase(@"{""level_after"":3,""buff_events"":[{""type"":""expire"",""reason"":""destroyed""}]}", "")]
+    public void EnhanceResponseDecidesOtherGuides(string json, string expected)
+    {
+        _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        Watch().Enhance(JsonSerializer.Deserialize<EnhanceResultDto>(json));
+        Assert.AreEqual(expected, Pending());
+    }
+
+    [TestCase(@"{""refreshed_slots"":[]}", "")]
+    [TestCase(@"{""relic_id"":""R01"",""ether_delta"":-3}", "T08")]
+    [TestCase(@"{""relic_id"":""R01"",""ether_delta"":2}", "T07,T08")]
+    [TestCase(@"{""relic_id"":""R01"",""synergy"":{""discovered"":[""SA01""],""activated"":[]}}", "T08,T09")]
+    [TestCase(@"{""relic_id"":""R01"",""synergy"":{""discovered"":[],""activated"":[{}]}}", "T08,T10")]
+    public void PurchaseResponseDecidesRelicGuides(string json, string expected)
+    {
+        _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        _actions.Purchased(JsonSerializer.Deserialize<ShopResponseDto>(json), TutorialTrigger.None);
+        Assert.AreEqual(expected, Pending());
+    }
+
+    // 직접·보관·일괄·자동 판매가 모두 이 연출을 지난다. 상한에 막혀 실제로 받지 못한 에테르는 세지 않는다.
+    [TestCase(0, 0, "")]
+    [TestCase(0, 2, "")]
+    [TestCase(2, 0, "T07")]
+    public void SaleGuidesOnlyWhenEtherIsReceived(int ether, int overflow, string expected)
+    {
+        _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        Watch();
+        var summary = new SaleSummary(
+            new SellResponseDto { TotalEther = ether, EtherOverflow = overflow },
+            new CurrencyBalance(new CurrencySnapshotDto { Ether = ether }));
+        _sale.ExecuteAsync(summary).GetAwaiter().GetResult();
+        Assert.AreEqual(expected, Pending());
+    }
+
+    private PlaySaleEffectUseCase _sale;
+
+    private WatchTutorialUseCase Watch()
+    {
+        var config = JsonSerializer.SerializeToElement(new CurrencyConfigDto { MaxGold = 1000, MaxEther = 999 });
+        var rule = new BalanceRuleDto
+        {
+            SystemType = "currency",
+            ContentId = CurrencyConfigDto.ContentId,
+            RuleData = config
+        };
+        var masterData = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules)).GetSetMethod(true)
+            .Invoke(masterData, new object[] { new BalanceRuleSet("test", new[] { rule }.ToList()) });
+        var currency = new CurrencyManager(masterData);
+        _sale = new PlaySaleEffectUseCase(null, new ShowCurrencyChangesUseCase(currency), null);
+        return new WatchTutorialUseCase(_actions, new PlayEnhanceEffectUseCase(null, null, null, null, null, null), _sale);
+    }
+
+    private string Pending() => string.Join(",", _tutorial.Changes(out _)?.Pending ?? new string[0]);
+
     [Test]
     public void PauseDuringFirstGuideKeepsOtherInputBlockedAfterReturn()
     {
