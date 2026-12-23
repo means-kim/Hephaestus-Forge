@@ -52,12 +52,17 @@ public class GameOverView : MonoBehaviour
         }
         _age += Time.unscaledDeltaTime;
         Draw();
-        if (_age >= 3)
+        if (_age >= Duration)
         {
             Restore();
             Finished?.Invoke();
         }
     }
+
+    public const float Duration = 3;
+
+    public static float LavaSpeed(float age) => 1 - Mathf.InverseLerp(0.8f, 1.3f, age);
+    public static float CaptionAlpha(float age) => Mathf.InverseLerp(2.5f, Duration, age);
 
     private void Draw()
     {
@@ -68,12 +73,12 @@ public class GameOverView : MonoBehaviour
         _aura.alpha = _auraAlpha * (1 - Mathf.InverseLerp(0.3f, 0.8f, _age));
         if (_lava != null)
         {
-            _lava.speed = _speed * (1 - Mathf.InverseLerp(0.8f, 1.3f, _age));
+            _lava.speed = _speed * LavaSpeed(_age);
         }
         _fire.alpha = _fireAlpha * (1 - Mathf.InverseLerp(1.3f, 1.8f, _age));
         _ember.alpha = _emberAlpha * (1 - Mathf.InverseLerp(1.8f, 2.1f, _age));
         _black.alpha = Mathf.InverseLerp(2.1f, 2.5f, _age);
-        _caption.alpha = Mathf.InverseLerp(2.5f, 3, _age);
+        _caption.alpha = CaptionAlpha(_age);
     }
 
     private void OnDisable() => Restore();

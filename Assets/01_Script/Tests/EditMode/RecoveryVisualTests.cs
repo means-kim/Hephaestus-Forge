@@ -33,6 +33,28 @@ public class RecoveryVisualTests
         StringAssert.Contains("에테르 5", advice);
     }
 
+    [Test]
+    public void ShortagePulseReturnsToOriginalSize()
+    {
+        Assert.That(RecoveryView.ShortageScale(0), Is.EqualTo(1));
+        Assert.That(RecoveryView.ShortageScale(0.175f), Is.GreaterThan(1));
+        Assert.That(RecoveryView.ShortageScale(0.35f), Is.EqualTo(1).Within(0.0001f));
+        Assert.That(RecoveryView.ShortageScale(8), Is.EqualTo(1).Within(0.0001f));
+    }
+
+    [TestCase(0.8f, 1, 0)]
+    [TestCase(1.05f, 0.5f, 0)]
+    [TestCase(1.3f, 0, 0)]
+    [TestCase(2.5f, 0, 0)]
+    [TestCase(2.75f, 0, 0.5f)]
+    [TestCase(3, 0, 1)]
+    public void LavaStopsBeforeCaptionAppears(float age, float speed, float alpha)
+    {
+        Assert.That(GameOverView.Duration, Is.EqualTo(3));
+        Assert.That(GameOverView.LavaSpeed(age), Is.EqualTo(speed).Within(0.0001f));
+        Assert.That(GameOverView.CaptionAlpha(age), Is.EqualTo(alpha).Within(0.0001f));
+    }
+
     [TestCase(5)]
     [TestCase(15)]
     [TestCase(30)]

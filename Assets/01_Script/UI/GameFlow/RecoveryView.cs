@@ -29,6 +29,7 @@ public class RecoveryView : MonoBehaviour
     private CanvasGroup _glow;
     private Vector2 _rest;
     private float _age;
+    private Vector3 _labelScale;
     private float _heat;
     private bool _busy;
 
@@ -76,6 +77,7 @@ public class RecoveryView : MonoBehaviour
         _confirmation.SetActive(false);
         if (_current != null)
         {
+            _shortage.transform.localScale = _labelScale;
             _goldWrapper.anchoredPosition = _rest;
             _flame.alpha = _heat;
             _current = null;
@@ -103,6 +105,7 @@ public class RecoveryView : MonoBehaviour
         }
         _current = next;
         _rest = _goldWrapper.anchoredPosition;
+        _labelScale = _shortage.transform.localScale;
         _heat = _flame.alpha;
         _flame.alpha *= 0.4f;
         _notice.SetActive(true);
@@ -127,6 +130,7 @@ public class RecoveryView : MonoBehaviour
             return;
         }
         _age = 0;
+        _shortage.transform.localScale = _labelScale;
         _warning?.Play();
     }
 
@@ -141,8 +145,15 @@ public class RecoveryView : MonoBehaviour
         {
             _glow.alpha = 0.7f + (0.3f * Mathf.Cos(_age * 6));
         }
+        _shortage.transform.localScale = _labelScale * ShortageScale(_age);
         float shake = Mathf.Max(0, 1 - (_age / 0.35f)) * Mathf.Sin(_age * 85);
         _goldWrapper.anchoredPosition = _rest + (Vector2.right * (shake * 9));
+    }
+
+    public static float ShortageScale(float age)
+    {
+        float progress = Mathf.InverseLerp(0, 0.35f, age);
+        return 1 + 0.12f * Mathf.Sin(Mathf.PI * progress);
     }
 
     private bool CanChoose() => _current != null && InputAvailable();
