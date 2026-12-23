@@ -24,6 +24,7 @@ public class HammerView : MonoBehaviour
     private readonly ForgeArtLayer _dust = new();
     private readonly ForgeArtLayer _sparks = new();
     private RectTransform _contactPoint;
+    private ForgeImpactLightView _impactLight;
     private float _swing = Contact;
     private float _impact = ImpactDuration;
 
@@ -43,6 +44,10 @@ public class HammerView : MonoBehaviour
         {
             var sparks = _forgeStageView.GetComponentInChildren<ForgeSparkView>(true);
             _contactPoint = sparks != null ? sparks.rectTransform : null;
+        }
+        if (_impactLight == null)
+        {
+            _impactLight = _forgeStageView.GetComponent<ForgeImpactLightView>();
         }
         _swing = 0;
     }
@@ -81,6 +86,10 @@ public class HammerView : MonoBehaviour
             return;
         }
         float fade = 1 - _impact / ImpactDuration;
+        if (_impactLight != null)
+        {
+            _impactLight.Draw(fade);
+        }
         _rays.Draw(_contactPoint, _gameFeelArt.Find("FX16"), _impact, fade);
         _burst.Draw(_contactPoint, _gameFeelArt.Find("FX15"), _impact, fade);
         _dust.Draw(_contactPoint, _gameFeelArt.Find("FX17"), _impact, fade);
@@ -102,6 +111,10 @@ public class HammerView : MonoBehaviour
         _rays.Hide();
         _dust.Hide();
         _sparks.Hide();
+        if (_impactLight != null)
+        {
+            _impactLight.Draw(0);
+        }
     }
 
     private void OnDestroy() => Unsubscribe();
