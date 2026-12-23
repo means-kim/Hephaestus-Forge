@@ -16,7 +16,7 @@ public class GameSceneWiringTests
         ["EnhanceInfoView"] = new[] { "_comboFrame", "_laurel" },
         ["EnhanceResultEffectView"] = new[] { "_comboText", "_comboAura", "_forgePulse", "_platinumPulse", "_comboFragments", "_comboSmoke", "_laurelFade",
             "_hammerAudio", "_destruction", "_greatBackdrop", "_secondRing", "_pillar", "_shieldLight" },
-        ["GameFeelView"] = new[] { "_flash", "_hit", "_particles", "_audio" },
+        ["GameFeelView"] = new[] { "_flash", "_hit", "_particles" },
         ["ShopEffectView"] = new[] { "_flip", "_goldRing" },
         ["ShopProductView"] = new[] { "_grayscale" },
         ["StorageSlotBarView"] = new[] { "_effects" },
@@ -165,6 +165,20 @@ public class GameSceneWiringTests
     {
         var input = new SerializedObject(Find<EnhanceInputView>());
         Assert.That(input.FindProperty("_buffEffect").objectReferenceValue, Is.EqualTo(Find<BuffEffectView>()));
+    }
+
+    [Test]
+    public void 공통_타격음은_최종_도전의_SE29만_맡는다()
+    {
+        var audio = new SerializedObject(Find<GameFeelAudioView>());
+        var source = (AudioSource)audio.FindProperty("_source").objectReferenceValue;
+        Assert.That(source.playOnAwake, Is.False);
+        Assert.That(source.loop, Is.False);
+        var sounds = audio.FindProperty("_sounds");
+        Assert.That(sounds.arraySize, Is.EqualTo(1));
+        var cue = sounds.GetArrayElementAtIndex(0);
+        Assert.That(cue.FindPropertyRelative("Key").stringValue, Is.EqualTo("SE29"));
+        Assert.That(cue.FindPropertyRelative("Clip").objectReferenceValue.name, Is.EqualTo("SE29_FinalHit"));
     }
 
     [Test]
