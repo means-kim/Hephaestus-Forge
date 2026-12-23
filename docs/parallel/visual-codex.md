@@ -24,7 +24,7 @@
 | 7 | `feat/visual-synergy` | 시너지 상태와 발동 표시([SYN-15](../features/relic-synergy/tasks.md)) | `Assets/03_Sprite/Synergy/`, `Assets/03_Sprite/UI/Common/` |
 | 8 | `feat/visual-common` | 재화 아이콘과 공통 패널·버튼 적용. `UI/Core/`는 고치지 않고 요청으로 남긴다 | `Assets/03_Sprite/Currency/`, `Assets/03_Sprite/UI/Common/` |
 
-위 5~8은 코드를 끝냈고 Unity 확인을 거쳐 합친다. 그동안 다음 작업을 이어서 한다.
+위 5~8은 끝났다. 이어서 할 작업은 다음과 같다.
 
 | 순서 | 브랜치 | 작업 |
 | --- | --- | --- |
@@ -32,6 +32,8 @@
 | 10 | `feat/visual-buff-effects` | 버프 획득·발동·종료 연출과 +99 특별 파괴 연출([BUF-32, BUF-33, BUF-37](../features/buff/tasks.md)의 화면 부분). `BuffEventDto`를 받아 재생한다. #39가 `main`에 합쳐진 뒤에 시작한다 |
 | 11 | `feat/visual-tutorial` | `TutorialView`: 대사, 강조 표시, 건너뛰기(FLW-34, FLW-50의 화면 부분) |
 | 12 | `feat/visual-ending` | 초심 탄생과 상세 화면, 엔딩 본편, 크레딧(FLW-39, FLW-55, FLW-56, FLW-60의 화면 부분) |
+
+위 9~12는 화면 코드와 프리팹까지 `main`에 합쳤다. 씬 연결은 `claude-stage2`가 맡는다.
 
 - 9의 값과 함수는 PR #54의 "codex-visual" 요청과 게임 진행 ADR의 "구현 계약 (회생 판정)"을 따른다.
 - 결과 화면(FLW-40, FLW-57)은 `claude-stage2`가 `run_result`의 DTO와 UseCase를 만든 뒤에 한다.
@@ -65,7 +67,8 @@
 
 ## 확인
 
-- Unity Editor를 새로 띄우지 않는다. 배치 모드도 쓰지 않는다. 원래 폴더에 열려 있는 Editor는 사용자의 허락 없이 조작하지 않는다.
+- 이 세션이 코덱스 PR의 Unity 확인과 프리팹 제작을 맡는다. 절차와 보류 여부는 [unity-check-codex.md](unity-check-codex.md)를 따른다.
+- Unity Editor를 새로 띄우지 않는다. 배치 모드도 쓰지 않는다.
 - 코드, EditMode 테스트 작성, lint까지 끝내고 초안 PR을 올린다. PR의 "Unity 확인 필요"에 다음을 적는다.
   - 만들거나 연결할 프리팹과 참조, 필요한 에셋
   - 실행할 테스트, 캡처할 화면과 해상도(1920×1080과 다른 비율 하나)
