@@ -80,3 +80,132 @@ DTO가 읽지 않는 서버 키는 `--verbose`로 볼 수 있다. 무시되므�
 새 RPC나 요청 키를 추가하면 이 검사도 실패한다. `rpcs` 표와 시나리오에 함께 추가한다.
 시험은 단계·재화·상품을 저장에 직접 넣어 준비한다. 확률과 경제 규칙은 검사하지 않는다.
 실행에는 `@electric-sql/pglite` 0.6.4가 필요하다. 저장소에는 넣지 않았으므로 [설치 방법](sql/README.md)대로 받고 그 `node_modules`를 `NODE_PATH`로 지정한다.
+
+## 4. 웹 확인 전 서버 준비
+
+기준은 `main` `61c49f4e`다. 저장소의 기록만 비교했고 실제 서버는 조회하지 않았다.
+
+**기록으로는 웹 확인을 막는 항목이 없다.** 클라이언트가 부르는 RPC와 기획 데이터에 필요한 마이그레이션 63개가 모두 적용된 것으로 적혀 있다. 적용 허락 전인 네 가지는 `main`의 클라이언트가 쓰지 않는다. 기록 뒤에 서버가 바뀌었는지는 아래 조회로만 알 수 있다.
+
+### 적용 상태
+
+| 구분 | 항목 | 근거와 웹 확인에 미치는 영향 |
+| --- | --- | --- |
+| 적용 기록 있음 | 저장소의 63개 전부 | [서버 검증](server-check.md) 순서 17에 "모두 63개, 마지막 `log_recovery`"로 적혀 있고 저장소의 개수, 마지막 이름과 같다. 63개의 이름을 하나씩 적은 기록은 없다. |
+| 적용 기록 없음 | 없음 | - |
+| 적용 허락 전 | #152 개발자 도구 | 클라이언트도 `main`에 없다. 막지 않는다. |
+| 적용 허락 전 | #158 분석 원본 자동 삭제 | 서버에서만 도는 작업이다. 막지 않는다. |
+| 적용 허락 전 | #268 축복 시청 이력 | `main`의 클라이언트는 이 기록을 보내지 않는다. 막지 않는다. 저장 연결은 [SQL 적용 뒤에](claude-analytics-review.md) 내보낸다. |
+| 적용 허락 전 | `run_end` 동의 조건 | 분석 기록만 바뀐다. 막지 않는다. |
+
+### 기능별로 필요한 마이그레이션
+
+"바꾼 것"은 RPC 본문을 마지막으로 바꾼 마이그레이션이다. 내부 함수까지 이어지므로 63개 중 일부만 있으면 안 된다.
+
+| RPC | 만든 것 | 바꾼 것 |
+| --- | --- | --- |
+| `initialize_player` | `initialize_player` | `save_reset` |
+| `get_balance_rules` | `balance_rules` | - |
+| `start_game`, `load_game` | `run_start_load` | - |
+| `update_play_state` | `play_state` | `save_recovery` |
+| `enhance_equipment`, `enhance_final`, `update_target_level` | `enhance_transactions` | - |
+| `sell_equipment`, `sell_equipment_batch` | `sell_transactions` | - |
+| `store_equipment`, `swap_equipment` | `storage_transactions` | - |
+| `move_storage_slot` | `storage_move` | - |
+| `purchase_relic`, `refresh_shop`, `toggle_shop_lock` | `shop_transactions` | - |
+| `move_relic` | `relic_slots` | - |
+| `check_recovery`, `finish_run` | `flow_requests` | - |
+| `update_ending_phase` | `run_finish` | - |
+| `reset_game_data` | `save_reset` | - |
+| `update_analytics_participation` | `analytics_participation` | - |
+| `submit_events` | `analytics_events` | - |
+
+`ping_auth`(`core_ping`)는 저장소 코드에 남아 있지만 게임이 부르지 않는다.
+기획 데이터는 회차의 밸런스 버전으로 한 번에 받는다. 새 회차는 `0.1.1`(546행), 그 전에 시작한 회차는 `0.1.0`(544행)을 쓴다. `0.1.1`은 `combo_tiers`가 만든다.
+
+### 사용자 허락 뒤에 돌릴 조회
+
+모두 읽기만 한다. 로컬 DB에서 정상일 때의 값과, 함수 삭제·권한 변경·규칙 변경·보류 SQL 적용을 넣었을 때 달라지는 것을 확인했다. 기대값은 63개만 적용한 상태의 것이며 새 마이그레이션을 적용하면 바뀐다.
+
+**1. 빠진 마이그레이션.** 기대값은 0행이다.
+
+```sql
+select e.name as missing
+from unnest(string_to_array('core_ping core_tables initialize_player run_request run_record balance_rules currency equipment_data relic_rules relic_slots relic_actions equipment_core relic_contract enhance_base buff_base synergy_rules synergy_state synergy_actions synergy_relic_modifiers buff_snapshot_pending enhance_probability shop_rules shop_generation shop_transactions sale_rules sell_transactions buff_snapshot_stored codex_rules codex_entries shop_codex_reward codex_growth shop_codex synergy_codex_seen codex_progress buff_enhance_link enhance_transactions sell_codex storage_core storage_transactions run_start_load play_state run_finish ending_birth flow_judge flow_requests enhance_interval analytics_participation analytics_events codex_lore first_enhance log_run log_enhance log_economy tutorial_history log_content log_suspend relic_move_preview save_recovery shop_seen save_reset combo_tiers storage_move log_recovery',' ')) e(name)
+where not exists (select from supabase_migrations.schema_migrations m where m.name = e.name);
+```
+
+**2. 없거나 권한이 다른 RPC.** 기대값은 0행이다. 나온 이름이 있으면 그 기능은 웹에서 멈춘다.
+
+```sql
+select e.name,
+       count(p.oid) as functions,
+       coalesce(bool_and(has_function_privilege('authenticated', p.oid, 'execute')), false) as player_can_call,
+       coalesce(bool_or(has_function_privilege('anon', p.oid, 'execute')), false) as anon_can_call
+from unnest(string_to_array('check_recovery enhance_equipment enhance_final finish_run get_balance_rules initialize_player load_game move_relic move_storage_slot ping_auth purchase_relic refresh_shop reset_game_data sell_equipment sell_equipment_batch start_game store_equipment submit_events swap_equipment toggle_shop_lock update_analytics_participation update_ending_phase update_play_state update_target_level',' ')) e(name)
+left join pg_proc p on p.proname = e.name and p.pronamespace = 'public'::regnamespace
+group by e.name
+having count(p.oid) <> 1 or not bool_and(has_function_privilege('authenticated', p.oid, 'execute'))
+    or bool_or(has_function_privilege('anon', p.oid, 'execute'));
+```
+
+**3. 함수 본문.** 기대값은 214개, `685d8f01c3f62655fdd7f4778d2e7634`이다. 이름은 맞고 내용이 옛것인 경우를 찾는다. Supabase가 만든 함수가 `public`에 있어도 값이 달라지므로, 다르면 결함으로 단정하지 말고 이름별 `md5(prosrc)`를 비교한다.
+
+```sql
+select count(*) as functions,
+       md5(string_agg(p.proname || ' ' || md5(p.prosrc), ',' order by p.proname collate "C", md5(p.prosrc) collate "C")) as body
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace and p.prolang <> (select oid from pg_language where lanname = 'c')
+  and p.prosrc <> '' and not exists (select from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+```
+
+**4. 기획 데이터.** 기대값은 다음 두 행이다.
+
+| 버전 | 활성 | 행 | 본문 |
+| --- | --- | --- | --- |
+| `0.1.0` | false | 544 | `e996785334bfdb65f6247b3cc9916963` |
+| `0.1.1` | true | 546 | `a76ae6bc885b0de529748282731ea011` |
+
+```sql
+select b.balance_version_id, v.is_active, count(*) as rules,
+       md5(string_agg(concat_ws('|', b.system_type, b.content_id, b.rule_level, b.rule_data::text), ','
+           order by b.system_type collate "C", b.content_id collate "C", b.rule_level)) as body
+from public.balance_rules b join public.balance_versions v using (balance_version_id)
+group by b.balance_version_id, v.is_active order by 1;
+```
+
+**5. 게임 버전.** 기대값은 `0.1.0`, 스키마 1, 활성 한 행이다. 없으면 새 회차를 시작할 수 없다.
+
+```sql
+select version_id, schema_version, is_active from public.game_versions;
+```
+
+**6. 허락 전 SQL이 이미 적용됐는지.** 기대값은 0행이다.
+
+```sql
+select e.name as applied
+from unnest(string_to_array('dev_tools log_retention buff_presentation log_run_end_consent',' ')) e(name)
+join supabase_migrations.schema_migrations m on m.name = e.name;
+```
+
+## 5. 회차 종료와 이탈의 집계
+
+`node Tools/KpiCheck/claude-ends.cjs`(약 4초). 기존 시험은 포기와 교체를 가짜 행으로만 확인했다. 여기서는 한 계정이 실제 RPC로 다섯 회차를 끝내거나 떠나게 했다. 클리어는 결과를 보지 않고 닫은 경우다.
+
+| 종료 | 21 표본 | 22 시간 | `run_end` | 결과 |
+| --- | --- | --- | --- | --- |
+| 클리어, 게임 오버 | 각 1회 | 각 1회, 완료 합계 2회 | 각 1건 | 맞음 |
+| 포기, 새 게임으로 교체 | 각 1회 | 각 1회 | 각 1건 | 맞음 |
+| 탭을 닫고 돌아오지 않음 | 진행 중 1회 | 진행 중 1회 | 0건 | 맞음 |
+| 하루 뒤 이어하기 | 회차 수 그대로, 재개 1·추정 중단 1 | 그대로 | 0건 | 맞음 |
+| 하루 뒤 새 게임 | - | 교체 1회로 끝남 | - | 맞음 |
+
+첫 엔딩은 세 번째 회차, 24시간 미복귀와 최종 미복귀는 1명, 게임 오버 뒤 재도전과 엔딩 뒤 추가 플레이도 1명으로 한 번씩 나왔다.
+
+### 찾은 문제: 첫 파괴 직후 떠난 사람이 중단으로 잡히지 않는다
+
+- **재현:** 첫 파괴 직후 탭을 닫고 25시간 동안 돌아오지 않았다. `25-return.sql`의 결과는 `final_absent` 1, `base30` 1, `stopped30` 0, 중단율 0%다.
+- **원인:** 탭을 닫으면 시간 저장만 요청하고 중단 표시는 보내지 않는다. 추정 중단은 다시 접속해야 남는다. 기록이 없는 채 30초가 지나면 계속 플레이한 것으로 센다.
+- **영향:** 이 지표의 목표는 10% 이하다. 파괴를 겪고 바로 그만둔 사람이 많을수록 실제보다 좋게 나온다. 게임 진행과 저장에는 영향이 없다.
+- **제안:** 파괴 뒤 30초 안에 마지막 유효 행동이 있고 그 뒤 5분 넘게 행동이 없으면 확정 표본에서 빼 `estimated30`에 둔다. 돌아온 사람에게 이미 쓰는 기준과 같다. 중단으로 확정해 셀지는 기준 결정이 필요하다.
+- **담당:** codex-kpi. 고치면 위 검사의 `quit-after-break`가 `GAP closed`로 바뀐다. `--strict`를 붙이면 문제가 남았을 때 실패한다.
