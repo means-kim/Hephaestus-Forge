@@ -81,11 +81,14 @@ async function main(){
     const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
         buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
         activity:require('./activity-boundaries.cjs'),play:require('./play-boundaries.cjs'),
-        window:require('./return-window.cjs'),consent:require('./consent-window.cjs')}
+        window:require('./return-window.cjs'),consent:require('./consent-window.cjs'),
+        rotation:require('./consent-rotation.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
-    const bookmarks=await apply(extra)
+    const guarded=extra.includes('--guarded')
+    assert(!guarded || group==='rotation','--guarded requires rotation')
+    const bookmarks=await apply(extra.filter(arg=>arg!=='--guarded'))
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert,bookmarks})
+        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert,bookmarks,guarded})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')
