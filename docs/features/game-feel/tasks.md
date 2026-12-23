@@ -41,6 +41,7 @@
 <a id="gf-04"></a>
 
 - [ ] GF-04 QA01 녹화에서 0·100·300ms 응답별 접촉·결과·SE01 프레임을 비교한다. [ENH-24](../enhance/tasks.md)의 입력 제한은 유지한다. 사용자 결정 전에는 현행 0.08초를 변경하지 않는다.
+  - 12/23 c9d32a1 · .NET 입력 모사에서 대기 중 눌러 같은 프레임에 풀린 입력 1건 → 0건. 0·100·300ms 대기 계산 통과. 음향과 영상 실측은 미확인.
   - 현행 SE01은 응답 후 80ms, ForgeStageView 접촉은 동작 시작 후 140ms다. Unity 확인 필요. QA01 한 번의 녹화에서 지연별 실제 프레임을 비교한다.
   - **남은 확인** 현행 0.08초를 유지하고 지연별 접촉·결과·음향 프레임을 비교한다.
 
@@ -54,6 +55,7 @@
 <a id="gf-06"></a>
 
 - [ ] GF-06 [ENH-24·26](../enhance/tasks.md)의 확정 판정과 [FLW-58](../game-flow/tasks.md)의 망치 동작을 연결한다. 일반 준비 → 접촉 → 복원, SE32 → SE01 → 결과음 한 가지(SE02~09)를 맞춘다. 시점 비교는 GF-04, 파괴 분기는 GF-08, 결과 판독은 QA01~03·07을 따른다.
+  - 12/23 c9d32a1 · NUnitLite ForgeFeelTests 판정 분기 통과. 300ms 후 보호·대체·파괴의 1회 전달은 EnhanceTests에 추가했으며 Unity 실행은 미확인.
   - 접촉 FX15~17·SS05와 미끄러짐 FX18, 대성공 FX19·SS06, 대실패 SS07 재생 코드 작성. Unity 확인 필요. 기존 0.14초 접촉에서 연타와 중단을 확인한다. 타격음은 그대로 둔다.
   - #164에서 보호·대체와 T01·B05 보장 성공을 포함한 8종, 직전 망치 원본 제외, SE32 → SE01 → 결과음 한 개와 최종 SE29를 분리했다. ForgeFeelTests.ImpactUsesAppliedGuaranteeAndProtection과 EnhanceTests의 음원·취소 시험을 사용한다. Unity 확인 필요. QA01~03·07에서 9개 기존 클립과 추가 결과음, 전용 소스 피치, 비활성화·재초기화·연타, 5단위와 10단위가 겹칠 때의 판독을 확인한다.
   - **남은 확인** 일반 타격 8종의 결과·입력 잠금과 종료 시 참조 해제를 확인한다.
@@ -62,6 +64,7 @@
 <a id="gf-07"></a>
 
 - [ ] GF-07 [ENH-01·26](../enhance/tasks.md)의 회차별 구간에 AN33, UI26·27과 SE10을 연결한다. 도착 구간만 강조하고 [S06](../relic-synergy/tasks.md)의 잔여 콤보와 0 파쇄를 구분한다. QA06에서 검증한다.
+  - 12/23 NUnitLite ComboVersionTests 2건 통과. 구버전·신버전 경계, 건너뛴 구간, 50 → 10 유지와 1 → 0 종료를 확인했다. 소리와 UI는 미확인.
   - UI26·27은 기존 콤보 표시를 따라가고 SS11·12는 성공 강조 구간에만 재생한다. Unity 확인 필요. 결과 화면의 _comboInfo 지정 뒤 교체·잔여 콤보와 50 도달을 확인한다.
   - **남은 확인** #162·#173으로 서버 조회를 확인했다. 7행의 화면·효과음과 S06 복귀를 재생한다.
   - [#162](https://github.com/means-kim/Hephaestus-Forge/pull/162)의 기획 데이터와 [기존 검증 SQL](./verify-combo-tiers.sql)을 사용한다. 같은 버전을 다시 적용하지 않는다. 구버전 5행·신규 7행 조회는 기존 `ComboVersionTests`를 재사용하고 빠진 경계만 보완한다.
@@ -71,8 +74,9 @@
 <a id="gf-08"></a>
 
 - [ ] GF-08 [REL-16](../relic/tasks.md)의 보호·대체와 실제 파괴를 분리하고 AN31·32를 연결한다. [SYN-15·17](../relic-synergy/tasks.md)의 S05와 [BUF-32·33](../buff/tasks.md)의 축복을 한 시간표에 합성한다. 새 검은 한 번만 공개한다. 0~4개 지급과 최대 지급·계승 동시 조건은 QA04·05·10에서 확인한다.
+  - 12/23 366d977 · NUnitLite에서 일반·최종 × S05 유무 × 지급 0~4개의 공개 시작 각 1회, 일반 최대 1.43초·최종 3초 계획 확인. 종료 프레임 이중 스킵 모사에서 입력·B02 각 1회 반환. EQ-11·12 관련 EquipmentDomainTests 35건 통과. 실제 검 표시와 시간은 미확인.
   - 보호 SS09와 실제 파괴 SS07·08을 분리하고 S05 SS14·15를 기존 계승 시간표에 연결했다. Unity 확인 필요. 일반·최종의 분리와 건너뛰기, 새 검 단일 공개를 확인한다.
-  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. S05는 실제 파괴와 계승 응답이 모두 있을 때만 잔불·수렴·회오리·날개를 겹치고 기존 검 한 장을 실루엣으로 쓴다. BuffEffectVisualTests의 FinalDestructionRevealsOneBladeAcrossAllAwardCounts·InheritanceStagesShareTheExistingBladeReveal과 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
+  - #164에서 일반 잔해 0.8초와 축복을 겹치고 지급 0~1개는 입력 복귀 후 잔해만 유지한다. 반복 스킵은 획득만 정리한다. S05는 실제 파괴와 계승 응답이 모두 있을 때만 잔불·수렴·회오리·날개를 겹치고 기존 검 한 장을 실루엣으로 쓴다. BuffEffectVisualTests의 DestructionRevealsOneBladeAcrossAllAwardCounts·InheritanceStagesShareTheExistingBladeReveal과 ForgeFeelTests.AcquisitionSkipCannotBypassDestruction을 사용한다. Unity 확인 필요. QA04·05·10에서 보호 슬롯·계승·축복·새 검의 실제 횟수와 시간을 함께 확인한다.
   - **남은 확인** 보호·대체·실제 파괴의 연출 분기와 축복 시간 상한을 재생한다.
 
 <a id="gf-09"></a>
@@ -107,6 +111,7 @@
 <a id="gf-13"></a>
 
 - [ ] GF-13 [SEL-14](../sell/tasks.md)의 판매 결과와 [STO-11~13](../storage/tasks.md)의 선택 슬롯을 [CUR-10](../currency/tasks.md)의 최신 잔액에 맞춰 표시한다(AN37·38). 선택 강조와 교체 화살표를 구분한다. 보상 규모별 금액 경계는 결정 전까지 보류한다. 거래 검증은 QA08에서 수행한다.
+  - 12/23 9280d55 · NUnitLite 영수증 대조 및 선택·가격·확인 규칙 통과. 별도 판매 모사에서 중복 요청 차단과 외부 잠금 보존 확인. 무상 일괄 판매 슬롯 강조와 0.2초 실측은 미확인.
   - 기존 금화 풀에 SS16을 연결했다. Unity 확인 필요. 일반·일괄·자동 판매와 중단 시 금화 원상 복귀를 확인한다.
   - #164에서 선택 순서와 판매 UUID를 대조하고 실수령만 금화 분산·흡수와 에테르 상승으로 표시한다. 경계 결정 전에는 최소 상한 3개·1개를 사용한다. ForgeFeelTests.SaleUsesReceiptsAndConfirmedSelectionOrder와 SellTests.판매_금화_도착점이_없으면_이동을_생략한다를 사용한다. Unity 확인 필요. QA08에서 #159 CurrencyHudRefreshTests와 함께 도착점 누락, 에테르만 지급, 전액 초과와 0.2초 거래를 함께 확인한다.
   - **남은 확인** 정산·보관·환급 수치와 실제 입자 도착점을 대조한다.
