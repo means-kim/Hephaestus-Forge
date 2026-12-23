@@ -226,6 +226,19 @@ public class AnalyticsNetworkTests
         Assert.That(Types(Flush()), Is.EqualTo(new[] { "network_request" }));
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 이전_세션에서_만든_요청이_늦게_시작해도_현재_계정에_남기지_않는다(bool background)
+    {
+        var previous = new RpcRequestDto("old", "old-run", "old-session", 1, null);
+        Action<string, Exception> end = _network.StartAttempt(Rpc, previous, background);
+        end?.Invoke(RpcErrorCode.VersionConflict, null);
+        Send(CreateRequest(), null, null);
+        JsonElement sent = Flush().Single();
+        Assert.That(sent.GetProperty("event_type").GetString(), Is.EqualTo("network_request"));
+        Assert.That(sent.GetProperty("request_id").GetString(), Is.Not.EqualTo("old"));
+    }
+
     [TestCase("sync", null, 1)]
     [TestCase("sync", "INVALID_GAME_STATE", 0)]
     [TestCase("resume", null, 0)]

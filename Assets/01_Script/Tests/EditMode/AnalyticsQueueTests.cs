@@ -437,6 +437,27 @@ public class AnalyticsQueueTests
     }
 
     [Test]
+    public void 분석이_불러오기_모드를_읽지_못해도_게임_요청은_그대로_처리한다()
+    {
+        var rpc = new FakeRpcRepository();
+        var status = new RequestStatusManager();
+        AuthManager auth = Connect(rpc, status);
+        var game = new GameRequestManager(rpc, auth, new RequestManager(status), new RunVersion());
+        var network = new AnalyticsNetworkManager(_events, _consent, status, () => 0, () => DateTime.UtcNow);
+        game.AttemptStarted = network.StartAttempt;
+        foreach (object payload in new object[] { null, new { mode = 1 } })
+        {
+            var result = game.EnterAsync<JsonElement>("load_game", null, null, payload).GetAwaiter().GetResult();
+            Assert.That(result.Success, Is.True);
+            Assert.That(status.IsInputLocked, Is.False);
+        }
+
+        Flush();
+        Assert.That(Events(rpc.Batches.Single()).Select(item => item.GetProperty("event_type").GetString()),
+            Is.EqualTo(new[] { "network_request", "network_request" }));
+    }
+
+    [Test]
     public void 분석이_재시도를_기다려도_게임_저장과_버전_갱신은_끝난다()
     {
         var rpc = new FakeRpcRepository { Failure = RequestFailure.Transient };

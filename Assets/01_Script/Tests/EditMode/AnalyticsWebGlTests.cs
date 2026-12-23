@@ -45,12 +45,40 @@ public class AnalyticsWebGlTests
         Assert.That(sent.GetProperty("retry_count").GetInt32(), Is.Zero);
         Assert.That(sent.TryGetProperty("error_type", out _), Is.False);
 
-        var receipt = JsonSerializer.Deserialize<AnalyticsReceiptDto>(
-            @"{""events"":[{""event_id"":""id"",""status"":""retry"",""reason"":""temporary""}]}");
-        AnalyticsEventReceiptDto item = receipt.Events.Single();
+        var receipt = RpcResponseReader.Read<AnalyticsReceiptDto>(
+            @"{""success"":true,""request_id"":""request"",""save_version"":null,""state_changes"":{},""error_code"":null,""message"":null,
+               ""result"":{""events"":[{""event_id"":""id"",""status"":""retry"",""reason"":""temporary""}]}}");
+        Assert.That(receipt.Success, Is.True);
+        Assert.That(receipt.RequestId, Is.EqualTo("request"));
+        Assert.That(receipt.SaveVersion, Is.Null);
+        AnalyticsEventReceiptDto item = receipt.Result.Events.Single();
         Assert.That((item.EventId, item.NeedsRetry, item.Reason), Is.EqualTo(("id", true, "temporary")));
     }
 
+    // CaseCheck의 EXPIRED_RPC_OK와 같은 공통 응답을 두 분석 RPC의 실제 판독기에 넣는다.
+    [Test]
+    public void 세션_만료_응답은_참여와_묶음_모두_같은_요청의_거절로_읽는다()
+    {
+        const string Json = @"{""success"":false,""request_id"":""expired"",""save_version"":null,""result"":null,
+            ""state_changes"":{},""error_code"":""AUTH_REQUIRED"",""message"":""expired""}";
+        AssertExpired(RpcResponseReader.Read<AnalyticsPreferenceDto>(Json));
+        AssertExpired(RpcResponseReader.Read<AnalyticsReceiptDto>(Json));
+    }
+
+    private static void AssertExpired<T>(RpcResponseDto<T> response)
+    {
+        Assert.That(response.Success, Is.False);
+        Assert.That(response.RequestId, Is.EqualTo("expired"));
+        Assert.That(response.SaveVersion, Is.Null);
+        Assert.That(response.Result, Is.Null);
+        Assert.That(response.StateChanges.EnumerateObject(), Is.Empty);
+        Assert.That(response.ErrorCode, Is.EqualTo(RpcErrorCode.AuthRequired));
+        Assert.That(response.Message, Is.EqualTo("expired"));
+    }
+
+    [TestCase(typeof(RpcResponseDto<AnalyticsReceiptDto>), 3)]
+    [TestCase(typeof(RpcResponseDto<AnalyticsPreferenceDto>), 2)]
+    [TestCase(typeof(RpcResponseDto<PlayerStateDto>), 4)]
     [TestCase(typeof(AnalyticsParticipationRequestDto), 1)]
     [TestCase(typeof(AnalyticsPreferenceDto), 1)]
     [TestCase(typeof(AnalyticsBatchDto), 3)]
