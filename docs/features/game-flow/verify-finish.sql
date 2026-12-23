@@ -4,12 +4,13 @@ declare
   u uuid; ex jsonb := jsonb_build_object('execution_id', gen_random_uuid()); run_key uuid; eq uuid; tries int := 0; kind text;
   v jsonb; rep jsonb; st jsonb; s0 public.player_statistics; s1 public.player_statistics; r public.game_runs; g public.game_saves;
 begin
-  -- 실제 유저는 고르지 않는다. 테스트 계정이거나 플레이 기록이 없는 계정만 쓴다.
-  select p.player_id, cur.run_id into u, run_key from public.profiles p join public.player_progress x using (player_id) join public.player_statistics s using (player_id)
-    left join public.game_runs cur on cur.player_id = p.player_id and cur.status = 'in_progress'
-    where p.login_id ilike 'coretest%' or not exists (select from public.game_runs a where a.player_id = p.player_id) limit 1;
-  if u is null then raise exception 'NEED_TEST_PROFILE'; end if;
-  v := public._handle_start_game(u, run_key, ex); run_key := v #>> '{result,run,run_id}';
+  -- 거래 안에만 있는 임시 계정을 쓴다. 다른 세션이 쓰는 테스트 계정이나 실제 유저의 행을 건드리지 않는다.
+  u := gen_random_uuid();
+  insert into auth.users (id, email) values (u, 'rollback@hephaestus.invalid');
+  insert into public.profiles (player_id, login_id) values (u, 'Rollback1');
+  insert into public.player_progress (player_id) values (u) on conflict do nothing;
+  insert into public.player_statistics (player_id) values (u) on conflict do nothing;
+  v := public._handle_start_game(u, null, ex); run_key := v #>> '{result,run,run_id}';
   if v #> '{result,run_result}' <> 'null' then raise exception 'FAIL START %', v -> 'result'; end if;
   select * into s0 from public.player_statistics where player_id = u;
   update public.game_runs a set started_at = now() - interval '600 seconds' where a.run_id = run_key;

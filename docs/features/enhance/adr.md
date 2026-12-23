@@ -576,7 +576,7 @@ SQL은 `20261222202000_buff_enhance_link.sql`, `20261222202100_enhance_transacti
 - `relic_events`와 `synergy_events`는 `relic_changes{changed, removed, events}`와 `synergy_changes{consumed, granted}`로 보낸다.
 - `auto_action.type`은 `stored`, `sold`, `paused`다. `sold`에는 `_sell_core`의 결과가 `sale`로 들어 있다.
 - `_enhance_state(p_user)`가 `state_changes.enhance` 전체를 만든다. 다른 기능은 일부 값만 보내도 된다. 화면은 받은 값만 덮어쓴다.
-- 서버의 `ENHANCE_COOLDOWN`은 앞 성공에서 0.1초가 지나지 않았을 때만 낸다. 통신 지연의 차이로 정상 입력을 막지 않기 위해서다.
+- 서버의 `ENHANCE_COOLDOWN`은 최근 0.5초 안의 성공이 5회 이상일 때만 낸다(평균 0.1초). 앞 요청이 늦게 도착하면 한 번의 간격은 0.1초보다도 짧아져, 직전 성공 하나만 보면 정상 입력을 드물게 막는다(PR #40).
 - 회생 판정, 회차 마감, 최초 무료 성공(T01)은 게임 진행 작업에서 더한다.
 
 ## 구현 계약 (강화 화면)
