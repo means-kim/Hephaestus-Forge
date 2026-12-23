@@ -18,14 +18,39 @@ public class SellEffectView : MonoBehaviour
 
     private PlaySaleEffectUseCase _playSaleEffectUseCase;
 
+    private int _playCount;
+
     public void Initialize(PlaySaleEffectUseCase playSaleEffectUseCase)
     {
+        if (_playSaleEffectUseCase != null)
+        {
+            StopPlayback();
+            Unsubscribe();
+        }
+
         _playSaleEffectUseCase = playSaleEffectUseCase;
         _playSaleEffectUseCase.Requested += PlayAsync;
         ShowCoins(false);
     }
 
-    private void OnDestroy()
+    private void OnDisable()
+    {
+        if (_playSaleEffectUseCase != null)
+        {
+            StopPlayback();
+        }
+    }
+
+    private void StopPlayback()
+    {
+        _playCount++;
+        _sound.Stop();
+        ShowCoins(false);
+    }
+
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_playSaleEffectUseCase != null)
         {
@@ -36,11 +61,12 @@ public class SellEffectView : MonoBehaviour
     private async UniTask PlayAsync(SaleSummary summary)
     {
         // 무상 판매에는 금화가 없다.
-        if (summary.Gold <= 0)
+        if (!isActiveAndEnabled || summary.Gold <= 0)
         {
             return;
         }
 
+        int playId = ++_playCount;
         float seconds = _playSaleEffectUseCase.Duration;
         Vector3 start = Camera.main.WorldToScreenPoint(_equipment.position);
         ShowCoins(true);
@@ -49,6 +75,10 @@ public class SellEffectView : MonoBehaviour
         {
             Pose(start, Mathf.InverseLerp(MoveStart, MoveEnd, elapsed / seconds));
             await UniTask.Yield(destroyCancellationToken);
+            if (playId != _playCount)
+            {
+                return;
+            }
         }
 
         ShowCoins(false);

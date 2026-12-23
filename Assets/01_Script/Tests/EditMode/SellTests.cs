@@ -174,6 +174,34 @@ public class SellTests
     }
 
     [Test]
+    public void 판매_연출_재초기화는_이전_구독을_제거한다()
+    {
+        var root = new GameObject();
+        try
+        {
+            var view = root.AddComponent<SellEffectView>();
+            var source = root.AddComponent<AudioSource>();
+            var serialized = new UnityEditor.SerializedObject(view);
+            serialized.FindProperty("_sound").objectReferenceValue = source;
+            serialized.FindProperty("_coins").arraySize = 0;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var play = new PlaySaleEffectUseCase(_sellManager, null, null);
+            view.Initialize(play);
+            view.Initialize(play);
+            var field = typeof(PlaySaleEffectUseCase).GetField(nameof(play.Requested),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var handlers = ((Delegate)field.GetValue(play)).GetInvocationList();
+            Assert.That(handlers.Length, Is.EqualTo(1));
+            Assert.That(handlers[0].Target, Is.SameAs(view));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 백강은_확인창도_열지_않는다()
     {
         var response = _sellManager.SellAsync(Equipment(100, 0, null),
