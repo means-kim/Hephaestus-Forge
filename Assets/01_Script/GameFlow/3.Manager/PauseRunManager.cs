@@ -119,7 +119,7 @@ public class PauseRunManager
         }
         int generation = _generation;
         Set(PauseState.Saving);
-        bool saved = await _time.SaveAsync();
+        bool saved = await _time.SaveAsync(suspend: true);
         if (_generation != generation)
         {
             return;

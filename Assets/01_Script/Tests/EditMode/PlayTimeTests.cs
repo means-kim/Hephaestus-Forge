@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
 
@@ -107,6 +108,7 @@ public class PlayTimeTests
         Assert.That(_buffs.IsTimerPaused, Is.True);
         Assert.That(_saves.Sent.Count, Is.EqualTo(1));
         Assert.That(_saves.Sent[0].PlayTime.ElapsedMs, Is.EqualTo(2000));
+        Assert.IsFalse(Payload(0).TryGetProperty("suspend", out _));
     }
 
     [Test]
@@ -207,6 +209,7 @@ public class PlayTimeTests
         Assert.AreEqual(PauseState.Paused, pause.State);
         Assert.AreEqual(1, cancellations);
         Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.IsFalse(Payload(0).TryGetProperty("suspend", out _));
         _nowMs += 2000;
         pause.Continue();
         _nowMs += 500;
@@ -244,10 +247,45 @@ public class PlayTimeTests
             pause.AcceptLoss();
         }
         Assert.AreEqual(retry ? 2 : 1, _saves.Sent.Count);
+        for (int i = 0; i < _saves.Sent.Count; i++)
+        {
+            Assert.AreEqual(JsonValueKind.True, Payload(i).GetProperty("suspend").ValueKind);
+        }
         Assert.IsFalse(_runManager.IsPlaying);
         Enter(0, 0);
         Assert.IsFalse(_status.IsInputLocked);
         Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void OnlyTitleSaveIncludesSuspendWhenPeriodicSaveIsInFlight()
+    {
+        Enter(0, 0);
+        var pause = new PauseRunManager(_runManager, _status, _playTime, () => false);
+        var reply = _saves.Pending = new UniTaskCompletionSource<bool>();
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        pause.Pause();
+        var leaving = pause.SaveAndLeaveAsync();
+        Assert.AreEqual(1, _saves.Sent.Count);
+        Assert.IsFalse(Payload(0).TryGetProperty("suspend", out _));
+        _saves.Pending = null;
+        reply.TrySetResult(true);
+        leaving.GetAwaiter().GetResult();
+        Assert.AreEqual(2, _saves.Sent.Count);
+        Assert.AreEqual(JsonValueKind.True, Payload(1).GetProperty("suspend").ValueKind);
+        Assert.AreEqual(Payload(0).GetProperty("play_time").GetRawText(), Payload(1).GetProperty("play_time").GetRawText());
+        Assert.IsFalse(_runManager.IsPlaying);
+
+        Enter(0, 0);
+        _nowMs += 5000;
+        _playTime.SaveIfDue();
+        Assert.IsFalse(Payload(2).TryGetProperty("suspend", out _));
+    }
+
+    private JsonElement Payload(int index)
+    {
+        return new RpcRequestDto("request", "run", "session", null, _saves.Sent[index]).Payload;
     }
 
     private void Enter(long elapsedMs, long activeMs)

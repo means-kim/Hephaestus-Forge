@@ -60,7 +60,7 @@ public class PlayTimeManager
     }
 
     // 지금까지의 시간을 저장한다. 보내던 저장이 있으면 끝난 뒤에 다시 보낸다.
-    public async UniTask<bool> SaveAsync()
+    public async UniTask<bool> SaveAsync(bool suspend = false)
     {
         while (_saving != null)
         {
@@ -76,7 +76,12 @@ public class PlayTimeManager
         _lastSaveMs = _clock.RunningMs;
         try
         {
-            return await _repository.SaveAsync(new PlayStateDto { PlayTime = Current, BuffTimer = _buffManager.TimerSample });
+            return await _repository.SaveAsync(new PlayStateDto
+            {
+                PlayTime = Current,
+                BuffTimer = _buffManager.TimerSample,
+                Suspend = suspend
+            });
         }
         finally
         {
