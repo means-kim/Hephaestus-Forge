@@ -58,17 +58,23 @@ public sealed class FinalChallengeView : MonoBehaviour
         _heading.text = "운명의 망치질";
         _line.text = "이제 자네의 망치가 어디까지 닿을지 나조차 궁금하군.";
         _hold.Completed += CompleteHold;
-        _effects.SetActive(true);
-        Draw();
+        ShowEffects();
         if (_music != null)
         {
             _music.Play();
         }
+        RefreshVisibility();
+    }
+
+    private void ShowEffects()
+    {
+        _effects.SetActive(true);
+        Draw();
+        // 탭 이탈 때 풀을 비운 뒤에도 대기 불꽃만 다시 켠다. 취소 입자는 재생하지 않는다.
         if (_flames != null)
         {
             _flames.Play();
         }
-        RefreshVisibility();
     }
 
     private void LateUpdate()
@@ -83,6 +89,7 @@ public sealed class FinalChallengeView : MonoBehaviour
         _sequence.ObserveGauge(_holdFill.fillAmount);
         if (previous == 0 && _sequence.ChargeSeconds > 0)
         {
+            StopRelease();
             if (_chargeSound != null)
             {
                 _chargeSound.Play();
@@ -178,6 +185,18 @@ public sealed class FinalChallengeView : MonoBehaviour
         }
     }
 
+    private void StopRelease()
+    {
+        if (_cancelSound != null)
+        {
+            _cancelSound.Stop();
+        }
+        if (_release != null)
+        {
+            _release.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+    }
+
     private void CompleteHold()
     {
         // 먼저 호출된 완료 구독자가 이미 화면을 닫았을 수 있다.
@@ -219,8 +238,7 @@ public sealed class FinalChallengeView : MonoBehaviour
             return;
         }
         _sequence.Interrupt(gaugeCleared: _holdFill.fillAmount <= 0);
-        _effects.SetActive(true);
-        Draw();
+        ShowEffects();
         if (_music != null)
         {
             _music.UnPause();
@@ -252,10 +270,7 @@ public sealed class FinalChallengeView : MonoBehaviour
     {
         _sequence.Interrupt();
         StopCharge();
-        if (_cancelSound != null)
-        {
-            _cancelSound.Stop();
-        }
+        StopRelease();
         if (_challengeButton != null)
         {
             _challengeButton.enabled = false;
@@ -305,10 +320,6 @@ public sealed class FinalChallengeView : MonoBehaviour
         if (_flames != null)
         {
             _flames.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
-        if (_release != null)
-        {
-            _release.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
         if (_music != null)
         {
