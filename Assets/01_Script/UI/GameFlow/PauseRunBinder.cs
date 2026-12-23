@@ -9,6 +9,8 @@ public class PauseRunBinder : MonoBehaviour
     [SerializeField] private CodexBinder _codex;
     private PauseRunUseCase _actions;
 
+    public RectTransform PauseButton => _view.PauseButton;
+
     public void Initialize(PauseRunUseCase actions)
     {
         if (_actions != null)
@@ -58,6 +60,6 @@ public class PauseRunBinder : MonoBehaviour
         }
     }
 
-    // PauseRunUseCase의 마지막 콜백으로 넘긴다. 확인창과 상세창이 먼저 처리된다.
-    public bool TryDismissMenu() => _shop.TryDismiss() || _storage.TryDismiss() || _codex.TryDismiss();
+    // 도감은 상점·보관함 위에서도 열린다. 열람 잠금을 먼저 풀고 아래 메뉴는 다음 Esc까지 유지한다.
+    public bool TryDismissMenu() => _codex.TryDismiss() || _shop.TryDismiss() || _storage.TryDismiss();
 }
