@@ -35,9 +35,19 @@ public class RecordContentUseCase
     {
         bool isPlaying = _runManager.IsPlaying;
         UpdateShop(isPlaying && _shopManager.State != ShopState.Closed);
-        UpdateSimple(_storage, isPlaying && isStorageOpen, AnalyticsEventType.InventoryOpen, AnalyticsEventType.InventoryClose);
+        UpdateStorage(isPlaying && isStorageOpen);
         UpdateSimple(_codex, isPlaying && _codexManager.IsOpen, AnalyticsEventType.CodexOpen, AnalyticsEventType.CodexClose);
     }
+
+    // 보관함은 닫은 뒤에만 다시 열림을 알린다. 프레임 사이에 재진입해도 앞 방문과 나눈다.
+    public void OpenStorage()
+    {
+        UpdateStorage(false);
+        UpdateStorage(_runManager.IsPlaying);
+    }
+
+    private void UpdateStorage(bool isOpen) =>
+        UpdateSimple(_storage, isOpen, AnalyticsEventType.InventoryOpen, AnalyticsEventType.InventoryClose);
 
     // 플레이어가 도감 카드를 직접 고를 때마다 한 건이다.
     public void ViewCodexContent(string contentId)
