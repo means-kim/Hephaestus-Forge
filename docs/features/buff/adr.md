@@ -201,3 +201,9 @@ SQL은 `supabase/migrations/20261222175000_buff_base.sql`과 `20261222185000_buf
 - `_buff_generate`는 뽑은 버프를 도감에 등록하고 성장률을 반영한 뒤 지급한다(`20261222202000_buff_enhance_link.sql`). 이 SQL의 동작 시험은 강화 `verify.sql`과 함께 남아 있다.
 - 강화 요청에는 `BuffManager.TimerSample`을 담는다.
 - 클라이언트는 응답마다 `BuffManager.ApplyStateChanges`를 부른다. 화면과 연출은 `BuffUseCase.PauseTimer`가 돌려준 토큰을 끝날 때 Dispose한다.
+
+## 게임필 연동 · 파괴와 축복
+
+파괴와 획득을 하나의 시간표에서 합성한다. 잔해와 획득을 겹쳐 최대 4개 지급에도 상한을 지킨다. B01~08은 실제 슬롯으로 이동시킨다. 스킵 시 획득 효과만 정리하고 필수 구간의 잠금을 유지한다. 도감으로 넘길 때 정지 토큰을 이어 쓴다.
+
+공통 재생과 회수는 [ADR-014](../game-feel/adr.md)를 따른다.

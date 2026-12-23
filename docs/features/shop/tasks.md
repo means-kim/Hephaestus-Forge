@@ -86,3 +86,7 @@ SHP-02는 저장 검증과 스냅샷을 확인했고 실제 이어하기가 남�
 - SHP-25 → [CDX-11](../codex/tasks.md)
 - SHP-26 → [CDX-29](../codex/tasks.md)
 - SHP-27 → [ANA-11](../analytics/tasks.md)
+
+## 게임필 연동 · 상품 갱신과 전설 구매
+
+- [ ] [GF-14](../game-feel/tasks.md) SHP-16·17에서 잠금 유지, 무료·유료 갱신, 신규 전설 3개와 전설 구매를 구분한다. 동시 시너지·도감 완성 뒤 상점 복귀를 확인한다.

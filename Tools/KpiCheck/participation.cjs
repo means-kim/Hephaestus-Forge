@@ -48,6 +48,9 @@ module.exports=async ({db,first,rows,rpc,callRpc,start,hit,save,client,gameOver,
 
     // RPC가 끝난 뒤 집계용 가상 버전 이름만 분리한다. 활성 규칙표는 그대로 둔다.
     await db.exec("insert into balance_versions(balance_version_id,change_reason) values ('qa-return','fixture')")
+    // 다음 회차 시작 시 직전 저장의 장비와 유물 참조를 검사할 수 있도록 원래 규칙을 유지한다.
+    await db.exec(`insert into balance_rules(balance_version_id,system_type,content_id,rule_level,rule_data)
+        select 'qa-return',system_type,content_id,rule_level,rule_data from balance_rules where balance_version_id='0.1.0'`)
     await rows("update game_runs set balance_version_id='qa-return' where run_id in ($1,$2)",[partial.run_id,d.run_id])
     const samples=await report('21-samples.sql')
     const summary=samples.filter(r=>r.scope==='total')
