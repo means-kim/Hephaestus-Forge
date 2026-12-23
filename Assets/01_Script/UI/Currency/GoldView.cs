@@ -20,11 +20,12 @@ public class GoldView : MonoBehaviour
     [SerializeField] private Color _warningColor = new Color32(0xFF, 0x8C, 0x32, 0xFF);
     [SerializeField] private Color _insufficientColor = new Color32(0xF0, 0x32, 0x54, 0xFF);
 
-    private readonly GoldCounter _counter = new GoldCounter(CountSeconds);
+    private readonly GoldDisplayCounter _counter = new GoldDisplayCounter(CountSeconds);
     private GetCurrencyDisplayUseCase _getCurrencyDisplayUseCase;
     private ShowCurrencyChangesUseCase _showCurrencyChangesUseCase;
     private float _bounceRemaining;
     private Vector3 _rest;
+    private CurrencyDisplay _latest;
 
     private void Awake()
     {
@@ -32,6 +33,15 @@ public class GoldView : MonoBehaviour
         if (_catalog != null)
         {
             _catalog.Apply(_icon, CommonUiArt.Gold);
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (_latest != null)
+        {
+            _counter.Snap(_latest.Gold);
+            Draw(_latest);
         }
     }
 
@@ -44,6 +54,23 @@ public class GoldView : MonoBehaviour
     public void Initialize(
         GetCurrencyDisplayUseCase getCurrencyDisplayUseCase, ShowCurrencyChangesUseCase showCurrencyChangesUseCase)
     {
+        if (_getCurrencyDisplayUseCase == getCurrencyDisplayUseCase && _showCurrencyChangesUseCase == showCurrencyChangesUseCase)
+        {
+            return;
+        }
+
+        Unsubscribe();
+        if (_latest != null && isActiveAndEnabled)
+        {
+            _icon.transform.localScale = _rest;
+        }
+
+        _latest = null;
+        _counter.Snap(0);
+        _bounceRemaining = 0;
+        _goldText.text = "";
+        _warningIcon.SetActive(false);
+
         _getCurrencyDisplayUseCase = getCurrencyDisplayUseCase;
         _showCurrencyChangesUseCase = showCurrencyChangesUseCase;
         _getCurrencyDisplayUseCase.Changed += Show;
@@ -66,7 +93,9 @@ public class GoldView : MonoBehaviour
         }
     }
 
-    private void OnDestroy()
+    private void OnDestroy() => Unsubscribe();
+
+    private void Unsubscribe()
     {
         if (_getCurrencyDisplayUseCase != null)
         {
@@ -77,17 +106,26 @@ public class GoldView : MonoBehaviour
 
     private void Show(CurrencyDisplay display)
     {
-        // 처음 표시할 때는 0부터 세지 않는다.
-        if (gameObject.activeSelf)
+        bool first = _latest == null;
+        _latest = display;
+        if (first)
         {
-            _counter.MoveTo(display.Gold);
-        }
-        else
-        {
-            _counter.Jump(display.Gold);
+            _counter.Snap(display.Gold);
+            // 프리팹에서 숨긴 첫 표시만 직접 연다. 이후에는 화면의 표시 상태를 유지한다.
             gameObject.SetActive(true);
         }
 
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        _counter.SetBalance(display.Gold);
+        Draw(display);
+    }
+
+    private void Draw(CurrencyDisplay display)
+    {
         _goldText.text = GoldFormatter.Format(_counter.Shown);
         _goldText.color = display.GoldState switch
         {
@@ -100,6 +138,9 @@ public class GoldView : MonoBehaviour
 
     private void Bounce()
     {
-        _bounceRemaining = BounceSeconds;
+        if (isActiveAndEnabled && _latest != null)
+        {
+            _bounceRemaining = BounceSeconds;
+        }
     }
 }
