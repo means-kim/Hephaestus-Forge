@@ -61,7 +61,7 @@ public class RunResultText
             $"새 완성 분류  {Names(_summary.NewCategories, CategoryName)}";
     }
 
-    private static string CategoryName(string id) => id switch
+    internal static string CategoryName(string id) => id switch
     {
         "equipment" => "장비",
         "relic" => "유물",

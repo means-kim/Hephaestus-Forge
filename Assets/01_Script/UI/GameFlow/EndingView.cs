@@ -33,6 +33,7 @@ public class EndingView : MonoBehaviour
 
     public event Action<Phase> Entered;
     public event Action Finished;
+    public bool IsPlaying => _sequence != null;
 
     public void Play(RequestStatusManager requests, Phase start, long attempts, long destroyed,
         string totalTime, string collectionPercent, string categories, bool full, string description, string quote)
@@ -141,7 +142,7 @@ public class EndingView : MonoBehaviour
         Phase phase = _sequence.Current;
         if (phase == Phase.Done)
         {
-            ResetView();
+            Stop();
             Finished?.Invoke();
             return;
         }
@@ -207,9 +208,9 @@ public class EndingView : MonoBehaviour
         }
     }
 
-    private void OnDisable() => ResetView();
+    private void OnDisable() => Stop();
 
-    private void ResetView()
+    public void Stop()
     {
         if (_sequence == null)
         {
