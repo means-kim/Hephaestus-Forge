@@ -73,6 +73,7 @@ SHP-02의 재접속과 SHP-11의 응답 유실·동시 요청은 [서버 확인 
 - [ ] SHP-14 `OpenShopUseCase`로 버튼과 축소 슬롯에서 팝업을 연다. 닫기·Esc·외부 클릭, 배경음 복구, NEW 해제와 입력 차단을 검증한다. 팝업 대기 상태에서는 유물 이동을 허용한다. B02를 정지하고 다른 정지 사유까지 모두 사라질 때만 재개한다.
   - [x] SHP-14 외부 클릭 연결. `be893a9`·`d57f3e8b`에서 없던 배경 버튼을 [#280](https://github.com/means-kim/Hephaestus-Forge/pull/280)에서 추가했다. `93aa6908`의 Shop.prefab에서 OutsideClose → ShopPopupView.Close 영구 이벤트 1개를 대조했다. visual이 수정 후 Play 중 별도 Canvas에 복제한 Popup을 1920×1080에서 검사했다. (8,8)은 OutsideClose, 내부 (1543,962)는 Surface, 중앙은 Description에 맞았다. 근거는 visual의 `Logs/visual-play/isolated-ray.txt`다.
   - SHP-14·15 실제 회차 미확인. 격리 프로젝트는 수정 전이다. 수정본을 반영한 회차에서 내부 빈칸 클릭은 유지, 외부 클릭은 한 창만 닫기, 1번 → 2번 잠금 이동 → 갱신 중 Esc는 메뉴 중복 없이 2번 잠금 유지와 두 칸 전환을 확인한다. 진입 차단은 [GF-14](../game-feel/tasks.md#gf-14)에 기록했다.
+  - [x] SHP-14 닫기 분기. `ShopPopupView.Close`와 `CloseAsync`를 추출한 임시 .NET 시험에서 실제 ShopManager와 대역 패널을 사용했다. 회생 판정 중 닫기는 무시하고 경고 중에는 경고만 취소한다. 경고 없음과 경고 취소 두 경우 모두 교체창 → 상점 순서로 닫고 재입력해도 상점 숨김은 1회였다. 실제 배경 클릭은 별도 확인 대상이다.
   - **남은 확인** 새 팝업의 씬 배치 후 단축키·외부 클릭·음악 복구와 NEW 해제를 대조한다.
 - [ ] SHP-15 `RefreshShopUseCase`와 `ToggleShopLockUseCase`로 카드·잠금·확률 정보를 갱신한다. 자동 갱신은 팝업을 열지 않고 버튼과 축소 상품만 갱신한다.
 - [x] SHP-15 잠금 이동 응답. `LockTransferRejectsStaleClicksAtSameShopVersion`에서 이전 잠금 유지와 비대상 카드 교환을 모의한 성공 응답이 반영되는 문제를 재현했다. 상품·잠금 검증 후 두 응답 모두 기존 상태를 보존하고 효과음 콜백 없이 입력을 복구한다. 정상 이동·잠금 거절·NEW 유지 포함 독립 NUnitLite 5건 통과. 실제 화면·음향은 미확인이다.

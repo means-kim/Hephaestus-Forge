@@ -39,6 +39,7 @@
 - [x] STO-09·10 입력 충돌. GameScene의 활성 장비는 `EquipmentClickView`와 드래그를 함께 사용한다. 슬롯 0~4는 Storage.prefab, 활성 장비와 모루는 씬에서 같은 보관함을 참조한다. 실제 컨트롤러와 모의 포인터로 우클릭 드래그 시작·왼쪽 드래그 중 가운데 버튼 종료·축복 건너뛰기 클릭 차단을 재현했다. 수정 후 버튼 구분과 취소 후 재입력 등 6개 검사가 통과했다. `RestoreCancelsDragWithoutWaitingForPointerUp` 확장분은 컴파일만 확인했다.
 - [x] STO-11 보관·교체 효과 및 만석 경고 연결. [#280](https://github.com/means-kim/Hephaestus-Forge/pull/280) `93aa6908`의 Storage.prefab에서 `StorageSlotBarView._effects`와 모루·이동 이미지 2개·상자·화살표·만석 경고 참조 6개를 대조했다. visual의 별도 미리보기에서 빈칸 1 → 0 → 1에 따른 5/5 표시 전환, Stop 후 이동 이미지와 아이콘 숨김, 포인터 비차단을 확인했다. 근거는 visual의 `Logs/visual-play/prefab-probe.txt`다.
 - STO-09~11 실제 회차 미확인. 격리 프로젝트에 수정본 반영 후 1920×1080·1440×1080에서 4/5 → 5/5 → 4/5 경고, 보관·교체 이동과 음향, 드래그 중 Tab·숫자키 → Esc → 놓기에서 원위치·거래 0회·다음 드래그 가능 여부를 확인한다.
+- STO-09 격리 Play 관찰. #280 전 `f99e700d` 1440×1080에서 +1 판매 → 다시 강화 → Rack/Store를 선택한 `local-store.png`에 빈 슬롯 선택 문구와 T06 목표 안내가 함께 표시된다. T06 패널 왼쪽 위(약 308, 653)가 3~5번 슬롯 하단을 덮는다. `local-tut.txt`의 Next 이후 화면과 구분한다. #280에는 기존 슬롯 좌표 변경이 없어 claude-stage2에 T06 확인을 전달했다. 슬롯 하단의 클릭 차단 여부는 미확인이다.
   - **남은 확인** 실제 드래그 출발·도착 조합과 탭 이탈 취소를 확인한다.
 - [ ] STO-11 `StoreEquipmentUseCase`, `SwapEquipmentUseCase`, `MoveStorageSlotUseCase`를 연결한다. 교체 전 확인 팝업을 띄우고 보관 0.2초·교체 0.3초 연출 및 응답 대기 중 중복 입력을 막는다. 기존 확인창에는 실제 사라질 B04·B07만 안내한다. 보관함 이용·확인·연출 중 B02를 정지한다.
   - **남은 확인** 보관·교체·이동의 실제 입력과 귀속 경고, 서버 거절 뒤 위치를 대조한다.
