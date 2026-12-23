@@ -1,0 +1,207 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.UI;
+using Phase = EndingSequence.Phase;
+
+public class EndingView : MonoBehaviour
+{
+    [SerializeField] private GameObject _overlay;
+    [SerializeField] private EndingBirthView _birth;
+    [SerializeField] private GameObject _detail;
+    [SerializeField] private TMP_Text _description;
+    [SerializeField] private Button _continue;
+    [SerializeField] private InputActionReference _enhance;
+    [SerializeField] private InputActionReference _attack;
+    [SerializeField] private TMP_Text _completion;
+    [SerializeField] private GameObject _story;
+    [SerializeField] private CanvasGroup _forge;
+    [SerializeField] private TMP_Text _subtitle;
+    [SerializeField] private EndingCreditsView _credits;
+
+    private IDisposable _input;
+    private EndingSequence _sequence;
+    private string[] _lines;
+    private string _codex;
+    private int _shown;
+    private bool _clicked;
+
+    public event Action<Phase> Entered;
+    public event Action Finished;
+
+    public void Play(RequestStatusManager requests, Phase start, long attempts, long destroyed,
+        string totalTime, string collectionPercent, string categories, bool full, string description, string quote)
+    {
+        if (!isActiveAndEnabled || _input != null)
+        {
+            return;
+        }
+        if (start is not (Phase.Birth or Phase.Story or Phase.Credits))
+        {
+            return;
+        }
+        _sequence = new EndingSequence(start, !string.IsNullOrEmpty(categories), full);
+        _input = requests.LockInput();
+        _lines = new[]
+        {
+            $"{attempts:N0}번의 망치질.",
+            $"{destroyed:N0}번의 부서진 강철.",
+            $"{totalTime}의 여정.",
+            $"그리고 {collectionPercent}%의 신화가 기록되었다.",
+            "세상에서 가장 강한 검을 찾아 여기까지 왔는가?",
+            "그렇다면 자네가 처음 들었던 검을 다시 한번 살펴보게.",
+            "달라진 것은 자네의 손일세."
+        };
+        _codex = full ? "신화의 서 완성\n55종의 기록이 모두 모였다." : $"{categories} 도감 완성";
+        _description.text = $"{description}\n\n“{quote}”\n— 헤파이스토스";
+        _clicked = false;
+        _continue.onClick.AddListener(Click);
+        _overlay.SetActive(true);
+        ShowPhase();
+    }
+
+    private void Click() => _clicked = true;
+
+    private void Update()
+    {
+        if (_sequence == null)
+        {
+            return;
+        }
+        Phase before = _sequence.Current;
+        _sequence.Tick(Time.unscaledDeltaTime);
+        if (before == Phase.Detail)
+        {
+            // 공유 액션의 활성 상태를 바꾸지 않고 해당 바인딩의 실제 키만 확인한다.
+            bool held = false;
+            bool pressed = _clicked;
+            Read(_enhance, ref held, ref pressed);
+            Read(_attack, ref held, ref pressed);
+            _sequence.ReadInput(held, pressed);
+            _continue.interactable = _sequence.Released;
+            _clicked = false;
+        }
+        if (before != _sequence.Current)
+        {
+            ShowPhase();
+            return;
+        }
+        Draw();
+    }
+
+    private static void Read(InputActionReference source, ref bool held, ref bool pressed)
+    {
+        foreach (var control in source.action.controls)
+        {
+            if (control is not ButtonControl button)
+            {
+                continue;
+            }
+            if (button is KeyControl key)
+            {
+                if (key.keyCode != Key.Space && key.keyCode != Key.Enter)
+                {
+                    continue;
+                }
+                pressed |= key.wasPressedThisFrame;
+            }
+            else if (control.device is not Pointer)
+            {
+                continue;
+            }
+            held |= button.isPressed;
+        }
+    }
+
+    private void ShowPhase()
+    {
+        Phase phase = _sequence.Current;
+        if (phase == Phase.Done)
+        {
+            ResetView();
+            Finished?.Invoke();
+            return;
+        }
+        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
+        _detail.SetActive(phase == Phase.Detail);
+        _continue.interactable = false;
+        _completion.gameObject.SetActive(phase == Phase.Codex);
+        _story.SetActive(phase == Phase.Story);
+        _credits.gameObject.SetActive(phase == Phase.Credits);
+        switch (phase)
+        {
+            case Phase.Birth:
+                _birth.Begin();
+                break;
+            case Phase.Codex:
+                _completion.text = _codex;
+                break;
+            case Phase.Story:
+                _shown = -2;
+                break;
+            case Phase.Credits:
+                _credits.Begin(_sequence);
+                break;
+        }
+        Draw();
+        Entered?.Invoke(phase);
+    }
+
+    private void Draw()
+    {
+        float t = _sequence.Age;
+        switch (_sequence.Current)
+        {
+            case Phase.Birth:
+                _birth.Draw(t);
+                break;
+            case Phase.Detail:
+                _birth.Draw(7 + t);
+                break;
+            case Phase.Codex:
+                _completion.alpha = Mathf.Clamp01(Mathf.Min(t, _sequence.CodexSeconds - t) * 3);
+                break;
+            case Phase.Story:
+                DrawStory(t);
+                break;
+            case Phase.Credits:
+                _credits.Draw(_sequence);
+                break;
+        }
+    }
+
+    private void DrawStory(float t)
+    {
+        _forge.alpha = Mathf.InverseLerp(8, 10, t) * (1 - Mathf.InverseLerp(19, 20, t));
+        int line = EndingSequence.StoryLine(t);
+        if (_shown != line)
+        {
+            _shown = line;
+            _subtitle.text = line < 0 ? "" : _lines[line];
+        }
+        if (line >= 0)
+        {
+            float start = line < 4 ? line * 2 : 10 + ((line - 4) * 3);
+            float duration = line < 4 ? 1.2f : 1.8f;
+            _subtitle.maxVisibleCharacters = Mathf.CeilToInt(_lines[line].Length * Mathf.Clamp01((t - start) / duration));
+        }
+    }
+
+    private void OnDisable() => ResetView();
+
+    private void ResetView()
+    {
+        if (_sequence == null)
+        {
+            return;
+        }
+        _sequence = null;
+        _input.Dispose();
+        _input = null;
+        _birth.StopAudio();
+        _continue.onClick.RemoveListener(Click);
+        _overlay.SetActive(false);
+    }
+}
