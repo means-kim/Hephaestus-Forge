@@ -23,6 +23,13 @@ node Tools/CaseCheck/run.cjs storage
 - SHP는 원문 §21 예외 27개와 §23 질문 83개에 각각 EX와 TC 번호를 붙였다. 질문의 ‘예’는 해당 동작을 뜻한다. 추첨 경계와 반복 상한은 메모리 DB에서 등급 난수와 정렬 시드만 고정해 검사한다. 복원은 새 실행 ID로 `load_game`을 호출한 결과이며, 실제 프로세스 종료나 화면은 검증하지 않는다.
 - STO는 원문 §18 예외 22개와 §20 질문 59개를 같은 방식으로 대조한다. 장비 위치와 이력은 새 실행 ID의 이어하기 응답과 비교한다. 조작·표시까지 필요한 사례는 서버 판정이 있어도 미확인으로 둔다.
 
+## 서버 미확인 사례
+
+`node Tools/CaseCheck/remaining.cjs`는 [서버 확인 §5](../../docs/qa/server-check.md)의 경계 상태를 만든다. 실행별 결과와 원본 사례 ID는 [추가 대조표](../../docs/qa/cases/remaining.md)에 정리했다. 기능별 판정표는 기존 `run.cjs`로 확인한다.
+
+- 각 경로는 별도 트랜잭션에서 시작한다. 메모리 DB에서만 회차·장비·상품·도감 상태를 준비하고, 추첨 시드를 선택한 뒤 공개 RPC로 판정한다. 회생 탐색 한도 도달과 분석 쓰기 실패를 구분하는 표식은 해당 시험에서만 넣고 되돌린다.
+- 원본 사례에서 서버 재접속은 같은 모의 계정에 새 세션을 만들고 `initialize_player`와 새 실행 ID의 `load_game`을 호출한다. 강제 종료·실제 인증·화면 확인이 필요한 사례는 미확인으로 유지한다. CUR-EX-37은 정상 CHECK 거절을 먼저 확인한 뒤 손상 행을 만들기 위해 메모리 DB에서만 각 제약을 잠시 해제한다.
+
 ## 모의 플레이
 
 같은 NODE_PATH에서 `node Tools/CaseCheck/sim.cjs`를 실행하면 [BUF-38](../../docs/qa/cases/buff-sim.md), [FLW-61](../../docs/qa/cases/game-flow.md), [CDX-35](../../docs/qa/cases/codex.md)를 함께 재현한다. `--write`는 세 표를 다시 만든다. 이 세 파일에는 위의 run.cjs를 쓰지 않는다.

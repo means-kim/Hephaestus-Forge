@@ -33,23 +33,23 @@
 
 | 원본 명령 | 수정한 준비값 | 재실행 결과 |
 | --- | --- | --- |
-| `node Tools/CaseCheck/run.cjs currency` | T01 완료 계정에서 일반 강화 비용과 환급을 검사한다. 첫 무료 강화는 별도 시험으로 유지한다. | [79건 통과, 0건 실패, 36건 미확인](../qa/cases/currency.md). 비용 비교 5곳과 0G 게임 오버가 일치했다. |
+| `node Tools/CaseCheck/run.cjs currency` | T01 완료 계정에서 일반 강화 비용과 환급을 검사한다. 첫 무료 강화는 별도 시험으로 유지한다. | [81건 통과, 0건 실패, 34건 미확인](../qa/cases/currency.md). 음수 재화 복구와 모의 재접속을 추가로 확인했다. |
 | `node Tools/CaseCheck/run.cjs storage` | +10으로 지급된 장비가 +9로 하락해도 장비와 회차의 최고 단계는 +10 이상이다. | [44건 통과, 0건 실패, 37건 미확인](../qa/cases/storage.md). TC19의 두 교체 모두 `INVALID_EQUIPMENT`로 거절되고 위치가 유지됐다. |
 
-`main` e3ca858 기준으로 마이그레이션 61개를 적용한 메모리 DB에서 확인했다. 두 판정표와 서버 함수, 기획 기대값은 바꾸지 않았다.
+첫 준비값 수정은 `main` e3ca858의 마이그레이션 61개로 확인했다. 이후 [미확인 사례 대조](../qa/cases/remaining.md)에서 62개로 다시 실행했다. 서버 함수와 기획 기대값은 유지했다.
 
 ## 로컬에서 재실행한 검사
 
-서버 코드와 시험 파일은 `main` 9b0429f 기준이다. bf35120까지의 작업표 변경과 [외부 1차 안내서](../qa/playtest-guide.md) 준비를 반영했다. [실행 방법](../../Tools/CaseCheck/README.md)에 따라 Node.js 24와 PGlite 0.6.4 메모리 DB에 마이그레이션 61개를 적용했다. 아래 숫자는 작업표 체크 수와 따로 센 사례 수다.
+첫 점검 이후 `main` 86a5cd8의 마이그레이션 62개로 [원본 사례](../../Tools/CaseCheck/README.md)를 다시 실행했다. 아래 숫자는 작업표 체크 수와 따로 센 사례 수다. [외부 1차 안내서](../qa/playtest-guide.md)는 준비 단계다.
 
 | 원본 사례 | 통과 | 실패 | 미확인 |
 | --- | ---: | ---: | ---: |
-| [강화](../qa/cases/enhance.md) | 93 | 0 | 40 |
-| [장비](../qa/cases/equipment.md) | 57 | 0 | 18 |
+| [강화](../qa/cases/enhance.md) | 94 | 0 | 39 |
+| [장비](../qa/cases/equipment.md) | 58 | 0 | 17 |
 | [판매](../qa/cases/sell.md) | 48 | 0 | 26 |
-| [유물](../qa/cases/relic.md) | 83 | 0 | 28 |
-| [시너지](../qa/cases/relic-synergy.md) | 80 | 0 | 16 |
-| [버프](../qa/cases/buff.md) | 36 | 0 | 29 |
+| [유물](../qa/cases/relic.md) | 87 | 0 | 24 |
+| [시너지](../qa/cases/relic-synergy.md) | 83 | 0 | 13 |
+| [버프](../qa/cases/buff.md) | 37 | 0 | 28 |
 | [상점](../qa/cases/shop.md) | 76 | 0 | 34 |
 
 - [#179](https://github.com/means-kim/Hephaestus-Forge/pull/179)에서 첫 강화 무료와 유료 사례를 나눴다. 일반 시도의 지출은 10·26·100G, 실패 후 잔액은 0G, 대성공 환급은 각각 8·30G로 확인했다.
