@@ -22,7 +22,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     public void OnInitializePotentialDrag(PointerEventData data)
     {
-        if (_dragging)
+        if (_dragging || data.button != PointerEventData.InputButton.Left)
         {
             return;
         }
@@ -31,7 +31,8 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         bool available = _bar.CanPress;
         _canStart = available && !_bar.BlocksGameplay;
         _pressVersion = _bar.InputVersion;
-        if (!available)
+        // 활성 장비의 클릭 가능 여부는 축복 건너뛰기도 처리하는 EquipmentClickView가 결정한다.
+        if (!available && _point == DragPoint.StorageSlot)
         {
             data.eligibleForClick = false;
         }
@@ -39,7 +40,11 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     public void OnDrag(PointerEventData data)
     {
-        if (_point == DragPoint.Anvil || !_bar.Ready || data.pointerId != _pointer)
+        if (data.button != PointerEventData.InputButton.Left || data.pointerId != _pointer)
+        {
+            return;
+        }
+        if (_point == DragPoint.Anvil || !_bar.Ready)
         {
             return;
         }
@@ -80,7 +85,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         {
             return;
         }
-        if (data.pointerId != _pointer)
+        if (data.button != PointerEventData.InputButton.Left || data.pointerId != _pointer)
         {
             return;
         }

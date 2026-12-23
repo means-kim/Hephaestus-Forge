@@ -134,6 +134,7 @@
 <a id="gf-14"></a>
 
 - [ ] GF-14 [SHP-16·17](../shop/tasks.md)의 잠금 유지·카드 전환·획득에서 [CDX-27~29·33](../codex/tasks.md)의 책 펼침과 통합 완성까지 연결한다. 구매 후 도감 재생 주체는 CDX-29 한 곳이다.
+  - 실제 Play 진입 차단(visual 전달, 2026-12-23). 원본 `7972111` 1920×1080과 후보 `be893a9` 1920×1080·1440×1080에서 로그인 → OpenSignUpButton → BackButton 복귀 후 분실 경고와 타이틀이 겹쳤다. 후보 콘솔 오류·경고 0건이다. 근거는 visual의 `Logs/visual-play/candidate-{1920,1440}-{form,back}.png`와 `candidate-{1920,1440}.txt`다. 외부 로그인·가입 제출 없이 사용할 격리 회차가 없어 상점·보관함·도감 조작은 미확인이다. 해당 후보에는 #269·275와 stage2 후속 입력 수정이 포함되지 않았다.
   - [x] `CodexTests.RestoredFinalDetailDoesNotWaitForOldShopOrLoseItsLockToLateCallback`에서 이전 상점의 미완료 콜백을 남긴 채 다음 회차를 복원했다. +100 상세 전 미재생, 상세 후 장비·버프·전체 동시 완성 5초 설정 1회, 이전 콜백 도착 시 새 잠금 유지와 종료 시 해제를 확인했다. 실제 화면 전환은 미확인이다.
   - [x] GF-14 거래 로직(2026-12-23). 기존 구매 응답 대역을 재사용한 `EnhanceStorageTests.FullBookReplayKeepsLockedOfferAndReturnsToShopOnce`에서 잠긴 2번 상품 유지, 구매 1회 → 유물 → 시너지 → 전체 도감 5초 설정 1회 → 상점 입력 복귀를 확인했다. 도감 대기 중 동일 이벤트 재전달 및 재구매도 포함한다. ShopTests·CodexTests와 상점 연동 2건을 합쳐 별도 .NET NUnitLite 105건 통과. 시험 복사본의 Application.dataPath는 로컬 Assets 경로로 대체했다. 실제 5초 경과·화면·음향·+100 동시 완성은 미확인이다.
   - 갱신은 `ShopTests.RefreshUsesPreviousFreeCountAndTurnsOnlyNewCards`와 `OnlyFreshLegendariesCount`를 참조한다. 잠긴 상품은 뒤집기와 신규 전설 집계에서 제외한다.

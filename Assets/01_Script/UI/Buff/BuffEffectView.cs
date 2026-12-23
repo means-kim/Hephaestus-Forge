@@ -122,7 +122,7 @@ public class BuffEffectView : MonoBehaviour
             {
                 if (destroyed && item.Type == "acquire")
                 {
-                    _awards.Add(item);
+                    BuffEffectPlan.AddAward(_awards, item);
                 }
                 else
                 {

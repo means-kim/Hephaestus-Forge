@@ -30,6 +30,7 @@ public sealed class FinalImpactView : MonoBehaviour
     private RequestStatusManager _requests;
     private BuffUseCase _buffs;
     private FinalImpactSequence _sequence;
+    private int _strikeFrame;
     private EnhancePresentationPlan _last;
     private readonly HashSet<Guid> _attempts = new();
     private UniTaskCompletionSource<bool> _strike;
@@ -83,6 +84,7 @@ public sealed class FinalImpactView : MonoBehaviour
         }
         _last = plan;
         _sequence = new FinalImpactSequence(plan);
+        _strikeFrame = Time.frameCount;
         _strike = new UniTaskCompletionSource<bool>();
         _finished = new UniTaskCompletionSource();
         if (_hud != null)
@@ -154,14 +156,21 @@ public sealed class FinalImpactView : MonoBehaviour
         Draw();
     }
 
-    private void LateUpdate()
+    private void LateUpdate() => AdvanceFrame(Time.frameCount, Time.unscaledDeltaTime, Application.isFocused);
+
+    private void AdvanceFrame(int frame, float delta, bool focused)
     {
         var current = _sequence;
         if (current == null || _hidden)
         {
             return;
         }
-        current.Advance(Time.unscaledDeltaTime, Application.isFocused);
+        // Begin에서 이미 0초를 그렸다. 게임필 Update보다 먼저 한 프레임을 소비하지 않는다.
+        if (_strikeFrame == frame)
+        {
+            return;
+        }
+        current.Advance(delta, focused);
         Draw();
         if (!current.Striking && _strike != null)
         {

@@ -34,6 +34,25 @@ node Tools/CaseCheck/run.cjs storage
 
 `node Tools/CaseCheck/boundaries.cjs consent`는 기본 SQL 63개에서 참여 이전 강화와 교체 후 첫 회차 분류를 확인한다. 보고서 21의 원본과 이전 회차의 run_end만 제외한 가상 집계를 비교한다. PASS는 관찰값의 정합성 검사다. GAP은 종료 누계에 미참여 기록이 들어간 미결 사례다. [판정과 재개 조건](../../docs/qa/cases/remaining.md)을 함께 읽는다.
 
+### 참여 전환과 종료 시각
+
+아래 두 시험은 별도로 실행한다. 요청마다 거래를 구분하고 시각을 바꾸지 않는다. 각 사례 후 메모리 DB의 모의 사용자와 기록을 비운다. `CLEANUP_OK`가 나오고 종료 코드가 0인지 확인한다.
+
+```powershell
+node Tools/CaseCheck/boundaries.cjs rotation
+node Tools/CaseCheck/boundaries.cjs endings
+```
+
+로컬 Git 객체가 있는 경우에만 아래 조합을 실행한다. `--guarded`는 혼합 회차의 종료 누계 제외를 기대하며 뒤의 Git 객체에서 전용 SQL 하나만 읽는다. `--reports`는 해당 커밋의 보고서 21·24와 공통 절을 읽는다. `--timed`는 종료 시각 기준으로 자동 감지를 제외하는 기대값이다.
+
+```powershell
+$guard = '70347e12:20261224100000_log_run_end_consent.sql'
+node Tools/CaseCheck/boundaries.cjs rotation --reports=2776758d --guarded $guard
+node Tools/CaseCheck/boundaries.cjs endings --reports=2776758d --timed --guarded $guard
+```
+
+보고서만 비교하려면 `--guarded $guard`를 빼고, 종료 누계만 비교하려면 `--reports` 옵션과 `--timed`를 뺀다. 이전 자동 감지 반례는 `endings --reports=ad6ff651 --guarded $guard`로 재현한다. GAP과 POLICY는 각각 누계 노출과 정책 확인이 필요한 관찰이다.
+
 ## 격리 플레이와 보류 SQL 영향 비교
 
 기존 모의 사용자로 로그인 이후의 관찰값(`play`), 도감 저장과 중단 추정(`activity`), 최초 파괴 후 30초 집계(`window`)를 비교한다. 각 명령은 독립 실행할 수 있다. 두 번째 명령은 해당 커밋이 로컬에 있을 때만 사용한다.

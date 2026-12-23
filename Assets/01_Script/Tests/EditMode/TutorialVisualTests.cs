@@ -152,6 +152,167 @@ public class TutorialVisualTests
     }
 
     [Test]
+    public void HelpOpensOverGuideAndIgnoresLockedInput()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            var status = new RequestStatusManager();
+            view.Initialize(status, _ => null, () => "");
+            int opened = 0;
+            string completed = null;
+            view.HelpOpened += () => opened++;
+            view.Completed += id => completed = id;
+
+            // 이력을 받기 전과 첫 강화 중에는 열지 않는다.
+            view.ShowHelp("T02");
+            view.LoadHistory(new string[0], false);
+            view.ShowHelp("T02");
+            Assert.AreEqual(0, opened);
+            view.FirstSucceeded();
+
+            // 다른 안내 위에 열리고, 닫으면 그 안내로 돌아온다. 도움말은 완료로 세지 않는다.
+            view.Enqueue(new[] { "T04" });
+            view.ShowHelp("T07");
+            Assert.AreEqual(TutorialCopy.Get("T07").Line, Line(view));
+            Assert.IsFalse(Button(view, "_skip").activeSelf);
+            Next(view);
+            Assert.IsNull(completed);
+            Assert.AreEqual(TutorialCopy.Get("T04").Line, Line(view));
+            Next(view);
+            Assert.AreEqual("T04", completed);
+
+            // 잠금 중에 누른 도움말은 잠금이 풀린 뒤에도 뒤늦게 열리지 않는다.
+            using (status.LockInput())
+            {
+                view.ShowHelp("T05");
+            }
+            Assert.IsFalse(Panel(view).activeSelf);
+            Assert.AreEqual(1, opened);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase("T02")]
+    [TestCase("T05")]
+    [TestCase("T07")]
+    [TestCase("T08")]
+    [TestCase("T12")]
+    [TestCase("T13")]
+    public void HelpStaysAvailableAfterSkippingAll(string id)
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            view.Initialize(new RequestStatusManager(), _ => null, () => "");
+            int completed = 0;
+            view.Completed += _ => completed++;
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { "T04", id });
+            view.SkipAll();
+            Assert.IsFalse(Panel(view).activeSelf);
+            for (int i = 0; i < 2; i++)
+            {
+                view.ShowHelp(id);
+                Assert.AreEqual(TutorialCopy.Get(id).Line, Line(view));
+                Assert.IsFalse(Button(view, "_skip").activeSelf);
+                Next(view);
+                Assert.IsFalse(Panel(view).activeSelf);
+                // 이어하기로 스킵 이력을 다시 받아도 같다.
+                view.LoadHistory(new[] { "T01" }, true);
+            }
+            Assert.AreEqual(0, completed);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void FinalGuideFollowsCurrentRates()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            string rates = "성공 5%";
+            view.Initialize(new RequestStatusManager(), _ => null, () => rates);
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { "T14" });
+            var update = typeof(TutorialView).GetMethod("LateUpdate", Private);
+            var hint = (TMPro.TMP_Text)Field(view, "_hint");
+            StringAssert.EndsWith("\n성공 5%", hint.text);
+            rates = "성공 7%";
+            update.Invoke(view, null);
+            StringAssert.EndsWith("\n성공 7%", hint.text);
+            rates = "";
+            update.Invoke(view, null);
+            Assert.AreEqual(TutorialCopy.Get("T14").Hint, hint.text);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void GuidePanelBlocksHiddenButtonsExceptDuringFirstStrike()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            view.Initialize(new RequestStatusManager(), _ => null, () => "");
+            view.LoadHistory(new string[0], false);
+            view.Enqueue(new[] { "T08" });
+            var background = Panel(view).GetComponent<Graphic>();
+            Assert.IsFalse(background.raycastTarget);
+            view.FirstSucceeded();
+            Assert.IsTrue(Panel(view).activeSelf);
+            Assert.IsTrue(background.raycastTarget);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void RelicGuideAvoidsPopupButtonsThenPanelReturns()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<TutorialView>(true);
+            view.Initialize(new RequestStatusManager(), _ => null, () => "");
+            var panel = (RectTransform)Panel(view).transform;
+            float anchor = panel.anchorMin.y;
+            var position = panel.anchoredPosition;
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { "T08", "T11" });
+
+            // 1440×1080 캡처에서 잰 구매 버튼 윗변(-109)과 유물 창 닫기 버튼 아랫변(103). 화면 중앙이 0이다.
+            Assert.AreEqual(0.5f, panel.anchorMin.y);
+            Assert.AreEqual(0.5f, panel.anchorMax.y);
+            Assert.Greater(panel.anchoredPosition.y + panel.rect.yMin, -109);
+            Assert.Less(panel.anchoredPosition.y + panel.rect.yMax, 103);
+            Next(view);
+            Assert.AreEqual(anchor, panel.anchorMin.y);
+            Assert.AreEqual(position, panel.anchoredPosition);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void ScenePausePanelStaysAboveGuideOnlyWhenChoiceIsNeeded()
     {
         var scene = EditorSceneManager.OpenPreviewScene("Assets/00_Scenes/GameScene.unity");
@@ -188,6 +349,10 @@ public class TutorialVisualTests
     private static object Field(object owner, string name) => owner.GetType().GetField(name, Private).GetValue(owner);
 
     private static GameObject Panel(TutorialView view) => (GameObject)Field(view, "_panel");
+
+    private static GameObject Button(TutorialView view, string name) => ((Button)Field(view, name)).gameObject;
+
+    private static string Line(TutorialView view) => ((TMPro.TMP_Text)Field(view, "_line")).text;
 
     private static void Next(TutorialView view) => typeof(TutorialView).GetMethod("Next", Private).Invoke(view, null);
 }
