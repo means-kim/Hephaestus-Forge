@@ -89,6 +89,10 @@ public class EndingPanelTests
             Frame();
             Frame();
             Assert.IsTrue(next.interactable);
+            typeof(EndingView).GetMethod("Advance", Flags).Invoke(view, new object[] { 0.016f, false });
+            Assert.IsFalse(next.interactable);
+            Frame();
+            Assert.IsTrue(next.interactable);
             next.onClick.Invoke();
             Focus(false);
             Assert.IsFalse(next.interactable);
@@ -259,6 +263,10 @@ public class EndingPanelTests
             show.Invoke(view, null);
             Assert.IsTrue(requests.IsInputLocked);
             CollectionAssert.AreEqual(new[] { Phase.Birth, Phase.Detail, Phase.Codex }, phases);
+            var next = (UnityEngine.UI.Button)typeof(EndingView).GetField("_continue", Flags).GetValue(view);
+            next.onClick.Invoke();
+            Assert.IsFalse((bool)typeof(EndingView).GetField("_clicked", Flags).GetValue(view));
+            Play();
             var overlay = instance.transform.Find("Overlay");
             Assert.IsTrue(overlay.Find("Blocker").gameObject.activeInHierarchy);
             Assert.IsTrue(overlay.Find("Music").gameObject.activeInHierarchy);
