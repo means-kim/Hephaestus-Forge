@@ -24,12 +24,32 @@ public class BuffEffectVisualTests
     public void SpecialUsesItsOwnHistoryAndSimultaneousAwards()
     {
         var plan = new BuffEffectPlan(4, true, true, true, false);
-        Assert.LessOrEqual(plan.Total + 0.08f, 3f);
-        Assert.AreEqual(1.6f, plan.Duration);
+        Assert.AreEqual(3f, 1f + plan.Total);
+        Assert.AreEqual(0.75f, plan.Duration);
         Assert.AreEqual(plan.Appear(0), plan.Appear(3));
         Assert.IsFalse(plan.CanSkip);
         Assert.IsTrue(new BuffEffectPlan(4, true, true, false, true).CanSkip);
         Assert.IsTrue(new BuffEffectPlan(2, true, false, true, false).CanSkip);
+    }
+
+    [Test]
+    public void SpecialWaitsForFocusAndResumeBeforeAdvancing()
+    {
+        var clock = new BuffEffectClock();
+        clock.SetPaused(true);
+        clock.SetFocus(false);
+        clock.SetPaused(false);
+        Assert.IsFalse(clock.CanAdvance());
+        Assert.IsFalse(clock.AcceptsInput);
+        clock.SetFocus(true);
+        Assert.IsFalse(clock.CanAdvance());
+        Assert.IsTrue(clock.CanAdvance());
+        for (int count = 0; count <= 4; count++)
+        {
+            var plan = new BuffEffectPlan(count, true, true, false, true);
+            Assert.AreEqual(3f, 1f + plan.Total);
+            Assert.AreEqual(count > 0, plan.CanSkip);
+        }
     }
 
     [Test]
