@@ -78,14 +78,16 @@ public class ShopPopupView : MonoBehaviour
             _cancel.action.performed += Cancel;
         }
         _refresh.onClick.AddListener(() => RunActionAsync("상품 갱신 중…", RefreshAsync).Forget());
-        ShopActionHint.Bind(_refresh, ShowHint, () => RefreshHint(_data));
+        bool CanPress() => !_working && _open.CanInteract;
+        ShopActionHint.Bind(_refresh, ShowHint, () => RefreshHint(_data), CanPress);
+        _replace.BindPressGuard(CanPress);
         _effects.BindCards(_cards, _popup.transform, _probability.font);
         for (int i = 0; i < _cards.Length; ++i)
         {
             int slot = i;
             _cards[i].Bind(() => Select(slot),
                 () => RunActionAsync("잠금 변경 중…", () => ToggleAsync(slot)).Forget(), () => NotifyShortage(slot));
-            _cards[i].BindHints(ShowHint);
+            _cards[i].BindHints(ShowHint, CanPress);
         }
         ShopShortageView.Bind(_refresh, () => NotifyShortage(null));
 

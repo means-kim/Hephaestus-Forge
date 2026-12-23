@@ -2,9 +2,52 @@ using NUnit.Framework;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public class ShopMiniTests
 {
+    [Test]
+    public void BlockedPressCannotBecomePurchaseBeforePointerUp()
+    {
+        var target = new GameObject("Purchase", typeof(Button));
+        try
+        {
+            var button = target.GetComponent<Button>();
+            bool ready = false;
+            int notices = 0;
+            ShopShortageView.Bind(button, () => notices++);
+            ShopActionHint.Bind(button, _ => { }, () => "", () => ready);
+            var hint = target.GetComponent<ShopActionHint>();
+            var shortage = target.GetComponent<ShopShortageView>();
+            var data = new PointerEventData(null)
+            {
+                eligibleForClick = true,
+                pointerCurrentRaycast = new RaycastResult { gameObject = target }
+            };
+            hint.OnPointerDown(data);
+            ready = true;
+            Assert.IsFalse(data.eligibleForClick);
+            shortage.OnPointerUp(data);
+
+            button.interactable = false;
+            data.eligibleForClick = true;
+            hint.OnPointerDown(data);
+            Assert.IsFalse(data.eligibleForClick);
+            shortage.OnPointerUp(data);
+            Assert.AreEqual(1, notices);
+
+            button.interactable = true;
+            data.eligibleForClick = true;
+            hint.OnPointerDown(data);
+            Assert.IsTrue(data.eligibleForClick);
+        }
+        finally
+        {
+            Object.DestroyImmediate(target);
+        }
+    }
+
     [Test]
     public void PopupFitsLongEffectAndTwoSynergiesInsideEachDescription()
     {
