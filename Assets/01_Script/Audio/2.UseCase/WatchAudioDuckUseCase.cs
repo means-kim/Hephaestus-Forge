@@ -1,14 +1,19 @@
 using System;
 
 // 강화 결과 가운데 음악과 환경음을 잠시 줄일 순간을 알린다.
-public class WatchAudioDuckUseCase
+public class WatchAudioDuckUseCase : IDisposable
 {
+    private readonly PlayEnhanceEffectUseCase _effects;
+
     public WatchAudioDuckUseCase(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
-        playEnhanceEffectUseCase.ResultRequested += Reveal;
+        _effects = playEnhanceEffectUseCase;
+        _effects.ResultRequested += Reveal;
     }
 
     public event Action<AudioDuckCause> Requested;
+
+    public void Dispose() => _effects.ResultRequested -= Reveal;
 
     private void Reveal(EnhancePresentationPlan plan)
     {
