@@ -772,6 +772,38 @@ public class EnhanceTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 같은_프레임에_계정이_바뀌면_새_입력만_남긴다(bool pointerFirst)
+    {
+        var root = new GameObject();
+        root.SetActive(false);
+        try
+        {
+            var view = root.AddComponent<EnhanceInputView>();
+            view.Initialize(new EnhanceUseCase(_enhanceManager, null, null, null));
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var capture = typeof(EnhanceInputView).GetMethod("CaptureInput", flags);
+            var key = typeof(EnhanceInputView).GetField("_isKeyPressed", flags);
+            var pointer = typeof(EnhanceInputView).GetField("_isPointerPressed", flags);
+            _buffManager.Presentation.BeginAccount();
+            capture.Invoke(view, new object[] { pointerFirst });
+            _buffManager.Presentation.BeginAccount();
+            capture.Invoke(view, new object[] { !pointerFirst });
+            Assert.AreEqual(pointerFirst, key.GetValue(view));
+            Assert.AreEqual(!pointerFirst, pointer.GetValue(view));
+
+            _buffManager.Presentation.EndAccount();
+            typeof(EnhanceInputView).GetMethod("Update", flags).Invoke(view, null);
+            Assert.AreEqual(false, key.GetValue(view));
+            Assert.AreEqual(false, pointer.GetValue(view));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void 일반_강화는_응답_뒤_바로_반영하고_다른_입력을_막지_않는다()
     {

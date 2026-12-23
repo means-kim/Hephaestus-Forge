@@ -56,6 +56,8 @@ public class EnhanceManager
     // 진행 단계, 미리보기, 콤보나 목표가 바뀌면 알린다.
     public event Action Changed;
 
+    internal int InputSession => _buffManager.Presentation.Session;
+
     public EnhanceState State => _stateMachine.GetState(_equipmentManager.Active, _data.PausedEquipmentId);
 
     public EnhanceConfigDto Config =>
@@ -137,21 +139,21 @@ public class EnhanceManager
         Func<EnhancePresentationPlan, UniTask> strike, Func<EnhancePresentationPlan, UniTask> reveal)
     {
         double acceptedMs = _getNowMs();
-        int session = _buffManager.Presentation.Session;
+        int session = InputSession;
         // 접수 시점부터 통신 정지가 풀린 뒤의 연출 판단까지 한 토큰으로 잇는다.
         using IDisposable pause = _buffManager.PauseTimer();
         _stateMachine.Enter(EnhanceState.Requesting);
         try
         {
             RpcResponseDto<EnhanceResultDto> response = await send();
-            if (session != _buffManager.Presentation.Session)
+            if (session != InputSession)
             {
                 return null;
             }
             if (response?.Success == true)
             {
                 await PresentAsync(response, strike, reveal, pause, session);
-                if (session != _buffManager.Presentation.Session)
+                if (session != InputSession)
                 {
                     return null;
                 }
@@ -198,13 +200,13 @@ public class EnhanceManager
         finally
         {
             // 통신이 끝나도 타격을 기다리는 사이 로그아웃할 수 있다.
-            if (session == _buffManager.Presentation.Session)
+            if (session == InputSession)
             {
                 Apply(response.StateChanges);
             }
         }
 
-        if (session == _buffManager.Presentation.Session)
+        if (session == InputSession)
         {
             await reveal(plan);
         }
@@ -215,7 +217,7 @@ public class EnhanceManager
         int session)
     {
         await strike(plan);
-        if (session == _buffManager.Presentation.Session)
+        if (session == InputSession)
         {
             await reveal(plan);
         }

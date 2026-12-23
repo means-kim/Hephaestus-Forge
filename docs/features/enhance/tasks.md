@@ -178,3 +178,9 @@ ENH-24·26은 입력 제한과 판정 전달, ENH-01은 기획 데이터 조회�
 - [x] visual 전달. 19:22~23 KST 격리 f99e700d(#280·275 제외, 고정 인증과 메모리 PGlite)의 GameScene 실제 Play에서 1920×1080 신규 시작 1000G +0 → Space 1회 → +1 1000G, 다음 비용과 판매가 각각 11G. enhance_equipment 응답 로그 1건, 불꽃이 보였다. Logs/visual-play/local-start.png, local-hit.png, local-first.png, audio-first.txt 피크 0.547. local-away.png·local-returned.png에서는 포커스 복귀 후 일시정지 유지. 타격 시각·음향 중복과 계정 교체는 판정하지 않았다.
 - [x] local-first.png 및 local-hud1440.png에서 전달된 1 COMBO 금테 겹침에 대응했다. 고정 96×48 UI26을 글자 위에 그리던 방식을 바꿔 UI26·27을 글자 뒤에서 표시 폭에 맞춘다. LiberationSans SDF 38pt의 문자 전진 폭과 원본 PNG 알파로 1·3·5·7·10·99·100 각각 두 장식의 중앙 글자 영역을 계산했다. 원본 UI26의 1 COMBO 영역에 알파가 있는 픽셀 중심 1360개가 들어왔고 수정 후보는 14개 조합 모두 0개였다. 렌더링 실측은 아니다.
 - [ ] ForgeArtTests 신규 검사와 수정 후보 1920·1440 실제 화면 확인 필요. 장비명 뒤 모루 선은 통합 담당이 별도로 확인한다.
+
+### 12/23 GF-04·08 계정 전환과 재탄생 공개 입력
+
+- [x] 7e6ef0c5의 입력 콜백과 Update 사이에 계정을 바꾸면 이전 Space·포인터가 각각 1회 전달됐다. 입력 당시 세션을 대조해 이전 입력을 버리고 같은 프레임의 새 계정 입력만 받는다.
+- [x] 임시 .NET에서 EnhanceInputView와 BuffEffectView·BuffUseCase·BuffManager를 연결했다. 일반·최종 4개 지급에서 반복 스킵 후 검 공개 마지막 프레임의 Space·포인터가 추가 강화로 넘어가지 않고 다음 입력은 1회 전달됐다. 원본 6건 중 계정 교체 2건 실패, 수정 후보 6건과 같은 프레임 새 입력 2건 통과. 입력 장치·UI·강화 전송은 대역이다.
+- [ ] EnhanceTests에 콜백 사이 계정 변경 2건을 추가했다. 실제 Play에서 계정 전환과 장비 공개 중 입력은 미확인이다.

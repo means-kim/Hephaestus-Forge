@@ -15,9 +15,11 @@ public class EnhanceInputView : MonoBehaviour
     private bool _isKeyPressed;
     private bool _isPointerPressed;
     private bool _pressedDuringEffect;
+    private int _inputSession;
 
     public void Initialize(EnhanceUseCase enhanceUseCase)
     {
+        ClearInput();
         _enhanceUseCase = enhanceUseCase;
     }
 
@@ -40,6 +42,15 @@ public class EnhanceInputView : MonoBehaviour
     // UI 위인지는 입력 콜백 안에서 정확히 알 수 없어 프레임마다 확인한다.
     private void Update()
     {
+        if (!_isKeyPressed && !_isPointerPressed)
+        {
+            return;
+        }
+        if (_inputSession != _enhanceUseCase.InputSession)
+        {
+            ClearInput();
+            return;
+        }
         bool isPointerValid = _isPointerPressed && !EventSystem.current.IsPointerOverGameObject();
         bool isPressed = _isKeyPressed || isPointerValid;
         bool duringEffect = _pressedDuringEffect;
@@ -63,9 +74,15 @@ public class EnhanceInputView : MonoBehaviour
     {
         bool playing = _buffEffect != null && _buffEffect.IsPlaying;
         // 입력 콜백과 Update 사이에 응답·쿨다운이 끝나도 대기 입력을 넘기지 않는다.
-        if (!playing && _enhanceUseCase?.CanReceiveInput != true)
+        if (_enhanceUseCase == null || (!playing && !_enhanceUseCase.CanReceiveInput))
         {
             return;
+        }
+        // 같은 프레임에 계정이 바뀌면 이전 클릭과 새 키 입력을 합치지 않는다.
+        if (_inputSession != _enhanceUseCase.InputSession)
+        {
+            ClearInput();
+            _inputSession = _enhanceUseCase.InputSession;
         }
         // 연출의 마지막 Update가 먼저 실행되더라도 이 입력은 강화하지 않는다.
         _pressedDuringEffect |= playing;
