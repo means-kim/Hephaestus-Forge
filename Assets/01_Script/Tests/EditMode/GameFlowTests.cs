@@ -213,6 +213,57 @@ public class GameFlowTests
     }
 
     [UnityTest]
+    public IEnumerator 새_판정을_받으면_이전_회생_안내로_행동하지_않는다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            await EnterAsync(Ready(1000));
+            var check = new CheckLastChanceUseCase(_flow);
+            Receive(Recoverable);
+            Assert.IsNull(await check.ForRefreshAsync());
+            await WaitAsync();
+            Receive(Ready(1000));
+            _repository.CanAbandon = true;
+            Assert.IsFalse(await _flow.AbandonAsync(new PlayTimeDto()));
+            Assert.IsNull(_repository.Abandoned);
+            await WaitAsync();
+            Assert.That(await check.ForRefreshAsync(), Is.False);
+            Assert.IsTrue(_runManager.IsPlaying);
+        });
+    }
+
+    [UnityTest]
+    public IEnumerator 같은_회차를_다시_열면_이전_검사와_포기_응답을_버린다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            await EnterAsync(Recoverable);
+            var check = new CheckLastChanceUseCase(_flow);
+            var reply = new UniTaskCompletionSource<RpcResponseDto<RecoveryCheckDto>>();
+            _repository.PendingCheck = reply;
+            var warning = check.ForRefreshAsync();
+            _runManager.Leave();
+            await EnterAsync(Recoverable);
+            reply.TrySetResult(new RpcResponseDto<RecoveryCheckDto>
+            {
+                Success = true,
+                Result = new RecoveryCheckDto { IsLastChance = false }
+            });
+            Assert.IsNull(await warning);
+
+            var finish = new UniTaskCompletionSource<RpcResponseDto<RunEntryDto>>();
+            _repository.PendingAbandon = finish;
+            var abandon = _flow.AbandonAsync(new PlayTimeDto());
+            _runManager.Leave();
+            await EnterAsync(Recoverable);
+            finish.TrySetResult(new RpcResponseDto<RunEntryDto> { Success = true });
+            Assert.IsFalse(await abandon);
+            Assert.IsTrue(_runManager.IsPlaying);
+            Assert.AreEqual(2, _left);
+        });
+    }
+
+    [UnityTest]
     public IEnumerator 포기는_회생_안내에서만_보내고_저장된_뒤에_나간다()
     {
         return UniTask.ToCoroutine(async () =>
@@ -268,6 +319,7 @@ public class GameFlowTests
         public bool IsCheckFailed { get; set; }
         public UniTaskCompletionSource<RpcResponseDto<RecoveryCheckDto>> PendingCheck { get; set; }
         public bool CanAbandon { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> PendingAbandon { get; set; }
         public List<RecoveryActionDto> Checked { get; } = new();
         public PlayTimeDto Abandoned { get; private set; }
 
@@ -290,6 +342,10 @@ public class GameFlowTests
         public override UniTask<RpcResponseDto<RunEntryDto>> AbandonAsync(PlayTimeDto playTime)
         {
             Abandoned = playTime;
+            if (PendingAbandon != null)
+            {
+                return PendingAbandon.Task;
+            }
             return UniTask.FromResult(new RpcResponseDto<RunEntryDto> { Success = CanAbandon });
         }
     }
