@@ -60,13 +60,19 @@ public static class EnhanceText
 
         return plan.ResultType switch
         {
-            EnhanceResultType.GreatSuccess => $"대성공 {GetDelta(plan)}",
+            EnhanceResultType.GreatSuccess => $"대성공 {GetDelta(plan)}{GetRefund(plan.Result.RefundGold)}",
             EnhanceResultType.Success => $"성공 {GetDelta(plan)}",
             EnhanceResultType.Failure => "실패",
             EnhanceResultType.Slip => $"미끄러짐 {GetDelta(plan)}",
             EnhanceResultType.GreatFailure => $"대실패 {GetDelta(plan)}",
             _ => "파괴"
         };
+    }
+
+    // 무료 강화의 대성공은 돌려받는 골드가 없으므로 문구를 생략한다.
+    private static string GetRefund(long gold)
+    {
+        return gold > 0 ? $"\n<size=60%>{GoldFormatter.Format(gold)} 반환</size>" : "";
     }
 
     private static string GetDelta(EnhancePresentationPlan plan)
