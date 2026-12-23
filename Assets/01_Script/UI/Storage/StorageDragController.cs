@@ -18,6 +18,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     private bool _canStart;
     private int _generation;
     private int _pointer;
+    private int _pressVersion;
 
     public void OnInitializePotentialDrag(PointerEventData data)
     {
@@ -27,7 +28,13 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         }
         data.useDragThreshold = false;
         _pointer = data.pointerId;
-        _canStart = true;
+        bool available = _bar.CanPress;
+        _canStart = available && !_bar.BlocksGameplay;
+        _pressVersion = _bar.InputVersion;
+        if (!available)
+        {
+            data.eligibleForClick = false;
+        }
     }
 
     public void OnDrag(PointerEventData data)
@@ -44,13 +51,14 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
                 return;
             }
 
-            if (!_bar.BeginDrag(_point, _slot, RestoreImage))
+            // 복원 또는 입력 충돌로 거절된 드래그는 새로 누를 때까지 다시 시도하지 않는다.
+            _canStart = false;
+            data.eligibleForClick = false;
+            if (_pressVersion != _bar.InputVersion || !_bar.BeginDrag(_point, _slot, RestoreImage))
             {
                 return;
             }
 
-            data.eligibleForClick = false;
-            _canStart = false;
             _origin = _image.transform.position;
             _originalAlpha = _image.alpha;
             _originalRaycasts = _image.blocksRaycasts;

@@ -182,7 +182,15 @@ public class AnalyticsEventManager
             return Array.Empty<string>();
         }
 
-        return receipt.Events.Where(received => received?.NeedsRetry == true).Select(received => received.EventId).ToHashSet();
+        // 누락된 결과는 일시 실패로 추정하지 않는다. 같은 ID의 확정 결과는 순서와 무관하게 우선한다.
+        var retryIds = receipt.Events.Where(item => item?.NeedsRetry == true).Select(item => item.EventId).ToHashSet();
+        if (retryIds.Count > 0)
+        {
+            retryIds.ExceptWith(receipt.Events.Where(item => item?.Status is "saved" or "duplicate" or "rejected")
+                .Select(item => item.EventId));
+        }
+
+        return retryIds;
     }
 
     // 참여 상태나 계정이 바뀌면 그 전에 모은 이벤트를 보내지 않는다.

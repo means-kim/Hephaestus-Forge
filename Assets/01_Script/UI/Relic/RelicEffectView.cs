@@ -42,6 +42,7 @@ public class RelicEffectView : MonoBehaviour
     private string _playing;
     private int _version;
     private RelicPathGraphic _path;
+    private Transform _pathParent;
     private Image _lightning;
     private bool _depleting;
 
@@ -113,6 +114,9 @@ public class RelicEffectView : MonoBehaviour
             return;
         }
 
+        // 슬롯과 시너지 배지 뒤로 궤적만 보낸다. 아이콘과 발동 문구는 기존 레이어에 둔다.
+        var bar = GetComponentInParent<RelicBarView>();
+        _pathParent = bar != null ? bar.transform : _energy.transform.parent;
         _energyRest = _energy.transform.localRotation;
         _energySprite = _energy.sprite;
         _burst.Prepare(_energy);
@@ -251,8 +255,8 @@ public class RelicEffectView : MonoBehaviour
                 {
                     if (_path == null)
                     {
-                        _path = RelicPathGraphic.Create(_energy.transform.parent);
-                        _path.transform.SetSiblingIndex(_energy.transform.GetSiblingIndex());
+                        _path = RelicPathGraphic.Create(_pathParent);
+                        _path.transform.SetAsFirstSibling();
                     }
                     _path.Draw(cue.RelicId, source, target, t);
                 }
@@ -585,13 +589,13 @@ public class RelicEffectView : MonoBehaviour
             Hide(_lightning);
             return;
         }
-        var parent = _energy.transform.parent;
+        var parent = _pathParent;
         if (_lightning == null)
         {
             var node = new GameObject("R17 Lightning", typeof(RectTransform));
             node.layer = _energy.gameObject.layer;
             node.transform.SetParent(parent, false);
-            node.transform.SetSiblingIndex(_energy.transform.GetSiblingIndex());
+            node.transform.SetAsFirstSibling();
             _lightning = node.AddComponent<Image>();
             _lightning.raycastTarget = false;
             _lightning.rectTransform.pivot = new Vector2(0.5f, 0);

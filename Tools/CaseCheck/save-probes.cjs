@@ -17,11 +17,13 @@ module.exports=async ({db,check,unknown,balance})=>{
     async function login(user){
         await one("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:user.uid,session_id:user.session,role:'authenticated'})])
     }
-    async function init(user,name){
+    async function init(user,name,display){
         await login(user)
-        await rows("insert into auth.users values($1,$2,'{}')",[user.uid,name+'@example.invalid'])
+        await rows('insert into auth.users values($1,$2,$3)',[user.uid,name+'@example.invalid',{login_id:display}])
         await rows('insert into auth.sessions values($1,$2,now(),now())',[user.session,user.uid])
-        assert.equal((await one('select initialize_player(gen_random_uuid())')).success,true)
+        const init=await one('select initialize_player(gen_random_uuid())')
+        assert.deepEqual([init.success,init.result.session_id,init.result.profile.login_id],
+            [true,user.session,display.toLowerCase()===name?display:name])
         await exec(`update player_progress set tutorial_state='{"completed":["T01"]}' where player_id=auth.uid()`)
         await rpc('start_game',{execution_id:user.execution})
     }
@@ -54,8 +56,11 @@ module.exports=async ({db,check,unknown,balance})=>{
         try {await fn()} finally {await exec('rollback')}
     }
     await exec('grant usage on schema auth to authenticated')
-    await init(b,'caseb')
-    await init(a,'casea')
+    await init(b,'caseb','Other')
+    await init(a,'casea','CaseA')
+    const lastCategory=await require('./save-edges.cjs')({exec,rows,one,login,a,b,isolated,call,rpc,save,snapshot})
+    unknown(11,'5초 장비 → 10초 유물 → 최초 요청 재전송. 전체 10초·실제 5초·누적 10초·읽음 유지, 마지막 탭 '+lastCategory,
+        '변경분을 5초마다 저장','실제 주기·종료 직전 전송 미확인. [지연 재전송 관찰](remaining.md)')
     await isolated(()=>require('./role-probes.cjs')({exec,rows,one,login,a,b}))
     const initial=await save()
     assert.equal(initial.schema_version,1)
@@ -136,7 +141,16 @@ module.exports=async ({db,check,unknown,balance})=>{
         await load()
         const flags=await one("select jsonb_agg(is_test) from game_events where run_id=$1 and event_type='run_resume'",[prev.run_id])
         assert.deepEqual(flags,[true])
-        unknown(22,'is_test 회차 재개 이벤트의 is_test=true 확인','개발자 조작 회차 전체와 기록을 분리','실제 개발자 조작으로 회차가 표시되는지는 미확인')
+        await rpc('enhance_equipment',{equipment_id:(await save()).equipment_state.instance_id,buff_timer:null},await save())
+        await rpc('start_game',{execution_id:id()},await save())
+        const regular=await save()
+        await rpc('enhance_equipment',{equipment_id:regular.equipment_state.instance_id,buff_timer:null},regular)
+        for(const table of ['enhancement_logs','currency_logs']){
+            const flags=await rows(`select distinct is_test,run_id from ${table} where run_id in ($1,$2) order by is_test`,
+                [prev.run_id,regular.run_id])
+            assert.deepEqual(flags,[{is_test:false,run_id:regular.run_id},{is_test:true,run_id:prev.run_id}],table)
+        }
+        unknown(22,'모의 테스트 회차 재개와 강화·재화 로그 true, 교체 후 일반 회차 강화·재화 로그 false','개발자 조작 회차 전체와 기록을 분리','실제 개발자 조작으로 회차가 표시되는지는 미확인')
     })
 
     // 같은 회차에서 내용 변화가 없는 동기화로 현재 장비와 같은 백업을 만든다.

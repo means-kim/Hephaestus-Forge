@@ -206,7 +206,7 @@ public class BuffEffectView : MonoBehaviour
 
     private void Update()
     {
-        if (IsPlaying && SessionChanged)
+        if ((IsPlaying || (_destruction != null && _destruction.HasBlessingTail)) && SessionChanged)
         {
             CancelPlayback();
             return;
@@ -240,7 +240,11 @@ public class BuffEffectView : MonoBehaviour
         _time += delta;
         if (_destruction.gameObject.activeSelf)
         {
-            _destruction.Draw(_plan, _time, _skipped);
+            _destruction.Draw(_plan, _time, _skipped || _skipPending);
+        }
+        if (_skipPending)
+        {
+            return;
         }
         if (_skipped)
         {
@@ -269,7 +273,7 @@ public class BuffEffectView : MonoBehaviour
                 burst.Fly(delta, flight);
             }
         }
-        if (_time >= _plan.Total && !_skipPending)
+        if (_time >= _plan.Total)
         {
             Finish(true);
         }
@@ -347,7 +351,7 @@ public class BuffEffectView : MonoBehaviour
             }
             else
             {
-                _destruction.Close();
+                _destruction.Close(completed);
             }
         }
         foreach (var burst in _pool)
@@ -468,6 +472,10 @@ public class BuffEffectView : MonoBehaviour
         if (_destruction != null && _destruction.gameObject.activeSelf)
         {
             _destruction.Close();
+        }
+        else if (_destruction != null)
+        {
+            _destruction.StopBlessing();
         }
         ClearReaction();
         StopSound();

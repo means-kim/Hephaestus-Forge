@@ -63,6 +63,7 @@ public class BuffDestructionView : MonoBehaviour
         }
     }
     private bool _played;
+    public bool HasBlessingTail => _played && !gameObject.activeSelf;
 
     public void Begin(Sprite replacement, string inheritance)
     {
@@ -74,17 +75,23 @@ public class BuffDestructionView : MonoBehaviour
         _replacement.sprite = replacement;
         _inheritance.text = inheritance ?? "";
         _message.text = "신들의 축복\n강철은 부서졌으나,\n그대의 의지는 꺾이지 않았다.";
-        _played = false;
+        StopBlessing();
         gameObject.SetActive(true);
     }
 
     public void HideBlessing()
     {
         _message.alpha = _beam.alpha = _circle.alpha = 0;
-        if (_blessing != null)
+        StopBlessing();
+    }
+
+    public void StopBlessing()
+    {
+        if (_played && _blessing != null)
         {
             _blessing.Stop();
         }
+        _played = false;
     }
 
     public void Draw(BuffEffectPlan plan, float t, bool skipped = false, bool debrisOnly = false)
@@ -174,15 +181,20 @@ public class BuffDestructionView : MonoBehaviour
         _wings.Hide();
     }
 
-    public void Close()
+    public void Close(bool completed = false)
     {
         if (_ambient != null)
         {
             _ambient.volume = _volume;
         }
-        if (_blessing != null)
+        if (!completed)
         {
-            _blessing.Stop();
+            StopBlessing();
+        }
+        else if (_played && _blessing != null && _blessing.transform.parent == transform && transform.parent != null)
+        {
+            // SE39(0.82초)는 표시 구간(최대 0.75초)보다 길다. 전용 음원만 같은 풀 루트에서 끝까지 재생한다.
+            _blessing.transform.SetParent(transform.parent, false);
         }
         if (_replacement != null)
         {

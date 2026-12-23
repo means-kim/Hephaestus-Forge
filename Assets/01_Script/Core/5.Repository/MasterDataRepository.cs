@@ -14,7 +14,7 @@ public class MasterDataRepository
         _client = client;
     }
 
-    public UniTask<List<BalanceRuleDto>> LoadRulesAsync(string balanceVersionId)
+    public virtual UniTask<List<BalanceRuleDto>> LoadRulesAsync(string balanceVersionId)
     {
         var parameters = new Dictionary<string, object> { { "p_balance_version_id", balanceVersionId } };
         return SupabaseRpc.CallAsync<List<BalanceRuleDto>>(_client, LoadRulesRpc, parameters);

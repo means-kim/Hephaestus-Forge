@@ -168,6 +168,162 @@ public sealed class FullRunTests
     });
 
     [UnityTest]
+    public IEnumerator CancelledHoldResumesThroughDefenseAndRetry() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Start();
+        _save.Level = _save.Highest = 99;
+        _save.Final = FinalOutcome.Defense;
+        string id = _save.Id;
+        Guid sword = _save.Sword;
+        using var hold = CreateFinalHold(null);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        hold.Press();
+        hold.Advance(1.2f);
+        hold.Cancel();
+        _runs.Leave();
+        var entry = await _runs.CheckAsync();
+        Assert.IsTrue(entry.HasRunInProgress);
+        _choices.RestoreCheck(entry);
+        Assert.IsNull(_results.Current);
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        hold.Advance(2);
+        Assert.IsEmpty(_save.Attempts);
+        CollectionAssert.Contains(_relics.GetEquippedIds(), "R11");
+        Assert.AreEqual(id, _runs.Run.RunId);
+        Assert.AreEqual(sword, _equipment.Active.InstanceId);
+
+        await hold.CompleteAsync();
+        Assert.AreEqual(1, _save.Attempts.Count);
+        Assert.IsTrue(_runs.IsPlaying);
+        Assert.AreEqual(EnhanceBlock.None, _enhance.Judge(true));
+        CollectionAssert.DoesNotContain(_relics.GetEquippedIds(), "R11");
+        _save.Final = FinalOutcome.Clear;
+        await hold.CompleteAsync();
+        Assert.AreEqual(2, _save.Attempts.Distinct().Count());
+        Assert.IsFalse(_runs.IsPlaying);
+        var ending = new EndingProgressManager(_results, new Progress(_save));
+        Assert.AreEqual("birth", ending.Playback().Phase);
+        // 엔딩 순서는 기존 완주 시험에서 검증한다. 여기서는 완료 신호 뒤 새 회차까지 확인한다.
+        await ending.AdvanceAsync(id, "result");
+        await RetryAsync(id, "cleared");
+        hold.Advance(2);
+        Assert.AreEqual(2, _save.Attempts.Count);
+        Assert.Zero(_over);
+    });
+
+    [UnityTest]
+    public IEnumerator LateFinalRevealCannotLeaveNewRunAfterTitle() => UniTask.ToCoroutine(async () =>
+    {
+        _save.Start();
+        _save.Level = _save.Highest = 99;
+        string id = _save.Id;
+        var reveal = new UniTaskCompletionSource();
+        bool revealing = false;
+        using var hold = CreateFinalHold(_ =>
+        {
+            revealing = true;
+            return reveal.Task;
+        });
+        await _runs.ResumeAsync();
+        await WaitForReadyAsync();
+        var pending = hold.CompleteAsync();
+        try
+        {
+            for (int i = 0; i < 10 && !revealing; i++)
+            {
+                await UniTask.DelayFrame(1);
+            }
+            Assert.IsTrue(revealing);
+            Assert.IsTrue(_status.IsInputLocked);
+            Assert.IsNull(_results.Current);
+            hold.Cancel();
+            _runs.Leave();
+            Assert.AreEqual("birth", _results.Current.Report.EndingPhase);
+            // 본편 전 종료의 타이틀 조회는 birth를 싣지 않는다. 같은 관리자로 새 회차를 시작한다.
+            _choices.RestoreCheck(await _runs.CheckAsync());
+            Assert.IsNull(_results.Current);
+            await _runs.StartAsync();
+            Assert.AreNotEqual(id, _runs.Run.RunId);
+        }
+        finally
+        {
+            reveal.TrySetResult();
+            await pending;
+        }
+        Assert.IsTrue(_runs.IsPlaying, "이전 최종 연출 완료가 새 회차를 종료했습니다.");
+        Assert.AreEqual(1, _left);
+        await WaitForReadyAsync();
+        Assert.AreEqual(1, _save.Attempts.Count);
+        Assert.IsEmpty(_save.Phases);
+        Assert.IsNull(_results.Current);
+        Assert.AreEqual(0, _equipment.Active.CurrentLevel);
+        await HitAsync();
+        Assert.AreEqual(1, _equipment.Active.CurrentLevel);
+    });
+
+    private FinalHold CreateFinalHold(Func<EnhancePresentationPlan, UniTask> reveal)
+    {
+        var time = new PlayTimeManager(null, _runs, _buffs, _status, new PausableClock(() => _save.Clock));
+        var play = new PlayEnhanceEffectUseCase(_enhance, _currency, _sell, null, null, null);
+        // 모의 저장소가 생략한 RunEnded 통지를 타격 시작 시점에 연결한다.
+        play.StrikeRequested += _ =>
+        {
+            if (_save.Result != null)
+            {
+                _end.Keep(_runs.Run.RunId, _save.Result);
+            }
+        };
+        play.BuffRequested += reveal;
+        return new FinalHold(new FinalEnhanceUseCase(_enhance, time, _runs, play));
+    }
+
+    // HoldButtonViewTests와 같은 방식으로 uGUI 참조 없이 버튼에 입력과 경과 시간을 보낸다.
+    private sealed class FinalHold : IDisposable
+    {
+        private const BindingFlags Fields = BindingFlags.NonPublic | BindingFlags.Instance;
+        private readonly UnityEngine.GameObject _root = new("FullRunHold", typeof(UnityEngine.RectTransform));
+        private readonly HoldButtonView _button;
+        private readonly MethodInfo _down = typeof(HoldButtonView).GetMethod("OnPointerDown");
+        private readonly MethodInfo _advance = typeof(HoldButtonView).GetMethod("Advance", Fields);
+        private UniTask _pending;
+        private int _completed;
+
+        public FinalHold(FinalEnhanceUseCase final)
+        {
+            _button = _root.AddComponent<HoldButtonView>();
+            var fill = typeof(HoldButtonView).GetField("_fill", Fields);
+            fill.SetValue(_button, _root.AddComponent(fill.FieldType));
+            _button.Completed += () =>
+            {
+                _completed++;
+                _pending = final.ExecuteAsync();
+            };
+        }
+
+        public void Press()
+        {
+            var pointer = Activator.CreateInstance(_down.GetParameters()[0].ParameterType, new object[] { null });
+            _down.Invoke(_button, new[] { pointer });
+        }
+
+        public void Advance(float seconds) => _advance.Invoke(_button, new object[] { seconds });
+        public void Cancel() => _button.CancelHold();
+
+        public UniTask CompleteAsync()
+        {
+            int before = _completed;
+            Press();
+            Advance(1.5f);
+            Assert.AreEqual(before + 1, _completed);
+            return _pending;
+        }
+
+        public void Dispose() => UnityEngine.Object.DestroyImmediate(_root);
+    }
+
+    [UnityTest]
     public IEnumerator InterruptedFinalBeforeCommitWaitsForFreshAttempt() => UniTask.ToCoroutine(async () =>
     {
         _save.Start();

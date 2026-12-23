@@ -65,3 +65,17 @@
 - [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245)의 변경에서 MU04·SE28·SE28_02와 MU06·MU07·SE30·첫 타격 기본음 연결을 확인했다. 위 기준선의 빈 참조 기록은 해당 PR 적용 전이다. SE29 연결과 중복 재생은 통합 씬에서 확인한다.
 - [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242)의 변경 목록에는 HoldButtonView와 FinalEnhancePanel이 없다. 키보드 경로와 방어 잔량 표시는 해당 담당과 확인해야 한다.
 - [#240](https://github.com/means-kim/Hephaestus-Forge/pull/240)의 FullRunTests가 본편·크레딧 재시작 및 결과 확인을 다룬다. 동일한 전체 회차 시험을 복제하지 않았다. 통합 담당은 최종 SHA의 RunOpeningTests·EndingPanelTests와 이 시험의 결과를 대조한다.
+
+## #246 이후 크레딧 종료와 복귀 · FLW-60
+
+통합 담당이 보고한 07294b7의 EditMode 1192건 통과(EndingPanelTests 8건 포함)는 이번 수정 전 결과다. 이번에는 .NET 10 NUnitLite에서 EndingView·EndingCreditsView·EndingSequence를 사용했다. Unity·TMP의 높이와 시간·오디오 장치는 대역이며 UniTask는 Task로 치환했다.
+
+- 수정 전 6건 실패 → 수정 후 6건 통과. 1920·1440 × 1080에서 마지막 위치가 2160 대신 2154.6에 남았고, 19.92초에 명단 높이가 1080에서 4320으로 바뀌면 즉시 종료됐다. 이제 갱신한 30초 기준으로 남은 시간을 진행하고 마지막 위치를 적용한 뒤 완료한다. 초기 크기 0과 재생 중 크기 소실 두 경우(포커스 상실 동반 여부)에는 음악과 시계가 함께 멈춘다.
+- 추가 2건 통과. 두 너비에서 30초 명단의 29.95초에 크기 소실 → 일시 중단·복귀 → 비활성화 시 완료 0회와 입력 해제, 다시 열어 처음부터 재생 후 위치 5400·완료 1회·음악 정지·입력 해제를 확인했다.
+- 새 EndingPanelTests 2건은 통합 EditMode 실행 대기. 실제 두 해상도에서 감사 문구가 위로 완전히 나가고 결과로 한 번 전환되는지, 복귀 시 음악이 이어지는지 화면·청취 확인이 필요하다.
+
+## 후속 인수 대조 · FLW-62
+
+- §27 결과 화면 Space 입력. ced719f의 RunResult 프리팹에서 _retry의 파일 ID 8164321567165582235가 RetryButton 스크립트 GUID와 일치한다. RunResultView·RetryButton·ResultChoice 격리 시험 2건 통과. 선택 가능 상태와 실패 복구 직후 Submit은 요청 0회, 명시적 재도전·타이틀 클릭은 각각 해당 요청 1회였다. 대기 중 추가 클릭과 다른 회차 실패는 잠금을 풀지 않았다. 버튼 이벤트는 대역이다. 실제 키보드로 결과에서 재도전 버튼에 포커스를 두고 Space를 눌렀을 때 새 회차가 열리지 않는지 확인해야 한다.
+- §29 최종 타격. GameScene의 SE29 키가 SE29_FinalHit.wav 메타 GUID와 일치하며 해당 씬과 프리팹 폴더에서 이 GUID의 클립 참조는 총 1개다. GameSceneWiringTests의 기존 연결 검사를 재사용한다. 실제 공통 타격의 재생 횟수·음량은 청취 대기다.
+- 플랫폼 종료 분기는 기존 TitleExitTests가 PC와 WebGL 안내·확인 복귀를 다룬다. 07294b7에서 ced719f까지 해당 시험과 TitleView 변경 없음. 실제 플랫폼에서의 종료·안내는 미확인이다.
