@@ -42,6 +42,36 @@ public class AudioDuckTests
         Assert.AreEqual(1, mix.Ambience, 0.001f);
     }
 
+    // 상점과 일시정지, 연출이 겹친 채 나갔다가 하나만 닫고 돌아온다.
+    [TestCase(AudioDuckCause.Paused, 0.5f)]
+    [TestCase(AudioDuckCause.Shop, 0.4f)]
+    public void LongReturnFrameFollowsRemainingHold(AudioDuckCause closed, float music)
+    {
+        var mix = Create();
+        mix.Hold(AudioDuckCause.Shop, true);
+        mix.Hold(AudioDuckCause.Paused, true);
+        mix.Pulse(AudioDuckCause.Synergy);
+        mix.Advance(0.1f);
+        mix.Advance(10);
+        Assert.AreEqual(0.4f, mix.Music, 0.001f);
+        Assert.AreEqual(1, mix.Ambience, 0.001f);
+        mix.Hold(closed, false);
+        mix.Advance(0.3f);
+        Assert.AreEqual(music, mix.Music, 0.001f);
+        Assert.AreEqual(1, mix.Ambience, 0.001f);
+    }
+
+    [Test]
+    public void SnapDropsUnfinishedPulse()
+    {
+        var mix = Create();
+        mix.Hold(AudioDuckCause.Shop, true);
+        mix.Pulse(AudioDuckCause.Synergy);
+        mix.Snap();
+        Assert.AreEqual(0.5f, mix.Music, 0.001f);
+        Assert.AreEqual(1, mix.Ambience, 0.001f);
+    }
+
     [TestCase("great_success", null, false, false, AudioDuckCause.GreatSuccess)]
     [TestCase("great_failure", null, false, false, AudioDuckCause.GreatFailure)]
     [TestCase("destroy", null, true, false, AudioDuckCause.Destruction)]

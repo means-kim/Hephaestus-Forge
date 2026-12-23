@@ -30,7 +30,32 @@ public sealed class AudioDuckMix
 
     public void ClearPulses() => Array.Clear(_pulses, 0, _pulses.Length);
 
+    // 백그라운드에서 돌아온 긴 프레임은 연출이 끝나는 때마다 나눈다. 한 번에 넘기면 이미 끝난 연출까지 내려간다.
     public void Advance(float delta)
+    {
+        float step = UntilPulseEnds(delta);
+        while (step < delta)
+        {
+            Step(step);
+            delta -= step;
+            step = UntilPulseEnds(delta);
+        }
+        Step(delta);
+    }
+
+    private float UntilPulseEnds(float delta)
+    {
+        foreach (float pulse in _pulses)
+        {
+            if (pulse > 0)
+            {
+                delta = Math.Min(delta, pulse);
+            }
+        }
+        return delta;
+    }
+
+    private void Step(float delta)
     {
         float musicCut = 0;
         float ambienceCut = 0;
@@ -51,6 +76,10 @@ public sealed class AudioDuckMix
         }
     }
 
-    // 화면이 꺼져 있던 동안의 전환은 건너뛴다.
-    public void Snap() => Advance(_seconds);
+    // 화면이 꺼져 있던 동안의 전환과 연출은 건너뛰고 남은 상점·일시정지만 따른다.
+    public void Snap()
+    {
+        ClearPulses();
+        Advance(_seconds);
+    }
 }
