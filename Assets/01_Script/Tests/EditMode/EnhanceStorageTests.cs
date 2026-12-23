@@ -156,6 +156,80 @@ public class EnhanceStorageTests
         Assert.AreEqual(15, _enhance.TargetLevel);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LeavingWithShopOpenReleasesPopupAndAllowsResume(bool disableFirst)
+    {
+        var changes = Changes(_active, 15, new EquipmentInstanceDto[5]);
+        changes["shop"] = new ShopStateDto
+        {
+            ShopVersion = 1,
+            Slots = Enumerable.Range(0, 3).Select(i => new ShopSlotDto { SlotIndex = i, RelicId = $"R0{i + 1}" }).ToArray()
+        };
+        var source = new SavedRun { Snapshot = JsonSerializer.SerializeToElement(changes) };
+        var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        var leave = new LeaveRunUseCase(runs);
+        runs.ResumeAsync().GetAwaiter().GetResult();
+        var root = new UnityEngine.GameObject("ShopExitTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            var view = root.AddComponent<ShopPopupView>();
+            var music = root.AddComponent<UnityEngine.AudioSource>();
+            var popup = new UnityEngine.GameObject("Shop");
+            popup.transform.SetParent(root.transform);
+            popup.SetActive(false);
+            var replace = new UnityEngine.GameObject("Replacement");
+            replace.transform.SetParent(popup.transform);
+            var open = new OpenShopUseCase(_shop);
+            typeof(ShopPopupView).GetMethod("BindLifetime", Fields).Invoke(view, new object[] { open, leave });
+            void Set(string key, object value) => typeof(ShopPopupView).GetField(key, Fields).SetValue(view, value);
+            Set("_popup", popup);
+            Set("_replace", replace.AddComponent<ShopReplaceView>());
+            Set("_music", music);
+            music.volume = 0.8f;
+            Assert.IsTrue(open.ExecuteAsync(true).GetAwaiter().GetResult());
+            typeof(ShopPopupView).GetMethod("ShowPopup", Fields).Invoke(view, null);
+            Assert.IsTrue(popup.activeSelf);
+            Assert.AreEqual(0.4f, music.volume, 0.001f);
+            var disable = typeof(ShopPopupView).GetMethod("OnDisable", Fields);
+            if (disableFirst)
+            {
+                disable.Invoke(view, null);
+                Assert.AreEqual(ShopState.Closed, _shop.State);
+                Assert.IsFalse(_buffs.IsTimerPaused);
+                Assert.IsFalse(popup.activeSelf);
+                Assert.AreEqual(0.8f, music.volume, 0.001f);
+            }
+
+            // 통신 실패 시에는 요청 잠금이 남은 채로 타이틀로 나올 수 있다.
+            using (_status.LockInput())
+            {
+                leave.Execute();
+                Assert.IsFalse(runs.IsPlaying);
+                Assert.IsFalse(popup.activeSelf);
+                Assert.IsFalse(replace.activeSelf);
+                Assert.AreEqual(0.8f, music.volume, 0.001f);
+                Assert.AreEqual(ShopState.Closed, _shop.State);
+                Assert.IsTrue(_buffs.IsTimerPaused);
+                disable.Invoke(view, null);
+            }
+
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Assert.IsFalse(_buffs.IsTimerPaused);
+            Assert.IsFalse(_status.IsInputLocked);
+            Assert.IsTrue(_storage.Available);
+            Assert.IsTrue(_sell.CanSell);
+            Assert.IsTrue(_shop.SetOpen(true));
+            Assert.IsTrue(_shop.SetOpen(false));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void ShopCompletionAndReadingPauseOnlyActiveTimeAndBlockOtherActions()
     {
