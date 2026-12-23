@@ -1162,7 +1162,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HephaestusForge::EndingCreditsView
   _viewport: {fileID: 5388001454319907650}
   _body: {fileID: 6499329547532255758}
-  _developer: 
+  _developer: "\uAE40\uBBFC\uC218"
   _additionalCredits: 
 --- !u!1 &2149191490641949215
 GameObject:

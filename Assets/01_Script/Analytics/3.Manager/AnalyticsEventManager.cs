@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 
@@ -57,7 +56,7 @@ public class AnalyticsEventManager
             EventId = Guid.NewGuid().ToString(),
             EventType = eventType,
             EventSequence = ++_eventSequence,
-            OccurredAt = _getUtcNow().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture),
+            OccurredAt = AnalyticsTime.ToText(_getUtcNow()),
             RunId = run?.RunId,
             ElapsedMs = run?.PlayTime.ElapsedMs,
             ActiveMs = run?.PlayTime.ActiveMs,
