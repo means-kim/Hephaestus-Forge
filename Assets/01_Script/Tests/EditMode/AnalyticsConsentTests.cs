@@ -111,12 +111,49 @@ public class AnalyticsConsentTests
         var late = _repository.Hold();
         UniTask<bool> accepting = _consent.ChooseAsync(true);
         _consent.SignOut();
-        SignIn("declined", "session-2");
+        SignIn("declined", "session-2", "tester2");
 
         late.TrySetException(new RequestFailedException(RequestFailure.Transient, null));
         Assert.That(Run(accepting), Is.False);
         Assert.That(_repository.Sent.Count, Is.EqualTo(1));
         Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+    }
+
+    [Test]
+    public void 저장하지_못한_철회는_다시_로그인할_때_먼저_적용하고_다시_보낸다()
+    {
+        SignIn("accepted");
+        _repository.Failure = new RequestFailedException(RequestFailure.Transient, null);
+        Assert.That(Run(_consent.ChooseAsync(false)), Is.False);
+        _consent.SignOut();
+
+        // 다른 계정에는 영향을 주지 않는다.
+        SignIn("accepted", "session-2", "tester2");
+        Assert.That(_consent.IsCollecting, Is.True);
+
+        // 서버에는 아직 참여로 남아 있다.
+        _repository.Failure = null;
+        _repository.Sent.Clear();
+        SignIn("accepted", "session-3");
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Declined));
+        Assert.That(_repository.Payload(0), Is.EqualTo(("declined", AnalyticsPreference.NoticeVersion, 1)));
+        Assert.That(_repository.Sent[0].SessionId, Is.EqualTo("session-3"));
+
+        // 저장했으면 더 보내지 않는다.
+        SignIn("declined", "session-4");
+        Assert.That(_repository.Sent.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void 저장하지_못한_철회_뒤에_다시_참여하면_참여를_따른다()
+    {
+        SignIn("accepted");
+        _repository.Failure = new RequestFailedException(RequestFailure.Transient, null);
+        Run(_consent.ChooseAsync(false));
+        _repository.Failure = null;
+        Assert.That(Run(_consent.ChooseAsync(true)), Is.True);
+        SignIn("accepted", "session-2");
+        Assert.That(_consent.IsCollecting, Is.True);
     }
 
     [Test]
@@ -129,11 +166,12 @@ public class AnalyticsConsentTests
         Assert.That(_repository.Sent, Is.Empty);
     }
 
-    private void SignIn(string status, string sessionId = "session-1")
+    private void SignIn(string status, string sessionId = "session-1", string loginId = "tester1")
     {
         _player = new PlayerStateDto
         {
             SessionId = sessionId,
+            Profile = new ProfileDto { LoginId = loginId },
             Analytics = new AnalyticsPreferenceDto { ParticipationStatus = status }
         };
         _consent.SignIn();

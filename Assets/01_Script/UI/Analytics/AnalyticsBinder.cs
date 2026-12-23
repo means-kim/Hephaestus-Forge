@@ -20,7 +20,7 @@ public class AnalyticsBinder : MonoBehaviour
     // 타이틀의 설정 버튼이 부른다.
     public void OpenSettings()
     {
-        _consentView.Show();
+        _consentView.Show(true);
     }
 
     private void OnDestroy()
@@ -39,7 +39,7 @@ public class AnalyticsBinder : MonoBehaviour
         _consentUseCase.SignIn();
         if (_consentUseCase.Status == AnalyticsParticipation.Pending)
         {
-            _consentView.Show();
+            _consentView.Show(false);
         }
     }
 
