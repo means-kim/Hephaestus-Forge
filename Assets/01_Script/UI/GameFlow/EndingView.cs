@@ -74,17 +74,15 @@ public class EndingView : MonoBehaviour
             return;
         }
         Phase before = _sequence.Current;
-        if (before is Phase.Story or Phase.Credits)
+        if (before == Phase.Credits && !_credits.HasViewport)
         {
-            if (before == Phase.Credits && !_credits.HasViewport)
-            {
-                return;
-            }
-            _sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !_paused);
+            return;
         }
-        else
+        if (!_sequence.TickPresentation(Time.unscaledDeltaTime, Application.isFocused && !_paused))
         {
-            _sequence.Tick(Time.unscaledDeltaTime);
+            // 숨겨진 상세 화면의 클릭을 복귀 후 계속하기로 소비하지 않는다.
+            _clicked = false;
+            return;
         }
         if (before == Phase.Detail)
         {

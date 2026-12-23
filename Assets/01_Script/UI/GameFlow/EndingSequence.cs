@@ -28,13 +28,15 @@ public class EndingSequence
         }
     }
 
-    public void TickPresentation(float delta, bool visible)
+    public bool TickPresentation(float delta, bool visible)
     {
         // 탭 복귀 직후의 긴 프레임으로 독백이나 감사 문구가 사라지지 않게 한다.
-        if (visible)
+        if (!visible)
         {
-            Tick(Mathf.Clamp(delta, 0, 0.1f));
+            return false;
         }
+        Tick(Mathf.Clamp(delta, 0, 0.1f));
+        return true;
     }
 
     public void Tick(float delta)

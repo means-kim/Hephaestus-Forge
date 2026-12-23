@@ -55,6 +55,19 @@ public class EndingVisualTests
         Assert.AreEqual(Phase.Done, sequence.Current);
     }
 
+    [TestCase(Phase.Birth)]
+    [TestCase(Phase.Detail)]
+    [TestCase(Phase.Codex)]
+    public void HiddenOpeningPhasesDoNotAdvanceOrReadInput(Phase phase)
+    {
+        var sequence = new EndingSequence(phase, true, false);
+        Assert.IsFalse(sequence.TickPresentation(30, false));
+        Assert.AreEqual(0, sequence.Age);
+        Assert.IsTrue(sequence.TickPresentation(30, true));
+        Assert.AreEqual(phase, sequence.Current);
+        Assert.AreEqual(0.1f, sequence.Age);
+    }
+
     [TestCase(Phase.Story)]
     [TestCase(Phase.Credits)]
     public void BackgroundTimeAndResumeFrameCannotSkipPresentation(Phase phase)
