@@ -170,6 +170,51 @@ public class GameFeelTests
     }
 
     [Test]
+    public void PendingRecordWaitsForVisibleTimeAndCannotCrossRuns()
+    {
+        var root = new UnityEngine.GameObject("PendingRecord");
+        var clip = UnityEngine.AudioClip.Create("Record", 480, 1, 48000, false);
+        try
+        {
+            var view = root.AddComponent<GameFeelView>();
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            view.Initialize(feel);
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(GameFeelView).GetField("_record", Flags).SetValue(view, clip);
+            var advance = typeof(GameFeelView).GetMethod("Advance", Flags);
+            var source = typeof(GameFeelView).GetField("_recordSource", Flags);
+            void Frame(bool visible) => advance.Invoke(view, new object[] { 0.1f, visible });
+            void Strike(string run, GameFeelEvent events)
+            {
+                var input = new GameFeelInput(run, "hit", GameFeelResult.Success, events);
+                Assert.IsTrue(feel.PlayAsync(input).GetAwaiter().GetResult());
+            }
+
+            feel.BeginRun("first");
+            Strike("first", GameFeelEvent.Record);
+            Frame(true);
+            Frame(true);
+            Frame(false);
+            Frame(false);
+            Assert.IsNull(source.GetValue(view));
+            feel.EndRun();
+            feel.BeginRun("next");
+            Strike("next", GameFeelEvent.None);
+            for (int i = 0; i < 4; i++)
+            {
+                Frame(true);
+            }
+            Assert.IsNull(source.GetValue(view));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(clip);
+        }
+    }
+
+    [Test]
     public void ScreenCancellationRejectsLateCompletionWithoutReplaying()
     {
         var feel = new GameFeelUseCase(new GameFeelManager());

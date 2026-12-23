@@ -27,6 +27,8 @@
 <a id="gf-02"></a>
 
 - [ ] GF-02 회차와 확정 요청별로 전면 효과를 한 번 선택한다(AN39). 실제 발동 슬롯과 알림은 모두 남긴다. QA01·07에서 요청 재전송과 동시 발동을 확인한다.
+  - [x] CPR-01 · SE25. 0.2초 뒤 다음 타격이 화면을 교체해도 각 일반 기록음은 원래 0.32초 시점에 재생한다. +100은 공통 1초 후 시작한 기록음만 회차 종료 시 이어 간다. 명시적 취소·비활성화·새 회차에서는 정지하고 예약을 지운다.
+  - .NET 10 격리 검사에서 #284의 005cabcd 연타 사례, 기록 5연타, +100 직후 EndRun 정지까지 3건 실패 후 수정했다. #284의 검사 3건을 임시 사본에서 Ignore 해제해 재사용하고 호출·정지 대역 7건과 숨김·회차 교체 회귀 시험 1건까지 11건 통과했다. 실제 Play의 혼합 음량만으로 개별 SE25 재생 횟수는 판정하지 않는다.
   - **남은 확인** #167의 공통 계획이 실제 겹친 판정과 재전송에서 한 번만 실행되는지 확인한다.
   - [후속 격리 검사](../game-flow/final-check.md#후속-검사--5deca4f)에서 현행 WatchGameFeelUseCase는 plan.RequestId를 전달하며 EnhanceFeelInputTests와 RunVersionTests로 회차 복귀 후 중복 요청과 새 요청을 구분했다. 실제 슬롯 동시 발동은 미확인이다.
   - [#154](https://github.com/means-kim/Hephaestus-Forge/pull/154)에서 `GameRequestManager.SendAsync` → `RunVersion.TryAdvance` → `EnhanceManager.PresentAsync` → `StrikeRequested`를 대조했다. 같은 저장 버전은 타격 전에 탈락한다. 같은 회차를 이어 할 때도 처리한 요청을 기억한다. `RunVersionTests`·`EnhanceFeelInputTests`·`GameFeelTests`를 참조한다.
