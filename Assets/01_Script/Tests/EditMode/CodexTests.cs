@@ -467,6 +467,31 @@ public class CodexTests
         Assert.AreEqual(38, new CodexPage { Growth = growth }.CategoryPercent("buff", config));
     }
 
+    [TestCase("", false, "")]
+    [TestCase("relic", false, "유물 완성 · 무료 갱신 +1회")]
+    [TestCase("relic,synergy", false, "유물 완성 · 무료 갱신 +1회  /  시너지 완성 · 시작 에테르 +2")]
+    [TestCase("equipment", true, "장비 완성 · 시작 골드 +300  /  전체 완성 · 시작 골드 +2000 · 무료 갱신 +1회")]
+    [TestCase("buff", true, "버프 완성 · 지속 효과 +5%  /  전체 완성 · 시작 골드 +2000 · 무료 갱신 +1회")]
+    public void CompletionShowsItsRewardAndFinalMessageOnce(string completed, bool all, string reward)
+    {
+        var config = _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
+        var events = new[]
+        {
+            new CodexEventDto
+            {
+                RegisteredIds = new[] { "R20" },
+                CompletedCategories = completed.Split(',', StringSplitOptions.RemoveEmptyEntries),
+                IsComplete = all
+            }
+        };
+        var history = new CodexEventHistory();
+        string text = history.Take(events, config, new CodexGrowthDto()).CompletionText;
+        StringAssert.EndsWith(reward, text);
+        Assert.AreEqual(all, text.Contains("이제야 이 책의 마지막 장을 채울 수 있겠군.” — 헤파이스토스"));
+        Assert.AreEqual(all, text.Contains("\n"));
+        Assert.IsNull(history.Take(events, config, new CodexGrowthDto()));
+    }
+
     [Test]
     public void DoubleCompletionIsOneUnskippablePresentationAndReplayIsIgnored()
     {
