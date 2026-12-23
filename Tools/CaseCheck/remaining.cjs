@@ -409,6 +409,82 @@ async function consentReplay(){
     assert.equal(await one('select count(*) from enhancement_logs where not is_tutorial and actual_cost>0'),1)
     assert.equal(await costs(),1)
 }
+async function snapshot(){
+    const state={}
+    for(const table of ['game_saves','save_backups','processed_requests','game_runs','player_statistics',
+        'player_progress','analytics_preferences','codex_entries','game_events','sale_logs','currency_logs',
+        'enhancement_logs','destruction_logs']){
+        state[table]=await rows('select to_jsonb(t) from '+table+' t order by to_jsonb(t)')
+    }
+    return state
+}
+async function failCompletion(name,payload){
+    const send=await prepare(name,payload)
+    const growth=()=>one('select _codex_growth(auth.uid())')
+    assert.equal((await growth()).registered,54)
+    const before=await snapshot()
+    await exec(`savepoint failed_completion;
+        create function pg_temp.reject_completion() returns trigger language plpgsql as $fault$
+        begin
+            if new.request_type='enhance_final' then
+                if not exists(select from public.game_runs where run_id=new.run_id and status='cleared')
+                    or (select total_clears from public.player_statistics where player_id=new.player_id)<>1
+                then raise exception 'MISSING_CLEAR'; end if;
+            elsif new.request_type='purchase_relic' then
+                if not exists(select from public.game_saves where player_id=new.player_id and current_ether=3
+                    and shop_state->>'free_refresh_remaining'='2' and relic_state @> '[{"relic_id":"R07"}]')
+                then raise exception 'MISSING_PURCHASE'; end if;
+            end if;
+            if new.response_data->>'success'='true'
+                and (select is_codex_complete from public.player_progress where player_id=new.player_id)
+                and (select count(*) from public.codex_entries where player_id=new.player_id and status='registered')=55
+            then raise exception using errcode='ZX001',message=new.request_type; end if;
+            return new;
+        end $fault$;
+        create trigger reject_completion after insert on processed_requests
+            for each row execute function pg_temp.reject_completion()`)
+    if(name==='enhance_final') await draw(.18,.22)
+    await assert.rejects(send(),{code:'ZX001',message:name})
+    await exec('rollback to failed_completion; release failed_completion')
+    assert.deepEqual(await snapshot(),before)
+    if(name==='enhance_final') await draw(.18,.22)
+    const result=await send()
+    assert.equal(result.success,true)
+    const done=await growth()
+    assert.deepEqual([done.registered,done.is_complete,done.free_refresh_max],[55,true,2])
+    assert.equal(await events('codex_completed'),1)
+    const after=await snapshot()
+    assert.deepEqual(await send(),result)
+    assert.deepEqual(await snapshot(),after)
+    return result
+}
+async function finalCompletion(){
+    await pause()
+    await registerExcept('EQ-021','')
+    const g=await save()
+    const win=await failCompletion('enhance_final',{equipment_id:g.equipment_state.instance_id,
+        attempt_id:id(),buff_timer:null})
+    assert.deepEqual([win.result.level_after,win.save_version,(await save()).ending_phase],[100,g.save_version+1,'birth'])
+    assert.equal(await one('select total_clears from player_statistics'),1)
+    assert.equal(await events('run_clear'),1)
+    assert.equal(await events('run_end'),1)
+}
+async function replaceCompletion(){
+    await registerExcept('R07','')
+    await equip('R01',0,1)
+    await equip('R06',1,1)
+    await equip('R17',2,8)
+    await exec('update game_saves set current_ether=0')
+    await shop(['R07','R02','R03'])
+    const g=await save()
+    const buy=await failCompletion('purchase_relic',{slot_index:0,relic_id:'R07',replace_relic_slot:2,
+        shop_version:g.shop_state.shop_version})
+    const after=await save()
+    assert.deepEqual([buy.result.refund,buy.result.price,after.current_ether,after.shop_state.free_refresh_remaining,
+        after.save_version],[4,1,3,2,g.save_version+1])
+    assert.equal(await events('synergy_activated'),1)
+    assert.equal(await events('relic_remove'),1)
+}
 // 최초 응답은 비교에만 쓴다. 이후 진행은 저장을 다시 읽어 결정한다.
 async function lost(name,payload,options){
     const send=await prepare(name,payload,options)
@@ -416,15 +492,6 @@ async function lost(name,payload,options){
     assert.equal(first.success,true,name+' '+first.error_code)
     assert.deepEqual(Object.keys(first).sort(),
         ['error_code','message','request_id','result','save_version','state_changes','success'])
-    const snapshot=async()=>{
-        const state={}
-        for(const table of ['game_saves','save_backups','processed_requests','game_runs','player_statistics',
-            'player_progress','analytics_preferences','codex_entries','game_events','sale_logs','currency_logs',
-            'enhancement_logs','destruction_logs']){
-            state[table]=await rows('select to_jsonb(t) from '+table+' t order by to_jsonb(t)')
-        }
-        return state
-    }
     return async()=>{
         const before=await snapshot()
         assert.deepEqual(await send(),first,name+' delayed replay')
@@ -442,6 +509,47 @@ async function spentSale(){
     await retry()
     assert.equal(await one('select count(*) from sale_logs'),1)
     assert.equal(await one("select count(*) from currency_logs where currency_type='ether' and change_type='sale'"),1)
+}
+async function timerRecovery(){
+    const instance_id=id()
+    const sample=elapsed_ms=>({instance_id,elapsed_ms})
+    const buff={...sample(1000),buff_id:'B02',level:1,acquired_order:1,duration_ms:5000}
+    await rows('update game_saves set destruction_buffs=$1::jsonb',[JSON.stringify([buff])])
+    const {run_id,play_state:{execution_id}}=await save()
+    const sync=()=>request('load_game',{mode:'sync',execution_id},{load:true})
+    const version=(await sync()).save_version
+    const params=[id(),run_id,JSON.stringify({buff_timer:sample(3000)})]
+    const tick=()=>one("select update_play_state($1,$2,(auth.jwt()->>'session_id')::uuid,null,$3)",params)
+    const updated=await tick()
+    assert.deepEqual([updated.success,updated.save_version],[true,version])
+    const current=await save()
+    assert.deepEqual(current.destruction_buffs,[{...buff,elapsed_ms:3000}])
+    const damage=()=>exec(`update game_saves set equipment_state=equipment_state||'{"equipment_id":"EQ-999"}'`)
+    const payload={mode:'resume',execution_id}
+    // 버전이 같더라도 더 오래 쓸 수 있는 과거 버프로 되돌리지 않는다.
+    await exec('savepoint stale_timer')
+    await damage()
+    const stale=await request('load_game',payload,{load:true,success:false})
+    assert.deepEqual([stale.error_code,stale.state_changes.save_recovery],['SAVE_FAILED','unavailable'])
+    assert.deepEqual((await save()).destruction_buffs,current.destruction_buffs)
+    await exec('rollback to stale_timer; release stale_timer')
+    await sync()
+    await damage()
+    const restored=await request('load_game',payload,{load:true,replay:true})
+    assert.equal(restored.result.save_recovered,true)
+    assert.deepEqual((await save()).destruction_buffs,current.destruction_buffs)
+    await draw(.18,.22)
+    const retry=await lost('enhance_equipment',{equipment_id:current.equipment_state.instance_id,buff_timer:sample(5000)})
+    const expired=await save()
+    assert.deepEqual(expired.destruction_buffs,[])
+    assert.equal((await tick()).success,true)
+    assert.deepEqual(await save(),expired)
+    await reconnect()
+    await retry()
+    assert.deepEqual((await save()).destruction_buffs,[])
+    assert.deepEqual(await rows(`select event_type,event_data->>'instance_id' as instance_id from game_events
+        where content_id='B02' and event_type in ('buff_expired','buff_triggered','buff_removed','buff_consumed')`),
+        [{event_type:'buff_expired',instance_id}])
 }
 async function saleRecovery(){
     await level(50,1000,995)
@@ -591,7 +699,8 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    const tests=[lateLogFailure,batchRefund,consentReplay,interruptedFinal,saleRecovery,
+    const tests=[finalCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
+        consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
     const selected=new Set(process.argv.slice(2))
