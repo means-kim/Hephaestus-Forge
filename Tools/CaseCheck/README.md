@@ -30,6 +30,10 @@ node Tools/CaseCheck/run.cjs storage
 - 각 경로는 별도 트랜잭션에서 시작한다. 메모리 DB에서만 회차·장비·상품·도감 상태를 준비하고, 추첨 시드를 선택한 뒤 공개 RPC로 판정한다. 회생 탐색 한도 도달과 분석 쓰기 실패를 구분하는 표식은 해당 시험에서만 넣고 되돌린다.
 - 원본 사례에서 서버 재접속은 같은 모의 계정에 새 세션을 만들고 `initialize_player`와 새 실행 ID의 `load_game`을 호출한다. 강제 종료·실제 인증·화면 확인이 필요한 사례는 미확인으로 유지한다. CUR-EX-37은 정상 CHECK 거절을 먼저 확인한 뒤 손상 행을 만들기 위해 메모리 DB에서만 각 제약을 잠시 해제한다.
 
+## SAV-TC-11 시간 누계
+
+`node Tools/CaseCheck/play-time-boundary.cjs`는 기본 브랜치에서 단독 실행한다. 메모리 DB에 회차와 통계의 시간 계산용 열만 만들고 기존 SQL의 _play_read_ms와 _play_save_time을 실행한다. 계정·로그인·Unity가 필요 없다. 같은 시각의 주기 저장과 이탈, 서로 다른 시각, 늦은 표본을 비교한다. 실제 전송과 공개 RPC 수신 여부는 판정하지 않는다.
+
 ## SAV-07 · 도감 재전송 · BUF-35 조합
 
 위 NODE_PATH에서 `node Tools/CaseCheck/boundaries.cjs all`은 현재 폴더의 SQL을 사용한다. `all` 대신 `rules`, `codex`, `buff`, `combined`로 범위를 좁힐 수 있다. #267 기준 63개만 있으면 수정 전 실패가 재현된다. 아래 명령은 세 커밋이 로컬에 있을 때 전용 SQL만 Git에서 읽어 시간순으로 같은 메모리 DB에 추가한다.
