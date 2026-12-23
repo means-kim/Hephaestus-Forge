@@ -1,7 +1,71 @@
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
 
 public class ShopMiniTests
 {
+    [Test]
+    public void PopupFitsLongEffectAndTwoSynergiesInsideEachDescription()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var cards = prefab.GetComponentsInChildren<ShopCardView>(true);
+        Assert.AreEqual(3, cards.Length);
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto(),
+            Relic = new RelicDto
+            {
+                Name = "행운의 청동 동전",
+                Price = 1,
+                EffectText = "미끄러짐·대실패 각각 25% 상대 감소, 감소분은 일반 실패로"
+            },
+            Candidates = new[] { "SYNERGY_01", "SYNERGY_02" }
+        };
+        card.Evaluate(false, true, 0);
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            foreach (var source in cards)
+            {
+                var view = Object.Instantiate(source, canvas.transform, false);
+                var description = (TMP_Text)new SerializedObject(view)
+                    .FindProperty("_description").objectReferenceValue;
+                float originalSize = description.fontSize;
+                view.Bind(() => { }, () => { });
+                view.Show(card);
+                description.ForceMeshUpdate(true, true);
+                StringAssert.Contains(card.Relic.EffectText, description.text);
+                StringAssert.EndsWith("SYNERGY_01, SYNERGY_02", description.text);
+                Assert.IsTrue(description.enableAutoSizing);
+                Assert.That(description.fontSize, Is.InRange(description.fontSizeMin, originalSize));
+                Assert.IsFalse(description.isTextOverflowing);
+                Assert.LessOrEqual(description.textBounds.size.y, description.rectTransform.rect.height);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
+    [TestCase("대장장이의 부적", false)]
+    [TestCase("행운의 청동 동전", true)]
+    public void PopupKeepsPriceOnItsOwnLineAfterFirstPurchase(string name, bool purchased)
+    {
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto { IsPurchased = purchased },
+            Relic = new RelicDto { Name = name, Price = 1, EffectText = "효과" }
+        };
+        card.Evaluate(purchased, true, 0);
+        string price = purchased ? "1 에테르" : "<color=#FF6666>1 에테르</color>";
+        Assert.AreEqual($"{name}\n{price}\n효과", card.Description());
+        var mini = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false);
+        Assert.AreEqual($"일반 · {name} · {price}\n효과", mini.Tooltip);
+        Assert.AreEqual(purchased ? "구매 완료" : price, mini.Label);
+    }
+
     // SHP-TC-63, 65~67. 잠금은 가격과 구매 조건을 바꾸지 않는다.
     [TestCase(false)]
     [TestCase(true)]

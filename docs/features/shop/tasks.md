@@ -73,6 +73,7 @@ SHP-02의 재접속과 SHP-11의 응답 유실·동시 요청은 [서버 확인 
 - [ ] SHP-14 `OpenShopUseCase`로 버튼과 축소 슬롯에서 팝업을 연다. 닫기·Esc·외부 클릭, 배경음 복구, NEW 해제와 입력 차단을 검증한다. 팝업 대기 상태에서는 유물 이동을 허용한다. B02를 정지하고 다른 정지 사유까지 모두 사라질 때만 재개한다.
   - [x] SHP-14 외부 클릭 연결. `be893a9`·`d57f3e8b`에서 없던 배경 버튼을 [#280](https://github.com/means-kim/Hephaestus-Forge/pull/280)에서 추가했다. `93aa6908`의 Shop.prefab에서 OutsideClose → ShopPopupView.Close 영구 이벤트 1개를 대조했다. visual이 수정 후 Play 중 별도 Canvas에 복제한 Popup을 1920×1080에서 검사했다. (8,8)은 OutsideClose, 내부 (1543,962)는 Surface, 중앙은 Description에 맞았다. 근거는 visual의 `Logs/visual-play/isolated-ray.txt`다.
   - [x] SHP-15 잠금 이동. visual의 #280 전 `f99e700d` 격리 Play 1440×1080에서 1번 → 2번 잠금 이동을 확인했다. `Logs/visual-play/local-locking.txt`에 두 Lock 입력과 `local-lockA.png`, `local-lockB.png`가 대응한다.
+  - [x] SHP-14 가격 표기. 격리 Play `f99e700d` 1440×1080의 `local-reached.png`와 `local-bought.png`에서 +15 판매(646G + 525G → 1171G) 후 첫 구매 시 1·3번 카드의 르가 단독 줄로 밀렸다. 팝업만 가격 줄을 분리했다. 부족 색상·구매 완료·축소 툴팁 NUnitLite 2건 통과. 긴 효과와 시너지 2개를 넣고 세 카드의 실제 글자 범위를 검사하는 `PopupFitsLongEffectAndTwoSynergiesInsideEachDescription`은 컴파일만 확인했다. EditMode 및 두 해상도에서 버튼 가림 여부는 미확인이다.
   - SHP-14·15 남은 확인. #280 반영 후 내부 빈칸 클릭은 유지, 외부 클릭은 한 창만 닫기, 잠금 이동 후 갱신 중 Esc는 메뉴 중복 없이 2번 잠금 유지와 두 칸 전환을 확인한다.
   - [x] SHP-14 닫기 분기. `ShopPopupView.Close`와 `CloseAsync`를 추출한 임시 .NET 시험에서 실제 ShopManager와 대역 패널을 사용했다. 회생 판정 중 닫기는 무시하고 경고 중에는 경고만 취소한다. 경고 없음과 경고 취소 두 경우 모두 교체창 → 상점 순서로 닫고 재입력해도 상점 숨김은 1회였다. 실제 배경 클릭은 별도 확인 대상이다.
   - **남은 확인** 새 팝업의 씬 배치 후 단축키·외부 클릭·음악 복구와 NEW 해제를 대조한다.
