@@ -114,7 +114,9 @@ public class AudioPreferenceTests
         var ember = CreateClip("AM02_Ember");
 
         // LateUpdate를 부르지 않고도 첫 재생부터 맞아야 한다.
-        new ContentSoundPlayer().Play(view, effect);
+        var playerType = typeof(AudioChannelView).Assembly.GetType("ContentSoundPlayer", true);
+        var player = System.Activator.CreateInstance(playerType);
+        playerType.GetMethod("Play").Invoke(player, new object[] { view, effect });
         Assert.AreEqual(off == AudioChannel.Effects, view.GetComponent<AudioSource>().mute);
         var host = Create("Ambience");
         var ambience = new ForgeAmbience();
