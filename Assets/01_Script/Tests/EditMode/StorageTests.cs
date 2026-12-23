@@ -184,6 +184,17 @@ public class StorageTests
     }
 
     [Test]
+    public void SelectAllPreservesGapsAndSeparateCopiesOfTheSameEquipment()
+    {
+        var items = new[] { Item(0, 15), null, Item(2, 15), Item(3, 99), null };
+        var slots = new StorageSlots(Item(null), items, 5);
+        CollectionAssert.AreEqual(new[] { items[0].InstanceId, items[2].InstanceId }, slots.BulkCandidates);
+        var empty = new StorageSlots(slots.Active, new EquipmentInstance[5], 5);
+        CollectionAssert.IsEmpty(empty.BulkCandidates);
+        Assert.AreEqual(5, empty.EmptyCount);
+    }
+
+    [Test]
     public void RestoresGapsAndExcludesFinalChallengeFromBatch()
     {
         StorageSlots slots = Sample();
