@@ -50,6 +50,8 @@ public class StorageSlotBarView : MonoBehaviour
     private bool _busy;
 
     public bool Ready => _input?.Ready == true;
+    internal bool CanPress => Ready && Available;
+    internal int InputVersion { get; private set; }
     internal bool SharedCancel { get; set; }
     internal TutorialUseCase Tutorial { private get; set; }
     internal event Action Opened;
@@ -110,7 +112,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     public bool BeginDrag(DragPoint point, int index, Action restoreImage)
     {
-        if (!Available || BlocksGameplay)
+        if (!CanPress || BlocksGameplay)
         {
             return false;
         }
@@ -509,6 +511,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void ResetContent(bool redraw)
     {
+        InputVersion++;
         foreach (var slot in _slots)
         {
             if (slot != null)
@@ -590,7 +593,7 @@ public class StorageSlotBarView : MonoBehaviour
         {
             for (int i = 0; i < _shortcuts.Length; i++)
             {
-                if (_shortcuts[i].action == context.action)
+                if (_shortcuts[i] != null && _shortcuts[i].action == context.action)
                 {
                     ClickSlot(i);
                     break;

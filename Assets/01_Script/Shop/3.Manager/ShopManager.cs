@@ -232,7 +232,7 @@ public class ShopManager
             return play(result);
         }
 
-        return RunAsync(version, () => _repository.RefreshAsync(version), play == null ? null : PlayRefresh);
+        return RunAsync(version, () => _repository.RefreshAsync(version), play == null ? null : PlayRefresh, refresh: true);
     }
 
     public UniTask<RpcResponseDto<ShopResponseDto>> ToggleAsync(long version, ShopSlotDto slot, Func<ShopResponseDto, UniTask> play)
@@ -314,7 +314,7 @@ public class ShopManager
     }
 
     private async UniTask<RpcResponseDto<ShopResponseDto>> RunAsync(long version,
-        Func<UniTask<RpcResponseDto<ShopResponseDto>>> send, Func<ShopResponseDto, UniTask> play)
+        Func<UniTask<RpcResponseDto<ShopResponseDto>>> send, Func<ShopResponseDto, UniTask> play, bool refresh = false)
     {
         if (!CanInteract || version != Snapshot.ShopVersion)
         {
@@ -347,6 +347,18 @@ public class ShopManager
             var changes = response.StateChanges;
             var snapshot = changes.GetProperty("shop").Deserialize<ShopStateDto>();
             Validate(snapshot);
+            // 구매와 잠금 전환은 잠금을 해제할 수 있지만 갱신은 같은 칸의 상품을 유지한다.
+            if (refresh)
+            {
+                foreach (var locked in original.Slots.Where(slot => slot.IsLocked))
+                {
+                    var next = snapshot.Slots[locked.SlotIndex];
+                    if (!next.IsLocked || next.RelicId != locked.RelicId)
+                    {
+                        throw new JsonException("갱신 응답에서 잠근 상품이 변경되었습니다.");
+                    }
+                }
+            }
             if (changes.TryGetProperty("relics", out _))
             {
                 _relics.Apply(changes.Deserialize<RelicChangesDto>());
