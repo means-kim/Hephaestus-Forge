@@ -2,24 +2,43 @@
 
 2026-12-23 · 인계 `3620f8e` (#236) · [PR #240](https://github.com/means-kim/Hephaestus-Forge/pull/240) · 시험 `d6bb98c` · [FullRunTests](../../Assets/01_Script/Tests/EditMode/FullRunTests.cs) · [인수 기준](../features/game-feel/tasks.md)
 
-**Unity EditMode 회차 시험 8/8 통과. 화면 인수 15건은 미확인이다.** codex-integration의 후보 `93ac8a0`에 `96a4fb0`이 포함됐다. 두 커밋의 FullRunTests 파일은 Git 객체 `ba347c779d55a5268b7fce6ef083a068f0525552`로 일치한다. `Logs/core-93ac8a0-20261223-180736.xml`에서 아래 8개 시험을 이름별로 확인했다. 전체 1,173건 중 1,172건 통과, 1건 실패, 건너뜀 0건이다. 별도로 `integration/next`의 `6fea4b0`과 #240의 `96a4fb0`을 합친 후보 `5674968`에서도 `Logs/core-5674968-20261223-180925.xml`의 회차 시험 8/8 통과를 확인했다. 두 배치의 동일 시험은 한 번만 집계한다.
+**통합 후보 `07294b7`의 Unity EditMode 1,192/1,192 통과.** 통합 담당의 확인과 `Logs/core-07294b7-20261223-181716.xml`을 대조했다. 실패·건너뜀·미결은 모두 0건이다. 해당 SHA의 FullRunTests 원본과 XML에 공통으로 있는 8건만 아래 기존 시험 표에 집계했다. 후속 `bfc3326`의 2건은 이 배치에 없다. 화면 인수 15건은 별도 미확인이다.
 
-Windows .NET 10.0.11에서 모의 상태 전환 8건도 통과했다. 원본 FullRunTests와 EquipmentTestData는 통합 후보의 참조 목록과 게임 참조 DLL(SHA-256 앞 12자리 `5D66B921278D`)로 .NET SDK 10.0.400 Roslyn C# 9 독립 컴파일을 통과했다.
+**후속 후보 `447e275`의 Unity EditMode 1,217/1,217 통과.** 통합 담당과 `Logs/core-447e275-20261223-182803.xml`에서 `faa2316`의 회차 10건을 확인했다. 아래 후속 두 건과 기존 여덟 건을 합한 수다. 이후 늦은 완료 시험에서 새 회차 종료 여부를 회생 상태보다 먼저 확인하도록 단언 순서를 보완했다. 이 진단 변경은 해당 XML에 포함되지 않는다.
 
-임시 별도 컴파일에서 NUnit 3.14와 실제 관리자·도메인 코드를 사용했다. 복사본의 UniTask를 Task로 바꾸고 프레임 대기는 수동 큐로 진행했다. Unity 속성·Mathf, 요청 관리자와 기획 데이터 로딩은 대역으로 교체했다. 각 시험마다 SetUp 후 열거자를 끝까지 실행했다. 이 검사는 Unity의 실제 프레임 순서나 직렬화 보존을 보증하지 않는다. 재검증 기준은 저장소의 원본 시험이다.
+## 배치 검증 이력
+
+- `93ac8a0`은 #240의 `96a4fb0`을 포함한다. `Logs/core-93ac8a0-20261223-180736.xml`에서 회차 8건 통과, 전체 1,173건 중 1,172건 통과. 유일한 실패는 `ContentEventTests.CardClickPublishesIdButRestoringSelectionDoesNot`였다. R20 카드 클릭 시 열람 상태가 없어 `OpenCodexUseCase.ReadingSuspended`에서 NullReferenceException이 발생했다.
+- `5674968`은 `integration/next`의 `6fea4b0`과 #240만 합친 후보다. `Logs/core-5674968-20261223-180925.xml`에서 회차 8/8 통과. 도감 시험은 포함하지 않았다.
+- stage2가 `4d6b68a`에서 시험에 열람 상태를 연결했다. `Logs/core-64cb762-20261223-181114.xml`에서 회차 8건과 도감 카드 클릭 시험을 포함해 1,175/1,175 통과했다. R20 알림이 한 번만 발생해 도감 시험 실패 건은 종결한다. 배치 간 동일 시험은 중복 집계하지 않는다.
+
+후속 `bfc3326`의 모의 상태 전환 10건은 Windows .NET 10.0.11에서 통과했다. 원본 FullRunTests와 EquipmentTestData는 통합 후보의 참조 목록과 게임 참조 DLL(SHA-256 앞 12자리 `5D66B921278D`)로 .NET SDK 10.0.400 Roslyn C# 9 독립 컴파일을 통과했다.
+
+임시 별도 컴파일에서 NUnit 3.14와 실제 홀드 버튼·최종 강화 유스케이스·관리자·도메인 코드를 사용했다. 복사본의 UniTask를 Task로 바꾸고 프레임 대기는 수동 큐로 진행했다. Unity 컴포넌트·포인터·Mathf, 요청 관리자와 기획 데이터 로딩은 대역으로 교체했다. 각 시험마다 SetUp 후 열거자를 끝까지 실행했다. 이 검사는 Unity의 실제 프레임 순서나 직렬화 보존을 보증하지 않는다. 재검증 기준은 저장소의 원본 시험이다.
 
 ## 릴리스 미확인 목록
 
 | 우선순위·담당 | 확인한 근거 | 재개 조건과 남은 판정 |
 | --- | --- | --- |
-| P0 · stage2·integration | `93ac8a0`의 유일 실패는 ContentEventTests.CardClickPublishesIdButRestoringSelectionDoesNot. R20 카드와 OpenCodexUseCase(null)을 바인딩하고 버튼을 클릭한다. 선택 복원·표지 클릭까지 R20 알림 한 번이 기대값이다 | 첫 클릭에서 ContentEventTests.cs 31행 → CodexView.Select 423행 → OpenCodexUseCase.ReadingSuspended 13행에서 NullReferenceException. stage2가 `4d6b68a`에서 열람 상태를 연결했다. 후속 XML에서 해당 시험을 재확인한다. 실제 화면 결함 여부는 미확인 |
+| integration | `447e275`에서 후속 두 경로까지 통과. 진단 보완 후 독립 컴파일과 `ced719f` 기능 코드를 사용한 .NET 대역 10/10 통과 | 다음 통합 배치에서 진단 변경을 포함한 SHA와 회차 결과를 대조한다 |
 | P0 · visual·flow·forge·stage2 | [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242) 입력·잠금, [#243](https://github.com/means-kim/Hephaestus-Forge/pull/243) 거래 복귀, [#246](https://github.com/means-kim/Hephaestus-Forge/pull/246) 최종·종료 경계의 기능 시험과 대조 | 같은 후보의 두 해상도 녹화 수령 시 QA01~12·15 대조. 실제 홀드·잔여음·늦은 콜백과 중복 보상부터 확인한다 |
-| 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 및 visual `65188c5`의 정적 대조에서 승인 그림 30종과 시트 순서 104칸 일치, 음원 139종 중 72종 직접 참조 | QA14는 변경된 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
+| 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 및 visual `0d7e44a`에서 음원 139종 중 74종 직접 참조. 두 해상도 유물·배지 미리보기는 원본 `7972111` 기준 | QA14는 변경된 후보 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
 | 저장·서버 · save·kpi | 모의 응답은 저장 결과를 주입한다. [기존 서버 사례](cases/data-save.md)의 SAV-TC-19는 확정 요청 재전송을 다룬다 | 동일 버전 서버 근거 수령 시 포기 응답 유실, 최종 판정·보상 중복 여부를 대조한다. 실서버 직접 검증은 수행하지 않았다 |
 
 첫 배치 `2c74d64`의 공용 요청 시험 실패 2건은 `5faa254`의 개별 값 비교 수정 후 1,093/1,093 통과했다. 이 두 배치의 회차 시험은 이전 3건이므로 위 8건 집계에서 제외했다.
 
-## 재현과 관찰
+## 후속 회차 두 건 · bfc3326
+
+기존 HoldButtonViewTests의 시간 경계, EnhanceStorageTests의 단일 요청, FinalChallengeSequenceTests의 방어 연출은 다시 시험하지 않는다. 두 경로 모두 HoldButtonView.Completed로 FinalEnhanceUseCase를 실행한다. 모의 저장소에서 생략한 RunEnded 신호는 타격 시작 때 전달한다.
+
+임시 복사본에서 취소 호출을 생략하면 복귀 후 요청이 1건 발생했다. 별도로 최종 완료 시 회차 ID 대조를 제거하면 새 회차가 종료됐다. 후자는 회생 상태를 읽기 전에 종료 여부를 단언해 원인을 표시한다. 두 변경은 제품 코드에 적용하지 않았다.
+
+| 시험 | 재현 입력 | 447e275 EditMode·독립 .NET 관찰 | 실제 화면에서 추가 확인 |
+| --- | --- | --- | --- |
+| CancelledHoldResumesThroughDefenseAndRetry | +99에서 1.2초 홀드 취소 → 타이틀 → 이어하기 → 무입력 2초 → 새 홀드로 R11 마지막 방어 → 다시 홀드해 성공 → 엔딩 완료 신호 → 재도전 | 취소·복귀까지 요청 0건, 같은 검과 R11 유지. 방어·성공 시도 ID 두 개, 게임 오버 0회, 새 회차 +1 가능 | QA10·11·12·15. 게이지·선택 초기화, 방어 2.5초 뒤 새 입력, 상세와 도감 이후 본편·크레딧, 재도전 시 재점화 한 번 |
+| LateFinalRevealCannotLeaveNewRunAfterTitle | 홀드 완료 → 성공 응답 반영 후 결과 연출 대기 → 취소·타이틀 이탈 → 본편 전 저장 조회 → 새 게임 → 이전 연출 완료 | 타이틀 조회 뒤 birth 없음. 시도·이탈 각 1회, 새 회차 +0 유지, 이전 엔딩 저장 0회, 입력과 타이머 복원 후 +1 가능 | QA11·15. 실제 종료 시 남은 확대·입자·재생 속도와 이전 음원 정리, 새 장비 표시와 입력 확인 |
+
+## 07294b7에 포함된 회차 시험 8건
 
 재현 시 EditMode 필터 `FullRunTests`를 사용한다. 각 시험은 새 모의 저장으로 시작한다. 판매는 기존 SellManager 처리기에 전송 함수만 주입하고 나머지 거래는 저장소 대역이 공유한 스냅샷을 쓴다. 아래 금액과 판정은 시험 입력이다. 요청 중단 두 건은 예외 후 회차 이탈을 직접 호출하며 실제 통신 재시도는 검증하지 않는다.
 
