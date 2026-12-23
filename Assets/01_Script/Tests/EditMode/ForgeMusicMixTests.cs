@@ -2,6 +2,19 @@ using NUnit.Framework;
 
 public class ForgeMusicMixTests
 {
+    [TestCase(1, 0)]
+    [TestCase(2, 0)]
+    [TestCase(3, 0)]
+    [TestCase(4, 2)]
+    [TestCase(5, 1)]
+    [TestCase(6, 2)]
+    [TestCase(7, 2)]
+    [TestCase(8, -1)]
+    public void ForgeAmbienceSelectsOneLoopOrSilence(int stage, int expected)
+    {
+        Assert.That(ForgeAmbience.Slot(stage), Is.EqualTo(expected));
+    }
+
     [Test]
     public void LyreOnlyDoesNotRestartAtHigherStages()
     {

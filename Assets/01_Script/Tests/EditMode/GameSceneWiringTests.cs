@@ -135,6 +135,16 @@ public class GameSceneWiringTests
         Assert.That(sound.playOnAwake, Is.False);
     }
 
+    [Test]
+    public void 설정_버튼은_설정_창과_열림_소리를_함께_부른다()
+    {
+        var calls = FindAll<UnityEngine.UI.Button>().Select(button => button.onClick)
+            .Select(click => Enumerable.Range(0, click.GetPersistentEventCount())
+                .Select(index => (click.GetPersistentTarget(index)?.GetType(), click.GetPersistentMethodName(index))).ToArray())
+            .Single(targets => targets.Contains((typeof(AnalyticsBinder), nameof(AnalyticsBinder.OpenSettings))));
+        Assert.That(calls, Does.Contain((typeof(PauseRunBinder), nameof(PauseRunBinder.PlaySettingsOpened))));
+    }
+
     [TestCase("EQ-001")]
     [TestCase("EQ-020")]
     [TestCase("R20")]

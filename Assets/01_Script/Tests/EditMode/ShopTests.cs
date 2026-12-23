@@ -297,7 +297,14 @@ public class ShopTests
         shop.Restore(_snapshot);
         Assert.IsTrue(shop.SetOpen(true));
         var toggle = new ToggleShopLockUseCase(shop);
-        var pending = toggle.ExecuteAsync(7, _snapshot.Slots[1]);
+        int sounds = 0;
+        var pending = toggle.ExecuteAsync(7, _snapshot.Slots[1], _ =>
+        {
+            Assert.IsTrue(shop.Snapshot.Slots[1].IsLocked);
+            sounds++;
+            return UniTask.CompletedTask;
+        });
+        Assert.AreEqual(0, sounds);
         Assert.IsTrue(_status.IsInputLocked);
         Assert.IsTrue(shop.Snapshot.Slots[0].IsLocked);
         Assert.IsFalse(shop.Snapshot.Slots[1].IsLocked);
@@ -327,6 +334,7 @@ public class ShopTests
         Assert.IsTrue(shop.SetOpen(false));
         Assert.IsTrue(shop.SetOpen(true));
         Assert.AreEqual(1, shop.Snapshot.Slots.Single(s => s.IsLocked).SlotIndex);
+        Assert.AreEqual(1, sounds);
         Assert.IsTrue(shop.SetOpen(false));
     }
 
@@ -337,7 +345,8 @@ public class ShopTests
         _snapshot.Slots[2].IsLocked = true;
         var shop = OpenShop(server);
         var toggle = new ToggleShopLockUseCase(shop);
-        var pending = toggle.ExecuteAsync(7, _snapshot.Slots[2]);
+        var pending = toggle.ExecuteAsync(7, _snapshot.Slots[2],
+            _ => throw new System.InvalidOperationException("거절된 잠금 해제음"));
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
         Assert.AreEqual(RpcErrorCode.VersionConflict, pending.GetAwaiter().GetResult().ErrorCode);
         Assert.AreEqual(1, server.Calls);
