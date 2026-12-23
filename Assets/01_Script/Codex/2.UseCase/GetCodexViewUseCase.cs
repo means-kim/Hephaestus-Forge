@@ -24,6 +24,7 @@ public class GetCodexViewUseCase
     }
 
     public bool TakeReveal(string id) => _manager.TakeReveal(id);
+    public string BadgeName(string id) => _manager.BadgeName(id);
     public CodexConfigDto Config => _manager.Config;
     public CodexGrowthDto Growth => _manager.Growth;
 

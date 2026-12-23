@@ -22,6 +22,7 @@ public class CodexBinder : MonoBehaviour
         _enter = enter;
         _tutorial = tutorial;
         _presentation.ResolveIcon = icon;
+        _presentation.ResolveBadgeName = get.BadgeName;
         _book.ResolveIcon = icon;
         _book.SharedCancel = true;
         _book.Bind(open, enter, get, navigate);
@@ -87,6 +88,7 @@ public class CodexBinder : MonoBehaviour
         if (_presentation != null)
         {
             _presentation.ResolveIcon = null;
+            _presentation.ResolveBadgeName = null;
         }
     }
 }
