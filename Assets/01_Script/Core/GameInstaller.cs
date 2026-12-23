@@ -126,6 +126,10 @@ public class GameInstaller : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (_analyticsBinder != null && _titleBinder != null)
+        {
+            _analyticsBinder.VisibilityChanged -= _titleBinder.SetConsentOpen;
+        }
         if (_audioDuck != null)
         {
             _audioDuck.Requested -= _forgeMusicBinder.Duck;
@@ -582,6 +586,7 @@ public class GameInstaller : MonoBehaviour
                 tutorialUseCase, _tutorialView, leaveRunUseCase);
         }
 
+        _analyticsBinder.VisibilityChanged += _titleBinder.SetConsentOpen;
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);
         _analyticsFlushBinder.gameObject.AddComponent<AnalyticsErrorBinder>().Initialize(new RecordErrorUseCase(

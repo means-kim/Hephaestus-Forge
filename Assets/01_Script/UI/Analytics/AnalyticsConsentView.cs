@@ -20,6 +20,9 @@ public class AnalyticsConsentView : MonoBehaviour
 
     private AnalyticsConsentUseCase _consentUseCase;
     private int _choiceId;
+    private bool _isVisible;
+
+    internal event Action<bool> VisibilityChanged;
 
     public void Initialize(AnalyticsConsentUseCase consentUseCase)
     {
@@ -47,6 +50,7 @@ public class AnalyticsConsentView : MonoBehaviour
             // 직전에 누른 버튼이 키보드 입력을 받지 않게 한다.
             EventSystem.current.SetSelectedGameObject(null);
         }
+        NotifyVisibility(true);
     }
 
     // 보내던 선택은 계속 저장하고 화면에만 반영하지 않는다.
@@ -54,6 +58,18 @@ public class AnalyticsConsentView : MonoBehaviour
     {
         _choiceId++;
         gameObject.SetActive(false);
+        NotifyVisibility(false);
+    }
+
+    private void NotifyVisibility(bool visible)
+    {
+        if (_isVisible == visible)
+        {
+            return;
+        }
+
+        _isVisible = visible;
+        VisibilityChanged?.Invoke(visible);
     }
 
     private async UniTaskVoid ChooseAsync(bool isAccepted)

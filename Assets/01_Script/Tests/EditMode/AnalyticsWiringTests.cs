@@ -67,6 +67,48 @@ public class AnalyticsWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void ConsentDefersTitleSelectionUntilBothScreensAreReady(bool consentFirst, bool hasSave)
+    {
+        var binder = Find<TitleBinder>();
+        var title = Find<TitleView>();
+        var consent = Find<AnalyticsConsentView>();
+        var menu = (CanvasGroup)Get(binder, "_menu");
+        void ShowMenu()
+        {
+            typeof(TitleBinder).GetMethod("ShowTitle", Members).Invoke(binder, new object[] { true });
+            title.Show(hasSave, false);
+        }
+
+        if (!consentFirst)
+        {
+            ShowMenu();
+        }
+        SignIn("first", "pending");
+        Assert.That(consent.gameObject.activeSelf, Is.True);
+        if (consentFirst)
+        {
+            ShowMenu();
+        }
+        var selection = Get(title, "_selection");
+        Assert.That(menu.interactable, Is.False);
+        Assert.That(binder.IsMenuReady, Is.False);
+        Assert.That(Get(selection, "_pending"), Is.Null);
+
+        consent.Hide();
+        Assert.That(menu.interactable, Is.True);
+        Assert.That(Get(selection, "_pending"), Is.SameAs(Get(title, hasSave ? "_resume" : "_start")));
+
+        _consentBinder.OpenSettings();
+        Call(binder, "Close");
+        consent.Hide();
+        Assert.That(menu.interactable, Is.False);
+        Assert.That(Get(selection, "_pending"), Is.Null);
+    }
+
     [Test]
     public void ShopBlocksManagementUntilClosed()
     {
