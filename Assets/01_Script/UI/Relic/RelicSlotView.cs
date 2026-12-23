@@ -18,6 +18,7 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
 
     public int Index => transform.GetSiblingIndex();
     public RelicEffectView Effects => _effects;
+    public bool IsHovered { get; private set; }
 
     public void Show(UserRelicDto item, Color color, bool synergy, Sprite icon = null)
     {
@@ -64,13 +65,17 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
 
     public void OnPointerEnter(PointerEventData data)
     {
+        IsHovered = true;
         _bar.Hover(Index);
     }
 
     public void OnPointerExit(PointerEventData data)
     {
+        IsHovered = false;
         _bar.HideTooltip();
     }
+
+    private void OnDisable() => IsHovered = false;
 
     public void OnPointerClick(PointerEventData data)
     {
