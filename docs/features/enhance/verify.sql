@@ -19,9 +19,10 @@ declare
   v_id uuid := gen_random_uuid();
   r text;
 begin
-  update public.game_saves set relic_state = '[]', pending_effects = '[]', current_gold = p_gold, current_combo = p_combo, current_level = p_level, highest_level = greatest(highest_level, p_level),
+  -- 지급 단계보다 하락한 장비도 지급 당시의 최고 단계는 유지한다.
+  update public.game_saves set relic_state = '[]', pending_effects = '[]', current_gold = p_gold, current_combo = p_combo, current_level = p_level, highest_level = greatest(highest_level, p_initial, p_level),
     play_state = play_state || jsonb_build_object('paused_equipment_id', case when p_level = 99 then v_id end, 'consecutive_failure_count', 1),
-    equipment_state = equipment_state || jsonb_build_object('instance_id', v_id, 'current_level', p_level, 'initial_level', p_initial, 'highest_level', p_level,
+    equipment_state = equipment_state || jsonb_build_object('instance_id', v_id, 'current_level', p_level, 'initial_level', p_initial, 'highest_level', greatest(p_initial, p_level),
       'equipment_id', 'EQ-' || lpad((p_level / 5 + 1)::text, 3, '0'), 'used_effects', '[]'::jsonb, 'special_attempt_history', '[]'::jsonb, 'evolution_history', '[]'::jsonb),
     destruction_buffs = (select coalesce(jsonb_agg(case when b ->> 'buff_id' in ('B04', 'B07') then b || jsonb_build_object('equipment_instance_id', v_id) else b end), '[]') from jsonb_array_elements(p_buffs) b)
     where player_id = u;
