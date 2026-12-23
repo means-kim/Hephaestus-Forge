@@ -11,46 +11,16 @@ public class SynergyVisualTests
         ReactivationDuration = 0.3m
     };
 
-    [TestCase(51, 25)]
-    [TestCase(99, 49)]
-    public void RebirthRequiresConfirmedDestructionWithoutProtection(int before, int inherited)
-    {
-        var result = new EnhanceResultDto { LevelBefore = before, InheritedLevel = inherited };
-        Assert.IsFalse(SynergyTriggerEffectView.CanShowRebirth(result));
-        result.IsDestroyed = true;
-        Assert.IsTrue(SynergyTriggerEffectView.CanShowRebirth(result));
-        result.Protection = new EnhanceProtectionDto { Type = "replace_drop", RelicId = "R19" };
-        Assert.IsFalse(SynergyTriggerEffectView.CanShowRebirth(result));
-        result.Protection = null;
-        result.InheritedLevel = null;
-        Assert.IsFalse(SynergyTriggerEffectView.CanShowRebirth(result));
-    }
-
     [Test]
-    public void TriggerOrderFiltersUnconfirmedRebirthAndKeepsConfirmedRebirthLast()
+    public void RebirthStaysInPurchaseCelebrationButNeverUsesTriggerSlots()
     {
-        var ids = new[] { "S05", "S06", "S06", null, "S05" };
-        CollectionAssert.AreEqual(new[] { "S06" }, SynergyPanelView.TriggerOrder(ids, null));
-        var result = new EnhanceResultDto { IsDestroyed = true, InheritedLevel = 25 };
-        CollectionAssert.AreEqual(new[] { "S06", "S05" }, SynergyPanelView.TriggerOrder(ids, result));
-        result.Protection = new EnhanceProtectionDto { Type = "full" };
-        CollectionAssert.AreEqual(new[] { "S06" }, SynergyPanelView.TriggerOrder(ids, result));
-    }
-
-    [Test]
-    public void FiveRebirthStagesOverlapAndFinishTogether()
-    {
-        for (int i = 0; i < 5; i++)
+        var change = new SynergyChangeDto
         {
-            Assert.AreEqual(0, SynergyTriggerEffectView.StageVisibility(i, 0));
-            Assert.AreEqual(0, SynergyTriggerEffectView.StageVisibility(i, 1), 0.0001f);
-            float time = i * 0.17f + 0.2f;
-            Assert.Greater(SynergyTriggerEffectView.StageVisibility(i, time), 0);
-            if (i < 4)
-            {
-                Assert.Greater(SynergyTriggerEffectView.StageVisibility(i + 1, time), 0);
-            }
-        }
+            Activated = new[] { new SynergyActivationDto { SynergyId = "S05", Tier = "first_completion" } }
+        };
+        CollectionAssert.AreEqual(new[] { "S05" }, SynergyDisplay.CelebrationIds(change, new SynergyStatus[0]));
+        var ids = new[] { "S05", "S06", "S06", null, "S05", "S02" };
+        CollectionAssert.AreEqual(new[] { "S06", "S02" }, SynergyPanelView.TriggerOrder(ids));
     }
 
     [TestCase("first_completion", 1.5)]

@@ -156,7 +156,7 @@ public class SynergyPanelView : MonoBehaviour
             return;
         }
 
-        foreach (string id in TriggerOrder(triggeredIds, result))
+        foreach (string id in TriggerOrder(triggeredIds))
         {
             for (int i = 0; i < _triggers.Length; i++)
             {
@@ -172,11 +172,10 @@ public class SynergyPanelView : MonoBehaviour
         }
     }
 
-    public static IEnumerable<string> TriggerOrder(IEnumerable<string> ids, EnhanceResultDto result)
+    // S05 구매 완성은 CompleteAsync에 남긴다. 파괴 뒤 재탄생은 GF-08에서만 합성한다.
+    public static IEnumerable<string> TriggerOrder(IEnumerable<string> ids)
     {
-        var normal = ids.Where(id => !string.IsNullOrEmpty(id) && id != "S05").Distinct();
-        // 표시 칸보다 발동이 많아도 마지막에 배치한 재탄생은 덮어쓰지 않는다.
-        return SynergyTriggerEffectView.CanShowRebirth(result) ? normal.Append("S05") : normal;
+        return ids.Where(SynergyTriggerEffectView.CanPlay).Distinct();
     }
 
     private void OnDisable() => CancelPlayback();
