@@ -772,9 +772,11 @@ public class EnhanceTests
         }
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void 같은_프레임에_계정이_바뀌면_새_입력만_남긴다(bool pointerFirst)
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    [TestCase(false, true)]
+    public void 같은_프레임에_계정이나_검이_바뀌면_새_입력만_남긴다(bool pointerFirst, bool swap)
     {
         var root = new GameObject();
         root.SetActive(false);
@@ -788,12 +790,26 @@ public class EnhanceTests
             var pointer = typeof(EnhanceInputView).GetField("_isPointerPressed", flags);
             _buffManager.Presentation.BeginAccount();
             capture.Invoke(view, new object[] { pointerFirst });
-            _buffManager.Presentation.BeginAccount();
+            if (swap)
+            {
+                _equipmentManager.ApplyStateChanges(Parse(EquipmentState(10).Replace(ActiveId.ToString(), Guid.NewGuid().ToString())));
+            }
+            else
+            {
+                _buffManager.Presentation.BeginAccount();
+            }
             capture.Invoke(view, new object[] { !pointerFirst });
             Assert.AreEqual(pointerFirst, key.GetValue(view));
             Assert.AreEqual(!pointerFirst, pointer.GetValue(view));
 
-            _buffManager.Presentation.EndAccount();
+            if (swap)
+            {
+                _equipmentManager.ApplyStateChanges(Parse(EquipmentState(10)));
+            }
+            else
+            {
+                _buffManager.Presentation.EndAccount();
+            }
             typeof(EnhanceInputView).GetMethod("Update", flags).Invoke(view, null);
             Assert.AreEqual(false, key.GetValue(view));
             Assert.AreEqual(false, pointer.GetValue(view));
@@ -802,6 +818,102 @@ public class EnhanceTests
         {
             UnityEngine.Object.DestroyImmediate(root);
         }
+    }
+
+    [TestCase(1, 1)]
+    [TestCase(1, 15)]
+    public void 교체_복귀_첫_타격은_표시된_새_검만_강화한다(int oldLevel, int nextLevel)
+    {
+        Guid next = Guid.NewGuid();
+        var display = new GetActiveEquipmentDisplayUseCase(_equipmentManager);
+        _equipmentManager.ApplyStateChanges(Parse(EquipmentState(oldLevel)));
+        var before = display.Execute();
+        JsonElement Snapshot(int level) => JsonSerializer.SerializeToElement(new
+        {
+            active_equipment = new { instance_id = next, current_level = level },
+            storage = new object[]
+            {
+                new { instance_id = ActiveId, current_level = oldLevel, slot_index = 0 }, null, null, null, null
+            },
+            enhance = new { combo = 0, preview = new { equipment_id = next, level, cost = 11, is_affordable = true } }
+        });
+
+        var swap = Snapshot(nextLevel);
+        _enhanceManager.ApplyStateChanges(swap);
+        Assert.AreEqual(EnhanceBlock.Unavailable, _enhanceManager.Judge(false));
+        _equipmentManager.ApplyStateChanges(swap);
+        Assert.AreEqual(EnhanceBlock.None, _enhanceManager.Judge(false));
+        Assert.AreEqual(next, display.Execute().InstanceId);
+        Assert.AreEqual(oldLevel == nextLevel, before.AssetKey == display.Execute().AssetKey);
+
+        var result = Result("success", nextLevel, nextLevel + 1);
+        result.EquipmentId = next;
+        _repository.Response = new RpcResponseDto<EnhanceResultDto>
+        {
+            Success = true,
+            Result = result,
+            StateChanges = Snapshot(nextLevel + 1)
+        };
+        var hits = new List<Guid>();
+        var pending = _enhanceManager.EnhanceAsync(null, plan =>
+        {
+            hits.Add(plan.Result.EquipmentId);
+            return UniTask.CompletedTask;
+        }, _ => UniTask.CompletedTask);
+        Assert.AreEqual(next, _repository.RequestedEquipment);
+        _nowMs = 300;
+        _repository.Complete();
+        pending.GetAwaiter().GetResult();
+        CollectionAssert.AreEqual(new[] { next }, hits);
+        Assert.AreEqual(next, display.Execute().InstanceId);
+        Assert.AreEqual(nextLevel + 1, display.Execute().Level);
+        Assert.AreEqual(ActiveId, _equipmentManager.Storage[0].InstanceId);
+        Assert.AreEqual(oldLevel, _equipmentManager.Storage[0].CurrentLevel);
+    }
+
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void 같은_단계의_다른_검에_이전_대기_결과를_적용하지_않는다(bool evolution, bool beforeResponse)
+    {
+        var strike = new UniTaskCompletionSource();
+        var result = Result(evolution ? "great_success" : "failure", 10, evolution ? 15 : 10);
+        result.EquipmentId = ActiveId;
+        if (evolution)
+        {
+            result.Evolution.FirstReachedIndices = new[] { 3 };
+        }
+        _repository.Response = Response(result, result.LevelAfter, 0);
+        int strikes = 0;
+        int reveals = 0;
+        var task = _enhanceManager.EnhanceAsync(null, _ =>
+        {
+            strikes++;
+            return strike.Task;
+        }, _ =>
+        {
+            reveals++;
+            return UniTask.CompletedTask;
+        });
+        _nowMs = 300;
+        if (!beforeResponse)
+        {
+            _repository.Complete();
+        }
+        Guid next = Guid.NewGuid();
+        _equipmentManager.ApplyStateChanges(Parse(EquipmentState(10).Replace(ActiveId.ToString(), next.ToString())));
+        if (beforeResponse)
+        {
+            _repository.Complete();
+        }
+        strike.TrySetResult();
+        task.GetAwaiter().GetResult();
+        Assert.AreEqual(next, _equipmentManager.Active.InstanceId);
+        Assert.AreEqual(beforeResponse ? 0 : 1, strikes);
+        Assert.AreEqual(0, reveals);
+        Assert.IsFalse(_status.IsInputLocked);
+        Assert.IsFalse(_buffManager.IsTimerPaused);
     }
 
     [Test]
@@ -1086,6 +1198,7 @@ public class EnhanceTests
         public RpcResponseDto<EnhanceResultDto> Response { get; set; }
 
         public BuffTimerSampleDto Sample { get; private set; }
+        public Guid RequestedEquipment { get; private set; }
 
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
             Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
@@ -1101,6 +1214,7 @@ public class EnhanceTests
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceAsync(
             Guid equipmentId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
         {
+            RequestedEquipment = equipmentId;
             Sample = buffTimer;
             return _completion.Task;
         }

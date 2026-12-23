@@ -21,7 +21,7 @@ public class EnhanceUseCase
     // 골드 부족 안내는 허용하되, 대기 중 눌린 입력은 UI가 보관하지 않는다.
     public bool CanReceiveInput => _enhanceManager.Judge(false) != EnhanceBlock.Unavailable;
 
-    public int InputSession => _enhanceManager.InputSession;
+    public (int Session, System.Guid? EquipmentId) InputTarget => _enhanceManager.InputTarget;
 
     public async UniTask ExecuteAsync()
     {

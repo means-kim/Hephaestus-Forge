@@ -15,7 +15,7 @@ public class EnhanceInputView : MonoBehaviour
     private bool _isKeyPressed;
     private bool _isPointerPressed;
     private bool _pressedDuringEffect;
-    private int _inputSession;
+    private (int Session, Guid? EquipmentId) _inputTarget;
 
     public void Initialize(EnhanceUseCase enhanceUseCase)
     {
@@ -46,7 +46,7 @@ public class EnhanceInputView : MonoBehaviour
         {
             return;
         }
-        if (_inputSession != _enhanceUseCase.InputSession)
+        if (_inputTarget != _enhanceUseCase.InputTarget)
         {
             ClearInput();
             return;
@@ -78,11 +78,11 @@ public class EnhanceInputView : MonoBehaviour
         {
             return;
         }
-        // 같은 프레임에 계정이 바뀌면 이전 클릭과 새 키 입력을 합치지 않는다.
-        if (_inputSession != _enhanceUseCase.InputSession)
+        // 같은 프레임에 계정이나 활성 검이 바뀌면 이전 클릭과 새 키 입력을 합치지 않는다.
+        if (_inputTarget != _enhanceUseCase.InputTarget)
         {
             ClearInput();
-            _inputSession = _enhanceUseCase.InputSession;
+            _inputTarget = _enhanceUseCase.InputTarget;
         }
         // 연출의 마지막 Update가 먼저 실행되더라도 이 입력은 강화하지 않는다.
         _pressedDuringEffect |= playing;
