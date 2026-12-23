@@ -69,14 +69,32 @@ public class ContentArtTests
         Assert.AreEqual(3, _root.GetComponentsInChildren<Image>().Length);
     }
 
-    [Test]
-    public void BookAndCompletionUseOnlyAssignedArt()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BookAndCompletionUseOnlyAssignedArt(bool separateCanvas)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Codex/Codex.prefab");
-        _root.SetActive(false);
+        _root.SetActive(separateCanvas);
         var instance = Object.Instantiate(prefab, _root.transform);
         var book = instance.GetComponentInChildren<CodexView>(true);
         var presentation = instance.GetComponentInChildren<CodexPresentationView>(true);
+        if (separateCanvas)
+        {
+            _root.AddComponent<Canvas>();
+            var body = (GameObject)typeof(CodexView).GetField("_book", Fields).GetValue(book);
+            // 독립 정렬은 상위 Canvas까지 활성화된 상태에서 설정한다.
+            instance.SetActive(true);
+            body.SetActive(true);
+            presentation.gameObject.SetActive(true);
+            var canvas = body.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = 2;
+            Assert.IsTrue(canvas.overrideSorting, "Book");
+            var completion = presentation.gameObject.AddComponent<Canvas>();
+            completion.overrideSorting = true;
+            completion.sortingOrder = 20;
+            Assert.IsTrue(completion.overrideSorting, "Presentation");
+        }
         foreach (var view in new MonoBehaviour[] { book, presentation })
         {
             Set(view, "_gameFeelArt", null);
@@ -88,6 +106,19 @@ public class ContentArtTests
         }
         var overlay = book.transform.Find("SS17").GetComponent<Image>();
         Assert.IsFalse(overlay.raycastTarget);
+        var motionCanvas = overlay.GetComponent<Canvas>();
+        if (separateCanvas)
+        {
+            Assert.IsNotNull(motionCanvas, "SS17");
+            Assert.IsTrue(motionCanvas.overrideSorting);
+            Assert.AreEqual(3, motionCanvas.sortingOrder);
+            Assert.Less(motionCanvas.sortingOrder, presentation.GetComponent<Canvas>().sortingOrder);
+            Assert.IsNull(overlay.GetComponent<GraphicRaycaster>());
+        }
+        else
+        {
+            Assert.IsNull(motionCanvas);
+        }
         var motion = overlay.GetComponent<CodexPageEffectsView>();
         Assert.AreSame(_catalog.Find("SS17").Frames, typeof(CodexPageEffectsView).GetField("_bookFrames", Fields).GetValue(motion));
         var item = new CodexPresentation { Categories = new[] { "relic" }, Complete = true };

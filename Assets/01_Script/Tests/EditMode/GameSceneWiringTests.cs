@@ -112,6 +112,30 @@ public class GameSceneWiringTests
         Assert.That(Order("RequestStatusView"), Is.GreaterThan(overlay));
     }
 
+    // 책이 꺼져 있어도 캔버스의 순서를 읽어 그 앞에 놓아야 한다.
+    [Test]
+    public void 도감의_책_펼침은_책보다_앞에_그린다()
+    {
+        var codex = Find<CodexView>();
+        var book = (GameObject)new SerializedObject(codex).FindProperty("_book").objectReferenceValue;
+        bool wasActive = book.activeSelf;
+        book.SetActive(false);
+        typeof(CodexView).GetMethod("BindArt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(codex, null);
+        Transform motion = codex.transform.Find("SS17");
+        try
+        {
+            Assert.That(motion.TryGetComponent(out Canvas canvas), Is.True);
+            Assert.That(canvas.overrideSorting, Is.True);
+            Assert.That(canvas.sortingOrder, Is.GreaterThan(Order("Book")));
+            Assert.That(canvas.sortingOrder, Is.LessThan(Order("Presentation")));
+        }
+        finally
+        {
+            Object.DestroyImmediate(motion.gameObject);
+            book.SetActive(wasActive);
+        }
+    }
+
     [Test]
     public void 보관함과_활성_장비는_같은_판매_확인창을_쓴다()
     {
