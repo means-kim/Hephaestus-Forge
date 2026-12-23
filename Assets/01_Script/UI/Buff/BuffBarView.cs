@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class BuffBarView : MonoBehaviour
+{
+    [SerializeField] private BuffVisualCatalog _catalog;
+    [SerializeField] private BuffIconView[] _slots;
+    [SerializeField] private Button _overflow;
+    [SerializeField] private TMP_Text _extraCount;
+    [SerializeField] private Image _tip;
+    [SerializeField] private TMP_Text _description;
+
+    private BuffUseCase _useCase;
+    private Func<BuffStateDto, string> _name;
+    private Func<BuffStateDto, string> _effect;
+    private BuffStateDto _hover;
+    private IReadOnlyList<BuffStateDto> _items;
+    private bool _expanded;
+    private int _seconds;
+    private bool _paused;
+
+    public double RemainingMs => _useCase.RemainingMs;
+    public bool Paused => _useCase.IsTimerPaused;
+
+    public void Initialize(BuffUseCase useCase, Func<BuffStateDto, string> name, Func<BuffStateDto, string> effect)
+    {
+        if (_useCase != null)
+        {
+            _useCase.Changed -= Refresh;
+        }
+
+        _useCase = useCase;
+        _name = name;
+        _effect = effect;
+        _useCase.Changed += Refresh;
+        Refresh();
+    }
+
+    private void Awake()
+    {
+        _tip.sprite = _catalog.Get("UI03");
+        _tip.type = Image.Type.Sliced;
+        _tip.raycastTarget = false;
+        _description.raycastTarget = false;
+        _overflow.image.sprite = _catalog.Get("UI11");
+        _overflow.image.type = Image.Type.Sliced;
+        _overflow.onClick.AddListener(ToggleOverflow);
+        _tip.gameObject.SetActive(false);
+        if (_useCase == null)
+        {
+            _overflow.gameObject.SetActive(false);
+            foreach (var slot in _slots)
+            {
+                slot.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    private void OnEnable()
+    {
+        if (_useCase != null)
+        {
+            Refresh();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_useCase != null)
+        {
+            _useCase.Changed -= Refresh;
+        }
+    }
+
+    private void Update()
+    {
+        if (_useCase == null)
+        {
+            return;
+        }
+
+        _useCase.RefreshTimer();
+        if (!_expanded && _hover == null)
+        {
+            return;
+        }
+
+        if (_seconds != BuffDisplayText.Seconds(RemainingMs) || _paused != Paused)
+        {
+            DrawTip();
+        }
+    }
+
+    private void Refresh()
+    {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
+        _items = _useCase.Buffs;
+        _hover = null;
+        _expanded = false;
+        for (int i = 0; i < BuffDisplayText.Capacity; i++)
+        {
+            if (i < _items.Count)
+            {
+                _slots[i].Bind(this, _catalog, _items[i]);
+            }
+            else
+            {
+                _slots[i].gameObject.SetActive(false);
+            }
+        }
+
+        int count = _items.Count - BuffDisplayText.Capacity;
+        _overflow.gameObject.SetActive(count > 0);
+        _extraCount.text = count > 0 ? $"+{count}" : "";
+        DrawTip();
+    }
+
+    public void Hover(BuffStateDto item)
+    {
+        _expanded = false;
+        _hover = item;
+        DrawTip();
+    }
+
+    public void Leave(BuffStateDto item)
+    {
+        if (_hover != null && _hover == item)
+        {
+            _hover = null;
+            DrawTip();
+        }
+    }
+
+    private void ToggleOverflow()
+    {
+        _hover = null;
+        _expanded = !_expanded;
+        DrawTip();
+    }
+
+    private void DrawTip()
+    {
+        _tip.gameObject.SetActive(_expanded || _hover != null);
+        _seconds = BuffDisplayText.Seconds(RemainingMs);
+        _paused = Paused;
+        if (_expanded)
+        {
+            _description.text = string.Join("\n\n", _items.Skip(BuffDisplayText.Capacity).Select(Describe));
+        }
+        else if (_hover != null)
+        {
+            _description.text = Describe(_hover);
+        }
+    }
+
+    private string Describe(BuffStateDto item)
+    {
+        return BuffDisplayText.Tooltip(item, _name(item), _effect(item), RemainingMs, Paused);
+    }
+}
