@@ -161,16 +161,12 @@ public class AnalyticsInputTests
                 object input = Activator.CreateInstance(pointer, new object[] { null });
                 key.SetValue(input, Enum.Parse(key.PropertyType, name));
                 typeof(HoldButtonView).GetMethod(method).Invoke(button, new[] { input });
-                typeof(AnalyticsHoldRecorder).GetMethod(method).Invoke(recorder, new[] { input });
             }
 
             void Notify(string method, bool value)
             {
-                foreach (object target in new object[] { button, recorder })
-                {
-                    target.GetType().GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
-                        .Invoke(target, new object[] { value });
-                }
+                typeof(HoldButtonView).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(button, new object[] { value });
             }
 
             Press("OnPointerDown", "Right");
@@ -189,6 +185,60 @@ public class AnalyticsInputTests
             Press("OnPointerUp", "Left");
             Press("OnPointerExit", "Left");
             Assert.That(Flush(), Is.EqualTo(new[] { "final_charge_start {}", @"final_charge_cancel {""duration_ms"":700}" }));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase("release")]
+    [TestCase("deselect")]
+    [TestCase("cancel")]
+    [TestCase("complete")]
+    public void 키보드_홀드_중_포인터가_겹쳐도_버튼이_확정한_시작과_취소만_남긴다(string outcome)
+    {
+        var root = new GameObject("FinalHold", typeof(RectTransform));
+        try
+        {
+            var button = root.AddComponent<HoldButtonView>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            FieldInfo fill = typeof(HoldButtonView).GetField("_fill", flags);
+            fill.SetValue(button, root.AddComponent(fill.FieldType));
+            var recorder = root.AddComponent<AnalyticsHoldRecorder>();
+            recorder.Initialize(_finalCharge, button);
+            MethodInfo read = typeof(HoldButtonView).GetMethod("ReadSpace", flags);
+            void Space(bool selected, bool held, bool pressed) =>
+                read.Invoke(button, new object[] { selected, held, pressed });
+
+            Space(false, false, false);
+            Space(true, true, true);
+            _nowMs = 300;
+            Type pointer = typeof(HoldButtonView).GetMethod("OnPointerDown").GetParameters()[0].ParameterType;
+            object input = Activator.CreateInstance(pointer, new object[] { null });
+            foreach (string method in new[] { "OnPointerDown", "OnPointerUp", "OnPointerExit" })
+            {
+                typeof(HoldButtonView).GetMethod(method).Invoke(button, new[] { input });
+            }
+
+            _nowMs = outcome == "complete" ? 1500 : 700;
+            if (outcome == "complete")
+            {
+                typeof(HoldButtonView).GetMethod("Advance", flags).Invoke(button, new object[] { 1.5f });
+            }
+            else if (outcome == "deselect")
+            {
+                Space(false, true, false);
+            }
+            else if (outcome == "cancel")
+            {
+                button.CancelHold();
+            }
+            Space(true, false, false);
+            button.CancelHold();
+            Assert.That(Flush(), Is.EqualTo(outcome == "complete"
+                ? new[] { "final_charge_start {}" }
+                : new[] { "final_charge_start {}", @"final_charge_cancel {""duration_ms"":700}" }));
         }
         finally
         {

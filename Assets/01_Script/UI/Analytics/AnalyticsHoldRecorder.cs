@@ -1,56 +1,29 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 
-// 홀드 버튼과 같은 오브젝트에서 누르기 시작한 것과 중간에 그만둔 것을 분석에 알린다.
-public class AnalyticsHoldRecorder : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+// 포인터와 키보드를 구분해 추정하지 않고 버튼이 실제로 시작하거나 끝낸 홀드만 기록한다.
+public class AnalyticsHoldRecorder : MonoBehaviour
 {
     private RecordFinalChargeUseCase _recordFinalChargeUseCase;
     private HoldButtonView _holdButton;
-    private bool _focused = true;
-    private bool _paused;
 
     public void Initialize(RecordFinalChargeUseCase recordFinalChargeUseCase, HoldButtonView holdButton)
     {
+        Disconnect();
         _recordFinalChargeUseCase = recordFinalChargeUseCase;
         _holdButton = holdButton;
+        _holdButton.HoldStarted += _recordFinalChargeUseCase.Start;
+        _holdButton.HoldCanceled += _recordFinalChargeUseCase.Cancel;
         _holdButton.Completed += _recordFinalChargeUseCase.Complete;
     }
 
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        // HoldButtonView가 받는 입력과 일치시킨다.
-        if (_holdButton.isActiveAndEnabled && _focused && !_paused && eventData.button == PointerEventData.InputButton.Left)
-        {
-            _recordFinalChargeUseCase.Start();
-        }
-    }
+    private void OnDestroy() => Disconnect();
 
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        if (eventData.button == PointerEventData.InputButton.Left)
-        {
-            _recordFinalChargeUseCase.Cancel();
-        }
-    }
-
-    private void OnApplicationFocus(bool focused) => _focused = focused;
-
-    private void OnApplicationPause(bool paused) => _paused = paused;
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        _recordFinalChargeUseCase.Cancel();
-    }
-
-    private void OnDisable()
-    {
-        _recordFinalChargeUseCase?.Cancel();
-    }
-
-    private void OnDestroy()
+    private void Disconnect()
     {
         if (_holdButton != null)
         {
+            _holdButton.HoldStarted -= _recordFinalChargeUseCase.Start;
+            _holdButton.HoldCanceled -= _recordFinalChargeUseCase.Cancel;
             _holdButton.Completed -= _recordFinalChargeUseCase.Complete;
         }
     }
