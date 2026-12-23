@@ -88,6 +88,27 @@ public class RelicVisualTests
     }
 
     [Test]
+    public void ChargedSlotUsesItsOwnLimitAndProtectionTakesPriority()
+    {
+        var charge = Slot("R18", 2);
+        charge.MaxCharges = charge.CurrentCharges = 3;
+        var changes = new RelicActionDto
+        {
+            Changed = new[] { charge },
+            Events = new[] { Event(2, "R18", "charge"), Event(3, "R19", "protect"), Event(4, "R01", "trigger") }
+        };
+        var protection = new EnhanceProtectionDto { RelicId = "R19", Type = "replace_drop" };
+        var charged = RelicEffectCue.ForSlot(changes, protection, 2);
+        var shield = RelicEffectCue.ForSlot(changes, protection, 3);
+        Assert.IsTrue(charged.Full);
+        Assert.IsTrue(shield.Absorbs);
+        Assert.Less(shield.Priority, charged.Priority);
+        Assert.Less(charged.Priority, RelicEffectCue.ForSlot(changes, protection, 4).Priority);
+        charge.CurrentCharges = 2;
+        Assert.IsFalse(RelicEffectCue.ForSlot(changes, protection, 2).Full);
+    }
+
+    [Test]
     public void PassiveStateAndReplacementDoNotTriggerDepletion()
     {
         var changes = new RelicActionDto

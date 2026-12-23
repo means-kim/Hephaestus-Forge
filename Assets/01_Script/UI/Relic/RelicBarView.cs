@@ -169,7 +169,6 @@ public class RelicBarView : MonoBehaviour
                 icon = Icon(info);
             }
 
-            slot.Effects?.RefreshOwner(item);
             slot.Show(item, color, item != null && !string.IsNullOrEmpty(_synergy?.Invoke(item.RelicId)), icon);
             slot.ShowLinks(state, null);
         }
@@ -223,7 +222,15 @@ public class RelicBarView : MonoBehaviour
 
     public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null, int appliedDelta = 0)
     {
-        if (!isActiveAndEnabled || changes == null || _slots == null || _definition == null || _grade == null)
+        if (!isActiveAndEnabled || changes == null)
+        {
+            return;
+        }
+        if (_definition == null || _grade == null)
+        {
+            return;
+        }
+        if (_slots == null)
         {
             return;
         }

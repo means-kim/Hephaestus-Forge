@@ -36,16 +36,39 @@ public class RelicEffectView : MonoBehaviour
     private string _owner;
     private string _playing;
     private int _version;
+    private RelicPathGraphic _path;
+    private bool _depleting;
 
-    public void RefreshOwner(UserRelicDto item)
+    public void RefreshOwner(UserRelicDto item, RectTransform counter = null)
     {
-        if (_playing != null && (item?.RelicId != _playing || _owner != item?.InstanceId))
+        if (_counter == null && counter != null)
+        {
+            _counter = counter;
+            _counterRest = counter.localScale;
+        }
+        bool replaced = item?.RelicId != _playing || _owner != item?.InstanceId;
+        // 마지막 사용 응답에서 빈칸으로 갱신돼도 원래 아이콘의 소멸까지 재생한다.
+        if (item == null && _depleting)
+        {
+            replaced = false;
+        }
+        if (_playing != null && replaced)
         {
             _version++;
             ResetLayer();
         }
         _owner = item?.InstanceId;
     }
+
+    private bool HasMotion()
+    {
+        if (_accentMotion == null || !_accentMotion.isActiveAndEnabled)
+        {
+            return false;
+        }
+        return _accentMotion.runtimeAnimatorController != null;
+    }
+
     private System.IDisposable _protectionLock;
     private Color _color;
     private float _artworkAlpha;
@@ -164,6 +187,7 @@ public class RelicEffectView : MonoBehaviour
 
         int version = Begin(icon, grade);
         _playing = cue.RelicId;
+        _depleting = cue.Depleted;
         if (cue.Message != null)
         {
             var accent = catalog != null ? catalog.GetAccent(key) : null;
@@ -174,13 +198,23 @@ public class RelicEffectView : MonoBehaviour
             string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
             void DrawMotion(float t, float pulse)
             {
-                bool incoming = cue.Charging && !cue.Absorbs && !cue.Consumed;
+                bool incoming = cue.Charging && !cue.Absorbs;
+                incoming &= !cue.Consumed;
                 Vector3 source = incoming ? _equipment.position : _slot.position;
                 Vector3 target = incoming ? _slot.position : _equipment.position;
-                if (cue.RelicId == "R18" && incoming && _lava != null)
+                if (cue.RelicId == "R18" && incoming)
                 {
-                    source = _lava.position;
+                    source = _lava != null ? _lava.position : _slot.position;
                     target = _equipment.position;
+                }
+                if (cue.RelicId is "R17" or "R19")
+                {
+                    if (_path == null)
+                    {
+                        _path = RelicPathGraphic.Create(_energy.transform.parent);
+                        _path.transform.SetSiblingIndex(_energy.transform.GetSiblingIndex());
+                    }
+                    _path.Draw(cue.RelicId, source, target, t);
                 }
                 float travel = Ease(t, 0f, cue.Absorbs ? 0.36f : 0.8f);
                 if (cue.RelicId == "R20")
@@ -196,7 +230,7 @@ public class RelicEffectView : MonoBehaviour
                 }
             }
 
-            if (_accentMotion != null && _accentMotion.isActiveAndEnabled && _accentMotion.runtimeAnimatorController != null)
+            if (HasMotion())
             {
                 int state = Animator.StringToHash(cue.RelicId);
                 if (_accentMotion.HasState(0, state))
@@ -380,11 +414,16 @@ public class RelicEffectView : MonoBehaviour
     {
         // 참조가 사라져도 이전 연출의 잠금이 다음 입력까지 남지 않게 한다.
         ReleaseProtection();
-        if (_playing != null && _accentMotion != null && _accentMotion.isActiveAndEnabled && _accentMotion.runtimeAnimatorController != null)
+        if (_path != null)
+        {
+            _path.enabled = false;
+        }
+        if (_playing != null && HasMotion())
         {
             _accentMotion.Rebind();
         }
         _playing = null;
+        _depleting = false;
         HideGraphics();
         _burst.Clear();
         if (_audio != null)
