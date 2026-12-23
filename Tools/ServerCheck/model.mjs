@@ -36,7 +36,8 @@ export function auditEnhance(before, response) {
     const cost = preview.is_free ? 0 : preview.cost;
     const refund = result.initial_result === 'great_success' ? Math.round(cost * 3 / 10) : 0;
     const sale = result.auto_action?.type === 'sold' ? result.auto_action.sale : null;
-    const isKept = result.protection !== null;
+    // R19가 파괴를 하락으로 바꾸면 실제로 떨어지므로 콤보도 끊긴다.
+    const isKept = result.protection !== null && result.protection.type !== 'replace_drop';
     const gain = { great_success: 2, success: 1 }[result.initial_result];
     const kept = isKept ? before.enhance.combo : 0;
     const combo = gain ? before.enhance.combo + gain : kept;

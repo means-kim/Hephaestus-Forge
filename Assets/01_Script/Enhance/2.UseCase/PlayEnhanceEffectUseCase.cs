@@ -35,6 +35,9 @@ public class PlayEnhanceEffectUseCase
     // 10단위 특수 연출
     public event Func<EnhancePresentationPlan, UniTask> SpecialRequested;
 
+    // 버프 획득·발동·종료와 장비 파괴. 획득과 파괴가 없으면 바로 끝난다.
+    public event Func<EnhancePresentationPlan, UniTask> BuffRequested;
+
     public float SpecialSeconds => _enhanceManager.Config.SpecialEffectDuration;
 
     // 특수 연출과 타격까지. 끝나면 망치가 장비에 닿은 순간이다.
@@ -59,7 +62,9 @@ public class PlayEnhanceEffectUseCase
             await PlaySpecialAsync(plan);
         }
 
-        if (plan.EquipmentEffect != EquipmentEffect.None)
+        await PlayAsync(BuffRequested, plan);
+        // 파괴 연출은 새 장비가 떨어지는 장면까지 보여 준다.
+        if (plan.EquipmentEffect != EquipmentEffect.None && !plan.Result.IsDestroyed)
         {
             await _playEquipmentEffectUseCase.ExecuteAsync(plan.EquipmentEffect);
         }
@@ -70,11 +75,16 @@ public class PlayEnhanceEffectUseCase
         }
     }
 
-    private async UniTask PlaySpecialAsync(EnhancePresentationPlan plan)
+    private UniTask PlaySpecialAsync(EnhancePresentationPlan plan)
     {
-        if (SpecialRequested != null)
+        return PlayAsync(SpecialRequested, plan);
+    }
+
+    private static async UniTask PlayAsync(Func<EnhancePresentationPlan, UniTask> requested, EnhancePresentationPlan plan)
+    {
+        if (requested != null)
         {
-            await UniTask.WhenAll(SpecialRequested.GetInvocationList()
+            await UniTask.WhenAll(requested.GetInvocationList()
                 .Cast<Func<EnhancePresentationPlan, UniTask>>().Select(play => play(plan)));
         }
     }
