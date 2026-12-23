@@ -50,6 +50,7 @@ async function apply(extra){
         assert.deepEqual(grants,[{anon:false,authenticated:!name.startsWith('_')}],name)
     }
     console.log('ACL_OK',...seen.keys())
+    return sql.has('20261223233100_codex_bookmark_replay.sql')
 }
 const {request,prepare,reconnect}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g where player_id=auth.uid()')
@@ -76,11 +77,12 @@ async function run(name,test){
 async function main(){
     const [group='all',...extra]=process.argv.slice(2)
     const suites={rules:require('./rule-boundaries.cjs'),codex:require('./codex-boundaries.cjs'),
-        buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs')}
+        buff:require('./buff-boundaries.cjs'),combined:require('./combined-boundaries.cjs'),
+        activity:require('./activity-boundaries.cjs')}
     assert(group==='all' || Object.hasOwn(suites,group),'unknown suite')
-    await apply(extra)
+    const bookmarks=await apply(extra)
     for(const [name,suite] of Object.entries(suites)){
-        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert})
+        if(group==='all' || group===name) await suite({run,exec,rows,one,save,request,prepare,reconnect,periodic,id,assert,bookmarks})
     }
     for(const t of ['auth.users','auth.sessions','game_runs','game_saves','save_backups','processed_requests','game_events'])
         assert.equal(await one('select count(*) from '+t),0,t+' rollback')
