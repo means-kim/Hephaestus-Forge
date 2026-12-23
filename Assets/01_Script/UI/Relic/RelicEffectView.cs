@@ -27,7 +27,25 @@ public class RelicEffectView : MonoBehaviour
     [SerializeField] private AudioClip _deplete;
     [SerializeField] private float _protectSeconds = 0.5f;
 
+    [SerializeField] private RectTransform _lava;
+    [SerializeField] private RectTransform _counter;
+    [SerializeField] private Animator _accentMotion;
+
+    private Vector3 _counterRest;
+    private Quaternion _energyRest;
+    private string _owner;
+    private string _playing;
     private int _version;
+
+    public void RefreshOwner(UserRelicDto item)
+    {
+        if (_playing != null && (item?.RelicId != _playing || _owner != item?.InstanceId))
+        {
+            _version++;
+            ResetLayer();
+        }
+        _owner = item?.InstanceId;
+    }
     private System.IDisposable _protectionLock;
     private Color _color;
     private float _artworkAlpha;
@@ -66,6 +84,11 @@ public class RelicEffectView : MonoBehaviour
             return;
         }
 
+        _energyRest = _energy.transform.localRotation;
+        if (_counter != null)
+        {
+            _counterRest = _counter.localScale;
+        }
         _iconScale = _copy.transform.localScale;
         _shieldScale = _shield.transform.localScale;
         _messageOrigin = _message.rectTransform.anchoredPosition;
@@ -131,7 +154,8 @@ public class RelicEffectView : MonoBehaviour
     }
 
     public async UniTask PlayAsync(RelicEffectCue cue, Sprite icon, RelicGradeDto grade,
-        RelicAssetCatalog catalog, string key, RequestStatusManager status = null)
+        RelicAssetCatalog catalog, string key, RequestStatusManager status = null,
+        bool audible = true, int appliedDelta = 0)
     {
         if (!isActiveAndEnabled || _moving == null)
         {
@@ -139,15 +163,54 @@ public class RelicEffectView : MonoBehaviour
         }
 
         int version = Begin(icon, grade);
+        _playing = cue.RelicId;
         if (cue.Message != null)
         {
             var accent = catalog != null ? catalog.GetAccent(key) : null;
-            Accent(catalog, key, cue.IsProtection ? _protect : _trigger);
+            if (audible)
+            {
+                Accent(catalog, key, cue.Absorbs ? _protect : _trigger);
+            }
+            string message = cue.Absorbs && appliedDelta < 0 ? $"{cue.Message}  {appliedDelta}" : cue.Message;
+            void DrawMotion(float t, float pulse)
+            {
+                bool incoming = cue.Charging && !cue.Absorbs && !cue.Consumed;
+                Vector3 source = incoming ? _equipment.position : _slot.position;
+                Vector3 target = incoming ? _slot.position : _equipment.position;
+                if (cue.RelicId == "R18" && incoming && _lava != null)
+                {
+                    source = _lava.position;
+                    target = _equipment.position;
+                }
+                float travel = Ease(t, 0f, cue.Absorbs ? 0.36f : 0.8f);
+                if (cue.RelicId == "R20")
+                {
+                    travel = Mathf.Sin(Mathf.PI * t);
+                    _energy.transform.localRotation = _energyRest * Quaternion.Euler(0, 0, -360f * t);
+                }
+                _energy.transform.position = Vector3.Lerp(source, target, travel);
+                Show(_energy, cue.Absorbs ? new Color32(98, 207, 255, 255) : _color, pulse);
+                if (_counter != null && cue.Charging)
+                {
+                    _counter.localScale = _counterRest * (1f + 0.25f * Pulse(t, 0.5f, 1f));
+                }
+            }
+
+            if (_accentMotion != null && _accentMotion.isActiveAndEnabled && _accentMotion.runtimeAnimatorController != null)
+            {
+                int state = Animator.StringToHash(cue.RelicId);
+                if (_accentMotion.HasState(0, state))
+                {
+                    _accentMotion.Play(state, 0, 0f);
+                }
+            }
             void DrawAction(float t)
             {
-                float pulse = Pulse(t, 0f, 0.8f);
-                Pose(_slot.position, 1f + pulse * 0.25f, pulse);
-                if (cue.IsProtection)
+                float pulse = Pulse(t, 0f, 0.95f);
+                float beat = cue.RelicId == "R18" ? Mathf.Abs(Mathf.Sin(2f * Mathf.PI * t)) : pulse;
+                Pose(_slot.position, 1f + beat * 0.25f, cue.Full ? Pulse(t, 0.6f, 1f) : beat);
+                DrawMotion(t, pulse);
+                if (cue.Absorbs)
                 {
                     Protect(t);
                     if (t < 0.5f)
@@ -161,13 +224,11 @@ public class RelicEffectView : MonoBehaviour
                 }
                 else
                 {
-                    _energy.transform.position = Vector3.Lerp(_slot.position, _equipment.position, Ease(t, 0.1f, 0.8f));
-                    Show(_energy, _color, pulse);
                     _burst.Draw(_energy.transform.position, t, _color, grade.Grade, false, accent);
                 }
 
                 float rise = Ease(t, cue.IsProtection ? 0.5f : 0f, 1f);
-                _message.text = cue.Consumed && t >= 0.8f ? cue.Message + "  −1" : cue.Message;
+                _message.text = cue.Consumed && t >= 0.8f ? message + "  −1" : message;
                 _message.rectTransform.anchoredPosition = _messageOrigin + Vector2.up * (64f * rise);
                 _message.alpha = rise > 0f ? 1f - Ease(t, 0.85f, 1f) : 0f;
             }
@@ -198,11 +259,14 @@ public class RelicEffectView : MonoBehaviour
 
         if (cue.Depleted)
         {
-            Sound(_deplete);
+            if (audible && cue.Message == null)
+            {
+                Sound(_deplete);
+            }
             await AnimateAsync(version, 0.32f, t =>
             {
                 float shake = Mathf.Sin(t * 40f) * (1f - t);
-                Pose(_slot.position, 1f - Ease(t, 0.45f, 0.7f), 0f);
+                Pose(_slot.position, 1f - Ease(t, 0.45f, 0.7f), Pulse(t, 0f, 0.6f) * Mathf.Abs(Mathf.Sin(t * 18f)));
                 _copy.rectTransform.anchoredPosition += Vector2.right * (shake * 7f);
                 _crack.transform.position = _copy.transform.position;
                 Show(_crack, Color.white, Pulse(t, 0f, 0.65f));
@@ -221,7 +285,7 @@ public class RelicEffectView : MonoBehaviour
         float impact = Pulse(t, 0.36f, 0.5f);
         _shield.rectTransform.anchoredPosition += Vector2.right * (impact * Mathf.Sin(t * 120f) * 10f);
         _shield.transform.localScale = _shieldScale * (Ease(t, 0.16f, 0.36f) - impact * 0.2f);
-        Show(_shield, _color, 1f - Ease(t, 0.5f, 0.8f));
+        Show(_shield, new Color32(98, 207, 255, 255), 1f - Ease(t, 0.5f, 0.8f));
     }
 
     private int Begin(Sprite icon, RelicGradeDto grade)
@@ -316,6 +380,11 @@ public class RelicEffectView : MonoBehaviour
     {
         // 참조가 사라져도 이전 연출의 잠금이 다음 입력까지 남지 않게 한다.
         ReleaseProtection();
+        if (_playing != null && _accentMotion != null && _accentMotion.isActiveAndEnabled && _accentMotion.runtimeAnimatorController != null)
+        {
+            _accentMotion.Rebind();
+        }
+        _playing = null;
         HideGraphics();
         _burst.Clear();
         if (_audio != null)
@@ -331,6 +400,14 @@ public class RelicEffectView : MonoBehaviour
             _slotArtwork.alpha = _artworkAlpha;
         }
 
+        if (_counter != null)
+        {
+            _counter.localScale = _counterRest;
+        }
+        if (_energy != null)
+        {
+            _energy.transform.localRotation = _energyRest;
+        }
         for (int i = 0; i < _moving.Length; i++)
         {
             if (_moving[i] != null)

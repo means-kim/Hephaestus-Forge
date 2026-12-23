@@ -126,16 +126,31 @@ public class SynergyPanelView : MonoBehaviour
     }
 
     // 실제 발동한 결과만 전달받는다. 소진 직후 비활성화된 유물도 표시한다.
-    public void PlayTriggers(IEnumerable<string> triggeredIds)
+    public void PlayResult(EnhancePresentationPlan plan)
     {
-        if (!isActiveAndEnabled || _triggers.Length == 0)
+        PlayTriggers(plan.TriggeredSynergyIds, plan.Result);
+    }
+
+    public void PlayTriggers(IEnumerable<string> triggeredIds) => PlayTriggers(triggeredIds, null);
+
+    private void PlayTriggers(IEnumerable<string> triggeredIds, EnhanceResultDto result)
+    {
+        if (!isActiveAndEnabled || _triggers == null || _triggers.Length == 0 || triggeredIds == null)
         {
             return;
         }
 
-        foreach (string id in triggeredIds.Distinct())
+        bool rebirth = SynergyTriggerEffectView.CanShowRebirth(result);
+        var ids = triggeredIds.Where(id => id != "S05").Distinct();
+        if (rebirth)
         {
-            _triggers[_nextTrigger].Play(_catalog, _rule(id));
+            ids = ids.Append("S05");
+        }
+
+        foreach (string id in ids)
+        {
+            _nextTrigger %= _triggers.Length;
+            _triggers[_nextTrigger]?.Play(_catalog, _rule(id), result);
             _nextTrigger = (_nextTrigger + 1) % _triggers.Length;
         }
     }

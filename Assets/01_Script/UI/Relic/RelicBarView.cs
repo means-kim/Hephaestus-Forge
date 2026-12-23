@@ -169,6 +169,7 @@ public class RelicBarView : MonoBehaviour
                 icon = Icon(info);
             }
 
+            slot.Effects?.RefreshOwner(item);
             slot.Show(item, color, item != null && !string.IsNullOrEmpty(_synergy?.Invoke(item.RelicId)), icon);
             slot.ShowLinks(state, null);
         }
@@ -217,27 +218,33 @@ public class RelicBarView : MonoBehaviour
 
     public void PlayResult(EnhancePresentationPlan plan)
     {
-        PlayActions(plan.Result.RelicChanges, plan.Result.Protection);
+        PlayActions(plan.Result.RelicChanges, plan.Result.Protection, plan.Result.AppliedDelta);
     }
 
-    public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null)
+    public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null, int appliedDelta = 0)
     {
-        if (!gameObject.activeInHierarchy || changes == null)
+        if (!isActiveAndEnabled || changes == null || _slots == null || _definition == null || _grade == null)
         {
             return;
         }
 
         // 한 슬롯의 보호와 소멸은 순서대로, 서로 다른 슬롯은 동시에 재생한다.
-        foreach (var slot in Views)
+        var actions = Views.Where(slot => slot != null && slot.Effects != null)
+            .Select(slot => (Slot: slot, Cue: RelicEffectCue.ForSlot(changes, protection, slot.Index)))
+            .Where(action => action.Cue != null)
+            .OrderBy(action => action.Cue.Priority);
+        int voices = 0;
+        foreach (var (slot, cue) in actions)
         {
-            var cue = RelicEffectCue.ForSlot(changes, protection, slot.Index);
-            if (cue == null || slot.Effects == null)
+            var item = _state == null ? null : Item(slot.Index);
+            if (item != null && item.RelicId != cue.RelicId)
             {
                 continue;
             }
 
             var info = _definition(cue.RelicId);
-            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey, _status).Forget();
+            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey,
+                _status, voices++ < 2, appliedDelta).Forget();
         }
     }
 

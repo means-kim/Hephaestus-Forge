@@ -23,6 +23,8 @@ public class SynergyActivationEffectView : MonoBehaviour
     [SerializeField] private AudioSource _audio;
     [SerializeField] private Accent[] _accents = Array.Empty<Accent>();
 
+    [SerializeField] private Image[] _links;
+
     private int _version;
     private CanvasGroup _blockingOverlay;
     private Vector3 _headingRest;
@@ -97,6 +99,25 @@ public class SynergyActivationEffectView : MonoBehaviour
                 _badges[i].Show(catalog, rule, false);
             }
 
+            int link = 0;
+            foreach (var rule in rules)
+            {
+                Image prior = null;
+                foreach (var slot in slots.Where(s => rule.RequiredRelicIds.Contains(s.RelicId)).OrderBy(s => s.SlotIndex))
+                {
+                    if (slot.SlotIndex < 0 || slot.SlotIndex >= _slotGlows.Length)
+                    {
+                        continue;
+                    }
+                    var current = _slotGlows[slot.SlotIndex];
+                    if (prior != null && _links != null && link < _links.Length)
+                    {
+                        Connect(_links[link++], prior, current, Theme(rule));
+                    }
+                    prior = current;
+                }
+            }
+
             foreach (var slot in slots)
             {
                 if (slot.SlotIndex < 0 || slot.SlotIndex >= _slotGlows.Length)
@@ -119,7 +140,7 @@ public class SynergyActivationEffectView : MonoBehaviour
             for (float elapsed = 0; elapsed < duration; elapsed += Time.unscaledDeltaTime)
             {
                 var frame = new SynergyActivationFrame(elapsed, duration);
-                Draw(frame, waveColor);
+                Draw(frame, waveColor, duration, elapsed / duration);
                 if (frame.AccentStarted && !played)
                 {
                     played = true;
@@ -164,25 +185,58 @@ public class SynergyActivationEffectView : MonoBehaviour
         return ColorUtility.TryParseHtmlString(rule.ThemeColor, out var color) ? color : Color.white;
     }
 
-    private void Draw(SynergyActivationFrame frame, Color waveColor)
+    private static void Connect(Image line, Image first, Image second, Color color)
     {
+        if (line == null || first == null || second == null)
+        {
+            return;
+        }
+
+        var rect = line.rectTransform;
+        Vector3 start = rect.parent.InverseTransformPoint(first.transform.position);
+        Vector3 end = rect.parent.InverseTransformPoint(second.transform.position);
+        Vector3 delta = end - start;
+        rect.localPosition = (start + end) / 2f;
+        rect.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+        rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, delta.magnitude);
+        line.color = color;
+        line.raycastTarget = false;
+        line.enabled = true;
+    }
+
+    private void Draw(SynergyActivationFrame frame, Color waveColor, float duration, float time)
+    {
+        bool first = duration > 0.5f;
+        if (_links != null)
+        {
+            foreach (var line in _links)
+            {
+                if (line != null && line.enabled)
+                {
+                    line.fillAmount = Mathf.InverseLerp(first ? 0.15f : 0f, 0.30f, time);
+                    var tint = line.color;
+                    tint.a = line.fillAmount * (1f - Mathf.InverseLerp(0.72f, 0.92f, time));
+                    line.color = tint;
+                }
+            }
+        }
         _overlay.alpha = frame.Overlay;
         float scale = Mathf.SmoothStep(0f, 1f, frame.Title);
-        _heading.transform.localScale = _headingRest * scale;
+        _heading.transform.localScale = _headingRest * (first ? scale : 0f);
         for (int i = 0; i < _badges.Length; i++)
         {
-            _badges[i].transform.localScale = _badgeRest[i] * scale;
+            _badges[i].transform.localScale = _badgeRest[i] * (Mathf.InverseLerp(0.3f, 0.42f, time) * (1f - Mathf.InverseLerp(0.75f, 0.9f, time)));
         }
 
         foreach (var glow in _slotGlows)
         {
             var color = glow.color;
-            color.a = frame.Glow;
+            color.a = first ? frame.Glow : 0f;
             glow.color = color;
         }
 
         _wave.transform.localScale = _waveRest * (0.4f + frame.Wave);
-        waveColor.a = Mathf.Clamp01(frame.Wave * 10f) * (1f - frame.Wave);
+        waveColor.a = first ? Mathf.Clamp01(frame.Wave * 10f) * (1f - frame.Wave) : 0f;
         _wave.color = waveColor;
     }
 
@@ -213,6 +267,16 @@ public class SynergyActivationEffectView : MonoBehaviour
 
     private void Clear()
     {
+        if (_links != null)
+        {
+            foreach (var line in _links)
+            {
+                if (line != null)
+                {
+                    line.enabled = false;
+                }
+            }
+        }
         // 연출 도중 참조가 교체되어도 처음 입력을 막은 그룹을 해제한다.
         var overlay = _blockingOverlay != null ? _blockingOverlay : _overlay;
         _blockingOverlay = null;

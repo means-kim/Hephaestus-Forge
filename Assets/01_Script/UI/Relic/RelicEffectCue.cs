@@ -9,6 +9,11 @@ public sealed class RelicEffectCue
     public bool Depleted { get; private set; }
     public bool Consumed { get; private set; }
 
+    public bool Charging { get; private set; }
+    public bool Full { get; private set; }
+    public bool Absorbs { get; private set; }
+    public int Priority => Absorbs ? 0 : RelicId is "R17" or "R18" or "R19" or "R20" ? 1 : 2;
+
     public static RelicEffectCue ForSlot(RelicActionDto changes, EnhanceProtectionDto protection, int index)
     {
         var removed = Array.Find(changes.Removed ?? Array.Empty<RelicEventDto>(),
@@ -30,6 +35,7 @@ public sealed class RelicEffectCue
             {
                 case "protect":
                     string type = protection?.RelicId == entry.RelicId ? protection.Type : null;
+                    cue.Absorbs = type is "full" or "replace_drop" or "drop_nullify";
                     cue.IsProtection = type == "full";
                     cue.Message = type switch
                     {
@@ -39,6 +45,9 @@ public sealed class RelicEffectCue
                         _ => "보호 발동"
                     };
                     break;
+                case "trigger":
+                    cue.Message ??= "발동";
+                    break;
                 case "free_enhance":
                     cue.Message ??= "무료 강화";
                     break;
@@ -46,7 +55,11 @@ public sealed class RelicEffectCue
                     cue.Message ??= "성장";
                     break;
                 case "charge":
-                    cue.Message ??= "충전";
+                    cue.Charging = true;
+                    var state = Array.Find(changes.Changed ?? Array.Empty<UserRelicDto>(),
+                        x => x.SlotIndex == index && x.RelicId == entry.RelicId);
+                    cue.Full = state?.MaxCharges is > 0 && state.CurrentCharges == state.MaxCharges;
+                    cue.Message ??= cue.Full ? "충전 완료" : "충전";
                     break;
                 case "consume":
                     cue.Consumed = true;
