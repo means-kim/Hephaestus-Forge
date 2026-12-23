@@ -1,6 +1,6 @@
 # 데이터 저장 시스템 구현 작업
 
-> [12월 23일 대조 결과](../../parallel/progress.md) · 완료 6 / 13개. 아래의 이전 점검 기록은 당시 기준이며 현재 미결 사항은 각 항목의 **남은 확인**에 적었다.
+> 12월 23일 저장 후속 검증 · 완료 8 / 13개. [통합 진행표](../../parallel/progress.md)는 이전 집계다. 현재 미결 사항은 각 항목의 **남은 확인**에 적었다.
 
 2026-12-22 · [ADR-012](./adr.md) · [SYS-12 원문](./spec-original.md)과 [확정본](./spec-fixed.md) · [DB-01](./db-fixed.md) · [API-01](./api-fixed.md) · [분석 작업](../analytics/tasks.md)
 
@@ -28,15 +28,17 @@
   - **확인 근거** 빈 PGlite에서 여섯 중복 삽입과 다른 계정으로 저장·백업 소유자 변경 두 건이 제약으로 거절됐다.
 - [x] SAV-05 `initialize_player`를 반복 호출해 기본 행을 한 번만 만들고 기존 계정의 설정·도감·개인 기록·참여 상태를 유지한다. 새 로그인 후 이전 세션 쓰기는 `SESSION_REPLACED`로 거절한다.
   - **확인 근거** PGlite에서 설정·도감·통계·참여를 포함한 재초기화 결과와 새 로그인 결과가 같고 이전 세션 저장은 SESSION_REPLACED였다.
-- [ ] SAV-06 CORE-08에서 비로그인 사용자·일반 계정 두 개·개발자 계정으로 DB-01 §25의 조회 및 실행 권한을 검사한다. 타인 저장 조회, 임의 장비·재화 변경, 권한 승격, 백업·내부 함수·분석 원본 직접 접근은 모두 거절해야 한다.
-  - **남은 확인** 일반 계정 권한 검사에 개발자 계정의 접근·권한 상승 거절을 추가한다.
+- [x] SAV-06 CORE-08에서 비로그인 사용자·일반 계정 두 개·개발자 계정으로 DB-01 §25의 조회 및 실행 권한을 검사한다. 타인 저장 조회, 임의 장비·재화 변경, 권한 승격, 백업·내부 함수·분석 원본 직접 접근은 모두 거절해야 한다.
+  - **확인 근거** [#237](https://github.com/means-kim/Hephaestus-Forge/pull/237) access와 [#244](https://github.com/means-kim/Hephaestus-Forge/pull/244) ROLE_OK·SESSION_REPLAY_OK를 각각 b6556f9, cc47110의 빈 PGlite에서 재실행했다. anon, 일반 A·B, 개발자 표식 B에서 허용된 행만 보이고 권한 승격·저장 직접 변경·백업 삭제는 42501이었다. 두 DB 역할 모두 public의 밑줄로 시작하는 내부 함수 실행 권한은 0개였다. 모의 JWT·DB 역할 검사 범위이며 실제 개발자 도구는 SAV-27에 남긴다.
 - [ ] SAV-07 CORE-06과 `balance_rules`의 버전·종류·콘텐츠·단계 조합을 검증한다. A 버전으로 시작한 후 B를 활성화해도 이어하기는 A, 새 회차는 B를 한 번씩 로드한다. 저장 형식 불일치와 규칙 누락에서는 기존 저장을 보존한다.
-  - **남은 확인** 버전 조회는 확인했다. 형식 불일치와 규칙 누락 시 저장 보존을 실제 클라이언트에서 대조한다.
+  - **확인 근거** combo-tiers.cjs에서 A(0.1.0) 재개·B(0.1.1) 시작 및 17개 경계 통과. 두 get_balance_rules 응답을 임시 .NET의 MasterDataManager에 A→A→B→B 순으로 넣어 각 1회 로드, 빈 목록 거절 및 B 유지 확인. schema_version=999에서 백업이 없으면 원문 유지, sync 직후 동등한 유효 백업이 있으면 Q17에 따라 형식 1로 복구하고 v2→3이었다. 장비 규칙 전체 누락 시 SAVE_FAILED 및 저장·회차·백업·통계·진행 불변이었다.
+  - **남은 확인 / integration 요청** [verify-version.sql](./verify-version.sql)을 verify-reconnect와 같은 빈 DB 준비 후 단독 실행한다. 빈 B는 차단하지만 0.1.1의 enhancement/enhance_combo_tiers 7행만 제외한 B는 FAIL PARTIAL(성공, v3, 회차 교체)이었다. 기존 회차에서 해당 규칙만 제거한 resume도 v2→3이 됐다. MasterDataManager.LoadAsync가 539행을 채택한 뒤 ComboTier.Read가 KeyNotFoundException을 던졌다. 정상 배포 규칙에는 누락이 없다. 불완전한 버전으로 교체·재개하기 전 서버와 Core에서 거절하도록 요청했다. 수정 후 VERSION_OK rollback과 실제 클라이언트 확인이 필요하다.
 
 ## P0. 요청 처리와 기능별 저장
 
-- [ ] SAV-08 CORE-04에 [API-01 §2~4](./api-original.md)의 요청 5필드·응답 7필드 DTO와 공개 호출 19종을 대조한다. `ping_auth` 응답을 분리하고 RPC-11 단독 제거 권한이 없음을 확인한다.
-  - **남은 확인** 공개 호출 전체의 요청·응답 DTO와 단독 제거 접근 차단을 일대일로 대조한다.
+- [x] SAV-08 CORE-04에 [API-01 §2~4](./api-original.md)의 요청 5필드·응답 7필드 DTO와 공개 호출 19종을 대조한다. `ping_auth` 응답을 분리하고 RPC-11 단독 제거 권한이 없음을 확인한다.
+  - **확인 근거** cc47110의 EXPIRED_RPC_OK(19+3)에서 만료 거절 7필드와 요청 ID 유지, ROLE_OK에서 ping_auth 별도 4필드, access에서 remove_relic 실행 불가 확인. 성공 표본은 임시 PGlite에서 analytics/verify-participation-saves.sql의 행동 흐름에 swap_equipment·update_target_level·check_recovery를 추가하고 verify-events.sql의 참여 후 첫 전송과 초기화 두 호출을 합쳤다. 19종 모두 응답 7키와 임시 .NET의 실제 수신 DTO 역직렬화가 일치했다. WebGL 보존·실통신은 미확인이다.
+  - [API 확정본](./api-fixed.md) 번호별 result 자료형은 01 PlayerStateDto, 02·03·17 RunEntryDto, 04·05 EnhanceResultDto, 06·07 SellResponseDto, 08·09 StorageResponseDto, 10·13·14 ShopResponseDto, 12 MoveRelicResponseDto, 15·18 JsonElement, 16 RecoveryCheckDto, 19 AnalyticsReceiptDto, 20 SaveResetDto다. 01만 단일 인자와 직접 역직렬화, 나머지는 5인자와 RpcResponseReader를 사용한다.
 - [x] SAV-09 인증·세션·소유자 검증 → 계정 잠금 → 처리 이력 대조 → 신규 요청의 회차·버전·대상 검증 순서를 구현한다. 같은 ID·같은 내용은 최초 응답, 다른 내용은 `REQUEST_CONFLICT`, 신규 요청의 낡은 버전은 `VERSION_CONFLICT`다.
   - 결과(2026-12-22): CORE-04의 `_run_request`로 구현했다. 세션 검사도 계정 잠금 뒤에 해서, 검사 직후 세션이 바뀌는 틈을 없앴다. 검증 근거는 [CORE-04](../currency/tasks.md)와 같다.
 - [ ] SAV-10 변경·백업·버전 증가·확정 응답을 한 거래에 둔다. 업무 거절은 변경 없이 오류 응답만 남긴다. 처리 중 예외를 주입해 지급·소모·성공 응답이 모두 취소되고 분석 쓰기만 실패한 경우에는 필수 저장이 성공하는지 검사한다.
