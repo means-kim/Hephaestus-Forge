@@ -35,17 +35,28 @@ public class TitleExitTests
             typeof(TitleView).GetMethod("Replace", Flags).Invoke(view, null);
             Assert.IsTrue(dialog.gameObject.activeSelf);
             Assert.That(message.text, Does.Contain("탭"));
+            Assert.AreEqual("타이틀로", cancel.GetComponentInChildren<TMP_Text>(true).text);
             Assert.IsFalse(confirm.activeSelf);
             Assert.AreEqual(0, replacements);
             Assert.AreEqual(0, exits);
 
-            typeof(TitleView).GetMethod("ConfirmReplacement", Flags).Invoke(view, new object[] { false });
+            typeof(TitleView).GetMethod("CloseDialog", Flags).Invoke(view, null);
             Assert.IsFalse(dialog.gameObject.activeSelf);
             Assert.AreEqual(position, cancel.anchoredPosition);
             Assert.AreEqual(before, message.text);
             Assert.IsTrue(confirm.activeSelf);
             Exit(RuntimePlatform.WindowsPlayer);
             Assert.AreEqual(1, exits);
+
+            var menu = root.transform.Find("Menu").GetComponent<CanvasGroup>();
+            menu.blocksRaycasts = false;
+            view.Show(false, false);
+            Exit(RuntimePlatform.WindowsPlayer);
+            Assert.AreEqual(1, exits);
+            Assert.IsFalse(menu.interactable);
+            menu.blocksRaycasts = true;
+            view.Show(true, false);
+            Assert.IsTrue(menu.interactable);
 
             Exit(RuntimePlatform.WebGLPlayer);
             typeof(TitleView).GetMethod("OnDisable", Flags).Invoke(view, null);
