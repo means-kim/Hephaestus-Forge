@@ -109,7 +109,8 @@ ENH-01~04는 [공통 기반](../currency/tasks.md#core)과 장비 기본 함수�
   - [x] 코드 연결 확인 — `GameInstaller` → `HoldCancelBinder` → `FinalChallengeBinder.CancelHold`에서 홀드 버튼과 최종 도전 화면을 함께 취소한다. 메뉴·ESC 실기는 FLW-37·38에서 확인한다.
     - **남은 확인** ESC·일시정지·메뉴 진입에서 진행 중인 홀드 취소 호출을 확인한다.
   - [ ] Unity 확인 필요 — 1.49초 중단 직후 0.02초 경과, 복귀 후 새 입력, 선택 유지·해제, 완료 후 추가 요청 차단을 EditMode와 플레이 모드에서 확인한다.
-    - **남은 확인** 1.49초 중단, 새 입력과 요청 전송 뒤 해제를 실기에서 확인한다.
+    - 678e7de6 통합 EditMode 1,447건 통과(Logs/core-678e7de6-20261223-202337.xml). HoldButtonViewTests 13건과 FinalChallengeSequenceTests 32건 통과. FullRunTests의 CancelledHoldResumesThroughDefenseAndRetry는 1.2초 취소 → 재진입 → 무입력 2초 동안 시도 0, 같은 검·R11 유지, 새 홀드로 방어·성공 시도 ID 둘을 확인했다.
+    - 같은 후보 격리 Play의 qa4-prewin.txt·cancel-events.txt에서 1.2초 입력 해제 뒤 게이지가 0으로 돌아왔다. qa4-win.txt에서 새 1.63초 홀드 후에만 20:33:23 최종 성공 응답 1건, 비용 0·잔액 99,886,111G 유지. win-events.txt의 hit 활성은 2.865~3.879초였다. 실제 타이틀 복귀 후 소모·자동 요청 0과 1.49초 해제는 미확인이다.
 - [ ] ENH-26 결과별 효과·사운드·콤보·보호를 `EnhanceEffectCatalog`와 연결한다. 5강 외형 진화의 0.5초 제한과 10강 특수 연출을 구분한다. 뛰어넘은 경계는 결과 공개 시 재생한다. 최종 성공은 [FLW-54·55](../game-flow/tasks.md)에 한 번 전달한다.
   - **남은 확인** 연속 입력·종료 시 효과와 소리의 중복, #94의 파괴된 참조 접근을 재검사한다.
   - 진행(2026-12-22): 결과 6종, 방어, 콤보, 10단위, 외형 진화, 파괴 후 새 장비, 최종 진화를 연결하고 화면을 확인했다. 음향 에셋이 없어 소리는 비어 있고, 콤보 전용 연출과 결과 화면 연결(게임 진행)이 남았다.
@@ -120,7 +121,7 @@ ENH-01~04는 [공통 기반](../currency/tasks.md#core)과 장비 기본 함수�
     - **남은 확인** #175의 음원 지정 외에 콤보 문자·오라와 남은 결과음을 확인한다.
   - 최종 성공은 공통 타격 대기가 끝나면 RunManager.Left를 통해 게임 진행에 한 번 넘긴다. 별도 장비 진화나 결과 화면을 요청하지 않는다.
 
-- 일반·최종 응답의 request_id를 EnhancePresentationPlan.RequestId로 전달한다. Unity 확인 필요. 기존 EnhanceTests와 EnhanceStorageTests에서 타격·결과에 동일한 요청이 전달되는지 확인한다.
+- 678e7de6의 EnhanceTests 78건·EnhanceStorageTests 68건 통과. 일반 confirmed-hit과 최종 confirmed-final의 request_id 전달, 지연된 방어·하락 대체·실제 파괴의 단일 공개를 확인했다. 실제 Play의 장비·축복 표시 횟수는 별도 확인한다.
 
 ## 게임필 연동 · 타격과 콤보
 
@@ -187,19 +188,19 @@ visual의 Logs/visual-play/qa3-cases.txt에서 READY로 사례를 구분했다. 
 
 - [x] d277f24f의 타격 대기 중 계정 변경을 재현했다. 일반 결과는 이전 화면의 공개가 뒤늦게 실행되고, 입력을 막는 진화·파괴는 이전 장비 상태까지 반영할 수 있었다. 요청 시작 세션이 바뀌면 타격 뒤 장비 적용과 결과 공개를 중단한다.
 - [x] EnhanceManager의 요청·타격·공개 메서드를 발췌한 임시 .NET 시험에서 원본 4건 중 2건 실패, 수정 후보 4건 통과. UniTask는 Task로 대체하고 응답·장비 반영·잠금을 모사했다.
-- [ ] EnhanceTests에 일반·진화·파괴 세 경로를 추가했다. Unity 실행은 미확인이다. 최종 타격 1초 대기 중 공용 Binder의 계정 전환 검사는 통합에 전달했다.
+- [x] 678e7de6 EnhanceTests에서 타격 중 계정 전환 시 일반·진화·파괴 세 경로 모두 이전 장비·축복을 공개하지 않았다. 최종 타격 대기의 공용 Binder는 별도 경로다.
 
 ### 12/23 GF-04·06·07 격리 첫 타격과 콤보 장식
 
 - [x] visual 전달. 19:22~23 KST 격리 f99e700d(#280·275 제외, 고정 인증과 메모리 PGlite)의 GameScene 실제 Play에서 1920×1080 신규 시작 1000G +0 → Space 1회 → +1 1000G, 다음 비용과 판매가 각각 11G. enhance_equipment 응답 로그 1건, 불꽃이 보였다. Logs/visual-play/local-start.png, local-hit.png, local-first.png, audio-first.txt 피크 0.547. local-away.png·local-returned.png에서는 포커스 복귀 후 일시정지 유지. 타격 시각·음향 중복과 계정 교체는 판정하지 않았다.
 - [x] local-first.png 및 local-hud1440.png에서 전달된 1 COMBO 금테 겹침에 대응했다. 고정 96×48 UI26을 글자 위에 그리던 방식을 바꿔 UI26·27을 글자 뒤에서 표시 폭에 맞춘다. LiberationSans SDF 38pt의 문자 전진 폭과 원본 PNG 알파로 1·3·5·7·10·99·100 각각 두 장식의 중앙 글자 영역을 계산했다. 원본 UI26의 1 COMBO 영역에 알파가 있는 픽셀 중심 1360개가 들어왔고 수정 후보는 14개 조합 모두 0개였다. 렌더링 실측은 아니다.
-- [ ] ForgeArtTests 신규 검사와 수정 후보 1920·1440 실제 화면 확인 필요. 장비명 뒤 모루 선은 통합 담당이 별도로 확인한다.
+- [x] 678e7de6 ForgeArtTests 13건 통과. [CPR-02](../../qa/claude-play-review.md)의 qa2-first.png·qa2-first1440.png 두 해상도에서 1 COMBO 분리, qa4-cancel.png에서도 1920×1080 기준 글자와 금테 분리를 확인했다. 5 이상과 월계관은 QA06에서 추적한다.
 
 ### 12/23 GF-04·08 계정 전환과 재탄생 공개 입력
 
 - [x] 7e6ef0c5의 입력 콜백과 Update 사이에 계정을 바꾸면 이전 Space·포인터가 각각 1회 전달됐다. 입력 당시 세션을 대조해 이전 입력을 버리고 같은 프레임의 새 계정 입력만 받는다.
 - [x] 임시 .NET에서 EnhanceInputView와 BuffEffectView·BuffUseCase·BuffManager를 연결했다. 일반·최종 4개 지급에서 반복 스킵 후 검 공개 마지막 프레임의 Space·포인터가 추가 강화로 넘어가지 않고 다음 입력은 1회 전달됐다. 원본 6건 중 계정 교체 2건 실패, 수정 후보 6건과 같은 프레임 새 입력 2건 통과. 입력 장치·UI·강화 전송은 대역이다.
-- [ ] EnhanceTests에 콜백 사이 계정 변경 2건을 추가했다. 실제 Play에서 계정 전환과 장비 공개 중 입력은 미확인이다.
+- [x] 678e7de6 EnhanceTests의 같은 프레임 계정·장비 변경 4건 통과. 기존 Space와 포인터 입력을 버리고 새 입력만 남겼다. 실제 Play의 계정 전환과 장비 공개 중 입력은 미확인이다.
 
 ### 12/23 QA08 교체 복귀와 첫 타격
 
