@@ -146,6 +146,24 @@ public class AnalyticsWiringTests
     }
 
     [Test]
+    public void PausedAudioNavigationKeepsForgeInputLockedUntilContinue()
+    {
+        var actions = (PauseRunUseCase)Get(Find<PauseRunBinder>(), "_actions");
+        var requests = (RequestStatusManager)Get(Get(actions, "_pause"), "_requests");
+        Assert.That(requests.IsInputLocked, Is.False);
+        actions.Pause();
+        Assert.That(actions.State, Is.EqualTo(PauseState.Paused));
+        var audio = (AudioToggleView)Get(Find<GameInstaller>(), "_pauseAudioToggles");
+        foreach (var toggle in audio.GetComponentsInChildren<UnityEngine.UI.Toggle>(true))
+        {
+            toggle.GetComponent<AudioToggleNavigation>().OnSelect(null);
+            Assert.That(requests.IsInputLocked, Is.True);
+        }
+        actions.Continue();
+        Assert.That(requests.IsInputLocked, Is.False);
+    }
+
+    [Test]
     public void EscapeClosesStorageBeforeRelicManagement()
     {
         var relic = Find<RelicBarView>();
