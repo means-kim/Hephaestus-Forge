@@ -77,7 +77,10 @@ public class GameOverView : MonoBehaviour
             return;
         }
         _age += Time.unscaledDeltaTime;
-        _forgeMusic?.SetGain(1 - Mathf.InverseLerp(0, 0.3f, _age));
+        if (_forgeMusic != null)
+        {
+            _forgeMusic.SetGain(1 - Mathf.InverseLerp(0, 0.3f, _age));
+        }
         Draw();
         if (_age >= Duration)
         {
@@ -125,7 +128,10 @@ public class GameOverView : MonoBehaviour
         }
         _input.Dispose();
         _input = null;
-        _forgeMusic?.Stop();
+        if (_forgeMusic != null)
+        {
+            _forgeMusic.Stop();
+        }
         if (_music != null)
         {
             _music.volume = _volume;
