@@ -57,7 +57,10 @@ public class BuffDestructionView : MonoBehaviour
         _message.alpha = special && plan.Count > 0 ? Mathf.InverseLerp(plan.Start, plan.Start + 0.15f, t) * (1 - finish) : 0;
         if (_message.alpha > 0 && !_played)
         {
-            _blessing?.Play();
+            if (_blessing != null)
+            {
+                _blessing.Play();
+            }
             _played = true;
         }
         _inheritance.alpha = light;
@@ -72,7 +75,10 @@ public class BuffDestructionView : MonoBehaviour
         {
             _ambient.volume = _volume;
         }
-        _blessing?.Stop();
+        if (_blessing != null)
+        {
+            _blessing.Stop();
+        }
         gameObject.SetActive(false);
     }
 }
