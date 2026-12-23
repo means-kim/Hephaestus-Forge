@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class StorageBinder : MonoBehaviour
@@ -32,6 +33,9 @@ public class StorageBinder : MonoBehaviour
             _bar.CancelPendingInput();
         }
     }
+
+    // 강화 결과 공개 때 부른다. 새 장비 낙하는 강화 쪽이 재생한다.
+    public UniTask PlayAutoStoredAsync(EnhanceAutoActionDto action) => _bar.PlayAutoStoredAsync(action);
 
     private void Opened() => _tutorial.Notify(TutorialTrigger.Storage);
 

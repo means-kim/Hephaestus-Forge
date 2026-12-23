@@ -35,6 +35,8 @@ public class CodexView : MonoBehaviour
     [SerializeField] private CodexPageEffectsView _effects;
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     private CodexPageEffectsView _bookMotion;
+    private CodexProgressGauge _totalProgress;
+    private CodexProgressGauge[] _tabProgress = Array.Empty<CodexProgressGauge>();
     private int _highest;
     [SerializeField] private CodexLinkView[] _links = Array.Empty<CodexLinkView>();
     private NavigateCodexLinkUseCase _navigateLink;
@@ -48,6 +50,7 @@ public class CodexView : MonoBehaviour
     private int _session;
     private string _selected;
     internal Func<string, Sprite> ResolveIcon { get; set; }
+    internal Sprite GaugeSprite => _growthPanel != null ? _growthPanel.GaugeSprite : null;
 
     internal bool SharedCancel { get; set; }
     internal event Action Opened;
@@ -66,6 +69,7 @@ public class CodexView : MonoBehaviour
         _get = get;
         _navigateLink = navigateLink;
         BindArt();
+        BindProgress();
         _book.SetActive(false);
         _cover.SetActive(false);
         if (_grid != null)
@@ -84,6 +88,19 @@ public class CodexView : MonoBehaviour
         {
             Listen();
         }
+    }
+
+    private void BindProgress()
+    {
+        var sprite = GaugeSprite;
+        if (sprite == null)
+        {
+            return;
+        }
+        // 제목과 탭 글자의 자식으로 두어 첫 표지보다 뒤에 그린다.
+        _totalProgress = new CodexProgressGauge(_title.transform, sprite, new Vector2(528, 6), new Vector2(0, -24));
+        _tabProgress = _tabs.Select(tab => new CodexProgressGauge(tab.transform, sprite, new Vector2(256, 6),
+            new Vector2(0, -28))).ToArray();
     }
 
     private void BindArt()
@@ -111,6 +128,10 @@ public class CodexView : MonoBehaviour
         }
         _bookMotion = overlay.gameObject.AddComponent<CodexPageEffectsView>();
         _bookMotion.BindBook(overlay, frames);
+        if (_effects != null)
+        {
+            _effects.Opening = _bookMotion;
+        }
     }
 
     private void OnEnable()
@@ -375,6 +396,7 @@ public class CodexView : MonoBehaviour
             _title.text += " · 모든 버프 Lv.5 획득";
         }
 
+        _totalProgress?.Show(_page.Percent);
         HideLinks();
         string[] names = { "장비", "유물", "시너지", "버프" };
         var config = _get.Config;
@@ -384,6 +406,10 @@ public class CodexView : MonoBehaviour
             _page.Unread.TryGetValue(key, out int unread);
             _tabs[i].text = $"{names[i]} {g.Counts[key]} ({_page.CategoryPercent(key, config)}%)"
                 + (unread > 0 ? $" NEW {unread}" : "");
+            if (i < _tabProgress.Length)
+            {
+                _tabProgress[i].Show(_page.CategoryPercent(key, config));
+            }
         }
 
         for (int i = 0; i < _cards.Length; i++)

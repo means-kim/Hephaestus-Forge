@@ -6,6 +6,13 @@ public static class DragDropResolver
             : start == DragPoint.StorageSlot && slots.Contains(index) && slots[index] != null;
     }
 
+    // 끄는 동안 강조할 도착 슬롯. 원본 슬롯은 강조하지 않아 구분한다.
+    public static bool CanDrop(StorageSlots slots, DragPoint start, int from, int to)
+    {
+        return Resolve(slots, start, from, DragPoint.StorageSlot, to)
+            is StorageAction.Store or StorageAction.ConfirmSwap or StorageAction.MoveSlot;
+    }
+
     public static StorageAction Resolve(StorageSlots slots, DragPoint start, int from, DragPoint end, int to)
     {
         bool isSlot = end == DragPoint.StorageSlot && slots.Contains(to);

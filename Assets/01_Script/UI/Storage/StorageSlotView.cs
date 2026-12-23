@@ -16,6 +16,7 @@ public class StorageSlotView : MonoBehaviour
     private int _version;
     private Vector3 _scale;
     private bool _playing;
+    private bool _glowing;
 
     internal void SetArriving(bool arriving)
     {
@@ -59,12 +60,15 @@ public class StorageSlotView : MonoBehaviour
         }
     }
 
-    public async UniTask PlayAsync(float duration, float impact = 0, Action onImpact = null)
+    // 보관은 도착할 때 슬롯이 튀며 테두리가 빛난다. 교체는 모루 쪽 반동만 있으므로 슬롯을 움직이지 않는다.
+    public async UniTask PlayAsync(float duration, float impact = 0, Action onImpact = null,
+        bool bounce = true, bool glow = false)
     {
         StopBounce();
         _scale = transform.localScale;
         _playing = true;
         int version = _version;
+        float start = impact < duration ? impact : duration - 0.08f;
         try
         {
             for (float time = 0; time < duration && version == _version; time += Time.unscaledDeltaTime)
@@ -73,9 +77,17 @@ public class StorageSlotView : MonoBehaviour
                 {
                     onImpact();
                     onImpact = null;
+                    if (glow)
+                    {
+                        _glowing = true;
+                        _highlight.SetActive(true);
+                    }
                 }
-                float t = Mathf.Clamp01((time - duration + 0.08f) / 0.08f);
-                transform.localScale = _scale * (1f + 0.12f * Mathf.Sin(Mathf.PI * t));
+                if (bounce)
+                {
+                    float t = Mathf.Clamp01((time - start) / (duration - start));
+                    transform.localScale = _scale * (1f + 0.12f * Mathf.Sin(Mathf.PI * t));
+                }
                 await UniTask.Yield(destroyCancellationToken);
             }
             // 마지막 프레임이 도착 시점을 건너뛰어도 시간을 늘리지 않는다.
@@ -100,6 +112,11 @@ public class StorageSlotView : MonoBehaviour
         {
             transform.localScale = _scale;
             _playing = false;
+        }
+        if (_glowing)
+        {
+            _glowing = false;
+            _highlight.SetActive(false);
         }
     }
 

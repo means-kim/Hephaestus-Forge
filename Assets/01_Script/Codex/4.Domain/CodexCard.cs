@@ -84,6 +84,10 @@ public class CodexCard
         {
             card.Detail = Text(source, "effect_text");
         }
+        else if (item.Category == "buff")
+        {
+            card.Detail = CodexBuffText.Describe(source) ?? item.Hint;
+        }
 
         return card;
     }

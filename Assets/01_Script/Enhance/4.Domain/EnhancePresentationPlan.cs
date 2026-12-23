@@ -21,7 +21,11 @@ public class EnhancePresentationPlan
         // 최종 강화는 10단위 연출 대신 전용 연출을 쓴다.
         bool hasSpecial = !result.IsFinal && result.Special.Boundaries.Length > 0;
         HasSpecialBeforeStrike = hasSpecial && result.Special.IsPreStrike;
-        HasSpecialOnReveal = hasSpecial && !result.Special.IsPreStrike;
+        AttemptBoundary = result.LevelBefore + 1;
+        ReachedBoundary = hasSpecial ? result.Special.Boundaries.Max() : 0;
+        // 도전한 구간을 넘어 더 오른 구간은 타격 전에 알리지 않고 결과와 함께 보여 준다.
+        bool isJumped = !HasSpecialBeforeStrike || ReachedBoundary > AttemptBoundary;
+        HasSpecialOnReveal = hasSpecial && isJumped;
         IsAutoStored = result.AutoAction?.Type == Stored;
         AutoSale = result.AutoAction?.Type == Sold ? result.AutoAction.Sale : null;
         EquipmentEffect = GetEquipmentEffect(diff);
@@ -51,11 +55,23 @@ public class EnhancePresentationPlan
     // 방어로 유지되거나 실패로 일부 남은 콤보에는 성공 강조를 붙이지 않는다.
     public int ComboEffectTier => Protection == ProtectionKind.None && IsSuccess ? ComboTier : 0;
 
+    // 앞선 타격의 구간 진입 강조가 끝나기 전에 같은 구간에서 또 성공했으면 강조를 이어 간다.
+    public bool ContinuesEntry(EnhancePresentationPlan entry)
+    {
+        return EntryTier == 0 && ComboEffectTier == entry.EntryTier;
+    }
+
     private bool IsSuccess => ResultType is EnhanceResultType.Success or EnhanceResultType.GreatSuccess;
 
     public bool HasSpecialBeforeStrike { get; }
 
     public bool HasSpecialOnReveal { get; }
+
+    // 타격 전 연출에 쓰는, 이번에 도전한 단계
+    public int AttemptBoundary { get; }
+
+    // 결과 공개 연출에 쓰는, 이번에 통과한 가장 높은 10단위
+    public int ReachedBoundary { get; }
 
     public bool IsAutoStored { get; }
 

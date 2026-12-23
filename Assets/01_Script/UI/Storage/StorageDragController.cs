@@ -22,8 +22,17 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
 
     public void OnInitializePotentialDrag(PointerEventData data)
     {
-        if (_dragging || data.button != PointerEventData.InputButton.Left)
+        if (data.button != PointerEventData.InputButton.Left)
         {
+            return;
+        }
+        if (_dragging)
+        {
+            // 응답이나 복귀를 기다리며 누른 슬롯을 잠금 해제 뒤에 놓아도 보관·교체하지 않는다.
+            if (_point == DragPoint.StorageSlot)
+            {
+                data.eligibleForClick = false;
+            }
             return;
         }
         data.useDragThreshold = false;
@@ -41,6 +50,11 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     public void OnDrag(PointerEventData data)
     {
         if (data.button != PointerEventData.InputButton.Left || data.pointerId != _pointer)
+        {
+            return;
+        }
+        // 놓은 뒤 다시 눌러 움직여도 응답 대기와 복귀 중인 이미지는 따라가지 않는다.
+        if (_ending)
         {
             return;
         }

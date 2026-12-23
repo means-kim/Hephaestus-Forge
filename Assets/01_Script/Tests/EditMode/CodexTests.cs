@@ -460,6 +460,32 @@ public class CodexTests
         manager.Close();
     }
 
+    [TestCase("basic", "success_add", true, "기본 축복 · +99 최종 강화 적용", "횟수를 모두 사용")]
+    [TestCase("enhanced", "great_success_add", false, "강화 축복 · +99 최종 강화 미적용", "지속 시간 만료")]
+    [TestCase("basic", "break_reduction", true, "기본 축복 · +99 최종 강화 적용", "횟수를 모두 사용")]
+    [TestCase("basic", "slip_great_fail_reduction", false, "기본 축복 · +99 최종 강화 미적용", "그 장비를 판매")]
+    [TestCase("special", "guaranteed_success", false, "특수 축복 · +99 최종 강화 미적용", "횟수를 모두 사용")]
+    [TestCase("enhanced", "great_success_level_add", false, "강화 축복 · +99 최종 강화 미적용", "대성공할 때만")]
+    [TestCase("special", "success_level_add", false, "특수 축복 · +99 최종 강화 미적용", "목표 단계 도달")]
+    [TestCase("enhanced", "drop_protection", false, "강화 축복 · +99 최종 강화 미적용", "실제로 막을 때만")]
+    public void BuffDetailExplainsEffectAndConditionsOnlyAfterRegistration(
+        string category, string effect, bool final, string heading, string condition)
+    {
+        var source = JsonSerializer.SerializeToElement(new
+        {
+            name = "축복",
+            description = "효과 설명",
+            category,
+            effect_type = effect,
+            applies_final = final
+        });
+        var item = new CodexItemDto { Category = "buff", ContentId = "B01", DisplayId = "B01", Hint = "힌트" };
+        string detail = CodexCard.Create(item, new CodexEntryDto { Status = "registered" }, source).DetailText();
+        StringAssert.Contains($"{heading}\n효과 설명\n발동 · ", detail);
+        StringAssert.Contains(condition, detail);
+        StringAssert.DoesNotContain("효과 설명", CodexCard.Create(item, null, source).PreviewText());
+    }
+
     [Test]
     public void GrowthRowsUseRuleLimitsAndUnroundedWeights()
     {
@@ -478,10 +504,37 @@ public class CodexTests
         var rows = CodexGrowthRow.Build(growth, config, _items.Sum(i => i.StartGold), currency, basis);
         CollectionAssert.AreEqual(new decimal[] { 5000, 3, 50, 35, 2, 125 }, rows.Select(r => r.Result));
         CollectionAssert.AreEqual(new[] { 100, 38, 100, 100, 100, 100 }, rows.Select(r => r.Percent));
+        CollectionAssert.AreEqual(new[] { false, false, true, true, true, true },
+            rows.Select(r => r.Timing.StartsWith("이번 회차 적용", StringComparison.Ordinal)));
         growth.RareBonus = 0.012345m;
         Assert.AreEqual(41.2345m, CodexGrowthRow.Build(growth, config, 1700, currency, basis)[2].Result);
         growth.Counts = new Dictionary<string, int> { { "buff", 3 } };
         Assert.AreEqual(38, new CodexPage { Growth = growth }.CategoryPercent("buff", config));
+    }
+
+    [TestCase("", false, "")]
+    [TestCase("relic", false, "유물 완성 · 무료 갱신 +1회")]
+    [TestCase("relic,synergy", false, "유물 완성 · 무료 갱신 +1회  /  시너지 완성 · 시작 에테르 +2")]
+    [TestCase("equipment", true, "장비 완성 · 시작 골드 +300  /  전체 완성 · 시작 골드 +2000 · 무료 갱신 +1회")]
+    [TestCase("buff", true, "버프 완성 · 지속 효과 +5%  /  전체 완성 · 시작 골드 +2000 · 무료 갱신 +1회")]
+    public void CompletionShowsItsRewardAndFinalMessageOnce(string completed, bool all, string reward)
+    {
+        var config = _master.Rules.Get<CodexConfigDto>("codex", "codex_config");
+        var events = new[]
+        {
+            new CodexEventDto
+            {
+                RegisteredIds = new[] { "R20" },
+                CompletedCategories = completed.Split(',', StringSplitOptions.RemoveEmptyEntries),
+                IsComplete = all
+            }
+        };
+        var history = new CodexEventHistory();
+        string text = history.Take(events, config, new CodexGrowthDto()).CompletionText;
+        StringAssert.EndsWith(reward, text);
+        Assert.AreEqual(all, text.Contains("이제야 이 책의 마지막 장을 채울 수 있겠군.” — 헤파이스토스"));
+        Assert.AreEqual(all, text.Contains("\n"));
+        Assert.IsNull(history.Take(events, config, new CodexGrowthDto()));
     }
 
     [Test]

@@ -37,13 +37,13 @@ public class ContentArtTests
             node.transform.SetParent(_root.transform, false);
             cards[i] = node.AddComponent<ShopCardView>();
         }
-        Call(effects, "BindCards", new object[] { cards });
+        Call(effects, "BindCards", new object[] { cards, _root.transform, null });
         Assert.IsNull(_root.GetComponent<ShopFlipView>());
         foreach (var card in cards)
         {
             Set(card, "_gameFeelArt", _catalog);
         }
-        Call(effects, "BindCards", new object[] { cards });
+        Call(effects, "BindCards", new object[] { cards, _root.transform, null });
         var result = new ShopResponseDto();
         ShopRefreshSummary.CountFresh(result, new[]
         {
@@ -121,17 +121,41 @@ public class ContentArtTests
         }
         var motion = overlay.GetComponent<CodexPageEffectsView>();
         Assert.AreSame(_catalog.Find("SS17").Frames, typeof(CodexPageEffectsView).GetField("_bookFrames", Fields).GetValue(motion));
+        var page = (CodexPageEffectsView)typeof(CodexView).GetField("_effects", Fields).GetValue(book);
+        Assert.AreSame(motion, typeof(CodexPageEffectsView).GetProperty("Opening", Fields).GetValue(page));
+        var sprite = (Sprite)typeof(CodexView).GetProperty("GaugeSprite", Fields).GetValue(book);
+        Assert.IsNotNull(sprite);
+        Call(book, "BindProgress");
+        var progress = (System.Array)typeof(CodexView).GetField("_tabProgress", Fields).GetValue(book);
+        Assert.AreEqual(4, progress.Length);
+        var selected = progress.GetValue(2);
+        selected.GetType().GetMethod("Show").Invoke(selected, new object[] { 50 });
+        var tabs = (TMPro.TMP_Text[])typeof(CodexView).GetField("_tabs", Fields).GetValue(book);
+        var fill = tabs[2].transform.Find("ProgressFill").GetComponent<Image>();
+        Assert.AreEqual(0.5f, fill.fillAmount);
+        Assert.IsFalse(fill.raycastTarget);
+        Call(presentation, "BindGauge", sprite);
+        var gauge = (Image)typeof(CodexPresentationView).GetField("_gauge", Fields).GetValue(presentation);
+        Call(presentation, "BindGauge", sprite);
+        Assert.AreSame(gauge, typeof(CodexPresentationView).GetField("_gauge", Fields).GetValue(presentation));
+        Assert.IsFalse(gauge.enabled);
         var item = new CodexPresentation { Categories = new[] { "relic" }, Complete = true };
+        Call(presentation, "DrawCompletion", item, 0.5f);
+        Assert.IsTrue(gauge.enabled);
+        Assert.AreEqual(0.5f, gauge.fillAmount);
+        var laurel = (GameObject)typeof(CodexPresentationView).GetField("_laurel", Fields).GetValue(presentation);
+        Assert.IsFalse(laurel.activeSelf);
         Call(presentation, "DrawCompletion", item, 1f);
         var wax = (Image)typeof(CodexPresentationView).GetField("_wax", Fields).GetValue(presentation);
         Assert.AreSame(_catalog.Find("SS20").Frames[0], wax.sprite);
         Call(presentation, "DrawCompletion", item, 3f);
         Assert.IsFalse(wax.enabled);
-        foreach (string field in new[] { "_stamp", "_emblem" })
+        foreach (string field in new[] { "_stamp", "_laurel", "_emblem" })
         {
             var mark = (GameObject)typeof(CodexPresentationView).GetField(field, Fields).GetValue(presentation);
             Assert.IsTrue(mark.activeSelf);
-            Assert.AreSame(_catalog.Find(field == "_stamp" ? "UI29" : "UI31").Frames[0], mark.GetComponent<Image>().sprite);
+            string id = field switch { "_stamp" => "UI29", "_laurel" => "UI27", _ => "UI31" };
+            Assert.AreSame(_catalog.Find(id).Frames[0], mark.GetComponent<Image>().sprite);
         }
     }
 }

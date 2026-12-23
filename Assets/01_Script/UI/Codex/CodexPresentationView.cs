@@ -29,6 +29,7 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private AudioClip _registration;
     [SerializeField] private AudioClip _category;
     [SerializeField] private AudioClip _complete;
+    private static readonly Vector2 MarkSize = new Vector2(96, 96);
     private int _sequence;
     private Color _glowColor;
     private CodexPresentation _current;
@@ -45,6 +46,8 @@ public class CodexPresentationView : MonoBehaviour
         if (_entryGlow != null)
         {
             _glowColor = _entryGlow.color;
+            // 창 배경 위, 등록 그림과 이름 아래에 그려 빛 테두리가 내용을 가리지 않게 한다.
+            _entryGlow.transform.SetAsFirstSibling();
         }
         _book.updateMode = AnimatorUpdateMode.UnscaledTime;
         var main = _sparks.main;
@@ -68,22 +71,40 @@ public class CodexPresentationView : MonoBehaviour
                 _wax = CodexArt.Layer(_book.transform, "SS20", new Vector2(96, 96), new Vector2(0, -80));
             }
         }
-        _stamp = BindMark(_stamp, "UI29", new Vector2(0, -80));
-        _emblem = BindMark(_emblem, "UI31", new Vector2(394, 213));
+        _stamp = BindMark(_stamp, "UI29", new Vector2(0, -80), MarkSize);
+        // 위가 열린 월계관으로 왼쪽 위의 황금 표지를 아래에서 감싼다.
+        _laurel = BindMark(_laurel, "UI27", new Vector2(-394, 195), new Vector2(128, 64));
+        _emblem = BindMark(_emblem, "UI31", new Vector2(394, 213), MarkSize);
     }
 
-    private GameObject BindMark(GameObject target, string id, Vector2 position)
+    private GameObject BindMark(GameObject target, string id, Vector2 position, Vector2 size)
     {
         var sprite = _gameFeelArt.Find(id)?.FrameAt(0);
         if (sprite != null)
         {
             if (target == null)
             {
-                target = CodexArt.Layer(_book.transform, id, new Vector2(96, 96), position).gameObject;
+                target = CodexArt.Layer(_book.transform, id, size, position).gameObject;
             }
             CodexArt.Apply(target, sprite);
         }
         return target;
+    }
+
+    // 프리팹에 게이지가 없을 때만 등록 그림과 보상 글 사이에 만든다.
+    internal void BindGauge(Sprite sprite)
+    {
+        if (_gauge != null || sprite == null)
+        {
+            return;
+        }
+        _gauge = CodexArt.Layer(_book.transform, "UI20", new Vector2(352, 24), new Vector2(0, -61));
+        _gauge.transform.SetAsFirstSibling();
+        _gauge.sprite = sprite;
+        _gauge.type = Image.Type.Filled;
+        _gauge.fillMethod = Image.FillMethod.Horizontal;
+        _gauge.fillAmount = 0;
+        _gauge.enabled = false;
     }
 
     public async UniTask ShowAsync(CodexPresentation item)
@@ -125,7 +146,8 @@ public class CodexPresentationView : MonoBehaviour
                 _title.text += $" · {item.RegisteredIds.Length}종";
             }
             var g = item.Growth;
-            _reward.text = $"누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
+            string completion = item.CompletionText.Length > 0 ? $"{item.CompletionText}\n" : "";
+            _reward.text = $"{completion}누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
                 + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
             _book.enabled = true;
             _book.Play(item.Complete ? "Complete" : item.Blocking ? "Category" : "Registration", 0, 0);

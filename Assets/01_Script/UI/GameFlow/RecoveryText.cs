@@ -6,9 +6,21 @@ public static class RecoveryText
         var action = state.FirstAction;
         string slot = action?.SlotIndex is int i ? $"{i + 1}번 칸" : "";
         string target = slot == "" ? "현재 장비" : $"보관함 {slot} 장비";
-        string cost = action?.EtherCost is int ether ? $" (에테르 {ether})" : "";
+        string cost = action?.EtherCost switch
+        {
+            int ether when ether < 0 => $" (에테르 {-ether}개 증가)",
+            0 => " (에테르 소모 없음)",
+            int ether => $" (에테르 {ether}개 소모)",
+            _ => ""
+        };
         string replace = action?.ReplaceRelicSlot is int r ? $"유물 {r + 1}번 칸을 교체해 " : "";
-        string gain = action?.GoldGain is long gold ? $" (+{gold:N0} G)" : "";
+        string gain = action?.GoldGain switch
+        {
+            0 => " (무상 판매)",
+            long gold when state.IsChance => $" (최대 +{gold:N0} G)",
+            long gold => $" (+{gold:N0} G)",
+            _ => ""
+        };
         string name = relicName ?? action?.RelicId;
         return warning + (action?.Type switch
         {

@@ -12,10 +12,17 @@ public class RunManager
     private readonly EnhanceManager _enhanceManager;
     private readonly RunStateManager _runStateManager;
 
-    // 이 실행을 구분한다. 완전 재실행이나 새로고침으로만 바뀐다.
-    private readonly string _executionId = Guid.NewGuid().ToString();
+    // 같은 실행에서 씬을 다시 만들더라도 서버가 재실행으로 판단해 일반 버프를 지우지 않게 한다.
+    private static string _currentExecutionId;
+    private readonly string _executionId = _currentExecutionId ??= Guid.NewGuid().ToString();
     private IDisposable _inputLock;
     private IDisposable _timerPause;
+
+#if UNITY_EDITOR
+    // 도메인 재로드를 끈 에디터에서도 새 Play는 별도 실행이다.
+    [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetExecutionId() => _currentExecutionId = null;
+#endif
 
     public RunManager(
         RunRepository runRepository, RunVersion runVersion, MasterDataManager masterDataManager,

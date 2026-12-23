@@ -20,6 +20,12 @@ public class PlayEquipmentEffectUseCase
 
     public event Action<Guid, float> Growth;
 
+    public event Action EquipmentChanged
+    {
+        add => _equipmentManager.Changed += value;
+        remove => _equipmentManager.Changed -= value;
+    }
+
     public Guid? ActiveId => _equipmentManager.Active?.InstanceId;
     public int? ActiveLevel => _equipmentManager.Active?.CurrentLevel;
 

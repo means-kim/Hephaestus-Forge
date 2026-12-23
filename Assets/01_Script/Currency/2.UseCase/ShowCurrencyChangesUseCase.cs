@@ -4,12 +4,14 @@ using System;
 public class ShowCurrencyChangesUseCase
 {
     private readonly CurrencyManager _currencyManager;
+    private CurrencyBalance _lastBalance;
     private long _etherShortageCost;
 
     public ShowCurrencyChangesUseCase(CurrencyManager currencyManager)
     {
         _currencyManager = currencyManager;
-        _currencyManager.Changed += CheckShortage;
+        _lastBalance = currencyManager.Balance;
+        _currencyManager.Changed += OnCurrencyChanged;
     }
 
     public event Action<CurrencyNotice> NoticeRequested;
@@ -19,6 +21,10 @@ public class ShowCurrencyChangesUseCase
     public event Action GoldSpent;
 
     public event Action<CurrencyChange> MotionRequested;
+
+    public event Action<CurrencyType> GainCleared;
+
+    public event Action EnhancementCleared;
 
     public float NoticeDuration => _currencyManager.Config.NoticeDuration;
 
@@ -51,6 +57,11 @@ public class ShowCurrencyChangesUseCase
         {
             MotionRequested?.Invoke(change);
         }
+        else if (change.Overflow > 0)
+        {
+            // 전액 소멸한 지급에 직전 실수령 연출이 남지 않게 한다.
+            GainCleared?.Invoke(change.Type);
+        }
 
         bool isGold = change.Type == CurrencyType.Gold;
         if (change.Current < change.Previous)
@@ -72,9 +83,16 @@ public class ShowCurrencyChangesUseCase
         }
     }
 
-    // 골드는 강화에만 쓰므로 다음 강화를 할 수 있으면 부족이 풀린 것으로 본다.
-    private void CheckShortage()
+    private void OnCurrencyChanged()
     {
+        // 무료 강화는 변동 내역을 보내지 않는다. 비용 미리보기만 바뀐 경우는 제외한다.
+        var balance = _currencyManager.Balance;
+        if (!ReferenceEquals(_lastBalance, balance))
+        {
+            _lastBalance = balance;
+            EnhancementCleared?.Invoke();
+        }
+
         if (_currencyManager.GoldState != GoldState.Insufficient)
         {
             ShortageResolved?.Invoke(CurrencyType.Gold);

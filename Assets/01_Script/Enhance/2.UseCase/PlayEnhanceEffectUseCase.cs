@@ -33,8 +33,8 @@ public class PlayEnhanceEffectUseCase
     // 결과, 보호, 콤보를 보여 준다. 다음 입력을 막지 않는다.
     public event Action<EnhancePresentationPlan> ResultRequested;
 
-    // 10단위 특수 연출
-    public event Func<EnhancePresentationPlan, UniTask> SpecialRequested;
+    // 10단위 특수 연출. 화면에 표시할 단계를 넘긴다.
+    public event Func<int, UniTask> SpecialRequested;
 
     // 버프 획득·발동·종료와 장비 파괴. 획득과 파괴가 없으면 바로 끝난다.
     public event Func<EnhancePresentationPlan, UniTask> BuffRequested;
@@ -46,7 +46,7 @@ public class PlayEnhanceEffectUseCase
     {
         if (plan.HasSpecialBeforeStrike)
         {
-            await PlaySpecialAsync(plan);
+            await PlayAsync(SpecialRequested, plan.AttemptBoundary);
         }
 
         StrikeRequested?.Invoke(plan);
@@ -74,7 +74,7 @@ public class PlayEnhanceEffectUseCase
         }
         if (plan.HasSpecialOnReveal)
         {
-            await PlaySpecialAsync(plan);
+            await PlayAsync(SpecialRequested, plan.ReachedBoundary);
         }
 
         await PlayAsync(BuffRequested, plan);
@@ -93,26 +93,21 @@ public class PlayEnhanceEffectUseCase
         }
     }
 
-    private UniTask PlaySpecialAsync(EnhancePresentationPlan plan)
-    {
-        return PlayAsync(SpecialRequested, plan);
-    }
-
-    private static async UniTask PlayAsync(Func<EnhancePresentationPlan, UniTask> requested, EnhancePresentationPlan plan)
+    private static async UniTask PlayAsync<T>(Func<T, UniTask> requested, T value)
     {
         if (requested != null)
         {
             Delegate[] handlers = requested.GetInvocationList();
             if (handlers.Length == 1)
             {
-                await requested(plan);
+                await requested(value);
                 return;
             }
 
             var plays = new UniTask[handlers.Length];
             for (int i = 0; i < handlers.Length; i++)
             {
-                plays[i] = ((Func<EnhancePresentationPlan, UniTask>)handlers[i])(plan);
+                plays[i] = ((Func<T, UniTask>)handlers[i])(value);
             }
             await UniTask.WhenAll(plays);
         }

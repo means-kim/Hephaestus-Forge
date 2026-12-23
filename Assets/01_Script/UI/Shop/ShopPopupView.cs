@@ -1,5 +1,6 @@
 using System;
 using Cysharp.Threading.Tasks;
+using Cysharp.Threading.Tasks.Triggers;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -73,7 +74,7 @@ public class ShopPopupView : MonoBehaviour
             _cancel.action.performed += Cancel;
         }
         _refresh.onClick.AddListener(() => RefreshAsync().Forget());
-        _effects.BindCards(_cards);
+        _effects.BindCards(_cards, _popup.transform, _probability.font);
         for (int i = 0; i < _cards.Length; ++i)
         {
             int slot = i;
@@ -262,18 +263,21 @@ public class ShopPopupView : MonoBehaviour
             return;
         }
         _data = next;
-        bool displayed = _notice.Draw(next.Version, next.HasNew, _popup.activeInHierarchy);
+        bool visible = _popup.activeInHierarchy;
+        bool displayed = _notice.Draw(next.Version, visible ? next.HasNew : next.HasFreshOffer, visible);
         _replace.gameObject.SetActive(false);
         _newBadge.SetActive(_notice.Badge);
+        string cost = next.RefreshLabel;
+        string odds = next.ProbabilityLabel;
+        string refreshInfo = $"갱신 · {cost}\n첫 새 상품\n{odds}";
         for (int i = 0; i < _cards.Length; ++i)
         {
             _cards[i].Show(_data.Cards[i]);
-            _mini?[i].Draw(_data.Cards[i], _notice.Badge, _notice.Pulse);
+            _mini?[i].Draw(next.Cards[i], _notice.Badge, _notice.Pulse, refreshInfo);
         }
 
-        var p = _data.Probability;
-        _probability.text = $"첫 새 상품 · 일반 {p.CommonWeight:F2}% / 희귀 {p.RareWeight:F2}% / 전설 {p.LegendaryWeight:F2}%";
-        _cost.text = _data.Free > 0 ? $"무료 {_data.Free}회" : $"{_data.Cost} 에테르";
+        _probability.text = $"첫 새 상품 · {odds}";
+        _cost.text = cost;
         _refresh.interactable = _data.CanRefresh;
         if (displayed)
         {
@@ -360,12 +364,19 @@ public class ShopPopupView : MonoBehaviour
         {
             _warningMessage.text = "강화할 방법이 모두 사라질 수 있습니다. 계속하시겠습니까?";
             _warning.SetActive(true);
-            return await _choice.Task;
+            if (!_warning.activeInHierarchy)
+            {
+                return false;
+            }
+            // 경고만 숨겨지면 상시 활성인 상점의 OnDisable은 호출되지 않는다.
+            var hidden = _warning.GetAsyncDisableTrigger().OnDisableAsync();
+            var (answered, approved) = await UniTask.WhenAny(_choice.Task, hidden);
+            return answered && approved;
         }
         finally
         {
             _choice = null;
-            if (_warning != null)
+            if (_warning != null && _warning.activeSelf)
             {
                 _warning.SetActive(false);
             }

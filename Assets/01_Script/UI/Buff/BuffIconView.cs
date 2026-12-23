@@ -17,6 +17,23 @@ public class BuffIconView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private Vector3 _rest;
     private float _pulse;
     private int _seconds;
+    private CanvasGroup _group;
+
+    // 획득 아이콘이 날아와 도착할 때까지 칸의 자리만 남기고 숨긴다.
+    public void SetArriving(bool arriving)
+    {
+        if (_group == null)
+        {
+            if (!arriving)
+            {
+                return;
+            }
+            _group = gameObject.AddComponent<CanvasGroup>();
+        }
+
+        _group.alpha = arriving ? 0 : 1;
+        _group.blocksRaycasts = !arriving;
+    }
 
     public void Bind(BuffBarView owner, BuffVisualCatalog catalog, BuffStateDto item, bool usesDecreased)
     {

@@ -46,6 +46,8 @@ public class CurrencyNoticeView : MonoBehaviour
         Unsubscribe();
         _showCurrencyChangesUseCase.NoticeRequested += Show;
         _showCurrencyChangesUseCase.MotionRequested += Play;
+        _showCurrencyChangesUseCase.GainCleared += ClearGain;
+        _showCurrencyChangesUseCase.EnhancementCleared += ClearEnhancement;
         _showCurrencyChangesUseCase.ShortageResolved += ClearShortage;
     }
 
@@ -87,7 +89,26 @@ public class CurrencyNoticeView : MonoBehaviour
         {
             _showCurrencyChangesUseCase.NoticeRequested -= Show;
             _showCurrencyChangesUseCase.MotionRequested -= Play;
+            _showCurrencyChangesUseCase.GainCleared -= ClearGain;
+            _showCurrencyChangesUseCase.EnhancementCleared -= ClearEnhancement;
             _showCurrencyChangesUseCase.ShortageResolved -= ClearShortage;
+        }
+    }
+
+    private void ClearGain(CurrencyType type)
+    {
+        _motions[type == CurrencyType.Gold ? 0 : 2]?.Clear();
+    }
+
+    private void ClearEnhancement()
+    {
+        if (_motions[0]?.Reason == CurrencyReason.GreatSuccessRefund)
+        {
+            _motions[0].Clear();
+        }
+        if (_motions[1]?.Reason == CurrencyReason.EnhancementCost)
+        {
+            _motions[1].Clear();
         }
     }
 

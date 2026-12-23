@@ -7,6 +7,8 @@ public class ShopCard
     public RelicDto Relic { get; set; }
     public ShopPurchaseState State { get; private set; }
     public int Missing { get; private set; }
+    public bool IsFresh => Slot.IsNewSlot && CanShowNew;
+    private bool CanShowNew => !Slot.IsPurchased && !Slot.IsLocked;
     public bool HighlightSynergy => !Slot.IsPurchased && Candidates.Length > 0;
     public string PriceLabel => State == ShopPurchaseState.InsufficientEther
         ? $"<color=#FF6666>{Relic.Price} 에테르</color>" : $"{Relic.Price} 에테르";

@@ -20,6 +20,15 @@ public class EnhanceInfoView : MonoBehaviour
     private int _tier;
     private bool _hasCombo;
 
+    // 결과 연출이 콤보 강조를 겹쳐 그릴 글자
+    public TMP_Text ComboLabel => _comboText;
+
+    // 교체, 판매나 실패로 콤보가 사라졌다.
+    public event System.Action ComboClosed;
+
+    // 회차에 다시 들어왔다.
+    public event System.Action Restored;
+
     public void SetComboArt(GameFeelArtCatalog art)
     {
         _art = art;
@@ -65,6 +74,7 @@ public class EnhanceInfoView : MonoBehaviour
         Unsubscribe();
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
+        _getEnhanceDisplayUseCase.Restored += NotifyRestored;
         Show();
     }
 
@@ -75,8 +85,11 @@ public class EnhanceInfoView : MonoBehaviour
         if (_getEnhanceDisplayUseCase != null)
         {
             _getEnhanceDisplayUseCase.Changed -= Show;
+            _getEnhanceDisplayUseCase.Restored -= NotifyRestored;
         }
     }
+
+    private void NotifyRestored() => Restored?.Invoke();
 
     private void Show()
     {
@@ -96,6 +109,7 @@ public class EnhanceInfoView : MonoBehaviour
         _probabilityText.text = EnhanceText.GetProbabilities(display.Breakdown.Final, display.Preview.IsFinal);
         _comboText.text = EnhanceText.GetCombo(display.Combo);
         _comboText.color = EnhanceText.ComboColor(display.ComboTier);
+        bool closed = _hasCombo && display.Combo == 0;
         _hasCombo = display.Combo > 0;
         _tier = display.ComboTier;
         DrawComboArt();
@@ -109,5 +123,9 @@ public class EnhanceInfoView : MonoBehaviour
             _laurel.SetActive(display.ComboTier == ComboTier.Platinum);
         }
         _targetText.text = EnhanceText.GetTarget(display.TargetLevel);
+        if (closed)
+        {
+            ComboClosed?.Invoke();
+        }
     }
 }
