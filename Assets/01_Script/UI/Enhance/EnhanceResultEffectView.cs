@@ -38,7 +38,7 @@ public class EnhanceResultEffectView : MonoBehaviour
 
         _playEnhanceEffectUseCase = playEnhanceEffectUseCase;
         _playEnhanceEffectUseCase.ResultRequested += Play;
-        _playEnhanceEffectUseCase.StrikeRequested += Strike;
+        _playEnhanceEffectUseCase.StrikeRequested += BeginSwing;
         _textOrigin = _resultText.rectTransform.anchoredPosition;
         _shakeOrigin = _shakeRoot.localPosition;
         Hide();
@@ -56,7 +56,7 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         _sounds.Cancel();
         _playCount++;
-        _audioSource?.Stop();
+        StopSound();
         Hide();
     }
 
@@ -67,21 +67,19 @@ public class EnhanceResultEffectView : MonoBehaviour
         if (_playEnhanceEffectUseCase != null)
         {
             _playEnhanceEffectUseCase.ResultRequested -= Play;
-            _playEnhanceEffectUseCase.StrikeRequested -= Strike;
+            _playEnhanceEffectUseCase.StrikeRequested -= BeginSwing;
         }
     }
 
-    private void Strike(EnhancePresentationPlan plan)
+    private void BeginSwing(EnhancePresentationPlan plan)
     {
-        if (!isActiveAndEnabled || !_sounds.Strike(plan))
+        if (isActiveAndEnabled)
         {
-            return;
+            _sounds.BeginSwing(plan, _catalog, StopSound, PlaySound);
         }
-
-        // 강화 전용 소스에서 지난 결과음만 끊고, 이번 타격의 잔향은 결과음과 함께 둔다.
-        _audioSource?.Stop();
-        PlaySound(_catalog.StrikeSound);
     }
+
+    private void StopSound() => _audioSource?.Stop();
 
     private void PlaySound(AudioClip clip)
     {

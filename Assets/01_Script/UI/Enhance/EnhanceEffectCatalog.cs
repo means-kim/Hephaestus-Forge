@@ -10,10 +10,40 @@ public class EnhanceEffectCatalog : ScriptableObject
     // 파괴나 하락을 막았을 때는 결과 대신 이 연출을 쓴다.
     [SerializeField] private EnhanceEffect _protection;
 
+    private enum HammerClip
+    {
+        Hammer01,
+        Hammer02,
+        Hammer03,
+        Hammer04,
+        Hammer05
+    }
+
     [SerializeField] private AudioClip _strikeSound;
+    [SerializeField] private AudioClip[] _strikeVariants = new AudioClip[4];
+    [SerializeField] private HammerClip _hammer;
+    [SerializeField] private AudioClip _swingSound;
     [SerializeField] private AudioClip[] _comboSounds = new AudioClip[4];
 
     public AudioClip StrikeSound => _strikeSound;
+
+    public AudioClip SwingSound => _swingSound;
+
+    // 변형음은 인스펙터에서 선택한다. 이전 카탈로그와 비어 있는 칸은 기본음을 쓴다.
+    public AudioClip SelectedStrikeSound
+    {
+        get
+        {
+            int index = (int)_hammer - 1;
+            if (index < 0 || index >= (_strikeVariants?.Length ?? 0))
+            {
+                return _strikeSound;
+            }
+
+            AudioClip variant = _strikeVariants[index];
+            return variant != null ? variant : _strikeSound;
+        }
+    }
 
     // 1~4단계에 덧붙이는 공명음
     public AudioClip GetComboSound(int tier)
@@ -48,18 +78,31 @@ public class EnhanceEffectCatalog : ScriptableObject
         EnhanceEffect greatEffect = _results.Single(item => item.Type == EnhanceResultType.GreatSuccess);
         EnhanceEffect destruction = _results.Single(item => item.Type == EnhanceResultType.Destruction);
 
+        var variants = new AudioClip[4];
+        for (int i = 0; i < variants.Length; i++)
+        {
+            variants[i] = LoadClip($"SE01_Hammer_{i + 2:00}", optional: true);
+        }
+
+        _swingSound = LoadClip("SE32_Swing", optional: true);
+        _strikeVariants = variants;
         _strikeSound = hammer;
         successEffect.Sound = success;
         greatEffect.Sound = great;
         destruction.Sound = broken;
     }
 
-    private static AudioClip LoadClip(string name)
+    private static AudioClip LoadClip(string name, bool optional = false)
     {
         string path = $"Assets/05_Audio/SFX/Enhancement/{name}.wav";
         var clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(path);
         if (clip == null || clip.samples == 0)
         {
+            if (optional)
+            {
+                return null;
+            }
+
             throw new InvalidOperationException($"강화 효과음을 읽을 수 없습니다. {path}");
         }
 

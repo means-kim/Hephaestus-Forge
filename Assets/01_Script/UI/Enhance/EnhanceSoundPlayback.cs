@@ -1,48 +1,59 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
-// 타격과 공개 사이에 화면이 닫히거나 다음 타격이 오면 이전 결과를 버린다.
+// 한 번의 휘두르기와 그 결과에 같은 음원은 한 번만 쓴다.
 public class EnhanceSoundPlayback
 {
-    private EnhancePresentationPlan _pending;
+    private readonly HashSet<AudioClip> _played = new();
+    private EnhancePresentationPlan _current;
+    private bool _revealed;
 
-    public bool Strike(EnhancePresentationPlan plan)
+    public bool BeginSwing(EnhancePresentationPlan plan, EnhanceEffectCatalog catalog, Action stop, Action<AudioClip> play)
     {
-        if (_pending == plan)
+        if (_current == plan)
         {
             return false;
         }
 
-        _pending = plan;
+        stop();
+        _current = plan;
+        _revealed = false;
+        _played.Clear();
+        // 타격음이 휘두르기에도 지정된 경우 접촉 순간을 우선한다.
+        if (catalog.SwingSound != catalog.SelectedStrikeSound)
+        {
+            PlayOnce(catalog.SwingSound, play);
+        }
+
         return true;
     }
 
-    public void Cancel() => _pending = null;
+    public void Cancel()
+    {
+        _current = null;
+        _played.Clear();
+    }
 
     public bool Reveal(EnhancePresentationPlan plan, EnhanceEffectCatalog catalog, Action<AudioClip> play)
     {
-        if (_pending != plan)
+        if (_current != plan || _revealed)
         {
             return false;
         }
 
-        _pending = null;
-        AudioClip result = catalog.Get(plan).Sound;
-        AudioClip combo = catalog.GetComboSound(plan.ComboEffectTier);
-        PlayDistinct(result);
-        if (combo != result)
-        {
-            PlayDistinct(combo);
-        }
-
+        _revealed = true;
+        PlayOnce(catalog.SelectedStrikeSound, play);
+        PlayOnce(catalog.Get(plan).Sound, play);
+        PlayOnce(catalog.GetComboSound(plan.ComboEffectTier), play);
         return true;
+    }
 
-        void PlayDistinct(AudioClip clip)
+    private void PlayOnce(AudioClip clip, Action<AudioClip> play)
+    {
+        if (clip != null && _played.Add(clip))
         {
-            if (clip != null && clip != catalog.StrikeSound)
-            {
-                play(clip);
-            }
+            play(clip);
         }
     }
 }

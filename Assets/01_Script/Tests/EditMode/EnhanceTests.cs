@@ -298,16 +298,103 @@ public class EnhanceTests
             combos.GetArrayElementAtIndex(0).objectReferenceValue = catalog.Get(next).Sound;
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
-            Assert.IsTrue(playback.Strike(old));
-            Assert.IsFalse(playback.Strike(old));
+            int stops = 0;
+            bool Swing(EnhancePresentationPlan plan) => playback.BeginSwing(plan, catalog, () => stops++, played.Add);
+
+            Assert.IsTrue(Swing(old));
+            Assert.IsFalse(Swing(old));
+            Assert.That(played, Is.EqualTo(new[] { catalog.SwingSound }));
             playback.Cancel();
             Assert.IsFalse(playback.Reveal(old, catalog, played.Add));
-            Assert.IsTrue(playback.Strike(old));
-            Assert.IsTrue(playback.Strike(next));
+            Assert.IsTrue(Swing(old));
+            Assert.IsTrue(Swing(next));
             Assert.IsFalse(playback.Reveal(old, catalog, played.Add));
             Assert.IsTrue(playback.Reveal(next, catalog, played.Add));
             Assert.IsFalse(playback.Reveal(next, catalog, played.Add));
-            Assert.That(played, Is.EqualTo(new[] { catalog.Get(next).Sound }));
+            Assert.IsFalse(Swing(next));
+            Assert.That(stops, Is.EqualTo(3));
+            Assert.That(played, Is.EqualTo(new[]
+            {
+                catalog.SwingSound, catalog.SwingSound, catalog.SwingSound, catalog.SelectedStrikeSound, catalog.Get(next).Sound
+            }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
+    public void 망치_변형을_선택하고_다시_연결해도_선택을_유지한다()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            AssertClip(catalog.SwingSound, "SE32_Swing");
+            for (int i = 0; i < 5; i++)
+            {
+                var serialized = new SerializedObject(catalog);
+                serialized.FindProperty("_hammer").enumValueIndex = i;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                catalog.LoadEnhancementSounds();
+                AssertClip(catalog.SelectedStrikeSound, $"SE01_Hammer_{i + 1:00}");
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
+    public void 선택한_변형과_휘두르기_음원이_없으면_결과_공개에_기본음을_쓴다()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            var serialized = new SerializedObject(catalog);
+            serialized.FindProperty("_hammer").enumValueIndex = 4;
+            serialized.FindProperty("_strikeVariants").GetArrayElementAtIndex(3).objectReferenceValue = null;
+            serialized.FindProperty("_swingSound").objectReferenceValue = null;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var playback = new EnhanceSoundPlayback();
+            var played = new List<AudioClip>();
+            var plan = Plan(Result("success", 10, 11));
+            playback.BeginSwing(plan, catalog, () => { }, played.Add);
+            Assert.That(played, Is.Empty);
+            playback.Reveal(plan, catalog, played.Add);
+            Assert.That(played, Is.EqualTo(new[] { catalog.StrikeSound, catalog.Get(plan).Sound }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
+    public void 휘두르기와_결과에_같은_변형음을_지정하면_타격_때만_재생한다()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            var serialized = new SerializedObject(catalog);
+            serialized.FindProperty("_hammer").enumValueIndex = 1;
+            serialized.FindProperty("_swingSound").objectReferenceValue =
+                serialized.FindProperty("_strikeVariants").GetArrayElementAtIndex(0).objectReferenceValue;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var plan = Plan(Result("success", 10, 11));
+            catalog.Get(plan).Sound = catalog.SelectedStrikeSound;
+            var playback = new EnhanceSoundPlayback();
+            var played = new List<AudioClip>();
+            playback.BeginSwing(plan, catalog, () => { }, played.Add);
+            Assert.That(played, Is.Empty);
+            playback.Reveal(plan, catalog, played.Add);
+            Assert.That(played, Is.EqualTo(new[] { catalog.SelectedStrikeSound }));
         }
         finally
         {
