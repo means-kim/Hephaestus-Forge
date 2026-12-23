@@ -21,9 +21,9 @@ public class RelicBarView : MonoBehaviour
     [SerializeField] private Button _close;
 
     private RequestStatusManager _status;
-    private MoveRelicUseCase _move;
-    private GetRelicMovePreviewUseCase _preview;
-    private GetRelicSummaryUseCase _summaryUseCase;
+    private Func<int, int, UniTask<RpcResponseDto<MoveRelicResponseDto>>> _move;
+    private Func<int, int, int, UniTask<RelicMovePreview>> _preview;
+    private Func<int, UniTask<RelicStatSummary>> _readSummary;
     private InputAction _open;
     private Func<string, RelicDto> _definition;
     private Func<string, RelicGradeDto> _grade;
@@ -34,6 +34,8 @@ public class RelicBarView : MonoBehaviour
     private int _selected;
     private int _combo;
     private bool _pending;
+    private int _layoutVersion;
+    private int _purchaseVersion;
     private int _previewVersion;
     private RelicSlotView[] _views;
 
@@ -51,10 +53,18 @@ public class RelicBarView : MonoBehaviour
         GetRelicSummaryUseCase summary, InputAction open, Func<string, RelicDto> definition,
         Func<string, RelicGradeDto> grade, Func<string, string> synergy)
     {
+        if (_status != null)
+        {
+            _purchaseVersion++;
+            InvalidateLayout();
+            Close();
+            _state = null;
+        }
+
         _status = status;
-        _move = move;
-        _preview = preview;
-        _summaryUseCase = summary;
+        _move = move.ExecuteAsync;
+        _preview = preview.ExecuteAsync;
+        _readSummary = summary.ExecuteAsync;
         _open = open;
         _definition = definition;
         _grade = grade;
@@ -83,25 +93,58 @@ public class RelicBarView : MonoBehaviour
 
     private void OnDisable()
     {
-        CancelDrag(_pointer);
+        _purchaseVersion++;
+        InvalidateLayout();
         Close();
+    }
+
+    // 새 배치 또는 화면 전환 뒤에는 이전 요청과 그 finally가 현재 입력을 바꾸지 않는다.
+    private void InvalidateLayout()
+    {
+        _layoutVersion++;
+        _pending = false;
+        CancelDrag(_pointer);
     }
 
     public async UniTask RefreshAsync(int combo)
     {
+        InvalidateLayout();
+        int version = _layoutVersion;
         _combo = combo;
-        var state = await _summaryUseCase.ExecuteAsync(combo);
-        if (this == null)
+        _pending = true;
+        try
+        {
+            await ReadLayoutAsync(version);
+        }
+        finally
+        {
+            EndRequest(version);
+        }
+    }
+
+    private async UniTask ReadLayoutAsync(int version, int? selected = null)
+    {
+        var state = await _readSummary(_combo);
+        if (this == null || version != _layoutVersion)
         {
             return;
         }
 
+        _selected = selected ?? _selected;
         Show(state);
+    }
+
+    private void EndRequest(int version)
+    {
+        if (version == _layoutVersion)
+        {
+            _pending = false;
+        }
     }
 
     public void Show(RelicStatSummary state)
     {
-        CancelDrag(_pointer);
+        InvalidateLayout();
         _state = state;
         foreach (var slot in Views)
         {
@@ -130,11 +173,12 @@ public class RelicBarView : MonoBehaviour
             return null;
         }
 
-        return _catalog.GetIcon(info.AssetKey) ?? _catalog.GetIcon(info.RelicId);
+        return _catalog.GetIcon(info.AssetKey, info.RelicId);
     }
 
     public UniTask AcquireAsync(ShopResponseDto result)
     {
+        int version = ++_purchaseVersion;
         var effect = Views.FirstOrDefault(slot => slot.Index == result.RelicSlot)?.Effects;
         if (effect == null || !isActiveAndEnabled)
         {
@@ -142,7 +186,18 @@ public class RelicBarView : MonoBehaviour
         }
 
         var info = _definition(result.RelicId);
-        return effect.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
+        var animation = effect.AcquireAsync(Icon(info), _grade(info.Grade), _catalog, info.AssetKey);
+        return AwaitAcquisitionAsync(version, animation);
+    }
+
+    private async UniTask AwaitAcquisitionAsync(int version, UniTask animation)
+    {
+        await animation;
+        // 다른 슬롯의 구매가 먼저 시작돼도 이전 구매가 시너지로 넘어가지 않게 한다.
+        if (version != _purchaseVersion)
+        {
+            throw new OperationCanceledException();
+        }
     }
 
     public void PlayResult(EnhancePresentationPlan plan)
@@ -167,7 +222,7 @@ public class RelicBarView : MonoBehaviour
             }
 
             var info = _definition(cue.RelicId);
-            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey).Forget();
+            slot.Effects.PlayAsync(cue, Icon(info), _grade(info.Grade), _catalog, info.AssetKey, _status).Forget();
         }
     }
 
@@ -194,7 +249,7 @@ public class RelicBarView : MonoBehaviour
 
     private void Toggle()
     {
-        if (!CanInteract || _pointer != null)
+        if (!CanInteract)
         {
             return;
         }
@@ -229,6 +284,7 @@ public class RelicBarView : MonoBehaviour
     {
         if (IsOpen)
         {
+            CancelDrag(_pointer);
             _popup.SetActive(false);
             PopupChanged?.Invoke(false);
         }
@@ -260,7 +316,7 @@ public class RelicBarView : MonoBehaviour
     private async UniTask PreviewAsync(int index)
     {
         int version = ++_previewVersion;
-        var result = await _preview.ExecuteAsync(_from, index, _combo);
+        var result = await _preview(_from, index, _combo);
         if (this == null || version != _previewVersion)
         {
             return;
@@ -354,13 +410,13 @@ public class RelicBarView : MonoBehaviour
 
     public void Drop(int index, PointerEventData data)
     {
-        if (!CanInteract || data != _pointer)
+        if (_pointer == null || data != _pointer)
         {
             return;
         }
 
         CancelDrag(data);
-        if (_from != index)
+        if (CanInteract && _from != index)
         {
             MoveAsync(_from, index).Forget();
         }
@@ -368,37 +424,45 @@ public class RelicBarView : MonoBehaviour
 
     private async UniTask MoveAsync(int from, int to)
     {
+        int version = ++_layoutVersion;
         _pending = true;
         try
         {
             // 응답이 확정될 때까지 원래 배치를 유지한다.
-            var result = await _move.ExecuteAsync(from, to);
-            if (this == null)
+            var result = await _move(from, to);
+            if (this == null || version != _layoutVersion)
             {
                 return;
             }
 
-            if (result?.Success == true)
+            // GameRequestManager는 이미 지난 응답을 null로 돌려준다.
+            if (result == null)
             {
-                _selected = to;
-                await RefreshAsync(_combo);
+                return;
             }
-            else
+            if (!result.Success)
             {
                 _summary.text = "이동하지 못했습니다.\n" + RelicText.Stats(_state);
+                return;
             }
+
+            await ReadLayoutAsync(version, to);
+        }
+        catch (OperationCanceledException)
+        {
+            // 취소된 요청은 현재 화면에 거절 문구를 남기지 않는다.
         }
         catch (Exception exception)
         {
-            Debug.LogException(exception);
-            if (this != null)
+            if (this != null && version == _layoutVersion)
             {
+                Debug.LogException(exception);
                 _summary.text = "이동하지 못했습니다.\n" + RelicText.Stats(_state);
             }
         }
         finally
         {
-            _pending = false;
+            EndRequest(version);
         }
     }
 }
