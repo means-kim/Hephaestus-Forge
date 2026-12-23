@@ -43,6 +43,16 @@ public class RunOpeningTests
             Assert.IsFalse(requests.IsInputLocked);
             Assert.AreEqual(0.45f, forge.alpha);
             Assert.AreEqual(0, hidden.alpha);
+
+            var buffer = typeof(RunOpeningView).GetField("_panelAlpha", Flags);
+            var first = buffer.GetValue(view);
+            hidden.alpha = 0.7f;
+            view.Play(requests, true);
+            Assert.AreSame(first, buffer.GetValue(view));
+            Object.DestroyImmediate(forge.gameObject);
+            typeof(RunOpeningView).GetMethod("OnDisable", Flags).Invoke(view, null);
+            Assert.AreEqual(0.7f, hidden.alpha);
+            Assert.IsFalse(requests.IsInputLocked);
         }
         finally
         {

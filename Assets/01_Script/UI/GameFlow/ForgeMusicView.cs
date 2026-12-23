@@ -7,6 +7,7 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private readonly ForgeMusicMix _mix = new();
     private readonly AudioSource[] _playing = new AudioSource[ForgeMusicMix.LayerCount];
+    private readonly AudioClip[] _clips = new AudioClip[ForgeMusicMix.LayerCount];
     private readonly float[] _volumes = new float[ForgeMusicMix.LayerCount];
     private GetForgeStageUseCase _stages;
     private LeaveRunUseCase _leave;
@@ -74,20 +75,21 @@ public sealed class ForgeMusicView : MonoBehaviour
 
     private void ScheduleLoops()
     {
-        var clips = new AudioClip[_layers.Length];
-        for (int i = 0; i < _layers.Length; i++)
+        int count = Mathf.Min(_layers.Length, _clips.Length);
+        for (int i = 0; i < count; i++)
         {
             var source = _layers[i];
-            if (source != null && source.isActiveAndEnabled)
-            {
-                clips[i] = source.clip;
-            }
+            _clips[i] = source != null && source.isActiveAndEnabled ? source.clip : null;
         }
 
         // 아직 안 들리는 악기도 같은 시각에 시작해 성장 시 박자를 유지한다.
         double start = AudioSettings.dspTime + 0.1;
-        foreach (int slot in ForgeMusicMix.UniqueSlots(clips))
+        for (int slot = 0; slot < count; slot++)
         {
+            if (!ForgeMusicMix.FirstClip(_clips, slot))
+            {
+                continue;
+            }
             var source = _layers[slot];
             _playing[slot] = source;
             _volumes[slot] = source.volume;
@@ -147,8 +149,9 @@ public sealed class ForgeMusicView : MonoBehaviour
             {
                 _playing[i].Stop();
                 _playing[i].volume = _volumes[i];
-                _playing[i] = null;
             }
+            _playing[i] = null;
+            _clips[i] = null;
         }
     }
 }

@@ -38,6 +38,10 @@ public sealed class FinalChallengeView : MonoBehaviour
     private bool _suspended;
 
     public event Action EntryFinished;
+    public event Action Enabled;
+    public bool IsActive => _sequence.Active;
+
+    private void OnEnable() => Enabled?.Invoke();
 
     // 활성 장비가 최종 도전 화면에 실제로 진입했을 때만 호출한다.
     public void Enter(bool alreadySeen)
@@ -231,9 +235,12 @@ public sealed class FinalChallengeView : MonoBehaviour
         {
             return;
         }
-        _hold.Completed -= CompleteHold;
-        Restore();
+        if (_hold != null)
+        {
+            _hold.Completed -= CompleteHold;
+        }
         _sequence.Leave();
+        Restore();
         _suspended = false;
         if (_music != null)
         {
@@ -253,16 +260,43 @@ public sealed class FinalChallengeView : MonoBehaviour
         {
             _challengeButton.enabled = false;
         }
-        _frame.anchoredPosition = _origin;
-        _frame.localScale = _scale;
-        _rune.localRotation = _rotation;
-        _surroundings.alpha = _alpha;
-        _gauge.alpha = 0;
-        _energy.alpha = 0;
-        _caption.alpha = 0;
-        _column.alpha = 0;
-        _entryBlocker.SetActive(false);
-        _effects.SetActive(false);
+        if (_frame != null)
+        {
+            _frame.anchoredPosition = _origin;
+            _frame.localScale = _scale;
+        }
+        if (_rune != null)
+        {
+            _rune.localRotation = _rotation;
+        }
+        if (_surroundings != null)
+        {
+            _surroundings.alpha = _alpha;
+        }
+        if (_gauge != null)
+        {
+            _gauge.alpha = 0;
+        }
+        if (_energy != null)
+        {
+            _energy.alpha = 0;
+        }
+        if (_caption != null)
+        {
+            _caption.alpha = 0;
+        }
+        if (_column != null)
+        {
+            _column.alpha = 0;
+        }
+        if (_entryBlocker != null)
+        {
+            _entryBlocker.SetActive(false);
+        }
+        if (_effects != null)
+        {
+            _effects.SetActive(false);
+        }
         _beat = false;
         if (_heartbeat != null)
         {

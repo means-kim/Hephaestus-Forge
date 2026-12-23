@@ -135,8 +135,14 @@ public class EndingView : MonoBehaviour
 
     private static void Read(InputActionReference source, ref bool held, ref bool pressed)
     {
-        foreach (var control in source.action.controls)
+        if (source == null || source.action == null)
         {
+            return;
+        }
+        var controls = source.action.controls;
+        for (int i = 0; i < controls.Count; i++)
+        {
+            var control = controls[i];
             if (control is not ButtonControl button)
             {
                 continue;
@@ -159,12 +165,30 @@ public class EndingView : MonoBehaviour
 
     private void SelectPanels(Phase phase)
     {
-        _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
-        _detail.SetActive(phase == Phase.Detail);
-        _continue.interactable = false;
-        _completion.gameObject.SetActive(phase == Phase.Codex);
-        _story.SetActive(phase == Phase.Story);
-        _credits.gameObject.SetActive(phase == Phase.Credits);
+        if (_birth != null)
+        {
+            _birth.gameObject.SetActive(phase == Phase.Birth || phase == Phase.Detail);
+        }
+        if (_detail != null)
+        {
+            _detail.SetActive(phase == Phase.Detail);
+        }
+        if (_continue != null)
+        {
+            _continue.interactable = false;
+        }
+        if (_completion != null)
+        {
+            _completion.gameObject.SetActive(phase == Phase.Codex);
+        }
+        if (_story != null)
+        {
+            _story.SetActive(phase == Phase.Story);
+        }
+        if (_credits != null)
+        {
+            _credits.gameObject.SetActive(phase == Phase.Credits);
+        }
     }
 
     private void ShowPhase()
@@ -264,13 +288,26 @@ public class EndingView : MonoBehaviour
         _sequence = null;
         _input.Dispose();
         _input = null;
-        _birth.StopAudio();
+        if (_birth != null)
+        {
+            _birth.StopAudio();
+        }
         if (_creditsMusic != null)
         {
             _creditsMusic.Stop();
         }
-        _continue.onClick.RemoveListener(Click);
-        _overlay.SetActive(false);
+        if (_continue != null)
+        {
+            _continue.onClick.RemoveListener(Click);
+        }
+        _clicked = false;
+        _lines = null;
+        _codex = null;
+        _runId = null;
+        if (_overlay != null)
+        {
+            _overlay.SetActive(false);
+        }
         SelectPanels(Phase.Done);
     }
 }

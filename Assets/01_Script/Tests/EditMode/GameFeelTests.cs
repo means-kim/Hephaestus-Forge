@@ -5,6 +5,38 @@ using NUnit.Framework;
 public class GameFeelTests
 {
     [Test]
+    public void DisabledPlayerDoesNotCancelNextRunWhenDestroyed()
+    {
+        var root = new UnityEngine.GameObject("GameFeel");
+        try
+        {
+            var view = root.AddComponent<GameFeelView>();
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            feel.BeginRun("first");
+            int cancellations = 0;
+            feel.Cancelled += () => cancellations++;
+            view.Initialize(feel);
+            view.Initialize(feel);
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            void Invoke(string name) => typeof(GameFeelView).GetMethod(name, Flags).Invoke(view, null);
+            Invoke("OnDisable");
+            Assert.AreEqual(1, cancellations);
+            Invoke("OnEnable");
+            Invoke("OnEnable");
+            Invoke("OnDisable");
+            Assert.AreEqual(2, cancellations);
+            feel.BeginRun("second");
+            Invoke("OnDestroy");
+            Assert.AreEqual(3, cancellations);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void OnlyConfirmedCurrentRequestIsConsumedOnce()
     {
         var manager = new GameFeelManager();
