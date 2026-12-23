@@ -2000,6 +2000,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: HephaestusForge::EvolutionEffectView
   _equipment: {fileID: 2043444849}
   _flash: {fileID: 244311077}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
 --- !u!4 &244311079
 Transform:
   m_ObjectHideFlags: 0
@@ -16775,6 +16776,8 @@ MonoBehaviour:
   _comboFragments: {fileID: 0}
   _comboSmoke: {fileID: 0}
   _laurelFade: {fileID: 0}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
+  _comboInfo: {fileID: 999464201}
 --- !u!1001 &946506315
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17456,6 +17459,7 @@ MonoBehaviour:
   _equipment: {fileID: 163143438}
   _goldIcon: {fileID: 1640886689}
   _sound: {fileID: 1032307590}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
 --- !u!82 &1032307590
 AudioSource:
   m_ObjectHideFlags: 0
@@ -19895,6 +19899,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::HammerView
   _forgeStageView: {fileID: 1892217680}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
 --- !u!114 &1253041612
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28977,6 +28982,7 @@ MonoBehaviour:
   _hit: {fileID: 0}
   _particles: {fileID: 0}
   _audio: {fileID: 0}
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
 --- !u!114 &163143440
 MonoBehaviour:
   m_ObjectHideFlags: 0

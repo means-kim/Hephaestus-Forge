@@ -190,6 +190,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ShopEffectView
   _animator: {fileID: 648201862393072310}
+  _flip: {fileID: 0}
+  _goldRing: {fileID: 0}
 --- !u!114 &5599963757542649476
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5037,6 +5039,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 432d8665bc018ba4fbad083855db4675, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ShopCardView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _synergyGlow: {fileID: 5073833023061202415}
   _synergyIcon: {fileID: 3401591469056088047}
   _description: {fileID: 8301474163823192712}
@@ -8476,6 +8479,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 432d8665bc018ba4fbad083855db4675, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ShopCardView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _synergyGlow: {fileID: 4507220841113036342}
   _synergyIcon: {fileID: 3705592749096127741}
   _description: {fileID: 3683746575593445249}
@@ -8577,6 +8581,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 432d8665bc018ba4fbad083855db4675, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::ShopCardView
+  _gameFeelArt: {fileID: 11400000, guid: 274ccb62a75ec2142932e4cef834f5c8, type: 2}
   _synergyGlow: {fileID: 2142544753991608189}
   _synergyIcon: {fileID: 6857099217515651160}
   _description: {fileID: 731884245693741409}
