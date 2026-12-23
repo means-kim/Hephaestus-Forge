@@ -14,7 +14,7 @@ async function one(q,p){
     assert.equal(data.length,1,q)
     return Object.values(data[0])[0]
 }
-const {request}=require('./request.cjs')({one,assert})
+const {prepare,request,reconnect}=require('./request.cjs')({one,assert})
 const save=()=>one('select to_jsonb(g) from game_saves g')
 const valid=async()=>assert.equal(await one('select _save_valid(g) from game_saves g'),true)
 const load=async(mode='check')=>request('load_game',{mode,execution_id:id()},{load:true})
@@ -202,6 +202,60 @@ async function codex(){
     assert.equal((await save()).shop_state.free_refresh_remaining,0)
     assert.equal(await events('codex_completed'),1)
 }
+// 최초 응답은 비교에만 쓴다. 이후 진행은 저장을 다시 읽어 결정한다.
+async function lost(name,payload,options){
+    const send=await prepare(name,payload,options)
+    const first=await send()
+    assert.equal(first.success,true,name+' '+first.error_code)
+    assert.deepEqual(Object.keys(first).sort(),
+        ['error_code','message','request_id','result','save_version','state_changes','success'])
+    const snapshot=async()=>{
+        const state={}
+        for(const table of ['game_saves','save_backups','processed_requests','game_runs','player_statistics',
+            'codex_entries','game_events','sale_logs','currency_logs','enhancement_logs','destruction_logs']){
+            state[table]=await rows('select to_jsonb(t) from '+table+' t order by to_jsonb(t)')
+        }
+        return state
+    }
+    return async()=>{
+        const before=await snapshot()
+        assert.deepEqual(await send(),first,name+' delayed replay')
+        assert.deepEqual(await snapshot(),before,name+' replay changed data')
+    }
+}
+async function spentSale(){
+    await level(50,1000,995)
+    const retry=await lost('sell_equipment',{equipment_id:(await save()).equipment_state.instance_id})
+    await reconnect()
+    assert.equal((await save()).current_ether,999)
+    await shop(['R07','R01','R03'])
+    await purchase({slot_index:0,relic_id:'R07'})
+    assert.equal((await save()).current_ether,998)
+    await retry()
+    assert.equal(await one('select count(*) from sale_logs'),1)
+    assert.equal(await one("select count(*) from currency_logs where currency_type='ether' and change_type='sale'"),1)
+}
+async function lostRestart(){
+    await level(0,10)
+    const old=await save()
+    await draw(.96,.99)
+    const retryEnd=await lost('enhance_equipment',{equipment_id:old.equipment_state.instance_id,buff_timer:null})
+    assert.equal((await load()).result.run.status,'game_over')
+    const retryStart=await lost('start_game',{execution_id:id()},{load:true})
+    const current=await save()
+    assert.notEqual(current.run_id,old.run_id)
+    await reconnect()
+    await reconnect()
+    assert.equal((await save()).run_id,current.run_id)
+    await retryStart()
+    await retryEnd()
+    assert.equal(await one('select count(*) from game_runs'),2)
+    assert.equal(await one('select total_game_overs from player_statistics'),1)
+    for(const [run,type,count] of [[old.run_id,'run_end',1],[old.run_id,'run_game_over',1],
+        [current.run_id,'run_start',1],[current.run_id,'run_restarted',1],[current.run_id,'run_resume',2]]){
+        assert.equal(await one('select count(*) from game_events where run_id=$1 and event_type=$2',[run,type]),count,type)
+    }
+}
 async function cap(){
     await level(50,1000,995)
     const sale=await request('sell_equipment',{equipment_id:(await save()).equipment_state.instance_id},{replay:true})
@@ -257,6 +311,19 @@ async function limit(){
     await assert.rejects(one("select _flow_search(_flow_context(auth.uid()),true)"),{code:'P0001',message:'LIMIT'})
     await exec('rollback to instrument; release instrument')
 }
+async function access(){
+    for(const role of ['anon','authenticated']){
+        for(const table of ['game_saves','save_backups','processed_requests','game_events',
+            'enhancement_logs','sale_logs','currency_logs','destruction_logs']){
+            assert.equal(await one("select has_any_column_privilege($1,$2,'select,insert,update') or has_table_privilege($1,$2,'delete')",
+                [role,'public.'+table]),false,role+' '+table)
+        }
+        assert.deepEqual(await rows(`select proname from pg_proc where pronamespace='public'::regnamespace
+            and (proname in ('remove_relic','_run_request') or left(proname,5)='_log_')
+            and has_function_privilege($1,oid,'execute')`,[role]),[])
+    }
+    console.log('access OK')
+}
 async function scenario(name,test) {
     await exec('begin')
     try {
@@ -276,7 +343,8 @@ async function main(){
     const dir='supabase/migrations/'
     const files=fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.sql')).sort()
     for(const f of files) await run(dir+f)
-    for(const test of [clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit]) await scenario(test.name,test)
+    await access()
+    for(const test of [spentSale,lostRestart,clear,broken,protectedFinal,over,lastPurchase,chain,codex,cap,logFailure,limit]) await scenario(test.name,test)
     for(const win of [true,false]) await scenario('R09 '+(win?'hit':'miss'),()=>saleChance(win))
     for(const table of ['auth.users','game_saves','game_runs','processed_requests','game_events']){
         assert.equal(await one('select count(*) from '+table),0,table+' rollback')
