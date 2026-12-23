@@ -433,10 +433,13 @@ public class GameInstaller : MonoBehaviour
         if (_storageBinder != null)
         {
             _storageBinder.Initialize(
-                new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager),
-                new SwapEquipmentUseCase(storageManager), new MoveStorageSlotUseCase(storageManager),
-                new SellAndStoreUseCase(storageManager, playSaleEffectUseCase), sellStoredEquipmentUseCase, bulkSellUseCase,
+                new ResolveStorageInputUseCase(storageManager), new StoreEquipmentUseCase(storageManager, playEquipmentEffectUseCase),
+                new SwapEquipmentUseCase(storageManager, playEquipmentEffectUseCase), new MoveStorageSlotUseCase(storageManager),
+                new SellAndStoreUseCase(storageManager, playSaleEffectUseCase, playEquipmentEffectUseCase),
+                sellStoredEquipmentUseCase, bulkSellUseCase,
                 tutorialUseCase, _contentIcons.GetEquipment, () => watchRunContextUseCase.Combo);
+            playEnhanceEffectUseCase.ResultRequested += plan =>
+                _storageBinder.PlayAutoStoredAsync(plan.Result.AutoAction).Forget();
             sellActiveEquipmentUseCase.IsStorageBlocked = () => _storageBinder.BlocksGameplay;
             gameObject.AddComponent<StorageInputBinder>().Initialize(
                 _storageBinder, inputGate, _anvilDropArea, _enhanceInputView, _sellInputView, _relicBarView);
