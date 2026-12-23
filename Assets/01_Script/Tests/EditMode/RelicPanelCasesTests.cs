@@ -1,0 +1,184 @@
+﻿using System;
+using System.Reflection;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+public class RelicPanelCasesTests
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private GameObject _root;
+    private RelicBarView _bar;
+    private SynergyPanelView _panel;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Relic/RelicBar.prefab"));
+        _bar = _root.GetComponentInChildren<RelicBarView>(true);
+        _panel = _root.GetComponentInChildren<SynergyPanelView>(true);
+        Set(_bar, "_status", new RequestStatusManager());
+        Set(_bar, "_definition", new Func<string, RelicDto>(id => new RelicDto
+        {
+            RelicId = id,
+            Name = "유물 " + id,
+            Grade = id == "R11" ? "rare" : "legendary",
+            EffectText = "파괴 방지"
+        }));
+        Set(_bar, "_grade", new Func<string, RelicGradeDto>(grade => new RelicGradeDto
+        {
+            Name = grade == "rare" ? "희귀" : "전설",
+            ColorHex = grade == "rare" ? "#34D5BF" : "#FFC542"
+        }));
+    }
+
+    [TearDown]
+    public void TearDown() => Object.DestroyImmediate(_root);
+
+    // REL-TC-68~71. 중간 빈칸이 있어도 마지막 슬롯을 당기지 않는다.
+    [Test]
+    public void FifthSlotKeepsGradeCounterAndTooltipAfterReplacingConsumableWithCharge()
+    {
+        var slots = Field<RectTransform>(_bar, "_slots");
+        Assert.AreEqual(5, slots.childCount);
+        var last = slots.GetChild(4).GetComponent<RelicSlotView>();
+        var item = new UserRelicDto { SlotIndex = 4, RelicId = "R11", MaxUses = 5, ConsumedUses = 4, Multiplier = 1m };
+        _bar.Show(new RelicStatSummary(new[] { item }));
+        Assert.AreEqual("1/5", Text(last, "_counter"));
+        Assert.AreEqual(new Color32(52, 213, 191, 255), Tint(last, "_frame"));
+        _bar.Hover(4);
+        Assert.That(Text(_bar, "_tooltip"), Does.Contain("유물 R11").And.Contain("희귀").And.Contain("남은 횟수 1/5"));
+
+        var charged = new UserRelicDto { SlotIndex = 4, RelicId = "R18", MaxCharges = 3, CurrentCharges = 2, Multiplier = 1m };
+        _bar.Show(new RelicStatSummary(new[] { charged }));
+        Assert.IsFalse(Field<Component>(_bar, "_tooltip").transform.parent.gameObject.activeSelf);
+        _bar.Hover(4);
+        Assert.AreEqual(new Color32(255, 197, 66, 255), Tint(last, "_frame"));
+        Assert.AreEqual("2/3", Text(last, "_counter"));
+        Assert.That(Text(_bar, "_tooltip"), Does.Contain("충전 2/3").And.Not.Contain("R11"));
+        Assert.AreEqual("—", Text(slots.GetChild(3).GetComponent<RelicSlotView>(), "_label"));
+    }
+
+    // REL-TC-73. 요약을 교체하면 이전 회차의 수치가 남지 않는다.
+    [Test]
+    [SetCulture("ko-KR")]
+    public void SummaryUsesLatestBonusesAndCombinedProtectionCount()
+    {
+        var state = new RelicStatSummary(new[]
+        {
+            new UserRelicDto { SlotIndex = 0, RelicId = "R11", MaxUses = 5, ConsumedUses = 4 },
+            new UserRelicDto { SlotIndex = 3, RelicId = "R18", CurrentCharges = 2 }
+        });
+        state.Add("success_rate", 0.025m);
+        state.Add("cost_reduction", 0.2m);
+        state.Add("sale_bonus", 0.1m);
+        _bar.Show(state);
+        Assert.That(Text(_bar, "_summary"), Does.Contain("성공 +2.5%").And.Contain("비용 ×0.8")
+            .And.Contain("판매 ×1.1").And.Contain("보호 3회"));
+        _bar.Show(new RelicStatSummary(Array.Empty<UserRelicDto>()));
+        Assert.That(Text(_bar, "_summary"), Does.Contain("보호 0회").And.Not.Contain("2.5%"));
+    }
+
+    // SYN-TC-56, 57, 61, 67. 같은 행이 공개 상태를 바꿔도 직전 이름과 색상을 노출하지 않는다.
+    [Test]
+    public void ReusedBadgeRestoresSilhouetteAndRevealsOnlyProgressAndHint()
+    {
+        var status = Active("S01");
+        Refresh(status);
+        var row = Field<SynergyBadgeView[]>(_panel, "_rows")[0];
+        Assert.That(Text(row, "_details"), Does.Contain("3 / 3").And.Contain("재료 R01"));
+        Assert.AreEqual(new Color32(255, 214, 90, 255), Tint(row, "_name"));
+        status.IsActive = false;
+        status.OwnedCount = 0;
+        status.Discovery = SynergyDiscoveryState.Undiscovered;
+        Refresh(status);
+        Assert.AreEqual("???", Text(row, "_name"));
+        Assert.AreEqual((Color32)Color.black, Tint(row, "_icon"));
+        Assert.AreEqual("필요 유물 3개\n발견 힌트", Text(row, "_details"));
+        status.Discovery = SynergyDiscoveryState.Revealed;
+        status.OwnedCount = 1;
+        Refresh(status);
+        Assert.AreEqual((Color32)Color.white, Tint(row, "_icon"));
+        Assert.That(Text(row, "_details"), Does.Contain("1 / 3").And.Contain("발견 힌트").And.Not.Contain("재료"));
+    }
+
+    // SYN-TC-56, 63, 70. 복원·해제 시 HUD만 갱신하고 완성 연출을 시작하지 않는다.
+    [Test]
+    public void RestoreAndDeactivateReuseHudWithoutCelebration()
+    {
+        var first = Active("S01");
+        var second = Active("S03");
+        Refresh(second, first);
+        var hud = Field<SynergyBadgeView[]>(_panel, "_hud");
+        Assert.AreEqual("활성 시너지 2개", Text(_panel, "_activeCount"));
+        Assert.AreEqual("이름 S01", Text(hud[0], "_name"));
+        Assert.AreEqual("이름 S03", Text(hud[1], "_name"));
+        Assert.AreEqual(new Color32(255, 242, 194, 255), Tint(hud[1], "_name"));
+        var catalog = Field<SynergyVisualCatalog>(_panel, "_catalog");
+        var icon = Field<Component>(hud[0], "_icon");
+        Assert.AreEqual(catalog.Get("S01"), icon.GetType().GetProperty("sprite").GetValue(icon));
+        first.IsActive = false;
+        Refresh(second, first);
+        Assert.AreEqual("이름 S03", Text(hud[0], "_name"));
+        Assert.IsFalse(hud[1].gameObject.activeSelf);
+        second.IsActive = false;
+        Refresh(second, first);
+        Assert.IsFalse(hud[0].gameObject.activeSelf);
+        Assert.AreEqual("활성 시너지 0개", Text(_panel, "_activeCount"));
+        Assert.IsNull(Field<SynergyChangeDto>(_panel, "_lastChange"));
+    }
+
+    private static SynergyStatus Active(string id) => new SynergyStatus
+    {
+        SynergyId = id,
+        IsActive = true,
+        OwnedCount = 3,
+        Discovery = SynergyDiscoveryState.Completed,
+        EffectText = "효과"
+    };
+
+    private void Refresh(params SynergyStatus[] statuses)
+    {
+        var slots = new[]
+        {
+            new UserRelicDto { RelicId = "R01" },
+            new UserRelicDto { RelicId = "R06", SlotIndex = 1 },
+            new UserRelicDto { RelicId = "R07", SlotIndex = 2 },
+            new UserRelicDto { RelicId = "R11", SlotIndex = 3 },
+            new UserRelicDto { RelicId = "R18", SlotIndex = 4 }
+        };
+        int count = statuses.Length == 1 ? statuses[0].OwnedCount : 5;
+        var summary = new RelicStatSummary(Array.FindAll(slots, slot => slot.SlotIndex < count));
+        Set(_panel, "_status", new Func<UniTask<SynergyStatus[]>>(() => UniTask.FromResult(statuses)));
+        Set(_panel, "_summary", new Func<int, UniTask<RelicStatSummary>>(_ => UniTask.FromResult(summary)));
+        Set(_panel, "_combo", new Func<int>(() => 0));
+        Set(_panel, "_hint", new Func<string, string>(_ => "발견 힌트"));
+        Set(_panel, "_relicName", new Func<string, string>(id => "재료 " + id));
+        Set(_panel, "_rule", new Func<string, SynergyDto>(id => new SynergyDto
+        {
+            SynergyId = id,
+            Name = "이름 " + id,
+            RequiredRelicIds = id == "S01" ? new[] { "R01", "R06", "R07" } : new[] { "R06", "R11", "R18" },
+            ThemeColor = id == "S01" ? "#FFD65A" : "#FFF2C2",
+            SortOrder = id == "S01" ? 1 : 2
+        }));
+        _panel.RefreshAsync().GetAwaiter().GetResult();
+    }
+
+    private static void Set(Component view, string field, object value) =>
+        view.GetType().GetField(field, Private).SetValue(view, value);
+
+    private static T Field<T>(Component view, string field) =>
+        (T)view.GetType().GetField(field, Private).GetValue(view);
+
+    private static string Text(Component view, string field) =>
+        new SerializedObject(Field<Component>(view, field)).FindProperty("m_text").stringValue;
+
+    private static Color32 Tint(Component view, string field)
+    {
+        var graphic = Field<Component>(view, field);
+        return (Color)graphic.GetType().GetProperty("color").GetValue(graphic);
+    }
+}
