@@ -40,6 +40,9 @@ public class EnhanceResultEffectView : MonoBehaviour
     private int _playCount;
     private readonly EnhanceSoundPlayback _sounds = new();
 
+    // 엔딩 회상용. 회차와 첫 타격 여부는 연결부에서 관리한다.
+    public event System.Action<AudioClip, float> StrikePlayed;
+
     public void Initialize(PlayEnhanceEffectUseCase playEnhanceEffectUseCase)
     {
         if (_playEnhanceEffectUseCase != null)
@@ -119,19 +122,23 @@ public class EnhanceResultEffectView : MonoBehaviour
 
     private void PlaySound(AudioClip clip)
     {
-        if (!_final && clip == _sounds.Strike)
+        bool strike = !_final && clip == _sounds.Strike;
+        bool dedicated = strike && _hammerAudio != null;
+        AudioSource source = dedicated ? _hammerAudio : _audioSource;
+        if (source == null || !source.isActiveAndEnabled)
         {
-            if (_hammerAudio != null)
-            {
-                _hammerAudio.pitch = Random.Range(0.97f, 1.03f);
-                _hammerAudio.PlayOneShot(clip);
-                return;
-            }
+            return;
         }
 
-        if (clip != null && _audioSource != null)
+        if (dedicated)
         {
-            _audioSource.PlayOneShot(clip);
+            source.pitch = Random.Range(0.97f, 1.03f);
+        }
+
+        source.PlayOneShot(clip);
+        if (strike)
+        {
+            StrikePlayed?.Invoke(clip, source.pitch);
         }
     }
 
