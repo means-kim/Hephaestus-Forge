@@ -133,7 +133,8 @@ public class SellManager
                     confirmed = await confirm(preview);
                 }
                 // 확인창의 잠금만 반환한 뒤 외부 잠금을 다시 검사한다.
-                if (!confirmed || IsBlockedByOthers || session != _buffManager.Presentation.Session)
+                if (!confirmed || IsBlockedByOthers || session != _buffManager.Presentation.Session
+                    || !MatchesConfirmation(equipments, preview))
                 {
                     return null;
                 }
@@ -159,6 +160,28 @@ public class SellManager
         {
             SetState(SaleState.Idle);
         }
+    }
+
+    // 확인 중 수신한 상태가 대상이나 정산을 바꾸면 원래 동의로 판매하지 않는다.
+    private bool MatchesConfirmation(IReadOnlyList<EquipmentInstance> equipments, SalePreview shown)
+    {
+        foreach (var item in equipments)
+        {
+            var current = item.SlotIndex.HasValue
+                ? _equipmentManager.Storage.FirstOrDefault(stored => stored?.SlotIndex == item.SlotIndex)
+                : _equipmentManager.Active;
+            if (current == null || current.InstanceId != item.InstanceId
+                || current.CurrentLevel != item.CurrentLevel || current.InitialLevel != item.InitialLevel)
+            {
+                return false;
+            }
+        }
+
+        var latest = Preview(equipments);
+        return latest.Gold == shown.Gold && latest.Ether == shown.Ether
+            && latest.ConfirmLevel == shown.ConfirmLevel
+            && latest.LostEffectIds.Count == shown.LostEffectIds.Count
+            && latest.LostEffectIds.All(shown.LostEffectIds.Contains);
     }
 
     private void SetState(SaleState state)
