@@ -78,3 +78,7 @@
 - SYN-21 → [CDX-06](../codex/tasks.md)
 - SYN-22 → [CDX-08](../codex/tasks.md)
 - SYN-23 → [ANA-11](../analytics/tasks.md)
+
+## 게임필 연동 · 시너지와 재탄생
+
+- [ ] [GF-08·12](../game-feel/tasks.md) SYN-15·17에서 이중 완성, 보호에 따른 S05 미발동, +51 → +25와 +99 → +49 계승, S06으로 남은 콤보를 확인한다.

@@ -367,7 +367,7 @@ _equipment_snapshot(p_user uuid) returns jsonb
 | Repository | 없음 | 장비 전용 RPC가 없다. 기획 데이터는 Core `MasterDataManager`, 인스턴스는 다른 기능 응답과 `load_game`으로 받는다 |
 
 - `EquipmentManager`는 다른 기능 UseCase(강화, 판매, 보관함, Core)가 응답 `state_changes.active_equipment`, `state_changes.storage`를 넘겨 주면 갱신한다(§0-3.1 허용 방향).
-- 연출 트리거는 강화·판매·보관함 UseCase가 만든 연출 계획이 정한다. 장비 UI는 요청받은 연출만 재생한다. 응답을 `EquipmentManager`에 적용한 뒤 `await PlayEquipmentEffectUseCase.ExecuteAsync(effect)`를 부른다. `FinalEvolution`은 7초 연출이 끝나면 돌아오므로 그다음에 결과 화면을 연다.
+- 연출 트리거는 강화·판매·보관함 UseCase가 만든 연출 계획이 정한다. 장비 UI는 요청받은 연출만 재생한다. 응답을 `EquipmentManager`에 적용한 뒤 `await PlayEquipmentEffectUseCase.ExecuteAsync(effect)`를 부른다. `FinalEvolution`은 7초 연출이 끝나면 돌아오므로 완료 후 게임 진행의 초심 상세 확인으로 넘긴다.
 - 등급 색상은 `color_hex`를 `ColorUtility.TryParseHtmlString`으로 UI에서 바꾼다(Domain은 문자열만 다룬다).
 - 참조 방향: `UI/Equipment` → `Equipment` UseCase → `EquipmentManager` → Domain.
 
@@ -441,3 +441,9 @@ _equipment_snapshot(p_user uuid) returns jsonb
 ## EQ-11 장비 이름표의 한글 표시
 
 TMP 기본 대체 목록에 갈무리11 Regular 동적 SDF를 등록한다. 이름표는 기존 기본 폰트의 숫자와 기호를 유지하고 한글과 한자는 갈무리11에서 찾는다. WebGL에서도 운영체제 글꼴에 의존하지 않도록 원본 TTF를 참조한다. 서버에서 받는 이름이 바뀌어도 글자를 추가할 수 있도록 1024×1024 아틀라스를 필요할 때 늘린다.
+
+## 게임필 연동 · 외형과 초심
+
+EquipmentVisualCatalog와 기존 외형 이력을 사용한다. 장비 UUID가 달라지면 이전 효과를 정리한다. 10단위와 승급은 확대를 공유하고 자동 판매·보관된 장비의 효과는 새 검에 적용하지 않는다. 초심 7초는 한 번만 재생하고 완료를 게임 진행에 넘긴다.
+
+공통 재생과 회수는 [ADR-014](../game-feel/adr.md)를 따른다.
