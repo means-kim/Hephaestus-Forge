@@ -51,6 +51,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     public bool Ready => _input?.Ready == true;
     internal bool SharedCancel { get; set; }
+    internal TutorialUseCase Tutorial { private get; set; }
     internal event Action Opened;
 
     internal bool TryDismiss()
@@ -69,7 +70,12 @@ public class StorageSlotBarView : MonoBehaviour
 
     private bool HasInteraction => _pause != null || _dragPause != null;
 
-    private bool Available => !BlocksRequest && _input.Available;
+    // 버튼 리스너는 컴포넌트를 꺼도 호출될 수 있다.
+    private bool AcceptsInput => enabled && Tutorial?.AllowsOtherInput != false;
+
+    private bool Available => AcceptsInput && RequestAvailable;
+
+    private bool RequestAvailable => !BlocksRequest && _input.Available;
 
     private bool BlocksRequest => _busy || _dragPause != null;
 

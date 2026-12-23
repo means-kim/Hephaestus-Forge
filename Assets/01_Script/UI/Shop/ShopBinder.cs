@@ -20,6 +20,7 @@ public class ShopBinder : MonoBehaviour
         }
         _displayed = displayed ?? throw new ArgumentNullException(nameof(displayed));
         _popup.SharedCancel = true;
+        _popup.Tutorial = tutorial;
         _popup.BindMini(_slots, sprite, grade);
         _popup.Bind(open, view, refresh, purchase, toggle, leave, lastChance);
         _popup.Displayed += _displayed;

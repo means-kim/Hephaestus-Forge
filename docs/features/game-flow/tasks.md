@@ -230,6 +230,9 @@ dotnet format Tools/Lint/Lint.csproj --verify-no-changes --severity warn --inclu
 
 ### FLW-34·50 안내 이력
 
+- [x] 2026-12-23 상점과 보관함의 버튼 진입 시 안내 이력과 입력 잠금을 다시 검사한다. TutorialTests·TutorialVisualTests 8건을 .NET NUnitLite로 확인했다. 이력 전, T01 중, 성공 후 잠금 유지, 해제, 회차 이탈과 T04 → T05, 전체 스킵을 포함한다.
+- Unity 미확인. 새 회차 이력 수신 전과 T01 중 축소 상품·보관 버튼과 단축키를 누른다. 첫 성공 연출이 끝나기 전에는 메뉴가 열리지 않아야 한다. 이후 메뉴를 열어 ESC로 닫고 Space 첫 강화와 도움말 입력이 겹치지 않는지 확인한다.
+
 - [x] FLW-34·50 조건 판정과 안내 대기열 연결용 UseCase, FLW-12 안내 저장 변경분과 롤백 시험 작성
 - [ ] FLW-12·34·50 강화 RPC의 T01 키 대조, SQL 적용, 씬 입력과 도움말 연결, 최종 확률 표시와 Unity 확인
   - **남은 확인** T01 서버 기록 외에 씬 입력·도움말·최종 확률 표시를 확인한다.

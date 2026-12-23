@@ -8,14 +8,15 @@ public class TutorialTests
     private TutorialUseCase _actions;
     private TutorialDisplayQueue _queue;
     private BuffManager _buffs;
+    private RequestStatusManager _status;
 
     [SetUp]
     public void SetUp()
     {
-        var status = new RequestStatusManager();
-        _buffs = new BuffManager(status, new BuffTimer(() => 0));
+        _status = new RequestStatusManager();
+        _buffs = new BuffManager(_status, new BuffTimer(() => 0));
         _tutorial = new TutorialManager(_buffs);
-        _actions = new TutorialUseCase(_tutorial, status);
+        _actions = new TutorialUseCase(_tutorial, _status);
         _queue = new TutorialDisplayQueue();
         _actions.Bind(_queue.Load, _queue.Enqueue, () => _queue.Close(true));
     }
@@ -57,6 +58,28 @@ public class TutorialTests
         string payload = JsonSerializer.Serialize(_tutorial.Changes(out _));
         StringAssert.DoesNotContain("first_completed", payload);
         StringAssert.DoesNotContain("T01", payload);
+    }
+
+    [Test]
+    public void MenuInputWaitsForFirstSuccessAndUnlockInEitherOrder()
+    {
+        Assert.IsFalse(_actions.AllowsOtherInput);
+        _tutorial.Load(new TutorialHistoryDto());
+        using (_status.LockInput())
+        {
+            Assert.IsFalse(_actions.CanStrike);
+            Assert.IsFalse(_actions.AllowsOtherInput);
+        }
+        Assert.IsTrue(_actions.CanStrike);
+        Assert.IsFalse(_actions.AllowsOtherInput);
+        using (_status.LockInput())
+        {
+            _tutorial.FirstConfirmed();
+            Assert.IsFalse(_actions.AllowsOtherInput);
+        }
+        Assert.IsTrue(_actions.AllowsOtherInput);
+        _tutorial.Leave();
+        Assert.IsFalse(_actions.AllowsOtherInput);
     }
 
     [Test]

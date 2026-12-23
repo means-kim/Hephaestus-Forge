@@ -18,6 +18,7 @@ public class StorageBinder : MonoBehaviour
         }
         _tutorial = tutorial ?? throw new ArgumentNullException(nameof(tutorial));
         _bar.SharedCancel = true;
+        _bar.Tutorial = tutorial;
         _bar.Initialize(input, store, swap, move, combined, sell, bulk, sprite, combo);
         _bar.Opened += Opened;
     }
