@@ -12,6 +12,7 @@ public class ShopReplaceView : MonoBehaviour
     private Action<ShopReplacement> _buy;
     private ShopReplacement _selected;
     private ShopReplacement[] _choices;
+    private TMP_Text[] _labels;
     private TMP_Text _confirmLabel;
     private string _confirmText;
 
@@ -34,7 +35,49 @@ public class ShopReplaceView : MonoBehaviour
         }
         if (_confirmLabel != null)
         {
-            _confirmLabel.text = working ? "처리 중…" : _confirmText;
+            _confirmLabel.text = working ? "처리 중…" : ConfirmLabel(_selected, _confirmText);
+        }
+    }
+
+    internal static string ConfirmLabel(ShopReplacement selected, string ready)
+    {
+        if (selected == null)
+        {
+            return "대상 선택 필요";
+        }
+        return selected.Missing > 0 ? $"{selected.Missing} 에테르 부족" : ready;
+    }
+
+    // 경고를 취소하면 같은 대상을 유지한다. 교체창을 새로 열 때는 포커스만 이동한다.
+    internal void FocusTarget()
+    {
+        var target = _selected ?? Array.Find(_choices, option => option.Missing == 0);
+        if (target != null)
+        {
+            _slots[target.Move.Removed.SlotIndex].Select();
+        }
+    }
+
+    private void MarkTarget()
+    {
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_labels[i] == null)
+            {
+                continue;
+            }
+            string label = _slots[i].interactable ? $"유물 {i + 1}" : "빈 칸";
+            _labels[i].text = _selected?.Move.Removed.SlotIndex == i
+                ? $"<color=#FFD475>[ {label} ]</color>" : label;
+        }
+    }
+
+    internal void BindPressGuard(Func<bool> canPress)
+    {
+        ShopActionHint.Guard(_confirm, canPress);
+        foreach (var slot in _slots)
+        {
+            ShopActionHint.Guard(slot, canPress);
         }
     }
 
@@ -53,6 +96,7 @@ public class ShopReplaceView : MonoBehaviour
         _buy = buy;
         _selected = null;
         _choices = card.Choices;
+        _labels ??= Array.ConvertAll(_slots, slot => slot.GetComponentInChildren<TMP_Text>(true));
         gameObject.SetActive(true);
         _detail.text = "교체할 유물을 선택하세요.";
         foreach (var button in _slots)
@@ -67,6 +111,8 @@ public class ShopReplaceView : MonoBehaviour
             button.onClick.AddListener(() => Select(option));
         }
         SetWorking(false);
+        MarkTarget();
+        FocusTarget();
     }
 
     private void Select(ShopReplacement option)
@@ -77,7 +123,8 @@ public class ShopReplaceView : MonoBehaviour
             return;
         }
         _selected = option;
-        _confirm.interactable = option.Missing == 0;
+        SetWorking(false);
+        MarkTarget();
         _detail.text = option.Description();
     }
 }

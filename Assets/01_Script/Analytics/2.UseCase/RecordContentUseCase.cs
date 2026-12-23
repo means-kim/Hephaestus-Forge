@@ -26,8 +26,11 @@ public class RecordContentUseCase
         _currencyManager = currencyManager;
         _codexManager = codexManager;
         _getNowMs = getNowMs;
+        // 프레임 사이에 책을 덮고 다시 펴도 두 방문을 구분한다.
+        _codexManager.OpenChanged += UpdateCodex;
         _consentManager.Changed += Forget;
         _eventManager.ReturningToTitle += () => Update(false);
+        _shopManager.StateChanged += OnShopStateChanged;
     }
 
     // 프레임마다 받는다. 회차에서 나오면 화면이 아직 정리되지 않았어도 닫힌 것으로 본다.
@@ -36,8 +39,11 @@ public class RecordContentUseCase
         bool isPlaying = _runManager.IsPlaying;
         UpdateShop(isPlaying && _shopManager.State != ShopState.Closed);
         UpdateStorage(isPlaying && isStorageOpen);
-        UpdateSimple(_codex, isPlaying && _codexManager.IsOpen, AnalyticsEventType.CodexOpen, AnalyticsEventType.CodexClose);
+        UpdateCodex(_codexManager.IsOpen);
     }
+
+    private void UpdateCodex(bool isOpen) =>
+        UpdateSimple(_codex, _runManager.IsPlaying && isOpen, AnalyticsEventType.CodexOpen, AnalyticsEventType.CodexClose);
 
     // 보관함은 닫은 뒤에만 다시 열림을 알린다. 프레임 사이에 재진입해도 앞 방문과 나눈다.
     public void OpenStorage()
@@ -53,6 +59,15 @@ public class RecordContentUseCase
     public void ViewCodexContent(string contentId)
     {
         _eventManager.Record(AnalyticsEventType.CodexContentViewed, contentId, null, null);
+    }
+
+    // 한 프레임 안의 닫기와 재진입도 구분한다. 교체 확인과 연출은 같은 방문에 속한다.
+    private void OnShopStateChanged(ShopState state)
+    {
+        if (_runManager.IsPlaying)
+        {
+            UpdateShop(state != ShopState.Closed);
+        }
     }
 
     private void UpdateShop(bool isOpen)

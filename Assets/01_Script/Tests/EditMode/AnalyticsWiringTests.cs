@@ -127,6 +127,17 @@ public class AnalyticsWiringTests
     public void MenuEntryRequiresFreshFinalHold(bool relic, bool keyboard)
     {
         var button = Find<HoldButtonView>();
+        var final = (FinalEnhanceUseCase)Get(Find<FinalEnhancePanel>(), "_finalEnhanceUseCase");
+        var manager = (EnhanceManager)Get(final, "_enhanceManager");
+        var id = Guid.NewGuid();
+        Set(Get(manager, "_equipmentManager"), "Active", new EquipmentInstance(
+            new EquipmentInstanceDto { InstanceId = id, CurrentLevel = 99, HighestLevel = 99 }));
+        Set(manager, "_data", new EnhanceStateDto
+        {
+            PausedEquipmentId = id,
+            Preview = new EnhancePreviewDto { EquipmentId = id, Level = 99, IsFinal = true, IsAffordable = true }
+        });
+        Assert.That(final.CanExecute, Is.True);
         Set(Find<FinalChallengeBinder>(), "_active", true);
         for (var parent = button.transform; parent != null; parent = parent.parent)
         {

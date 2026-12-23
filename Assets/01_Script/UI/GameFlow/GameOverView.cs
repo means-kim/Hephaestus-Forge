@@ -208,6 +208,7 @@ public class GameOverView : MonoBehaviour
         }
         _input.Dispose();
         _input = null;
+        _skipResumeFrame = false;
         _effectsPaused = false;
         _resumeAsh = false;
         _fallingAsh.Hide();

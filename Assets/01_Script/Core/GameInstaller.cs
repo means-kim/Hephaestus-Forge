@@ -298,7 +298,7 @@ public class GameInstaller : MonoBehaviour
         var watchRunContextUseCase = new WatchRunContextUseCase(runManager, runStateManager, enhanceManager);
         var setEnhanceTargetUseCase = new SetEnhanceTargetUseCase(enhanceManager);
         var getEnhanceDisplayUseCase = new GetEnhanceDisplayUseCase(enhanceManager);
-        var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager);
+        var getForgeStageUseCase = new GetForgeStageUseCase(runStateManager, masterDataManager);
         var leaveRunUseCase = new LeaveRunUseCase(runManager);
         var getRecoveryUseCase = new GetRecoveryUseCase(gameFlowManager);
         var abandonRunUseCase = new AbandonRunUseCase(gameFlowManager, playTimeManager);

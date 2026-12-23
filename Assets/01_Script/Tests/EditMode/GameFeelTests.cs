@@ -71,6 +71,68 @@ public class GameFeelTests
         }
     }
 
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void InterruptedChainLeavesNextScreenUntouched(bool lateHit, bool frameOnly)
+    {
+        var root = new UnityEngine.GameObject("Chain", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var frame = (UnityEngine.RectTransform)root.transform;
+            var flash = root.AddComponent<UnityEngine.CanvasGroup>();
+            var view = root.AddComponent<GameFeelView>();
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(GameFeelView).GetField("_frame", Flags).SetValue(view, frame);
+            typeof(GameFeelView).GetField("_flash", Flags).SetValue(view, flash);
+            void Call(string name, params object[] args) => typeof(GameFeelView).GetMethod(name, Flags).Invoke(view, args);
+            void Strike(string id) => Call("Play", new GameFeelPlan(new GameFeelInput("run", id, GameFeelResult.GreatSuccess)));
+            flash.alpha = 0;
+            Strike("first");
+            Call("Advance", 0.1f, true);
+            Call("Advance", 0.1f, true);
+            Strike("second");
+            Call("Advance", 0.1f, true);
+            Call("Advance", 0.05f, true);
+            Assert.Greater(flash.alpha, 0);
+            if (frameOnly)
+            {
+                Call("Advance", 0.05f, false);
+            }
+            else
+            {
+                Call("OnApplicationFocus", false);
+            }
+            Assert.Zero(flash.alpha);
+            var rest = new UnityEngine.Vector2(12, 34);
+            frame.anchoredPosition = rest;
+            flash.alpha = 0.25f;
+            if (lateHit)
+            {
+                Strike("late");
+            }
+            if (!frameOnly)
+            {
+                Call("OnApplicationFocus", true);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                Call("Advance", 0.05f, true);
+                Assert.AreEqual(rest, frame.anchoredPosition);
+                Assert.AreEqual(0.25f, flash.alpha);
+            }
+            Strike("fresh");
+            Call("Advance", 0.1f, true);
+            Call("Advance", 0.05f, true);
+            Assert.Greater(flash.alpha, 0.25f);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void FinalZoomResumesOnlyAfterBothSignals(bool focusFirst)

@@ -29,6 +29,8 @@ public sealed class GameFeelView : MonoBehaviour
     private bool _poseApplied;
     private bool _hitStopped;
     private bool _suspended;
+    private bool _frameHidden;
+    private bool _chained;
     private float _age;
     private FinalImpactClock _finalClock;
     private int _strikeFrame;
@@ -81,9 +83,11 @@ public sealed class GameFeelView : MonoBehaviour
         {
             return;
         }
+        bool chained = _plan != null && plan.Focus != GameFeelFocus.Final;
         RestoreFrame();
         _finishClearSound = false;
         _plan = plan;
+        _chained = chained;
         if (plan.Focus == GameFeelFocus.Final)
         {
             // 첫 1초에는 직전 일반 타격에서 이미 시작한 잔향과 입자도 남기지 않는다.
@@ -99,6 +103,12 @@ public sealed class GameFeelView : MonoBehaviour
         {
             // 다음 타격이 화면을 교체해도 이전 기록음은 원래 타격의 종료 시점에 낸다.
             _recordDue.Enqueue(_recordTime + NormalDuration);
+        }
+        // 가려진 동안 늦게 도착한 일반 타격은 복귀 화면에 예약하지 않는다.
+        if ((Hidden || _frameHidden) && _finalClock == null)
+        {
+            RestoreFrame();
+            return;
         }
         _age = 0;
         _burst = false;
@@ -155,6 +165,7 @@ public sealed class GameFeelView : MonoBehaviour
     private void OnApplicationFocus(bool focused)
     {
         _focused = focused;
+        _frameHidden = false;
         if (!focused)
         {
             SuspendStrike();
@@ -172,7 +183,15 @@ public sealed class GameFeelView : MonoBehaviour
         // 본편이나 게임 오버로 넘어가 자세가 끝난 뒤에도 소리와 입자는 남아 있을 수 있다.
         _finishClearSound = false;
         ClearPresentation();
-        RestorePose();
+        // 앞 타격을 교체한 연타의 잔여 흔들림과 섬광은 새 화면에 이어 그리지 않는다.
+        if (_chained)
+        {
+            RestoreFrame();
+        }
+        else
+        {
+            RestorePose();
+        }
     }
 
     private void Update() => AdvanceFrame(Time.frameCount, Time.unscaledDeltaTime, Application.isFocused);
@@ -189,6 +208,7 @@ public sealed class GameFeelView : MonoBehaviour
 
     private void Advance(float delta, bool focused)
     {
+        _frameHidden = !focused;
         if (Hidden)
         {
             return;
@@ -302,6 +322,7 @@ public sealed class GameFeelView : MonoBehaviour
         }
         RestorePose();
         _plan = null;
+        _chained = false;
         _finalClock = null;
     }
 
@@ -334,6 +355,7 @@ public sealed class GameFeelView : MonoBehaviour
     private void ResetEffects()
     {
         RestoreFrame();
+        _frameHidden = false;
         _recordDue.Clear();
         _recordTime = 0;
         // +100 직후의 회차 종료에서만 SE29 잔향과 SE25를 함께 보존한다.

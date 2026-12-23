@@ -25,12 +25,16 @@ public class HoldButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHand
     private bool _focused = true;
     private bool _paused;
 
+    // 다른 요청이나 창이 막는 동안에는 새 홀드를 받지 않고 진행 중인 홀드도 취소한다.
+    public Func<bool> CanHold { get; set; }
+
     public event Action HoldStarted;
     public event Action HoldCanceled;
     public event Action Completed;
 
     private bool Holding => _keyboard || _pointerId.HasValue;
     private bool Visible => _focused && !_paused;
+    private bool Allowed => CanHold?.Invoke() != false;
     private bool Available => isActiveAndEnabled && !_entering;
     public bool IsSelected => isActiveAndEnabled && EventSystem.current?.currentSelectedGameObject == gameObject;
     public bool HasPendingInput => Holding || IsSelected;
@@ -63,6 +67,10 @@ public class HoldButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHand
         }
 
         if (_waitForRelease && SpaceDown(out _))
+        {
+            return;
+        }
+        if (!Allowed)
         {
             return;
         }
@@ -130,9 +138,19 @@ public class HoldButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHand
     // 창과 ESC가 Update에서 먼저 취소하고, 최종 도전 화면은 이 뒤에 게이지를 읽는다.
     private void Update()
     {
+        CancelBlocked();
         bool held = SpaceDown(out bool pressed);
         ReadSpace(IsSelected, held, pressed);
         Advance(Time.unscaledDeltaTime);
+    }
+
+    // 막힌 사이에 채운 시간을 풀린 뒤의 도전으로 이어 가지 않는다.
+    private void CancelBlocked()
+    {
+        if (Holding && !Allowed)
+        {
+            CancelHold();
+        }
     }
 
     private bool SpaceDown(out bool pressed)
@@ -172,6 +190,10 @@ public class HoldButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHand
             ResetProgress();
         }
         if (_waitForRelease || Holding)
+        {
+            return;
+        }
+        if (!Allowed)
         {
             return;
         }
