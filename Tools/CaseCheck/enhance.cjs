@@ -1,6 +1,8 @@
 module.exports = async ctx => {
     const {verify,one,exec,check,ref,unknown,fixed} = ctx
     await verify('enhance','ENHANCE_OK')
+    // 유료 강화용 계정을 준비하기 전에 별도 계정으로 첫 무료 강화와 두 번째 비용을 확인한다.
+    await verify('game-flow/verify-first-enhance','FIRST_OK')
     await verify('game-flow/verify-recovery','RECOVERY_OK')
     await verify('storage','STORAGE_OK')
     const existing = (ids,marker,actual,change)=>ref(ids,'enhance',marker,actual,change)
@@ -63,6 +65,7 @@ module.exports = async ctx => {
     check('TC17','+1에서 -5',(await go('great_failure',-5)).result.level_after,0)
     await prep(0,0,[],[],4,10)
     const fail = (await go('failure')).result
+    ctx.assert.equal(fail.actual_cost,10)
     check('EX21 TC13 TC32 TC43','단계·잔액·콤보',[fail.level_after,(await save()).current_gold,fail.new_combo],[0,0,0])
     await prep(10)
     const slip = await go('slip')
@@ -74,6 +77,7 @@ module.exports = async ctx => {
         for (const delta of [min,max]) {
             await prep(10)
             const r = (await go(kind,delta)).result
+            ctx.assert.equal(r.actual_cost,26)
             bounds.push([r.level_after,r.refund_gold])
         }
         check(id,'양 끝 변동량 주입, 단계·환급',bounds,kind==='great_success'?[[12,8],[15,8]]:[[5,0],[8,0]])
@@ -120,6 +124,7 @@ module.exports = async ctx => {
     await exec("update balance_rules set rule_data=jsonb_set(rule_data,'{cost}','100') where content_id='enhance_costs' and rule_level=0")
     await prep(0,0,[],[],0,100)
     const paid = await go('great_success',2)
+    ctx.assert.equal(paid.result.actual_cost,100)
     check('EX22 TC36','100 지불 후 환급·회생 판정',[paid.result.refund_gold,await one("select _flow_evaluate(auth.uid())->>'status'")],[30,'ready'])
     await exec("update game_saves set inventory_state='[]'")
     for(let i=0;i<5;i++) {await prep(2); await exec('select _storage_store_active(auth.uid(),'+i+')')}
