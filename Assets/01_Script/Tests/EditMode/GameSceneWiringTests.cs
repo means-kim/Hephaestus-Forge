@@ -59,6 +59,21 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase("_sellHelp", "HelpT02")]
+    [TestCase("_storageHelp", "HelpT05")]
+    [TestCase("_shopHelp", "HelpT07")]
+    [TestCase("_relicHelp", "HelpT08")]
+    [TestCase("_buffHelp", "HelpT12")]
+    [TestCase("_codexHelp", "HelpT13")]
+    public void 도움말_버튼은_각_시스템의_활성_대상을_참조한다(string field, string name)
+    {
+        var installer = new SerializedObject(Find<GameInstaller>());
+        var button = (UnityEngine.UI.Button)installer.FindProperty(field).objectReferenceValue;
+        Assert.That(button.name, Is.EqualTo(name));
+        Assert.That(button.gameObject.activeSelf, Is.True);
+        Assert.That(button.targetGraphic.raycastTarget, Is.True);
+    }
+
     [Test]
     public void 유물_다섯_칸의_용암_궤적은_대장간의_같은_지점에서_출발한다()
     {
