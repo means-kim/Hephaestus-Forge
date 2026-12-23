@@ -331,6 +331,37 @@ public class EnhanceTests
     }
 
     [Test]
+    public void 같은_응답을_새_객체로_받아도_결과음은_한번만_재생한다()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            var playback = new EnhanceSoundPlayback();
+            var clips = new List<AudioClip>();
+            int stops = 0;
+            EnhancePresentationPlan Hit(string id) => new(Result("success", 10, 11),
+                new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), 10, 11), 0, requestId: id);
+            bool Swing(EnhancePresentationPlan plan) => playback.BeginSwing(plan, catalog, () => stops++, clips.Add);
+            var first = Hit("first");
+            var duplicate = Hit("first");
+            Assert.IsTrue(Swing(first));
+            Assert.IsFalse(Swing(duplicate));
+            Assert.IsFalse(playback.Reveal(duplicate, catalog, clips.Add));
+            Assert.IsTrue(playback.Reveal(first, catalog, clips.Add));
+            Assert.IsFalse(Swing(Hit("first")));
+            var next = Hit("second");
+            Assert.IsTrue(Swing(next));
+            Assert.IsTrue(playback.Reveal(next, catalog, clips.Add));
+            Assert.AreEqual(2, stops);
+            Assert.AreEqual(2, clips.Count(clip => clip == catalog.Resolve(first).Sound));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
+    [Test]
     public void 취소와_다음_타격_뒤에는_이전_결과를_버리고_같은_클립을_한번만_재생한다()
     {
         var catalog = CopyCatalog();

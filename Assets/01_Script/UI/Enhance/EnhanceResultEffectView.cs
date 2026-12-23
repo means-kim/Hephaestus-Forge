@@ -113,18 +113,21 @@ public class EnhanceResultEffectView : MonoBehaviour
     {
         if (isActiveAndEnabled)
         {
+            _final = plan.Result.IsFinal;
+            if (!_sounds.BeginSwing(plan, _catalog, _stop, _play))
+            {
+                return;
+            }
             if (plan.Result.IsDestroyed && _destruction != null)
             {
                 _destruction.CaptureBlade();
             }
 
-            _final = plan.Result.IsFinal;
             if (_final)
             {
                 _playCount++;
                 Hide();
             }
-            _sounds.BeginSwing(plan, _catalog, _stop, _play);
         }
     }
 
