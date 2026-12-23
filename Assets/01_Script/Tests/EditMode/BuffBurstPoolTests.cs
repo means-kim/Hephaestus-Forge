@@ -7,8 +7,10 @@ public class BuffBurstPoolTests
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
 
-    [Test]
-    public void ReuseAfterSkipClearsDelayedSoundAndDisablesSurplusParticles()
+    [TestCase(0f)]
+    [TestCase(0.5f)]
+    [TestCase(1f)]
+    public void ReuseAfterSkipClearsDelayedSoundAndDisablesSurplusParticles(float flight)
     {
         var root = new GameObject("Burst", typeof(RectTransform));
         var burst = root.AddComponent<BuffBurstView>();
@@ -43,8 +45,23 @@ public class BuffBurstPoolTests
             burst.Release();
             Assert.IsNull(Field("_pendingClip").GetValue(burst));
             Assert.IsFalse(last.enabled);
+            // 풀이 가득 차면 지연 종료를 기다리던 항목을 획득이 바로 덮어쓴다.
+            burst.Begin(item, catalog, null, Color.white, Vector3.zero, Vector3.one, 0.24f, null, clip);
+            burst.Tick(0.2f);
+            item = new BuffEventDto { Type = "acquire", BuffId = "B04", Level = 1 };
+            burst.Begin(item, catalog, null, Color.white, Vector3.zero, Vector3.one, 0, null, null);
+            Assert.IsNull(Field("_pendingClip").GetValue(burst));
+            burst.Fly(0.3f, flight);
+            Assert.IsTrue(burst.Acquisition);
+            Assert.IsFalse(last.enabled);
+            burst.Release();
+            burst.Release();
+            Assert.IsFalse(burst.Busy);
             item = new BuffEventDto { Type = "consume", BuffId = "B04", Level = 1 };
             burst.Begin(item, catalog, null, Color.white, Vector3.zero, Vector3.one, 0, null, null);
+            Assert.IsFalse(burst.Acquisition);
+            Assert.AreEqual(Vector3.one, root.transform.localScale);
+            Assert.AreEqual(Vector3.zero, root.transform.position);
             Assert.IsFalse(last.enabled);
             Assert.IsTrue(((Behaviour)particles.GetValue(2)).enabled);
             burst.Tick(1);

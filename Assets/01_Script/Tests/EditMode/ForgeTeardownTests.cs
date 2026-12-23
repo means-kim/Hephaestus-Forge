@@ -125,7 +125,14 @@ public class ForgeTeardownTests
         Assert.IsTrue(view.ConsumeEnhanceInput());
         Assert.IsTrue(view.ConsumeEnhanceInput());
         Assert.AreEqual(0, input.Count);
+        // 스킵 예약 후 Update가 먼저 와도 대기 중인 획득을 새로 시작하지 않는다.
+        var awards = (System.Collections.Generic.List<BuffEventDto>)typeof(BuffEffectView)
+            .GetField("_awards", Fields).GetValue(view);
+        awards.Add(new BuffEventDto { Type = "acquire", BuffId = "B01" });
         Set(view, "_time", plan.Total);
+        typeof(BuffEffectView).GetMethod("Update", Fields).Invoke(view, null);
+        Assert.AreEqual(0, typeof(BuffEffectView).GetField("_spawned", Fields).GetValue(view));
+        Assert.AreEqual(0, input.Count);
         typeof(BuffEffectView).GetMethod("LateUpdate", Fields).Invoke(view, null);
         Assert.IsFalse(view.IsPlaying);
         Assert.AreEqual(UniTaskStatus.Succeeded, done.Task.Status);
