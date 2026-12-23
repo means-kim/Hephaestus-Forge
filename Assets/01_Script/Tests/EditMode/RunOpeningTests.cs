@@ -48,6 +48,17 @@ public class RunOpeningTests
         }
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void HiddenAndResumeFramesCannotFinishOpening(bool retry)
+    {
+        float elapsed = RunOpeningView.FrameSeconds(30, false);
+        Assert.AreEqual(0, elapsed);
+        elapsed += RunOpeningView.FrameSeconds(30, true);
+        Assert.That(elapsed, Is.GreaterThan(0).And.LessThan(RunOpeningView.Duration(retry)));
+        Assert.AreEqual(0.02f, RunOpeningView.FrameSeconds(0.02f, true));
+    }
+
     [TestCase(false, 5, 0.5f, 1.5f)]
     [TestCase(true, 1, 0, 0.8f)]
     public void IgnitionMatchesOpening(bool retry, float duration, float dark, float lit)

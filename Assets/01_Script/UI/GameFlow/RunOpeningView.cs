@@ -20,6 +20,7 @@ public class RunOpeningView : MonoBehaviour
     private Vector2 _frameRest;
     private Vector2 _rest;
     private bool _retry;
+    private bool _paused;
     private float _age;
 
     public event Action Finished;
@@ -44,6 +45,11 @@ public class RunOpeningView : MonoBehaviour
         Draw();
     }
 
+    private void OnApplicationPause(bool paused) => _paused = paused;
+
+    // 탭 복귀 직후 긴 프레임으로 낙하와 타격을 건너뛰지 않는다.
+    public static float FrameSeconds(float delta, bool visible) => visible ? Mathf.Clamp(delta, 0, 0.1f) : 0;
+
     private void Update()
     {
         if (_input == null)
@@ -51,7 +57,7 @@ public class RunOpeningView : MonoBehaviour
             return;
         }
         float before = _age;
-        _age += Time.unscaledDeltaTime;
+        _age += FrameSeconds(Time.unscaledDeltaTime, Application.isFocused && !_paused);
         if (CrossedImpact(before) && !_retry)
         {
             _impact?.Play();
