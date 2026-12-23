@@ -25,6 +25,35 @@ public class RelicOverlayTests
     }
 
     [UnityTest]
+    public IEnumerator InheritanceClearsPreviousProtectionOnUnchangedRelic() => WithOverlay(async (view, icon, copy, artwork) =>
+    {
+        var protection = new EnhanceProtectionDto { RelicId = "R11", SlotIndex = 0, Type = "full" };
+        var events = new RelicActionDto
+        {
+            Events = new[] { new RelicEventDto { SlotIndex = 0, RelicId = "R11", Type = "protect" } }
+        };
+        var status = new RequestStatusManager();
+        var cue = RelicEffectCue.ForSlot(events, protection, 0);
+        var pending = view.PlayAsync(cue, icon, Grade(), null, "R11", status);
+        Assert.IsTrue(status.IsInputLocked);
+        var result = new EnhanceResultDto
+        {
+            IsFinal = true,
+            InitialResult = "destroy",
+            IsDestroyed = true,
+            InheritedLevel = 49,
+            NewEquipmentId = System.Guid.NewGuid()
+        };
+        var bar = view.transform.root.GetComponentInChildren<RelicBarView>(true);
+        bar.PlayResult(new EnhancePresentationPlan(result, null, 0));
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsNull(copy.sprite);
+        Assert.Greater(artwork.alpha, 0f);
+        await pending;
+        Assert.IsFalse(copy.enabled);
+    });
+
+    [UnityTest]
     public IEnumerator ReplacingAcquiredInstanceRestoresSlotBeforeNextFrame() => WithOverlay(async (view, icon, copy, artwork) =>
     {
         var original = new UserRelicDto { RelicId = "R11", InstanceId = "old" };

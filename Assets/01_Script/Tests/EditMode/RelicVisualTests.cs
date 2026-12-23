@@ -109,11 +109,34 @@ public class RelicVisualTests
     }
 
     [Test]
+    public void OnlyConfirmedSlotMayShowShieldConsumptionOrDepletion()
+    {
+        var changes = new RelicActionDto
+        {
+            Events = new[]
+            {
+                Event(0, "R11", "protect"), Event(0, "R11", "consume"),
+                Event(1, "R18", "protect"), Event(1, "R18", "consume"),
+                Event(2, "R19", "consume"), Event(2, "R19", "charge"), Event(3, "R14", "growth")
+            },
+            Removed = new[] { new RelicEventDto { SlotIndex = 0, RelicId = "R11", Reason = "depleted" } }
+        };
+        var protection = new EnhanceProtectionDto { RelicId = "R18", SlotIndex = 1, Type = "full" };
+        Assert.IsNull(RelicEffectCue.ForSlot(changes, protection, 0));
+        var actual = RelicEffectCue.ForSlot(changes, protection, 1);
+        Assert.IsTrue(actual.ShowsShield);
+        Assert.IsTrue(actual.Consumed);
+        Assert.IsTrue(RelicEffectCue.ForSlot(changes, protection, 2).IsChargingOnly);
+        Assert.IsNull(RelicEffectCue.ForSlot(changes, null, 1));
+        Assert.AreEqual("성장", RelicEffectCue.ForSlot(changes, null, 3).Message);
+    }
+
+    [Test]
     public void ContractOnlyBreaksForTheConfirmedSlotEvenWhenRecharged()
     {
         var changes = new RelicActionDto
         {
-            Events = new[] { Event(1, "R19", "charge"), Event(1, "R19", "protect") }
+            Events = new[] { Event(1, "R19", "charge"), Event(1, "R19", "protect"), Event(1, "R19", "consume") }
         };
         var protection = new EnhanceProtectionDto { SlotIndex = 2, RelicId = "R19", Type = "replace_drop" };
         var charge = RelicEffectCue.ForSlot(changes, protection, 1);
@@ -124,6 +147,8 @@ public class RelicVisualTests
         Assert.IsTrue(active.BreaksChain);
         Assert.IsFalse(active.IsChargingOnly);
         Assert.IsFalse(active.IsProtection);
+        Assert.IsFalse(active.ShowsShield);
+        Assert.AreEqual("하락 -10", active.ActionText(-10, true));
     }
 
     [Test]
