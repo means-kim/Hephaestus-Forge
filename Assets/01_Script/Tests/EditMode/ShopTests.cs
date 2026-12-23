@@ -381,16 +381,21 @@ public class ShopTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
-    [Test]
-    public void RejectedPurchaseDoesNotPlayOrConsumeSlot()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RejectedPurchaseDoesNotPlayOrConsumeSlot(bool reload)
     {
         var server = new DelayedShopRepository();
         var shop = OpenShop(server);
         var action = new PurchaseRelicUseCase(shop).ExecuteAsync(7, _snapshot.Slots[0], null,
             _ => throw new System.InvalidOperationException("거절된 구매 연출"));
+        if (reload)
+        {
+            shop.Restore(new ShopStateDto { ShopVersion = 8, Slots = _snapshot.Slots });
+        }
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto> { ErrorCode = RpcErrorCode.InvalidRelic });
         Assert.AreEqual(RpcErrorCode.InvalidRelic, action.GetAwaiter().GetResult().ErrorCode);
-        Assert.AreSame(_snapshot, shop.Snapshot);
+        Assert.AreEqual(reload ? 8 : 7, shop.Snapshot.ShopVersion);
         Assert.IsFalse(shop.Snapshot.Slots[0].IsPurchased);
         Assert.IsTrue(shop.CanInteract);
         Assert.IsTrue(shop.SetOpen(false));

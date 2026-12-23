@@ -277,15 +277,15 @@ public class ShopManager
             using var input = _status.LockInput();
             SetState(ShopState.Requesting);
             var response = await send();
-            // 회차 복원 뒤에는 같은 상점 버전도 다시 쓰일 수 있다.
-            if (Snapshot != original)
-            {
-                return null;
-            }
-
             if (response?.Success != true)
             {
                 return response;
+            }
+
+            // 거절 후 재조회는 오류를 전달하고, 복원 전의 성공 응답만 버린다.
+            if (Snapshot != original)
+            {
+                return null;
             }
 
             var changes = response.StateChanges;
