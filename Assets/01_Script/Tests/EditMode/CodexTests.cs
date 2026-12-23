@@ -192,6 +192,50 @@ public class CodexTests
     }
 
     [Test]
+    public void LateActionSnapshotCannotUndoConfirmedReadingOrHideNewRegistration()
+    {
+        int saves = 0;
+        var repo = new CodexRepository(_ =>
+        {
+            saves++;
+            return UniTask.FromResult(true);
+        });
+        var status = new RequestStatusManager();
+        var manager = new CodexManager(_master, repo, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+        manager.Resume(State());
+        Assert.IsTrue(manager.Open());
+        manager.MarkCover();
+        manager.Display("relic");
+        manager.Close();
+        manager.FlushAsync().GetAwaiter().GetResult();
+
+        var late = State();
+        late.LastCategory = "equipment";
+        late.Entries = late.Entries.Append(new CodexEntryDto
+        {
+            Category = "relic",
+            ContentId = "R01",
+            Status = "registered",
+            IsNew = true
+        }).ToArray();
+        manager.Restore(late);
+        Assert.IsTrue(manager.CoverSeen);
+        Assert.AreEqual("relic", manager.LastCategory);
+        Assert.IsFalse(late.Entries[0].IsNew);
+        Assert.IsTrue(late.Entries[1].IsNew);
+        Assert.IsTrue(late.Entries[2].IsNew);
+        Assert.AreEqual(2, manager.Unread);
+        manager.FlushAsync().GetAwaiter().GetResult();
+        Assert.AreEqual(1, saves);
+
+        var latest = State();
+        latest.LastCategory = "buff";
+        manager.Resume(latest);
+        Assert.AreEqual("buff", manager.LastCategory);
+        Assert.AreEqual(2, manager.Unread);
+    }
+
+    [Test]
     public void AcknowledgementCannotClearLaterChanges()
     {
         var pending = new CodexProgress();
