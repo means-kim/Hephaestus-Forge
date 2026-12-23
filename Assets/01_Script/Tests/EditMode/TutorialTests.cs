@@ -156,6 +156,67 @@ public class TutorialTests
         Assert.AreEqual(expected, Pending());
     }
 
+    // 강화 응답을 잃고 다시 들어오면 회차 최고 단계와 활성 장비에서 빠진 안내를 채운다.
+    [TestCase(4, 4, "", "", "")]
+    [TestCase(5, 0, "", "", "T02")]
+    [TestCase(15, 15, "", "T06", "T02,T04,T05,T06")]
+    [TestCase(15, 15, "T02,T04", "", "T05")]
+    [TestCase(99, 99, "", "", "T02,T04,T05,T14")]
+    [TestCase(99, 99, "T02,T04,T05,T14", "", "")]
+    [TestCase(99, 0, "", "", "T02,T04,T05")]
+    [TestCase(99, 98, "", "", "T02,T04,T05")]
+    public void LostReplyRestoresLevelGuides(int highest, int active, string completed, string pending, string expected)
+    {
+        Restore(highest, active, completed, pending, false);
+        Assert.AreEqual(expected, Pending());
+        // 다시 맞추기가 겹쳐도 안내를 늘리거나 순서를 바꾸지 않는다.
+        Restore(highest, active, completed, pending, false);
+        Assert.AreEqual(expected, Pending());
+        foreach (string id in Ids(expected))
+        {
+            Assert.AreEqual(id, _queue.Current);
+            _actions.Complete(_queue.Close(false));
+        }
+        Assert.IsNull(_queue.Current);
+    }
+
+    [Test]
+    public void SkippedAccountRestoresWithoutGuides()
+    {
+        Restore(99, 99, "", "", true);
+        Assert.IsNull(_queue.Current);
+        Assert.IsNull(_tutorial.Changes(out _)?.Pending.FirstOrDefault());
+    }
+
+    // 최종 강화의 성공은 100, 파괴는 99로 온다. 둘 다 최종 강화 안내를 새로 띄우지 않는다.
+    [TestCase(100, false)]
+    [TestCase(99, true)]
+    public void FinalResultDoesNotOpenFinalGuide(int level, bool destroyed)
+    {
+        _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        Watch().Enhance(new EnhanceResultDto
+        {
+            IsFinal = true,
+            IsCleared = !destroyed,
+            IsDestroyed = destroyed,
+            LevelBefore = 99,
+            LevelAfter = level
+        });
+        CollectionAssert.DoesNotContain(Ids(Pending()), "T14");
+    }
+
+    private void Restore(int highest, int active, string completed, string pending, bool skipped)
+    {
+        _tutorial.Restore(JsonSerializer.SerializeToElement(new
+        {
+            tutorial = new { first_completed = true, completed = Ids(completed), pending = Ids(pending), skipped },
+            run = new { highest_level = highest, forge_stage = 1 },
+            active_equipment = new { instance_id = System.Guid.NewGuid(), current_level = active }
+        }));
+    }
+
+    private static string[] Ids(string ids) => ids.Split(',').Where(id => id != "").ToArray();
+
     [TestCase(@"{""level_after"":1,""codex_events"":[]}", "")]
     [TestCase(@"{""level_after"":1,""codex_events"":[{""registered_ids"":[],""completed_categories"":[""buff""]}]}", "")]
     [TestCase(@"{""level_after"":1,""codex_events"":[{""registered_ids"":[""EQ-002""]}]}", "T03")]
