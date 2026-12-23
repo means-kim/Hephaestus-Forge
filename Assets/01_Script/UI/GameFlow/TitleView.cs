@@ -29,6 +29,7 @@ public class TitleView : MonoBehaviour
     private Vector2 _origin;
     private Quaternion _rest;
     private float _time;
+    private Action _restoreExitNotice;
 
     public event Action StartRequested;
     public event Action ResumeRequested;
@@ -52,7 +53,7 @@ public class TitleView : MonoBehaviour
         _newGame.onClick.AddListener(() => ConfirmReplacement(true));
         _cancel.onClick.AddListener(() => ConfirmReplacement(false));
         _confirm.onClick.AddListener(Replace);
-        _exit.onClick.AddListener(() => ExitRequested?.Invoke());
+        _exit.onClick.AddListener(() => RequestExit(Application.platform));
     }
 
     private void OnEnable()
@@ -98,12 +99,57 @@ public class TitleView : MonoBehaviour
 
     private void ConfirmReplacement(bool show)
     {
+        _restoreExitNotice?.Invoke();
+        _restoreExitNotice = null;
         _menu.interactable = !show;
         _confirmation.SetActive(show);
     }
 
+    private void RequestExit(RuntimePlatform platform)
+    {
+        if (_confirmation.activeSelf || !_menu.interactable)
+        {
+            return;
+        }
+        if (platform != RuntimePlatform.WebGLPlayer)
+        {
+            ExitRequested?.Invoke();
+            return;
+        }
+
+        // 기존 교체 확인 창을 안내용으로만 열고 닫을 때 원래 문구와 버튼을 복원한다.
+        Transform card = _cancel.transform.parent;
+        var heading = card.Find("Heading").GetComponent<TMP_Text>();
+        var warning = card.Find("Warning").GetComponent<TMP_Text>();
+        var label = _cancel.GetComponentInChildren<TMP_Text>(true);
+        var button = (RectTransform)_cancel.transform;
+        string title = heading.text;
+        string message = warning.text;
+        string cancel = label.text;
+        Vector2 position = button.anchoredPosition;
+        _restoreExitNotice = () =>
+        {
+            heading.text = title;
+            warning.text = message;
+            label.text = cancel;
+            button.anchoredPosition = position;
+            _confirm.gameObject.SetActive(true);
+        };
+        heading.text = "게임 종료";
+        warning.text = "게임을 종료하려면 브라우저에서 이 탭을 닫아 주세요.";
+        label.text = "돌아가기";
+        button.anchoredPosition = new Vector2(0, position.y);
+        _confirm.gameObject.SetActive(false);
+        _menu.interactable = false;
+        _confirmation.SetActive(true);
+    }
+
     private void Replace()
     {
+        if (_restoreExitNotice != null)
+        {
+            return;
+        }
         ConfirmReplacement(false);
         ReplaceRequested?.Invoke();
     }
