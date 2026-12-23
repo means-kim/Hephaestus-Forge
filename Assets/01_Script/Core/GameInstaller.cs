@@ -1,4 +1,5 @@
 using System;
+using Cysharp.Threading.Tasks;
 using Supabase;
 using UnityEngine;
 
@@ -35,6 +36,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private FinalEnhancePanel _finalEnhancePanel;
     [SerializeField] private TitleBinder _titleBinder;
     [SerializeField] private PlayTimeBinder _playTimeBinder;
+    [SerializeField] private AnalyticsBinder _analyticsBinder;
 
     private void Awake()
     {
@@ -79,6 +81,11 @@ public class GameInstaller : MonoBehaviour
             new PausableClock(getNowMs));
         var gameFlowManager = new GameFlowManager(
             new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
+        // 게임 요청과 줄을 나눠 보내므로 분석이 느리거나 실패해도 게임을 막지 않는다.
+        var analyticsConsentManager = new AnalyticsConsentManager(
+            new AnalyticsRepository(gameRpcRepository, authManager),
+            new AnalyticsRequestManager(delay => UniTask.Delay(delay, DelayType.Realtime)),
+            () => authManager.Player);
 
         // UseCase
         var requestStatusUseCase = new RequestStatusUseCase(requestStatusManager);
@@ -169,5 +176,6 @@ public class GameInstaller : MonoBehaviour
         _titleBinder.Initialize(
             new CheckRunUseCase(runManager), new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase);
         _playTimeBinder.Initialize(new TrackPlayTimeUseCase(playTimeManager));
+        _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
     }
 }
