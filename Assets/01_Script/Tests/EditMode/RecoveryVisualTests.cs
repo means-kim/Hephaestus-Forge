@@ -57,6 +57,36 @@ public class RecoveryVisualTests
         Assert.That(GameOverView.CaptionAlpha(age), Is.EqualTo(alpha).Within(0.0001f));
     }
 
+    [Test]
+    public void GameOverIgnoresBackgroundAndFirstResumeFrame()
+    {
+        var root = new GameObject("GameOver");
+        try
+        {
+            var view = root.AddComponent<GameOverView>();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var method = typeof(GameOverView).GetMethod("CanAdvance", flags);
+            bool CanAdvance(bool focused) => (bool)method.Invoke(view, new object[] { focused });
+
+            Assert.IsFalse(CanAdvance(false));
+            Assert.IsFalse(CanAdvance(true));
+            Assert.IsTrue(CanAdvance(true));
+            view.SendMessage("OnApplicationPause", true);
+            Assert.IsFalse(CanAdvance(true));
+            view.SendMessage("OnApplicationPause", false);
+            Assert.IsFalse(CanAdvance(true));
+            Assert.IsTrue(CanAdvance(true));
+            view.SendMessage("OnApplicationFocus", false);
+            view.SendMessage("OnApplicationFocus", true);
+            Assert.IsFalse(CanAdvance(true));
+            Assert.IsTrue(CanAdvance(true));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void GameOverWithoutSceneEffectsReleasesWaiterOnce(bool active)

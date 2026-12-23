@@ -17,6 +17,8 @@ public class GameOverView : MonoBehaviour
 
     private IDisposable _input;
     private float _age;
+    private bool _paused;
+    private bool _skipResumeFrame;
     private float _volume;
     private float _speed;
     private float _auraAlpha;
@@ -50,9 +52,26 @@ public class GameOverView : MonoBehaviour
         Draw();
     }
 
+    private void OnApplicationPause(bool paused)
+    {
+        _paused = paused;
+        _skipResumeFrame |= paused;
+    }
+
+    private void OnApplicationFocus(bool focused) => _skipResumeFrame |= !focused;
+
+    private bool CanAdvance(bool focused)
+    {
+        // 탭 이탈 동안 Update가 멈춘 경우에도 첫 복귀 프레임의 경과량은 버린다.
+        bool hidden = _paused || !focused;
+        bool advance = !hidden && !_skipResumeFrame;
+        _skipResumeFrame = hidden;
+        return advance;
+    }
+
     private void Update()
     {
-        if (_input == null)
+        if (_input == null || !CanAdvance(Application.isFocused))
         {
             return;
         }
