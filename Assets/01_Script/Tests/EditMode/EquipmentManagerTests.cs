@@ -169,6 +169,38 @@ public class EquipmentManagerTests
     }
 
     [Test]
+    public void EvolutionFlashCannotSurviveDropAndReturnBetweenFrames()
+    {
+        var root = new UnityEngine.GameObject("Evolution");
+        try
+        {
+            var play = new PlayEquipmentEffectUseCase(_manager);
+            var view = root.AddComponent<EvolutionEffectView>();
+            var flash = root.AddComponent<UnityEngine.SpriteRenderer>();
+            void Bind(string field, object value) => typeof(EvolutionEffectView).GetField(field,
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(view, value);
+            Bind("_equipment", root.transform);
+            Bind("_flash", flash);
+            view.Initialize(play);
+            string rare = Active.Replace("\"current_level\":17", "\"current_level\":15");
+            Apply(rare);
+            play.ShowGrowth(_manager.Active.InstanceId, 15, new[] { 3 });
+            Apply(rare);
+            Assert.Greater(flash.color.a, 0f);
+            Apply(rare.Replace("\"current_level\":15", "\"current_level\":14"));
+            Apply(rare);
+            Assert.AreEqual(UnityEngine.Color.clear, flash.color);
+            play.ShowGrowth(_manager.Active.InstanceId, 15, new[] { 3 });
+            Apply(rare.Replace("0b8f5ad2", "2b8f5ad2"));
+            Assert.AreEqual(UnityEngine.Color.clear, flash.color);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void 하락한_같은_장비에_늦은_승급을_다시_표시하지_않는다()
     {
         var play = new PlayEquipmentEffectUseCase(_manager);
@@ -328,6 +360,8 @@ public class EquipmentManagerTests
                 StringAssert.StartsWith(catalog.DistortionPrefab.name, ring.name);
                 Apply("null");
                 Assert.IsFalse(root.activeSelf);
+                Assert.IsNull(body.sprite);
+                Assert.IsFalse(ring.gameObject.activeSelf);
                 Show(0);
                 Assert.IsTrue(root.activeSelf);
                 Assert.AreSame(before, body.sprite);

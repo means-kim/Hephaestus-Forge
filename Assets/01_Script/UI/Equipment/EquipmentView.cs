@@ -75,10 +75,14 @@ public class EquipmentView : MonoBehaviour
 
     private void Show(EquipmentDisplay display)
     {
-        gameObject.SetActive(display != null);
         if (display == null)
         {
+            gameObject.SetActive(false);
             _owner = null;
+            _body.sprite = null;
+            Reuse(ref _distortion, ref _distortionSource, null);
+            Reuse(ref _aura, ref _auraSource, null);
+            Reuse(ref _particles, ref _particleSource, null);
             return;
         }
 
@@ -105,6 +109,7 @@ public class EquipmentView : MonoBehaviour
             _brightness = color.a;
             _aura.transform.localScale = Vector3.one * display.AuraScale;
         }
+        gameObject.SetActive(true);
     }
 
     private void ReplaceVisual(EquipmentDisplay display, Color color)

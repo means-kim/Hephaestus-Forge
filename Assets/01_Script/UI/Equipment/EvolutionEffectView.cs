@@ -31,6 +31,20 @@ public class EvolutionEffectView : MonoBehaviour
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _playEquipmentEffectUseCase.Requested += PlayAsync;
         _playEquipmentEffectUseCase.Growth += BeginGrowth;
+        _playEquipmentEffectUseCase.EquipmentChanged += OnEquipmentChanged;
+    }
+
+    // 다음 프레임 전에 하락 후 재도달해도 이전 승급의 잔광은 되살리지 않는다.
+    private void OnEquipmentChanged()
+    {
+        if (!_owner.HasValue)
+        {
+            return;
+        }
+        if (_owner != _playEquipmentEffectUseCase.ActiveId || _playEquipmentEffectUseCase.ActiveLevel < _arrival)
+        {
+            CancelPlayback();
+        }
     }
 
     private void BeginGrowth(System.Guid owner, float duration)
@@ -68,9 +82,7 @@ public class EvolutionEffectView : MonoBehaviour
         }
 
         _clock.Advance(Time.unscaledDeltaTime);
-        // 긴 승급 잔광 도중 같은 검이 하락해도 이전 등급의 빛을 남기지 않는다.
-        bool changed = _owner != _playEquipmentEffectUseCase.ActiveId || _playEquipmentEffectUseCase.ActiveLevel < _arrival;
-        if (changed || _clock.Elapsed >= _duration)
+        if (_clock.Elapsed >= _duration)
         {
             CancelPlayback();
             return;
@@ -110,6 +122,7 @@ public class EvolutionEffectView : MonoBehaviour
         {
             _playEquipmentEffectUseCase.Requested -= PlayAsync;
             _playEquipmentEffectUseCase.Growth -= BeginGrowth;
+            _playEquipmentEffectUseCase.EquipmentChanged -= OnEquipmentChanged;
         }
     }
 
