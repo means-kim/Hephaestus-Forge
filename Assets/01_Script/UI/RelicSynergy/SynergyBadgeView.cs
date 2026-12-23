@@ -11,14 +11,25 @@ public class SynergyBadgeView : MonoBehaviour
 
     public void Show(SynergyVisualCatalog catalog, SynergyDto rule, bool hidden, string details = null)
     {
-        _frame.sprite = catalog.Get("UI04");
-        _frame.type = Image.Type.Sliced;
-        _icon.sprite = catalog.Get(rule.SynergyId);
-        _icon.preserveAspect = true;
-        _icon.color = hidden ? Color.black : Color.white;
-        _name.text = hidden ? "???" : rule.Name;
-        bool colored = ColorUtility.TryParseHtmlString(rule.ThemeColor, out var color);
-        _name.color = !hidden && colored ? color : Color.white;
+        if (_frame != null)
+        {
+            _frame.sprite = catalog != null ? catalog.Get("UI04") : null;
+            _frame.enabled = _frame.sprite != null;
+            _frame.type = Image.Type.Sliced;
+        }
+        if (_icon != null)
+        {
+            _icon.sprite = catalog != null ? catalog.Get(rule.SynergyId) : null;
+            _icon.enabled = _icon.sprite != null;
+            _icon.preserveAspect = true;
+            _icon.color = hidden ? Color.black : Color.white;
+        }
+        if (_name != null)
+        {
+            _name.text = hidden ? "???" : rule.Name;
+            bool colored = ColorUtility.TryParseHtmlString(rule.ThemeColor, out var color);
+            _name.color = !hidden && colored ? color : Color.white;
+        }
         if (_details != null)
         {
             _details.text = details ?? "";

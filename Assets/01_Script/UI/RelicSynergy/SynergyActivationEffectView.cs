@@ -24,6 +24,7 @@ public class SynergyActivationEffectView : MonoBehaviour
     [SerializeField] private Accent[] _accents = Array.Empty<Accent>();
 
     private int _version;
+    private CanvasGroup _blockingOverlay;
     private Vector3 _headingRest;
     private Vector3[] _badgeRest;
     private Color[] _glowRest;
@@ -32,12 +33,40 @@ public class SynergyActivationEffectView : MonoBehaviour
 
     private void Awake()
     {
+        if (!HasTargets())
+        {
+            Clear();
+            return;
+        }
+
         _headingRest = _heading.transform.localScale;
         _badgeRest = _badges.Select(badge => badge.transform.localScale).ToArray();
         _glowRest = _slotGlows.Select(glow => glow.color).ToArray();
         _waveColor = _wave.color;
         _waveRest = _wave.transform.localScale;
         Clear();
+    }
+
+    private bool HasTargets()
+    {
+        if (_heading == null || _wave == null)
+        {
+            return false;
+        }
+        if (_badges == null || _slotGlows == null)
+        {
+            return false;
+        }
+        if (_badgeRest != null && _badgeRest.Length != _badges.Length)
+        {
+            return false;
+        }
+        if (_glowRest != null && _glowRest.Length != _slotGlows.Length)
+        {
+            return false;
+        }
+        return Array.TrueForAll(_badges, badge => badge != null) &&
+            Array.TrueForAll(_slotGlows, glow => glow != null);
     }
 
     public async UniTask PlayAsync(SynergyVisualCatalog catalog, SynergyDto[] rules, float duration, UserRelicDto[] slots)
@@ -49,9 +78,18 @@ public class SynergyActivationEffectView : MonoBehaviour
 
         int version = ++_version;
         Clear();
+        if (_overlay == null || _badgeRest == null)
+        {
+            return;
+        }
+        if (!HasTargets() || rules.Length > _badges.Length)
+        {
+            return;
+        }
         try
         {
-            _overlay.blocksRaycasts = true;
+            _blockingOverlay = _overlay;
+            _blockingOverlay.blocksRaycasts = true;
             _heading.text = rules.Length > 1 ? "이중 시너지!" : "시너지 완성!";
             for (int i = 0; i < rules.Length; i++)
             {
@@ -98,7 +136,11 @@ public class SynergyActivationEffectView : MonoBehaviour
                 }
 
                 await UniTask.NextFrame();
-                if (version != _version)
+                if (version != _version || !HasTargets())
+                {
+                    return;
+                }
+                if (_blockingOverlay == null || _blockingOverlay != _overlay)
                 {
                     return;
                 }
@@ -165,8 +207,20 @@ public class SynergyActivationEffectView : MonoBehaviour
 
     private void Clear()
     {
-        _overlay.alpha = 0;
-        _overlay.blocksRaycasts = false;
+        // 연출 도중 참조가 교체되어도 처음 입력을 막은 그룹을 해제한다.
+        var overlay = _blockingOverlay != null ? _blockingOverlay : _overlay;
+        _blockingOverlay = null;
+        if (overlay != null)
+        {
+            overlay.blocksRaycasts = false;
+            overlay.alpha = 0;
+        }
+        StopAccents();
+        if (_badgeRest == null || !HasTargets())
+        {
+            return;
+        }
+
         _heading.transform.localScale = _headingRest;
         _wave.color = _waveColor;
         _wave.transform.localScale = _waveRest;
@@ -181,8 +235,6 @@ public class SynergyActivationEffectView : MonoBehaviour
             _slotGlows[i].color = _glowRest[i];
             _slotGlows[i].enabled = false;
         }
-
-        StopAccents();
     }
 
     private void StopAccents()

@@ -1,7 +1,40 @@
 ﻿using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 
 public class SynergyActivationFrameTests
 {
+    [TestCase("_overlay")]
+    [TestCase("_heading")]
+    [TestCase("_wave")]
+    [TestCase("_badges")]
+    [TestCase("_slotGlows")]
+    public void DisableUnblocksOriginalOverlayWhenReferenceIsLost(string field)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Relic/RelicBar.prefab");
+        var root = Object.Instantiate(prefab);
+        try
+        {
+            var view = root.GetComponentInChildren<SynergyActivationEffectView>(true);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance;
+            var type = typeof(SynergyActivationEffectView);
+            type.GetMethod("Awake", flags).Invoke(view, null);
+            var overlay = (CanvasGroup)type.GetField("_overlay", flags).GetValue(view);
+            overlay.blocksRaycasts = true;
+            overlay.alpha = 1;
+            type.GetField("_blockingOverlay", flags).SetValue(view, overlay);
+            type.GetField(field, flags).SetValue(view, null);
+            type.GetMethod("OnDisable", flags).Invoke(view, null);
+            Assert.IsFalse(overlay.blocksRaycasts);
+            Assert.IsZero(overlay.alpha);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(1.5f)]
     [TestCase(0.5f)]
     [TestCase(0.3f)]
