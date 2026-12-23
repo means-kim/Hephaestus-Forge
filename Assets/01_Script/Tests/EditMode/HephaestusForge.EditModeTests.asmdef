@@ -4,6 +4,7 @@
     "references": [
         "HephaestusForge",
         "UniTask",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
