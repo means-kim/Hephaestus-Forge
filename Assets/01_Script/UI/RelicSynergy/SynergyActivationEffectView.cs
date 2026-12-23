@@ -72,6 +72,8 @@ public class SynergyActivationEffectView : MonoBehaviour
             Array.TrueForAll(_slotGlows, glow => glow != null);
     }
 
+    public event Action<AudioDuckCause> DuckRequested;
+
     public async UniTask PlayAsync(SynergyVisualCatalog catalog, SynergyDto[] rules, float duration,
         UserRelicDto[] slots, string[] accentIds, SynergyChangeDto change)
     {
@@ -148,6 +150,11 @@ public class SynergyActivationEffectView : MonoBehaviour
             }
 
             var waveColor = rules.Length == 1 ? Theme(rules[0]) : Color.white;
+            // 이중 완성도 배지와 음원 수에 관계없이 하나의 연출이다.
+            if (rules.Length > 0 && accentIds.Length > 0)
+            {
+                DuckRequested?.Invoke(AudioDuckCause.Synergy);
+            }
             bool played = false;
             bool stopped = false;
             for (float elapsed = 0; ; elapsed += Time.unscaledDeltaTime)
