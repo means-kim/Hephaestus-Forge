@@ -5,10 +5,15 @@ using NUnit.Framework;
 
 public class SaveExitChangesTests
 {
-    [TestCase(true, true)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    public void ExitWaitsForChangesMadeDuringSave(bool title, bool success)
+    private Runs _repository;
+    private GameRequestManager _requests;
+    private RunManager _runs;
+    private TutorialManager _tutorial;
+    private Saves _saves;
+    private PauseRunManager _pause;
+
+    [SetUp]
+    public void SetUp()
     {
         var data = EquipmentTestData.CreateMasterData();
         var status = new RequestStatusManager();
@@ -17,43 +22,82 @@ public class SaveExitChangesTests
         var equipment = new EquipmentManager(data);
         var state = new RunStateManager(currency, equipment, null, null, buffs, null);
         var version = new RunVersion();
-        var requests = new GameRequestManager(null, null, null, version);
-        var enhance = new EnhanceManager(null, data, requests, status, currency, equipment, buffs, null, state, () => 0);
-        var runs = new RunManager(new Runs(data.Rules.VersionId), version, data, requests, status, buffs, enhance, state);
-        var tutorial = new TutorialManager(buffs);
-        runs.Left += tutorial.Leave;
-        var saves = new Saves();
-        var time = new PlayTimeManager(saves, runs, buffs, status, new PausableClock(() => 0), tutorial);
-        var pause = new PauseRunManager(runs, status, time, () => false);
-        runs.ResumeAsync().GetAwaiter().GetResult();
-        tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+        _requests = new GameRequestManager(null, null, null, version);
+        var enhance = new EnhanceManager(null, data, _requests, status, currency, equipment, buffs, null, state, () => 0);
+        _repository = new Runs(data.Rules.VersionId);
+        _runs = new RunManager(_repository, version, data, _requests, status, buffs, enhance, state);
+        _tutorial = new TutorialManager(buffs);
+        _runs.Left += _tutorial.Leave;
+        _saves = new Saves();
+        var time = new PlayTimeManager(_saves, _runs, buffs, status, new PausableClock(() => 0), _tutorial);
+        _pause = new PauseRunManager(_runs, status, time, () => false);
+        _runs.ResumeAsync().GetAwaiter().GetResult();
+        _tutorial.Load(new TutorialHistoryDto { FirstCompleted = true });
+    }
+
+    [TestCase("run", true)]
+    [TestCase("other", false)]
+    public void WaitForSyncBeforeContinuing(string resultRun, bool stillPlaying)
+    {
+        _pause.SetAway(true);
+        var loading = _requests.ReloadState();
+        _pause.SetAway(false);
+        _pause.Continue();
+        Assert.AreEqual(PauseState.Waiting, _pause.State);
+        _repository.Sync.TrySetResult(_repository.Entry(resultRun));
+        loading.GetAwaiter().GetResult();
+        _pause.Refresh();
+        Assert.AreEqual(stillPlaying, _runs.IsPlaying);
+        Assert.AreEqual(stillPlaying ? PauseState.Paused : PauseState.Playing, _pause.State);
+        Assert.AreEqual("run", _runs.Run.RunId);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void PreviousSyncCannotReplaceOrCloseNewRun(bool success)
+    {
+        var loading = _requests.ReloadState();
+        _runs.Leave();
+        _runs.ResumeAsync().GetAwaiter().GetResult();
+        var current = _runs.Run;
+        _repository.Sync.TrySetResult(success ? _repository.Entry("run") : new RpcResponseDto<RunEntryDto>());
+        loading.GetAwaiter().GetResult();
+        Assert.IsTrue(_runs.IsPlaying);
+        Assert.AreSame(current, _runs.Run);
+    }
+
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void ExitWaitsForChangesMadeDuringSave(bool title, bool success)
+    {
         if (title)
         {
-            pause.Pause();
-            pause.SaveAndLeaveAsync().Forget();
+            _pause.Pause();
+            _pause.SaveAndLeaveAsync().Forget();
         }
         else
         {
-            pause.SetAway(true);
-            pause.SetAway(false);
+            _pause.SetAway(true);
+            _pause.SetAway(false);
         }
 
-        tutorial.Observe(TutorialTrigger.Ether, 0);
-        Assert.AreEqual(1, saves.Sent.Count);
-        saves.First.TrySetResult(true);
-        Assert.AreEqual(2, saves.Sent.Count);
-        Assert.IsTrue(runs.IsPlaying);
-        Assert.AreEqual(title, saves.Sent[0].Suspend);
-        Assert.IsFalse(saves.Sent[1].Suspend);
-        Assert.IsNull(saves.Sent[1].PlayTime);
-        CollectionAssert.AreEqual(new[] { "T07" }, saves.Sent[1].Tutorial.Pending);
-        saves.Second.TrySetResult(success);
-        Assert.AreEqual(2, saves.Sent.Count);
-        Assert.AreEqual(!title || !success, runs.IsPlaying);
-        Assert.AreEqual(success, tutorial.Changes(out _) == null);
+        _tutorial.Observe(TutorialTrigger.Ether, 0);
+        Assert.AreEqual(1, _saves.Sent.Count);
+        _saves.First.TrySetResult(true);
+        Assert.AreEqual(2, _saves.Sent.Count);
+        Assert.IsTrue(_runs.IsPlaying);
+        Assert.AreEqual(title, _saves.Sent[0].Suspend);
+        Assert.IsFalse(_saves.Sent[1].Suspend);
+        Assert.IsNull(_saves.Sent[1].PlayTime);
+        CollectionAssert.AreEqual(new[] { "T07" }, _saves.Sent[1].Tutorial.Pending);
+        _saves.Second.TrySetResult(success);
+        Assert.AreEqual(2, _saves.Sent.Count);
+        Assert.AreEqual(!title || !success, _runs.IsPlaying);
+        Assert.AreEqual(success, _tutorial.Changes(out _) == null);
         if (!success)
         {
-            Assert.AreEqual(PauseState.Failed, pause.State);
+            Assert.AreEqual(PauseState.Failed, _pause.State);
         }
     }
 
@@ -74,18 +118,24 @@ public class SaveExitChangesTests
     private sealed class Runs : RunRepository
     {
         private readonly string _rules;
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> Sync { get; } = new();
         public Runs(string rules) : base(null) => _rules = rules;
 
         public override UniTask<RpcResponseDto<RunEntryDto>> LoadAsync(string mode, string executionId)
         {
-            var run = new RunSummaryDto { RunId = "run", BalanceVersionId = _rules, Status = "in_progress" };
-            return UniTask.FromResult(new RpcResponseDto<RunEntryDto>
+            return mode == "sync" ? Sync.Task : UniTask.FromResult(Entry("run"));
+        }
+
+        public RpcResponseDto<RunEntryDto> Entry(string id)
+        {
+            var run = new RunSummaryDto { RunId = id, BalanceVersionId = _rules, Status = "in_progress" };
+            return new RpcResponseDto<RunEntryDto>
             {
                 Success = true,
                 SaveVersion = 1,
                 Result = new RunEntryDto { Run = run },
                 StateChanges = JsonSerializer.Deserialize<JsonElement>("{}")
-            });
+            };
         }
     }
 }
