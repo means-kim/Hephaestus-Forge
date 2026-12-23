@@ -38,6 +38,9 @@ public class BuffManager
     // B02가 끝났지만 서버가 아직 지우지 않았다.
     public bool IsTimerExpired => _timer.IsExpired;
 
+    // 만료 뒤 서버가 목록에서 B02를 지워도 이전 미리보기의 보정은 되살리지 않는다.
+    public bool HasActiveTimer => _timer.IsActive;
+
     // 강화 요청을 접수한 순간의 B02 경과 시간. B02가 없으면 null이다.
     public BuffTimerSampleDto TimerSample => _timer.GetSample();
 

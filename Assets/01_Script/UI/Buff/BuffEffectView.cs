@@ -258,7 +258,7 @@ public class BuffEffectView : MonoBehaviour
         }
         if (!completed)
         {
-            _sound?.Stop();
+            StopSound();
             ClearReaction();
         }
         else if (_plan.Count > 0)
@@ -270,6 +270,7 @@ public class BuffEffectView : MonoBehaviour
             }
             _bounce = 0.18f;
         }
+        _awards.Clear();
         _pause.Dispose();
         _lock.Dispose();
         try
@@ -325,6 +326,14 @@ public class BuffEffectView : MonoBehaviour
         _shake = _bounce = 0;
     }
 
+    private void StopSound()
+    {
+        if (_sound != null)
+        {
+            _sound.Stop();
+        }
+    }
+
     private void OnDisable()
     {
         if (_finished != null)
@@ -332,7 +341,7 @@ public class BuffEffectView : MonoBehaviour
             Finish(false);
         }
         ClearReaction();
-        _sound?.Stop();
+        StopSound();
         foreach (var burst in _pool)
         {
             burst.Release();
