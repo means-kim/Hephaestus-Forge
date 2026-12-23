@@ -13,7 +13,7 @@
 
 ## 1. ESC 없이 조작하기
 
-브라우저 전체 화면에서 ESC는 전체 화면을 끝내는 키다. Unity도 브라우저에 따라 ESC가 게임에 전달되지 않을 수 있다고 [안내한다](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-cursorfullscreen.html). 그래서 첫 ESC는 전체 화면만 끝내고 다음 ESC부터 게임에 전달될 수 있다.
+브라우저 전체 화면에서 ESC는 전체 화면을 끝내는 키다. Unity도 브라우저에 따라 ESC가 게임에 전달되지 않을 수 있다고 [안내한다](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-input.html). 그래서 첫 ESC는 전체 화면만 끝내고 다음 ESC부터 게임에 전달될 수 있다.
 
 | 화면 | ESC 대신 쓰는 것 |
 | --- | --- |
