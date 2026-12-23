@@ -83,4 +83,25 @@ module.exports=async ({db,first,rows,rpc,callRpc,start,hit,save,client,gameOver,
     assert.equal(+after.error_pct,0)
     const activity=await byVersion('27-actions.sql')
     assert.deepEqual(activity.map(r=>[r.first_runs,+r.inputs,r.blocked_pct===null]),[[1,1,false],[0,0,true]])
+
+    // 회차에서 나오지 않은 채 60초에 철회하고 90초에 다시 참여한다. 시작과 종료가 모두 있어 표본에는 남는다.
+    const e=await start(5)
+    const saves=async (seconds,sequence)=>rpc('submit_events',{participation_sequence:sequence,
+        events:seconds.map((s,i)=>({event_id:randomUUID(),event_type:'network_request',event_sequence:sequence*100+i,
+            run_id:e.run_id,elapsed_ms:s*1000,active_ms:s*500,occurred_at:new Date().toISOString(),
+            request_id:randomUUID(),data:{request_type:'update_play_state',attempt_index:1,retry_count:0,
+                sent_at:new Date().toISOString(),is_success:true,is_timeout:false}}))})
+    await saves([5,10,15,20,25,30,35,40,45,50,55,60],5)
+    await save(e,60,30)
+    await consent('declined',6)
+    await save(e,90,45)
+    await consent('accepted',7)
+    await saves([90],7)
+    await gameOver()
+    await db.exec("insert into balance_versions(balance_version_id,change_reason) values ('qa-gap','fixture')")
+    await rows("update game_runs set balance_version_id='qa-gap' where run_id=$1",[e.run_id])
+    assert.equal((await report('21-samples.sql')).find(r=>r.status && r.cohort.balance==='qa-gap').sample,'observed')
+    const time=(await report('22-play.sql')).find(r=>r.cohort.balance==='qa-gap' && r.reason==='game_over' && r.phase==='all')
+    assert.deepEqual([+time.mean_minutes,time.gap_runs,+time.gap_minutes,+time.observed_mean_minutes,+time.observed_core_pct],
+        [1.5,1,0.5,1,50])
 }
