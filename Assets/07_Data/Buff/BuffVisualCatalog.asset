@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 754cdd8bc380482f864afb6f5456f561, type: 3}
+  m_Name: BuffVisualCatalog
+  m_EditorClassIdentifier: HephaestusForge::BuffVisualCatalog
+  _entries:
+  - Key: B01
+    Sprite: {fileID: 21300000, guid: edb82182cb1a1e942b848c69fa543213, type: 3}
+  - Key: B02
+    Sprite: {fileID: 21300000, guid: 419891ef08ed6294bac8d010b30ed176, type: 3}
+  - Key: B03
+    Sprite: {fileID: 21300000, guid: 1f0228d8dd88ad94c8f557f34feded2d, type: 3}
+  - Key: B04
+    Sprite: {fileID: 21300000, guid: 2d8c8b0c4d3d2e643acf57cc5eec74f5, type: 3}
+  - Key: B05
+    Sprite: {fileID: 21300000, guid: 66851700539932b4bb27f5a1832da8dd, type: 3}
+  - Key: B06
+    Sprite: {fileID: 21300000, guid: b80fd41ce88afe94ea4fc64d57946d34, type: 3}
+  - Key: B07
+    Sprite: {fileID: 21300000, guid: 3ed4243960ead134291dad6d40a78425, type: 3}
+  - Key: B08
+    Sprite: {fileID: 21300000, guid: da05693b5301d0c4f9441d9112b30d65, type: 3}
+  - Key: Level1
+    Sprite: {fileID: 21300000, guid: 97f0738ecc75d804cbd4edc3c1b191fd, type: 3}
+  - Key: Level2
+    Sprite: {fileID: 21300000, guid: b07224ce62a37384b92bf2a8525adba4, type: 3}
+  - Key: Level3
+    Sprite: {fileID: 21300000, guid: 1b990d7ec71745b45acbd441ab723bb3, type: 3}
+  - Key: Level4
+    Sprite: {fileID: 21300000, guid: 6378863cd05cabd4e98472fcdcfcd793, type: 3}
+  - Key: Level5
+    Sprite: {fileID: 21300000, guid: f966fb1bd8369d14da4d5434825eeb91, type: 3}
+  - Key: SB01
+    Sprite: {fileID: 21300000, guid: 04a43fa493894944188767145f3f611b, type: 3}
+  - Key: SB02
+    Sprite: {fileID: 21300000, guid: ba5fc27472e96e34f822da76565fd763, type: 3}
+  - Key: SB03
+    Sprite: {fileID: 21300000, guid: ed2025c8a2fda7949bc67460ae843339, type: 3}
+  - Key: SB04
+    Sprite: {fileID: 21300000, guid: e85d80aab7efd104dacbdade1587ca07, type: 3}
+  - Key: R12
+    Sprite: {fileID: 21300000, guid: 737cfa67e564ecc459dea83f5c158123, type: 3}
+  - Key: UI03
+    Sprite: {fileID: 21300000, guid: ea1b020584bb43d49a771b9f44164a73, type: 3}
+  - Key: UI11
+    Sprite: {fileID: 21300000, guid: 944eb7016bebb8d429eb5cf574933d27, type: 3}

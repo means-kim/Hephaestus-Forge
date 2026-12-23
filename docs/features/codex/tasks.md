@@ -106,6 +106,8 @@ P0 → P1 → P2 순서로 구현한다. 모든 항목은 구현과 검증을 �
 
 ### CDX-36 검증 대응표
 
+[원문 74개 사례별 대응표](./qa.md)에서 검증 범위와 추가 확인을 구분한다. 성장률을 반영한 버프 지급량 표시, 파괴 직후 B02 시간과 표지·책갈피 재진입 검사는 Unity 실행 전이다.
+
 [원문](./spec-original.md)의 항목과 [확정본](./spec-fixed.md)을 함께 대조한다. EditMode 열은 [CodexTests](../../../Assets/01_Script/Tests/EditMode/CodexTests.cs)에서 다루는 범위다. SQL 열에는 [롤백 시험](./verify.sql)의 실패 지점을 적었다. SQL 실행 여부는 [PR #19](https://github.com/means-kim/Hephaestus-Forge/pull/19)의 적용 결과로 별도 확인한다.
 
 | 원문 | 확정본 | EditMode 범위 | SQL 확인 지점 | 추가 확인 |

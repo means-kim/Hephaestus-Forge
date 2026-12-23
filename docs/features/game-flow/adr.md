@@ -88,7 +88,7 @@
 - `state_changes`는 `_run_state(p_user)`가 만드는 전체 상태다. 장비, `currency`, `relics`, `synergy`, `synergy_records`, `buffs`, `shop`, `codex`, `enhance`, `run`이 들어간다. `check`에는 없다.
 - 조회도 `_run_request`를 거치므로 저장 버전은 1 오른다. 게임 상태는 바뀌지 않는다.
 - `game_runs.initial_state`에는 시작할 때의 `statistics`와 `codex_growth`를, `final_state`에는 종료할 때의 재화·단계·유물·시너지·`codex_growth`를 남긴다.
-- `result.run`에는 저장한 `elapsed_ms`와 `active_ms`도 들어간다. 미확인 결과는 아래 "종료와 결과 확인"의 `run_result`로 온다. 회생 재검사는 아직 없다.
+- `result.run`에는 저장한 `elapsed_ms`와 `active_ms`도 들어간다. 미확인 결과는 아래 "종료와 결과 확인"의 `run_result`로, 회생 판정은 §4의 `state_changes.flow`로 온다.
 
 클라이언트는 `RunManager`가 회차 출입을 맡는다. 회차 밖에서는 `RequestStatusManager.LockInput()`으로 게임 입력을, `BuffManager.PauseTimer()`로 B02를 멈춘다. 통신에 끝내 실패하거나 세션이 끝나면 `GameRequestManager.Interrupted`로 회차에서 나온다. 응답이 어긋나면 `ReloadState`가 `sync`로 다시 맞춘다. 화면 연결은 `UI/Core/TitleBinder`가 맡는다. 대장간 단계는 `RunStateManager.ForgeStageChanged(단계, 연출 여부)`로 알린다.
 
@@ -108,11 +108,11 @@
 
 ### 구현 계약 (종료와 결과 확인)
 
-`supabase/migrations/20261223010000_run_finish.sql`에 있다. 시험은 [verify-finish.sql](./verify-finish.sql)이다.
+`supabase/migrations/20261223010000_run_finish.sql`과 `20261223020000_ending_birth.sql`에 있다. 시험은 [verify-finish.sql](./verify-finish.sql)이다.
 
 - **마감은 `_run_finish(p_user, p_status)` 하나로만 한다.** `game_over`, `abandoned`, `cleared`, `replaced`를 받는다. 진행 중이 아니면 `INVALID_GAME_STATE`로 거절하므로 두 번 마감되지 않는다. 교체는 어느 종료 횟수에도 넣지 않는다. 나머지는 버프와 시너지 대기 효과를 지우고 `game_saves.ending_phase`를 정한다.
 - **클리어는 `enhance_final`과 같은 거래에서 마감한다.** 초심 등록과 성장까지 반영한 뒤에 마감한다. payload의 `play_time`(`{"elapsed_ms","active_ms"}`)은 홀드를 끝낸 순간의 누계이고, 이 값이 엔딩 시간이 된다. 요청의 통신 시간은 넣지 않는다. 시작 연출이 생기면 그 시간을 `clear_ms`에서 빼야 한다.
-- **아직 확인하지 않은 결과는 `run_result`로 온다.** `start_game`과 `load_game`의 `result.run_result`, 클리어한 `enhance_final`의 `result.run_result`에 있다. 진행 중이거나 확인을 마쳤으면 null이다. 종료한 회차의 `resume`과 `sync`는 거절하므로 타이틀의 `check`로 받는다.
+- **아직 확인하지 않은 결과는 `run_result`로 온다.** `start_game`과 `load_game`의 `result.run_result`, 클리어한 `enhance_final`의 `result.run_result`에 있다. 진행 중이거나 확인을 마쳤으면 null이다. `birth` 단계의 결과는 `enhance_final`에서만 준다. 종료한 회차의 `resume`과 `sync`는 거절하므로 타이틀의 `check`로 받는다.
 
 | `run_result` | 내용 |
 | --- | --- |
@@ -124,10 +124,10 @@
 | `final_state.statistics` | 종료 시점의 누적 기록. 엔딩 회상에 쓴다. |
 | `final_state`의 나머지 | 재화, 장비 종류와 단계, 최고 단계, 대장간 단계, 유물, 활성 시너지 |
 
-**결과 확인은 `update_ending_phase`로 한다.** payload는 `{"run_id","phase"}`이고 요청의 `run_id`는 비운다. 단계는 `ending`(본편) → `credits` → `result` → `confirmed` 순이며 건너뛰면 `INVALID_GAME_STATE`다. 게임 오버와 포기는 `result`에서 시작한다. 지난 단계를 다시 보내면 지금 상태를 돌려준다. ‘타이틀로’는 `confirmed`를 보내고, ‘다시 도전’은 `start_game`만 보낸다. 새 회차가 저장을 바꾸는 순간 확인도 끝난다.
+**결과 확인은 `update_ending_phase`로 한다.** payload는 `{"run_id","phase"}`이고 요청의 `run_id`는 비운다. 단계는 `birth`(탄생·상세·도감 완성) → `ending`(본편) → `credits` → `result` → `confirmed` 순이며 건너뛰면 `INVALID_GAME_STATE`다. 게임 오버와 포기는 `result`에서 시작한다. 지난 단계를 다시 보내면 지금 상태를 돌려준다. ‘타이틀로’는 `confirmed`를 보내고, ‘다시 도전’은 `start_game`만 보낸다. 새 회차가 저장을 바꾸는 순간 확인도 끝난다.
 
-- 초심 탄생부터 본편 시작 전까지 끊겼을 때 재개할 화면은 SYS-12 §7의 미결정 사항이다. 지금은 +100 확정 직후부터 `ending`이므로 본편부터 재개하게 된다. 탄생이나 상세 화면에서 재개하기로 정하면 단계를 하나 더한다.
-- 게임 오버와 포기를 확정하는 요청은 회생 판정(§4)과 함께 만든다.
+- 초심 탄생부터 본편 시작 전까지 끊기면 다음에는 타이틀에서 새로 시작한다(2026-12-23 결정). 클리어 기록과 보상은 남고 엔딩은 다시 나오지 않는다. 화면은 본편을 재생하기 직전에 `ending`을 보낸다.
+- 게임 오버와 포기를 확정하는 요청은 §4의 구현 계약에 있다.
 - 클라이언트는 아직 `run_result`를 읽지 않는다. 엔딩과 결과 화면이 생기기 전까지는 클리어 연출이 끝나면 `FinalEnhanceUseCase`가 회차에서 나와 타이틀을 연다.
 
 ## 4. 회생 판정
@@ -164,6 +164,33 @@
 대부분의 입력은 직접 강화 검사에서 끝난다. 골드가 부족할 때만 후보를 확장하고, 같은 효과를 내는 배치와 상품 결과는 이후 선택까지 동일할 때만 합친다. 탐색 깊이나 처리 시간의 제한에 걸린 상태를 `exhausted`로 바꾸지 않는다.
 
 원인 거래 중 검사를 완료하지 못하면 예외로 거래 전체를 롤백한다. 이 경우 완료 응답을 캐시하지 않고 같은 요청으로 재시도한다. 통신이 끊겼을 때는 서버의 커밋 여부를 알 수 없으므로 §3.1을 따른다. 복잡한 조합에서 반복 시간 초과가 발생하면 진행 자체가 막힐 수 있다. 구현 전에 최대 슬롯·갱신·재배치 조합의 방문 수와 RPC 지연을 측정하고, 분할 검사가 필요하면 저장 경계를 별도 검토한다.
+
+### 구현 계약 (회생 판정)
+
+`supabase/migrations/20261223030000_flow_judge.sql`과 `20261223030100_flow_requests.sql`에 있다. 시험은 [verify-recovery.sql](./verify-recovery.sql)이다.
+
+**판정은 `state_changes.flow`로 온다.** 값은 `{"status","gold","cost","shortage","is_chance","first_action"}`이다.
+
+- 오는 요청: `start_game`, `load_game`(`check` 제외), `enhance_equipment`, `enhance_final`, `sell_equipment`, `sell_equipment_batch`, `store_equipment`, `swap_equipment`, `purchase_relic`, `refresh_shop`, `toggle_shop_lock`, `move_relic`. `_run_request`가 처리 함수를 마친 뒤 `_flow_after_request`를 한 번 부르므로 각 기능은 판정을 부르지 않는다. 다음 강화에 영향을 주는 새 요청은 이 함수의 목록에 더한다.
+- 강화 요청의 응답에서 `preview.is_affordable`이 `true`면 다시 계산하지 않고 바로 `ready`로 답한다. 0.2초마다 오는 요청의 서버 부하를 줄이기 위해서이고, 결과는 전체 판정과 같다(`20261223040000_enhance_interval`).
+- `first_action`은 `recoverable`에만 있다. `type`은 `store_equipment`, `swap_equipment`, `sell_equipment`, `move_relic`, `purchase_relic`, `refresh_shop`이고, 종류에 따라 `equipment_id`, `slot_index`, `gold_gain`, `relic_id`, `replace_relic_slot`, `ether_cost`가 있다. 안내일 뿐이며 자동으로 실행하지 않는다.
+- `exhausted`면 같은 거래에서 게임 오버로 마감하고 `result.run_result`를 더한다. 원래 요청의 결과는 그대로 둔다. 요청의 payload에 `play_time`이 있으면 그 시간까지 센다. 지금은 두 강화만 보내고, 나머지는 마지막으로 저장한 시간(최대 5초 전)으로 마감한다.
+
+| 요청 | payload | 처리 |
+| --- | --- | --- |
+| `check_recovery` | `{"action"}` | `action`이 null이면 판정만 한다. 구매(`type`, `slot_index`, `relic_id`, `replace_relic_slot`)나 갱신(`type`)이면 `result.is_last_chance`에 그 행동 뒤 모든 방법이 사라질 수 있는지 돌려준다. 갱신은 살 수 있는 상품이 하나도 나오지 않은 최악의 결과로 본다. 게임 상태는 바꾸지 않는다. |
+| `finish_run` | `{"play_time"}` | `recoverable`일 때만 포기로 마감하고 `load_game`과 같은 `result`를 돌려준다. 아니면 `INVALID_GAME_STATE`다. |
+
+**탐색은 결론이 같은 상태를 묶어 줄였다.**
+
+- 활성 장비를 팔면 최초 지급 단계로 돌아온다. 그래서 장비는 "모두 판 골드 ≥ 새 장비의 비용"만 확인한다. 이 조건을 못 채우면 에테르를 주는 판매도 없으므로 유물과 상점만 이어서 찾는다.
+- 유물 배치는 자유롭게 바꿀 수 있으므로 순서 대신 가장 유리한 배치 하나만 계산한다. 비용·판매·R08과 무관한 유물은 가격과 환급액이 같으면 하나로 본다.
+- 구매할 때마다 에테르와 환급액의 합이 줄고 갱신 횟수도 유한하므로 탐색은 끝난다.
+- **200개 상태를 넘기면 오류 대신 `recoverable`로 답한다(§4.3 변경).** 다 쓴 R08이 남고 도감 완성이 가까운 드문 상태에서만 나온다. 오류로 거래를 되돌리면 같은 요청이 계속 실패해 진행이 막힌다. 확률에 따른 회생으로 첫 행동을 안내하며, 행동할수록 상태가 작아져 다음 판정에서 결론이 난다.
+
+**측정(2026-12-23)**: 실제 서버에서 저장을 읽고 판정하는 데 계정당 평균 12ms, 판정만은 0.1~11ms였다. PC 안의 PGlite(WASM)에서는 무작위 상태 약 1,600개가 평균 12~18ms, 일반 상태의 최대가 약 224ms, 위의 드문 상태가 최대 약 2초였다. 같은 상태에서 판정과 실제 거래 함수의 결과를 대조해 어긋난 것은 없었다. 분할 검사는 필요하지 않다.
+
+클라이언트는 `GameFlowManager`가 판정을 받아 입력을 막는 연출이 끝난 뒤에 반영하고 알린다. 화면은 `GetRecoveryUseCase`(안내), `AbandonRunUseCase`(포기), `CheckLastChanceUseCase`(구매·갱신 전 경고)를 쓴다. 이 확인이 `null`이면 응답이 없거나 거절된 것이므로 거래를 보내지 않는다. 골드가 비용의 10배 이상인 구매와 바로 강화할 수 있을 때의 갱신은 결과가 바뀌지 않으므로 서버에 묻지 않는다. 회생 안내·게임 오버·결과 화면이 생기기 전까지는 게임 오버와 포기 뒤에 타이틀로 나간다.
 
 ## 5. 강화와 진행의 연결
 

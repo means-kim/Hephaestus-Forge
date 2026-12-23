@@ -10,13 +10,27 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     [SerializeField] private Image _frame;
     [SerializeField] private TMP_Text _label;
     [SerializeField] private TMP_Text _counter;
+    [SerializeField] private Image _icon;
+    [SerializeField] private Image _rightLink;
+    [SerializeField] private Image _previewLink;
+    [SerializeField] private Image _previewHighlight;
+    [SerializeField] private RelicEffectView _effects;
 
     public int Index => transform.GetSiblingIndex();
+    public RelicEffectView Effects => _effects;
 
-    public void Show(UserRelicDto item, Color color, bool synergy)
+    public void Show(UserRelicDto item, Color color, bool synergy, Sprite icon = null)
     {
         _frame.color = color;
-        _label.text = item?.RelicId ?? "—";
+        if (_icon != null)
+        {
+            _icon.sprite = item == null ? null : icon;
+            _icon.enabled = _icon.sprite != null;
+            _icon.preserveAspect = true;
+            _icon.raycastTarget = false;
+        }
+
+        _label.text = RelicText.IconFallback(item, _icon != null && _icon.enabled);
         _counter.text = RelicText.Counter(item);
         if (item?.Multiplier > 1m)
         {
@@ -26,6 +40,26 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
         if (synergy)
         {
             _counter.text += " ★";
+        }
+    }
+
+    public void ShowLinks(RelicStatSummary current, RelicStatSummary preview)
+    {
+        bool active = RelicConnections.HasLine(current, Index);
+        bool expected = RelicConnections.HasLine(preview, Index);
+        SetLine(_rightLink, active);
+        SetLine(_previewLink, expected);
+        bool changed = active != expected ||
+            RelicConnections.HasLine(current, Index - 1) != RelicConnections.HasLine(preview, Index - 1);
+        SetLine(_previewHighlight, preview != null && changed);
+    }
+
+    private static void SetLine(Image image, bool visible)
+    {
+        if (image != null)
+        {
+            image.raycastTarget = false;
+            image.enabled = visible;
         }
     }
 
