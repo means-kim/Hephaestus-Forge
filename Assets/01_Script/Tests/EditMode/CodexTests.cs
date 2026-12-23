@@ -937,6 +937,10 @@ public class CodexTests
         using (status.LockInput())
         {
             manager.Resume(State());
+            Assert.IsFalse(manager.Completing);
+            Assert.IsFalse(buffs.IsTimerPaused);
+            Assert.AreEqual(UniTaskStatus.Succeeded, active.Status);
+            Assert.AreEqual(UniTaskStatus.Succeeded, queued.Status);
             first.TrySetResult();
             active.GetAwaiter().GetResult();
             queued.GetAwaiter().GetResult();
@@ -948,6 +952,58 @@ public class CodexTests
         manager.PlayAsync(events, Show).GetAwaiter().GetResult();
         manager.PlayAsync(events, Show).GetAwaiter().GetResult();
         Assert.AreEqual(1, shown);
+        Assert.IsFalse(status.IsInputLocked);
+        Assert.IsFalse(buffs.IsTimerPaused);
+    }
+
+    [Test]
+    public void RestoredFinalDetailDoesNotWaitForOldShopOrLoseItsLockToLateCallback()
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        string run = "old";
+        manager.RequestContext = () => ("account", run);
+        manager.Resume(State());
+        var previous = new UniTaskCompletionSource();
+        var finish = new UniTaskCompletionSource();
+        var shown = new List<CodexPresentation>();
+        var play = new PlayCodexEventsUseCase(manager, item =>
+        {
+            shown.Add(item);
+            return item.Complete ? finish.Task : previous.Task;
+        });
+        var old = play.ExecuteAsync(JsonSerializer.SerializeToElement(new[]
+        {
+            new CodexEventDto { CompletedCategories = new[] { "relic" } }
+        }));
+        run = "final";
+        manager.Resume(State());
+        play.AfterEnhanceAsync(run, new EnhanceResultDto
+        {
+            IsFinal = true,
+            IsCleared = true,
+            CodexEvents = new[]
+            {
+                new CodexEventDto { CompletedCategories = new[] { "equipment" } },
+                new CodexEventDto { CompletedCategories = new[] { "buff" }, IsComplete = true }
+            }
+        }).GetAwaiter().GetResult();
+        Assert.AreEqual(1, shown.Count);
+        run = null;
+        var detail = play.AfterDetailAsync("final");
+        Assert.AreEqual(2, shown.Count);
+        Assert.AreEqual(5f, shown.Last().Seconds);
+        CollectionAssert.AreEqual(new[] { "equipment", "buff" }, shown.Last().Categories);
+        previous.TrySetResult();
+        old.GetAwaiter().GetResult();
+        Assert.IsTrue(manager.Completing);
+        Assert.IsTrue(status.IsInputLocked);
+        Assert.IsTrue(buffs.IsTimerPaused);
+        finish.TrySetResult();
+        detail.GetAwaiter().GetResult();
+        play.AfterDetailAsync("final").GetAwaiter().GetResult();
+        Assert.AreEqual(2, shown.Count);
         Assert.IsFalse(status.IsInputLocked);
         Assert.IsFalse(buffs.IsTimerPaused);
     }
