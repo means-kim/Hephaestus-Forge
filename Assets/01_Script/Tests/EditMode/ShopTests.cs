@@ -304,8 +304,10 @@ public class ShopTests
         return shop;
     }
 
-    [Test]
-    public void LockTransferRejectsStaleClicksAtSameShopVersion()
+    [TestCase("transfer")]
+    [TestCase("stale")]
+    [TestCase("replaced")]
+    public void LockTransferRejectsStaleClicksAtSameShopVersion(string outcome)
     {
         var server = new DelayedShopRepository();
         var currency = new CurrencyManager(_master);
@@ -340,14 +342,27 @@ public class ShopTests
             {
                 SlotIndex = s.SlotIndex,
                 RelicId = s.RelicId,
-                IsLocked = s.SlotIndex == 1
+                IsLocked = s.SlotIndex == (outcome == "stale" ? 0 : 1)
             }).ToArray()
         };
+        if (outcome == "replaced")
+        {
+            (updated.Slots[0].RelicId, updated.Slots[2].RelicId) = (updated.Slots[2].RelicId, updated.Slots[0].RelicId);
+        }
         server.Reply.TrySetResult(new RpcResponseDto<ShopResponseDto>
         {
             Success = true,
             StateChanges = JsonSerializer.SerializeToElement(new { shop = updated })
         });
+        if (outcome != "transfer")
+        {
+            Assert.Throws<JsonException>(() => pending.GetAwaiter().GetResult());
+            Assert.AreSame(_snapshot, shop.Snapshot);
+            Assert.AreEqual(0, sounds);
+            Assert.IsTrue(shop.CanInteract);
+            Assert.IsTrue(shop.SetOpen(false));
+            return;
+        }
         Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
         Assert.IsTrue(shop.CanInteract);
         Assert.AreEqual(4, currency.Balance.Ether);

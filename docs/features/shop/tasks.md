@@ -73,6 +73,7 @@ SHP-02의 재접속과 SHP-11의 응답 유실·동시 요청은 [서버 확인 
 - [ ] SHP-14 `OpenShopUseCase`로 버튼과 축소 슬롯에서 팝업을 연다. 닫기·Esc·외부 클릭, 배경음 복구, NEW 해제와 입력 차단을 검증한다. 팝업 대기 상태에서는 유물 이동을 허용한다. B02를 정지하고 다른 정지 사유까지 모두 사라질 때만 재개한다.
   - **남은 확인** 새 팝업의 씬 배치 후 단축키·외부 클릭·음악 복구와 NEW 해제를 대조한다.
 - [ ] SHP-15 `RefreshShopUseCase`와 `ToggleShopLockUseCase`로 카드·잠금·확률 정보를 갱신한다. 자동 갱신은 팝업을 열지 않고 버튼과 축소 상품만 갱신한다.
+- [x] SHP-15 잠금 이동 응답. `LockTransferRejectsStaleClicksAtSameShopVersion`에서 이전 잠금 유지와 비대상 카드 교환을 모의한 성공 응답이 반영되는 문제를 재현했다. 상품·잠금 검증 후 두 응답 모두 기존 상태를 보존하고 효과음 콜백 없이 입력을 복구한다. 정상 이동·잠금 거절·NEW 유지 포함 독립 NUnitLite 5건 통과. 실제 화면·음향은 미확인이다.
   - [x] SHP-15~17 후속 모의 응답 검사. `InvalidRefreshPreservesShopAndOtherManagers`에서 수동 갱신이 잠금을 풀거나 같은 칸의 상품을 바꿔도 반영하던 문제를 수정했다. `OnlyFreshLegendariesCount`에서 잠긴 전설 1개와 신규 2개는 두 칸만 뒤집고 일반 전설음 2회, 신규 3개는 특별음 1회로 계산했다. `ReplacementRequiresCurrentEquipmentAndSettlement("cancel")`에서 위험 경고 취소 후 구매 요청 0회, 재조회 시 R17 반환 4·예상 잔액 3·S01 완성, 기존 장착과 잔액 유지를 확인했다. .NET NUnitLite 관련 16건 통과. 실제 카드 표시·청취는 미확인이다.
   - **남은 확인** 실제 카드에서 갱신과 잠금, 무료 잔량·확률을 재접속 전후로 확인한다.
 - [ ] SHP-16 `PurchaseRelicUseCase`에 교체 대상·반환량과 시너지 완성·해제 미리보기를 연결한다. 응답 후 유물 획득 → 시너지 완성 → 통합 도감 완성 순으로 재생하고 대기·연출 중 중복 입력을 차단한다.
