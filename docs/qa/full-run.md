@@ -93,6 +93,24 @@ visual의 GameScene에서 모의 인증과 메모리 PGlite를 사용했다. 키
 - `qa2-confirm.png` `E79873CB88AA`, `qa2-cancel.png` `95A6B4C2B757`, `qa2-swap.png` `78ADE18ECAD4`, `qa2-resume.png` `257A3B0EF881`
 - `qa2-fullopen2.png` `B6B9B7256C35`, `qa2-fullconfirm.png` `CF5059168A37`, `qa2-fullswap.png` `137AAA7A3071`, `qa2-sellconfirm.png` `DD11FE081159`, `qa2-all.png` `B1BC78EC2509`, `qa2-bulk.png` `937C658B1419`, `qa2-shop1440.png` `B867729C55B0`, `qa2-shop1920.png` `C1CEDEDB411F`
 
+### 세 번째 격리 Play · `72d1cd62` · QA10·11
+
+1920×1080 GameScene의 모의 인증·메모리 DB에서 visual이 관찰했다. 결과를 지정한 사례이므로 발생 확률은 판정하지 않는다.
+
+| 구간 | 실제 입력과 관찰 | 근거 |
+| --- | --- | --- |
+| 최종 도전 | `final-success` 준비 후 +98 → +99 → +100. 별도 `final-protect`에서는 방어로 +99 유지 후 재홀드로 +100 | `qa3-{win,defense,rehold}.txt`. 첫 1초 시청각 일치와 방어 총 길이는 별도 확인 |
+| **P0 · 초심 상세 정지** | 첫 성공 뒤 Space·Enter로 진행되지 않았다. 중앙 Continue는 먼저 적중했지만 비활성 상태였다. 포커스 왕복 후에도 상세에 머물렀다. 경과 84.75초와 98.71초 표본에서 Hidden과 Released가 모두 false였고 기록된 버튼은 눌리지 않았다 | `qa3-{story,continue,continueclick,press,focuscheck,edge}.txt`. 개별 표본만으로 연속 프레임의 입력 상태와 정지 원인을 확정할 수 없다 |
+| 실제 해제 경로 | 20:07:41 KST Esc 한 번 뒤 상세 123.19초 표본에서 Released가 true로 바뀌고 Continue가 활성화됐다. 20:07:47 중앙 클릭으로 본편 진입 | `qa3-endblock.txt`, `qa3-newstory.txt`. Esc 직후에는 상세가 유지됐다. Esc를 필수 조작으로 판정하지 않는다 |
+| 본편·크레딧 | EQ-021 일반 등록과 첫 자막이 함께 보였다. 일반 등록은 완성 연출과 구분한다. MU06 시작 0.261초, MU06 종료·MU07 시작 20.262초, MU07 종료 40.235초 | `qa3-newstory-events.txt`의 소스 상태다. 실제 청취와 도감 동시 완성 5초는 미확인 |
+| 결과·타이틀 | 20:08:39 결과 화면에서 Home·Summary·Stats·Retry 표시, 단계 갱신 응답 누계 3건. Home → 타이틀 → Start → 새 회차 화면 진입 | `qa3-{result,newgame,newhud}.txt`. 결과에서 Retry를 누른 경로나 응답 유실을 재현한 기록은 아니다 |
+
+**두 번째 성공에서는 정지 미재현** · 마우스만으로 +99에 도달해 4.35초 유지 중 방어 1회(5 → 4) 후 새 홀드로 성공했다. 키보드를 쓰지 않고 상세에 도달하자 Released와 Continue가 모두 true였다. `qa3-mouseDetail-frames.txt`와 `qa3-newSpace-frames.txt`에서 51207 무입력 → 51208 Space 누름과 동시에 Story → 51209 해제를 확인했다. Esc는 필요하지 않았다. `qa3-creditAway.txt`에서 크레딧 중 Esc와 탭 왕복으로 Save는 나타나지 않았다.
+
+**미확인** · 첫 정지의 원인과 제품 재현 여부는 claude-verify 판정 대기다. 에디터 입력 큐의 해제 유실은 가설이다. visual은 콘솔 1건을 시작 시 UnityEditor.Search.SearchDatabase 인덱싱으로 분류했다. Enter와 중앙 클릭의 독립 진행은 같은 조건에서 별도 확인한다. FullRun은 `ReadInput`에 상태를 직접 전달하므로 화면의 입력 해제를 증명하지 않는다.
+
+캡처 SHA-256 앞 12자리 · `qa3-winhit.png` `ED34A178A095`, `qa3-detail.png` `B1BF84168833`, `qa3-newstory.png` `A44200EB4D36`, `qa3-credit.png` `4CAFFF9AEA86`, `qa3-result.png` `F98564CACE1F`, `qa3-newhud.png` `420B1C6FBC04`, `qa3-defend.png` `49C35D22D95C`, `qa3-mouseDetail.png` `F8C812288EE5`, `qa3-secondstory.png` `BAC81F2BEB41`
+
 ### 최종 도전부터 복귀까지 · visual에 전달한 최소 조건
 
 [격리 사례 준비표](claude-play-review.md)의 첫 무료 강화 후 저장 → 타이틀 → 사례 준비 → 이어하기를 사용한다. 준비 로그의 READY와 화면 시작 상태를 대조한다. 아래는 요청한 절차이며 메모리 DB의 결과만으로 화면을 판정하지 않는다.
@@ -134,6 +152,8 @@ visual의 GameScene에서 모의 인증과 메모리 PGlite를 사용했다. 키
 - **QA07·13·15 공통 효과** — flow 제보와 `f024de16` GameScene을 대조했다. GameInstaller가 가리키는 GameFeelView(2086096486)의 `_hit`·`_particles`·`_flash`가 모두 fileID 0이다. 씬 담당에게 의도와 연결 확인을 요청했다. 일반 망치 정지나 ForgeSparkView만으로 공통 Animator·풀·섬광을 판정하지 않는다. 연결 후 flow·visual이 타격 중 이탈과 복귀를 확인한다.
 
 ## #272 이후 통합 EditMode
+
+`Logs/core-72d1cd62-20261223-195757.xml`은 1,402/1,402 통과, 기존 FullRun 13/13이다. 신규 `51a7dd79`는 포함되지 않았다. 위 격리 Play 관찰과 별도로 집계한다.
 
 [#272](https://github.com/means-kim/Hephaestus-Forge/pull/272) 최종 `031b525bd24ad5fc31fb044ef212001a35f8c035`가 아래 두 후보의 조상임을 확인했다. XML 파일명의 후보를 Git 이력과 대조했고, 각각의 FullRunTests 13개 이름이 최종 코드와 일치했다. 실패·건너뜀·미결은 모두 0건이다. 같은 시험은 한 번만 센다.
 
@@ -235,8 +255,8 @@ visual에 두 해상도의 기록과 구간별 재개 요청을 전달했다. �
 | QA07 | 중첩 없음. GameFeelTests | 중첩 미도달. 공통 참조 확인 필요 | 대성공·50콤보·승급·기록 동시 달성. 확대·섬광 각 한 번, 슬롯·알림 전부 표시 | flow·visual |
 | QA08 | ClearAfterTradeResumeAndRetry 거래·복귀. EnhanceStorageTests·SellTests | 판매·구매·이동·보관, 이전 하단 직접 교체, 후속 상세 취소·교체와 만석 교체, 판매 후 보관·5개 일괄 관찰 | 4→5칸 경고, 무료 교체, 자동·연속 판매, 상한·0 보상·재전송, 취소·실수령·B02 복원과 입자 중복 확인 | stage2·forge |
 | QA09 | 최고 단계와 활성 검 구분. RunManagerTests·ForgeMotionTests | +15 → 판매 후 +0 → +22 표본. 배경 유지·검 주변 효과 변화 관찰. 다중 돌파 시간 미확인 | +13→26 뒤 자동 판매·하락·교체·복귀. 최고 배경 유지, 오라만 현재 검 추종 | flow·forge |
-| QA10 | +99 중단·성공·방어·파괴 후 장비와 입력 상태. HoldButtonViewTests·FinalChallengeSequenceTests | 홀드와 세 분기 미도달 | 홀드 도중 이탈 후 복귀. 소모·자동 시도 0, 새 홀드 필요. 성공·방어·파괴 첫 1초 동일, 방어 2.5초·파괴 3초 | flow·forge·save |
-| QA11 | ClearAfterTradeResumeAndRetry·QuitBeforeStoryReturnsToTitleAfterClear. 일반 엔딩 응답 유실은 신규 대역 시험. 도감 완료는 신호 대역. EndingVisualTests·CodexTests | 카드 열람까지. 도감 완성·본편·크레딧 미도달 | 초심 7초 → 입력 해제 후 상세 확인 → 동시 완성 5초 한 번 → 본편 20초 → 자동 크레딧 → 결과. 각 구간 중단 후 위 복귀 기준과 비교, 보상 재지급 0 | flow·stage2·save |
+| QA10 | +99 중단·성공·방어·파괴 후 장비와 입력 상태. HoldButtonViewTests·FinalChallengeSequenceTests | 성공·방어와 재홀드 확인. 파괴 비교 미확인 | 홀드 도중 이탈 후 복귀. 소모·자동 시도 0, 새 홀드 필요. 성공·방어·파괴 첫 1초 동일, 방어 2.5초·파괴 3초 | flow·forge·save |
+| QA11 | ClearAfterTradeResumeAndRetry·QuitBeforeStoryReturnsToTitleAfterClear. 일반 엔딩 응답 유실은 신규 대역 시험. 도감 완료는 신호 대역. EndingVisualTests·CodexTests | 첫 상세 정지 후 Esc → 클릭, 두 번째는 Space로 진행. 본편·크레딧·결과·타이틀·새 회차 관찰. 도감 동시 완성 미확인 | 초심 7초 → 입력 해제 후 상세 확인 → 동시 완성 5초 한 번 → 본편 20초 → 자동 크레딧 → 결과. 각 구간 중단 후 위 복귀 기준과 비교, 보상 재지급 0 | flow·stage2·save |
 | QA12 | 회생 불가·포기·게임 오버 중단·응답 유실 후 타이틀 확인. RecoveryVisualTests | 회생·포기·재도전 미도달 | 회생 가능·불가·포기 비교. 불가만 3초 차단, 포기 직행, 재도전 승인 후 재점화 | flow |
 | QA13 | 미포함 | 플랫폼별 실측 없음 | PC·모바일·웹 동일 60초 강화·판매 입력. 효과량과 프레임 시간·GC·풀 최고치 기록 | flow·visual |
 | QA14 | [#204](https://github.com/means-kim/Hephaestus-Forge/pull/204) 임시 Canvas 104/104 재사용 | 성공 효과·HUD 일부 관찰. 승인 효과 마지막 컷·경계 미확인 | 변경된 실제 화면에서 마지막 컷·피벗·행 순서·가림과 셰이더 경계 확인. 미승인 마스크 별도 보류 | visual |
