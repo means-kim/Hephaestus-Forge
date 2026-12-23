@@ -49,7 +49,6 @@ public sealed class ClaudePlayRegressionTests
     }
 
     [Test]
-    [Ignore("CPR-01: 다음 타격이 앞 타격의 기록음을 지운다. codex-flow가 고치면 이 줄을 지운다.")]
     public void RecordSoundSurvivesNextStrikeAtMinimumInterval()
     {
         Strike("first", GameFeelEvent.Record);
