@@ -1,6 +1,6 @@
 # 데이터 저장 시스템 구현 작업
 
-> 12월 23일 저장 후속 검증 · 완료 8 / 13개. [통합 진행표](../../parallel/progress.md)는 이전 집계다. 현재 미결 사항은 각 항목의 **남은 확인**에 적었다.
+> 12월 23일 저장 후속 검증 · 완료 9 / 13개. [통합 진행표](../../parallel/progress.md)는 이전 집계다. 현재 미결 사항은 각 항목의 **남은 확인**에 적었다.
 
 2026-12-22 · [ADR-012](./adr.md) · [SYS-12 원문](./spec-original.md)과 [확정본](./spec-fixed.md) · [DB-01](./db-fixed.md) · [API-01](./api-fixed.md) · [분석 작업](../analytics/tasks.md)
 
@@ -41,8 +41,10 @@
   - [API 확정본](./api-fixed.md) 번호별 result 자료형은 01 PlayerStateDto, 02·03·17 RunEntryDto, 04·05 EnhanceResultDto, 06·07 SellResponseDto, 08·09 StorageResponseDto, 10·13·14 ShopResponseDto, 12 MoveRelicResponseDto, 15·18 JsonElement, 16 RecoveryCheckDto, 19 AnalyticsReceiptDto, 20 SaveResetDto다. 01만 단일 인자와 직접 역직렬화, 나머지는 5인자와 RpcResponseReader를 사용한다.
 - [x] SAV-09 인증·세션·소유자 검증 → 계정 잠금 → 처리 이력 대조 → 신규 요청의 회차·버전·대상 검증 순서를 구현한다. 같은 ID·같은 내용은 최초 응답, 다른 내용은 `REQUEST_CONFLICT`, 신규 요청의 낡은 버전은 `VERSION_CONFLICT`다.
   - 결과(2026-12-22): CORE-04의 `_run_request`로 구현했다. 세션 검사도 계정 잠금 뒤에 해서, 검사 직후 세션이 바뀌는 틈을 없앴다. 검증 근거는 [CORE-04](../currency/tasks.md)와 같다.
-- [ ] SAV-10 변경·백업·버전 증가·확정 응답을 한 거래에 둔다. 업무 거절은 변경 없이 오류 응답만 남긴다. 처리 중 예외를 주입해 지급·소모·성공 응답이 모두 취소되고 분석 쓰기만 실패한 경우에는 필수 저장이 성공하는지 검사한다.
-  - **남은 확인** 분석 오류 격리와 거래 취소 외에 교체 실패·도감 완성·종료 집계의 동시 원복을 확인한다.
+- [x] SAV-10 변경·백업·버전 증가·확정 응답을 한 거래에 둔다. 업무 거절은 변경 없이 오류 응답만 남긴다. 처리 중 예외를 주입해 지급·소모·성공 응답이 모두 취소되고 분석 쓰기만 실패한 경우에는 필수 저장이 성공하는지 검사한다.
+  - **거래 확인** [verify-autosale.sql](./verify-autosale.sql)을 verify-reconnect와 같은 준비에서 별도로 실행해 AUTOSALE_OK rollback을 확인했다. UUID 중복 일괄 판매 거절은 저장·백업을 보존하고 같은 오류를 돌려줬다. 보관함 만석에서 +59→60으로 자동 판매해 현재 +0, 회차·누적 최고 +60, EQ-013 등록, 골드·에테르 정산, 상점 갱신, 직전 원문 백업과 버전 +1을 확인했다. 같은 ID로 재전송해도 응답·저장·누적 통계·백업이 유지됐다.
+  - **경계 확인** cc47110의 CaseCheck/run.cjs 9종과 storage-move.cjs를 실행했다. 강화 목표 100·활성 null, 잘못된 슬롯 거절, 유물·시너지·버프·상품·회생 판정의 DB 비교 실패 0건이다. 메모리 DB에서 단계 -1·101, 에테르 1000, 골드 100000000000 변경은 23514로 거절됐고 원문이 유지됐다. FIRST_OK와 FINISH_OK에서 T01 재전송 및 회차 수·종료 통계를 확인했다. 각 판정표의 미확인 화면은 포함하지 않는다.
+  - **원복 및 분석 격리** 아래 교체 구매·도감 완성·최종 종료의 예외 주입 대조에 더해 [#249](https://github.com/means-kim/Hephaestus-Forge/pull/249) 병합본 6fea4b0의 remaining.cjs에서 lateLogFailure·batchRefund·consentReplay·interruptedFinal·saleRecovery가 통과했다. 일괄 판매 분석 도중 예외에도 필수 저장은 한 번만 확정됐다. 판매 전 백업으로 되돌리지 않고 판매 후 백업 복구·재전송은 잔액을 유지했다. [KPI 근거](../../qa/cases/remaining.md)는 모의 세션 및 PGlite 범위다.
   - 조건(SAV-12): SYS-01~05와 일반·최종 강화, 개별·일괄 판매, 보관·교체를 연결한다. 장비 UUID 중복, 잘못된 슬롯, 범위 밖의 재화·단계와 목표 설정을 거절한다. 자동 판매 전 최고 단계·도감 등록 및 판매 후 정산·상점 갱신이 같은 거래에 포함되는지 확인한다.
   - 조건(SAV-13): SYS-06~09의 유물 충전·배치·SB 귀속·B 잔량·상품 버전을 대조한다. 교체 구매 실패 시 반환액·유물·시너지·상품이 모두 원복돼야 한다. 단독 환급을 가정한 회생 경로도 제외한다.
   - 조건(SAV-14): SYS-10·11과 강화 시 T01 성공, 발견·등록·완성·영구 성장, 회생 판정과 종료 기록을 연결한다. `_run_record_enhance`와 `_run_finish`의 집계 범위를 분리해 재전송 후 회차 수·최고·누적값을 대조한다.
@@ -50,7 +52,8 @@
 ## P1. 저장 순서와 장애 대응
 
 - [ ] SAV-19 CORE-07에서 지연 1초 안내와 요청별 5·10·15초 제한을 적용한다. API-01 §8 오류별로 재인증·동기화·회생 안내·거절·재시도를 구분한다. 일시 장애만 최초 요청과 동일한 ID·본문으로 1·2·4초 후 최대 세 번 재시도하고 최종 실패 시 수동 재시도와 손실 경고 후 타이틀 복귀를 제공한다. 복귀만으로 포기·결과 확인을 기록하지 않고 재연결 후 이미 확정한 거래를 복원한다.
-  - **남은 확인** 실제 장기 장애 뒤 수동 재시도·손실 경고·타이틀 복귀와 재접속을 확인한다. 통합 담당의 `22395af`에서 이전 회차 거절 검사를 확인했다. 해당 GameRequestManager와 GameRequestSessionTests를 아래 임시 .NET 환경에 적용해 기존 98건과 신규 3건이 통과했다. 이전 회차 VERSION_CONFLICT·SAVE_FAILED는 재조회 0회, 현재 회차 VERSION_CONFLICT는 1회다. 원격 통합본에서 Unity 확인이 남았다.
+  - **로컬 확인** 통합 담당의 `22395af`에서 이전 회차 거절 검사를 확인했다. 해당 GameRequestManager와 GameRequestSessionTests를 아래 임시 .NET 환경에 적용해 기존 98건과 신규 3건이 통과했다. 이전 회차 VERSION_CONFLICT·SAVE_FAILED는 재조회 0회, 현재 회차 VERSION_CONFLICT는 1회다. 통합 담당은 이후 `5faa254`에서 nullable 버전 단언을 분리했다.
+  - **남은 확인** 임시 .NET에서 판매 요청 4회에 일시 오류를 주입했다. 지연 알림 약 1초, 전송 간격 1.017·2.005·4.009초, 수동 재시도까지 같은 요청 객체 유지와 성공 후 잠금 해제를 확인했다. 타이틀 선택은 4회에서 멈추고 중단 1회였다. 버튼 대역에서 손실 경고 → 취소 시 대기 유지 → 재선택·확인 시 복귀 결정을 확인했다. Unity 시계·실통신·장기 장애 후 타이틀 재접속은 미확인이다.
 
 ## P2. 운영 도구와 최종 검증
 
@@ -59,9 +62,9 @@
 - [ ] SAV-29 [원문 §19](./spec-original.md) 24개 항목과 [확정본 §4~6](./spec-fixed.md) 변경 기대값에 실행 환경·버전·재현 단계·기대값·실제값·미결 사유를 연결한다. 미실행 사례는 통과 처리하지 않는다.
   - **남은 확인** #138의 원문 24건 중 실제 인증·전송·초기화 화면 등 9건을 확인한다. #237에서 마이그레이션 수를 정정한 뒤 #244 병합본 `cc47110`에서 data-save.cjs 원본 비교가 통과했다. 원문 15건 및 백업·도감 15건 통과, 9건 미확인이다.
   - **홀드** 임시 .NET 환경에서 HoldButtonViewTests 13건과 EnhanceStorageTests 중 +99 재개·홀드 4건을 실행했다. GameObject·포인터·이미지·프레임 시간 대역을 사용했다. 1.49초 중단 후 자동 완료되지 않고 새 1.5초 홀드에 최종 시도 1건이었다. 실제 Unity 입력·포커스는 미확인이다.
-  - **세션 교체** [verify-reconnect.sql](./verify-reconnect.sql)은 빈 PGlite에 Tools/CaseCheck/auth.sql → supabase/migrations 63개 → Tools/CaseCheck/player.sql 순으로 준비한 뒤 실행한다. RECONNECT_OK rollback을 확인했다. +99 미전송, +100 본편 전·본편·크레딧·결과·확인 후 각각 auth.sessions 행을 지우고 새 모의 세션과 실행 ID로 조회했다. +99는 동일 장비와 입력 정지를 유지했다. +100은 이전 세션 재전송 거절, 새 세션 동일 요청 재전송 후 시도·클리어 각 1회 및 도감·잔액 불변이었다. 5단계 check 응답을 임시 .NET의 RunResultManager와 EndingProgressManager에 전달해 없음 → ending → credits → 결과 선택 → 없음도 확인했다. 실제 재생 시간은 미확인이다.
+  - **세션 교체** [verify-reconnect.sql](./verify-reconnect.sql)은 빈 PGlite에 Tools/CaseCheck/auth.sql → supabase/migrations 63개 → Tools/CaseCheck/player.sql 순으로 준비한 뒤 실행한다. RECONNECT_OK rollback을 확인했다. +99 미전송, +100 본편 전·본편·크레딧·결과·확인 후 각각 auth.sessions 행을 지우고 새 모의 세션과 실행 ID로 조회했다. +99는 동일 장비와 입력 정지를 유지했다. +100은 이전 세션 재전송 거절, 새 세션 동일 요청 재전송 후 시도·클리어 각 1회 및 도감·잔액 불변이었다. 5단계 check 응답을 임시 .NET의 RunResultManager와 EndingProgressManager에 전달해 없음 → ending → credits → 결과 선택 → 없음도 확인했다. EndingVisualTests 중 15건에서 20초 경계·백그라운드 정지·복귀 프레임·크레딧 진행을 수치로 대조했다. 실제 재생 시간은 미확인이다.
 
-## 12월 23일 저장 경합 및 중단 복구 대조
+## 12월 23일 첫 검증 기록 (후속 판정은 위 항목 기준)
 
 기준 `3620f8e` · Windows · .NET 10.0.400 / NUnitLite 3.14 / UniTask 2.5.10 · Node 24.21 / PGlite 0.6.4 메모리 DB · 마이그레이션 63개 · 게임 0.1.0 / 밸런스 0.1.1 / 스키마 1. 임시 .NET 프로젝트에서는 Unity 코루틴·시간 대기를 .NET 대기로 변환하고 네트워크 저장소를 대역으로 교체했다. Unity 컴파일·EditMode·실제 탭 입력·실서버는 미확인이다.
 
