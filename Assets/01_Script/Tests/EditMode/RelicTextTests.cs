@@ -45,6 +45,23 @@ public class RelicTextTests
     }
 
     [Test]
+    [SetCulture("ko-KR")]
+    public void StatsDistinguishAmplifiedDiscountFromCostIncrease()
+    {
+        var stats = new RelicStatSummary(new UserRelicDto[0]);
+        stats.Add("success_rate", 0.0875m);
+        stats.Add("cost_reduction", 0.2625m);
+        Assert.That(RelicText.Stats(stats), Does.Contain("성공 +8.75%p").And.Contain("비용 ×0.7375"));
+        stats.Add("cost_increase", 0.7875m);
+        stats.Add("sale_bonus", 0.25m);
+        stats.Add("sale_bonus", 0.75m);
+        stats.Add("extra_ether", 2);
+        string text = RelicText.Stats(stats);
+        Assert.That(text, Does.Contain("비용 ×1.31828125").And.Contain("비용 감소 26.25%").And.Contain("비용 증가 78.75%"));
+        Assert.That(text, Does.Contain("판매 ×2.1875").And.Contain("추가 에테르 2개"));
+    }
+
+    [Test]
     public void PreviewComparesRelicsAcrossSlotChanges()
     {
         var before = new UserRelicDto { SlotIndex = 0, RelicId = "R11", Multiplier = 1m };

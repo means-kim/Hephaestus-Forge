@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 public static class RelicText
@@ -54,8 +55,23 @@ public static class RelicText
 
     public static string Stats(RelicStatSummary stats)
     {
-        return $"성공 +{stats.SuccessAdd:0.##%}    대성공 +{stats.GreatSuccessAdd:0.##%}    파괴 감소 {stats.BreakReduction:0.##%}\n" +
-            $"비용 ×{stats.CostMultiplier:0.##}    추가 강화 +{stats.AdditionalLevel}    판매 ×{stats.SaleMultiplier:0.##}    보호 {stats.ProtectionUses}회";
+        // 감소와 증가가 동시에 적용되면 순배율만으로 각 유물의 기여도를 알 수 없다.
+        var modifiers = new List<string>();
+        void Add(string label, decimal value, string unit)
+        {
+            if (value > 0)
+            {
+                modifiers.Add($"{label} {value.ToString(unit)}");
+            }
+        }
+
+        Add("비용 감소", stats.Get("cost_reduction"), "0.##%");
+        Add("비용 증가", stats.Get("cost_increase"), "0.##%");
+        Add("파괴 가산", stats.Get("break_rate_add"), "0.###%p");
+        Add("추가 에테르", stats.Get("extra_ether"), "0개");
+        string extra = modifiers.Count > 0 ? "\n" + string.Join("   ", modifiers) : "";
+        return $"성공 +{stats.SuccessAdd:0.###%}p    대성공 +{stats.GreatSuccessAdd:0.###%}p    파괴 감소 {stats.BreakReduction:0.##%}\n" +
+            $"비용 ×{stats.CostMultiplier:0.########}    추가 강화 +{stats.AdditionalLevel}    판매 ×{stats.SaleMultiplier:0.######}    보호 {stats.ProtectionUses}회" + extra;
     }
 
     public static string Preview(RelicMovePreview preview, Func<string, string> name = null)
