@@ -2627,6 +2627,8 @@ GameObject:
   - component: {fileID: 8494134798616828661}
   - component: {fileID: 7270966945522739}
   - component: {fileID: 3482744161430327192}
+  - component: {fileID: 5172839406617283941}
+  - component: {fileID: 6283940517728394052}
   m_Layer: 5
   m_Name: AnalyticsConsent
   m_TagString: Untagged
@@ -2679,3 +2681,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f85dbd3a39143394bbf73ab4d7e6ccde, type: 3}
   m_Name: 
   m_EditorClassIdentifier: HephaestusForge::AnalyticsFlushBinder
+--- !u!114 &5172839406617283941
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8863444534528569009}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f29010424c51578281e16c77e3b2df4e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::AnalyticsInputBinder
+  _enhanceAction: {fileID: 519345730161727668, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+  _sellAction: {fileID: 8999223529850804546, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+  _relicAction: {fileID: -2207172579045638285, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+--- !u!114 &6283940517728394052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8863444534528569009}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b8ab7ba562dfb6cc3f203e3efd3bf9c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: HephaestusForge::AnalyticsScreenBinder
