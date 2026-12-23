@@ -4,14 +4,18 @@ using Cysharp.Threading.Tasks;
 public class CheckRunUseCase
 {
     private readonly RunManager _runManager;
+    private readonly RunResultChoiceManager _choices;
 
-    public CheckRunUseCase(RunManager runManager)
+    public CheckRunUseCase(RunManager runManager, RunResultChoiceManager choices = null)
     {
         _runManager = runManager;
+        _choices = choices;
     }
 
-    public UniTask<RunEntryDto> ExecuteAsync()
+    public async UniTask<RunEntryDto> ExecuteAsync()
     {
-        return _runManager.CheckAsync();
+        var entry = await _runManager.CheckAsync();
+        _choices?.RestoreCheck(entry);
+        return entry;
     }
 }
