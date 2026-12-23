@@ -146,7 +146,7 @@ public class SellEffectView : MonoBehaviour
                 }
             }
 
-            if (shrink)
+            if (shrink && _soldSilhouette != null)
             {
                 // 장비 착지(전체 60%) 전에 사라지고 같은 0.2초 안에 끝낸다.
                 _soldSilhouette.localScale = _silhouetteScale.Value * (1 - Mathf.Clamp01(progress / 0.6f));
@@ -177,6 +177,7 @@ public class SellEffectView : MonoBehaviour
     {
         if (!ether && _goldIcon == null)
         {
+            Hide(pool);
             return;
         }
 
@@ -195,11 +196,13 @@ public class SellEffectView : MonoBehaviour
                 int index = summary.RewardIndex(i, ether);
                 if (index < 0)
                 {
+                    Hide(pool);
                     return;
                 }
                 RectTransform slot = Slot(summary.SoldSlots[index]);
-                if (slot == null || !slot.gameObject.activeSelf)
+                if (slot == null || !slot.gameObject.activeInHierarchy)
                 {
+                    particle.gameObject.SetActive(false);
                     continue;
                 }
                 origin = slot.position;

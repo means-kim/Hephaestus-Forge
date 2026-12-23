@@ -41,6 +41,10 @@ public class EvolutionEffectView : MonoBehaviour
         }
 
         CancelPlayback();
+        if (_equipment == null)
+        {
+            return;
+        }
         _owner = owner;
         _arrival = arrival;
         _duration = duration;
@@ -55,6 +59,11 @@ public class EvolutionEffectView : MonoBehaviour
     {
         if (!_owner.HasValue)
         {
+            return;
+        }
+        if (_equipment == null)
+        {
+            CancelPlayback();
             return;
         }
 
