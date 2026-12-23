@@ -6,7 +6,8 @@ public sealed class ForgeArtLayer
 {
     private Image _image;
 
-    public void Draw(RectTransform anchor, GameFeelArtCatalog.Entry entry, float elapsed, float alpha = 1)
+    public void Draw(RectTransform anchor, GameFeelArtCatalog.Entry entry, float elapsed, float alpha = 1,
+        Vector2? size = null)
     {
         Sprite frame = elapsed >= 0 && alpha > 0 ? entry?.FrameAt(elapsed) : null;
         if (frame == null || anchor == null)
@@ -27,7 +28,11 @@ public sealed class ForgeArtLayer
         if (_image.sprite != frame)
         {
             _image.sprite = frame;
-            _image.rectTransform.sizeDelta = frame.rect.size;
+        }
+        Vector2 target = size ?? frame.rect.size;
+        if (_image.rectTransform.sizeDelta != target)
+        {
+            _image.rectTransform.sizeDelta = target;
         }
         _image.color = new Color(1, 1, 1, alpha);
         _image.enabled = true;
