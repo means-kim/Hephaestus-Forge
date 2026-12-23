@@ -39,23 +39,29 @@
 | `codex-visual` | 1 | `docs/needed-assets` | 사용자가 만들 **에셋 목록**: 기획서, 코드의 카탈로그와 PR이 요구하는 그림·소리를 저장소의 파일과 대조해 `docs/parallel/needed-assets.md`에 정리. 이름, 크기나 길이, 쓰이는 곳, 우선순위를 적고 이미 있는 것은 뺀다 |
 | | 2 | `docs/prefab-plan` | 상점, 보관함, 도감, 결과, 일시정지, 최종 도전의 프리팹 제작 준비서: 오브젝트 구조, 연결할 참조, 쓸 스프라이트, 확인할 동작. 보류가 풀리면 바로 만들 수 있게 한다 |
 
-## 이어서 할 일 (위 배정을 끝낸 세션부터)
+## 이어서 할 일 (14:40부터)
+
+앞의 배정은 `claude-stage2`의 공용 연결을 빼고 모두 끝났다. 화면 없는 PR 9개도 `main`에 합쳤다.
 
 | 세션 | 순서 | 브랜치 | 작업 |
 | --- | --- | --- | --- |
-| `claude-stage2` | 먼저 | - | 화면을 바꾸지 않는 PR 9개(#74, #79, #88, #90, #93, #102, #103, #106, #109)를 화면 확인 없이 `main`에 병합. 사용자가 허락했다. 9개만 최신 `main`에 합친 상태로 컴파일, 전체 EditMode 테스트, lint를 통과해야 한다. 그다음 `integration/next`를 갱신하고 원래 순서로 돌아간다 |
-| `codex-visual` | 3 | `fix/visual-null-refs` | Unity 객체의 직렬화 참조에 `?.`, `??`를 쓴 곳과 테스트의 `SendMessage`를 `integration/next` 전체에서 찾는다. 담당 폴더는 고치고, 나머지는 담당 PR에 파일과 줄을 댓글로 적는다. #92와 #95의 시험이 이 두 가지로 실패했다 |
-| | 4 | `test/visual-cases` | `docs/qa/cases/`의 유물, 시너지, 재화에서 미확인인 화면 규칙 중 EditMode로 확인할 수 있는 것의 테스트 |
-| `codex-forge` | 3 | `feat/forge-buff-time` | BUF-18~20의 남은 클라이언트 코드(정지 사유별 시간 관리, B02 만료와 미리보기), BUF-37의 입자 재사용과 정리 |
-| | 4 | `test/forge-cases` | 강화, 장비, 판매, 버프의 미확인 사례 중 EditMode로 확인할 수 있는 것의 테스트 |
-| `codex-stage2` | 3 | `feat/codex-screen` | CDX-23~28·33의 남은 화면 코드: 페이지 이동, 공개 규칙, NEW 표시, 등록·완성 연출과 정리 |
-| | 4 | `test/content-cases` | 상점, 보관함, 도감의 미확인 사례 중 EditMode로 확인할 수 있는 것의 테스트. STO-06의 슬롯 이동 요청 형식은 안을 PR에 적어 사용자 결정을 받는다 |
-| `codex-kpi` | 3 | `test/verify-t01` | 유물, 시너지, 버프 롤백 시험에 T01 완료 이력이 빠져 판정표와 어긋나는 문제 수정(#123에 적은 것). 시험 파일만 고친다 |
-| | 4 | `test/save-cases` | SAV-29, CDX-22: 저장 실패, 응답 유실, 백업 복구, 두 계정 접근을 PGlite로 실행해 `docs/qa/cases/data-save.md`에 기록 |
-| `claude-verify` | 3 | `test/server-content` | `docs/qa/cases/`의 상점, 보관함, 도감 미확인 사례 중 실제 서버에서만 드러나는 것 |
-| `claude-analytics` | 3 | `test/analytics-queue` | ANA-17~19: 30건 묶음과 1,000건 한도, 일부 실패 재전송, 전송 중 철회의 남은 검증 |
+| `claude-stage2` | 1 | - | `integration/next` 기준 새 PR(#129, #131~#137)을 합쳐 시험하고, #133의 공용 연결 요청을 반영 |
+| | 수시 | - | 아래에서 나오는 마이그레이션 적용. `fix/save-recovery`를 가장 먼저 한다. `feat/log-retention`과 `feat/dev-tools`는 사용자 허락 전에는 적용하지 않는다 |
+| `claude-verify` | 1 | `test/server-first` | 새 테스트 계정 `CoreTestD` 하나를 게임의 가입 절차로 만들어 첫 강화 0G, 일반 성공, 잔액 유지, 두 번째 강화부터의 비용, 재전송을 확인. 사용자가 허락했다. 이 계정 하나만 만든다 |
+| | 2 | `test/server-recovery` | 저장 복구와 상점 NEW의 서버 적용 댓글이 달린 뒤 실제 서버 확인. 저장을 일부러 손상시키는 시험은 하지 않는다 |
+| `claude-analytics` | 1 | `feat/shop-seen` | 상점을 확인하면 NEW가 재접속 뒤에도 꺼져 있게 한다. 도감 읽음처럼 `update_play_state`의 변경분으로 보내고 서버의 `_shop_mark_seen`을 부른다. 회차와 상품 버전이 맞을 때만 끈다. 이 작업 동안 `Shop/`의 해당 코드를 고칠 수 있다 |
+| `codex-kpi` | 1 | `fix/save-recovery` | **최우선.** CORE-14: 현재 저장을 먼저 검증하고, 손상됐으면 정상 백업을 덮어쓰지 않고 같은 계정·회차의 유효한 백업으로만 복구해 알린다. 유효한 백업이 없으면 바꾸지 않고 중단한다. #138의 재현 3건이 통과해야 한다 |
+| | 2 | `feat/save-reset` | CORE-14의 `reset_game_data` 서버 함수: 본인 계정만, 확인값이 있을 때만 초기화하고 이전 세션과 백업을 무효로 한다 |
+| | 3 | `feat/log-retention` | ANA-31: 보관 기간이 지난 분석 원본의 자동 삭제. SQL과 PGlite 시험까지만 하고 적용은 사용자 허락 뒤에 한다 |
+| `codex-stage2` | 1 | `feat/save-screens` | CORE-14의 클라이언트: 복구 안내, 백업이 없을 때의 안내, 경고와 3초 홀드 뒤 초기화. 새 폴더 `DataSave/`와 `UI/DataSave/`에 만들고 공용 연결은 PR에 요청한다. 응답 형식은 `codex-kpi`의 PR과 맞춘다 |
+| `codex-forge` | 1 | `fix/destruction-time` | 파괴·축복 연출을 공통 타격 1초 뒤 2초로 줄여 합계 3초로 맞춘다(#133의 요청) |
+| | 2 | `feat/dev-tools` | SAV-27: 개발자 확인 도구. 서버가 개발자 계정인지 확인하고 일반 계정은 모두 거절한다. 조작한 회차는 `is_test`로 표시한다. 화면은 Editor와 개발 빌드에만 넣는다. 새 폴더 `DevTools/`, `UI/DevTools/`를 쓰고, 적용은 사용자 허락 뒤에 한다 |
+| `codex-flow` | 1 | `docs/webgl-check` | CORE-12의 빌드 전 점검: 코드 제거(IL2CPP)로 빠질 수 있는 DTO, 브라우저의 소리 자동 재생 제한, 탭 전환과 종료, 스레드·소켓 사용, 매 프레임 메모리 할당. 결과를 `docs/qa/webgl-check.md`에 적고 담당 폴더의 문제는 고친다. 빌드는 하지 않는다 |
+| `codex-visual` | 1 | `feat/prefab-scripts` | [프리팹 제작 준비서](prefab-plan.md)의 여섯 화면을 만드는 Editor 실행용 스크립트. `Assets/` 밖의 `Tools/Prefab/`에 두고 보류가 풀리면 `unity command script eval --file`로 실행한다. 지금은 실행하지 않는다 |
+| | 2 | `docs/audio-map` | 저장소에 올라온 음원을 어느 카탈로그의 어느 필드에 연결할지 표로 정리 |
 
-- 테스트 작업은 이미 통과한 사례를 다시 만들지 않는다. 결함이 나오면 자기 기능은 고치고, 다른 기능은 담당 PR에 알린다.
+- 서버 함수를 새로 만들거나 바꾸면 롤백 시험 SQL을 같이 올리고, `search_path = ''`와 실행 권한 회수를 확인한다.
+- `codex-kpi`는 이번에 한해 저장·불러오기 서버 함수를 바꿀 수 있다. 확정된 거래, 영구 기록, 저장 버전을 되돌리지 않는다.
 
 ## 범위
 
@@ -63,11 +69,12 @@
 - 기능 코드: `codex-stage2`는 `Shop/`, `Storage/`, `Codex/`, `Relic/`, `RelicSynergy/`, `GameFlow/`. `codex-forge`는 `Equipment/`, `Enhance/`, `Sell/`, `Buff/`. 다른 세션의 폴더를 고쳐야 하면 PR에 요청한다.
 - `Core/`, `UI/Core/`, 씬, 입력 설정, Supabase 적용은 `claude-stage2`만 한다.
 - 배치 모드는 CLAUDE.md의 조건(클로드 전체에서 한 번에 하나, 남은 메모리 4GB 이상)을 지킨다. 이번에는 `claude-stage2`를 먼저 쓰게 한다.
-- `claude-verify`는 [verify-claude.md](verify-claude.md)의 허용 범위를 지킨다. 새 계정을 만들지 않는다. 서버 설정 변경과 부하 시험은 하지 않는다.
+- `claude-verify`는 [verify-claude.md](verify-claude.md)의 허용 범위를 지킨다. 허락받은 `CoreTestD` 외에는 새 계정을 만들지 않는다. 서버 설정 변경과 부하 시험은 하지 않는다.
 - 분석은 참여를 고른 사용자만 기록한다. 문서에 없는 수집 항목이 필요하면 사용자에게 묻는다.
 
 ## 사용자 결정을 기다리는 것
 
 - 강화 타격음을 망치 접촉 시점(0.14초)에 맞출지. 지금은 0.08초라 약 0.06초 먼저 난다. 정해질 때까지 바꾸지 않는다.
-- 첫 강화 0G를 실제 서버에서 확인할 새 테스트 계정
+- 보관함 안에서 장비를 옮기는 요청 `move_storage_slot`의 형식(STO-06, #135의 제안)
+- 분석 기록 자동 삭제와 개발자 확인 도구의 서버 적용
 - 게임 오버 빈도와 한 판 길이. 플레이 테스트 뒤에 정한다.
