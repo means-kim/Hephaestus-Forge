@@ -45,7 +45,7 @@ public class EnhanceSoundPlayback
         _revealed = true;
         PlayOnce(catalog.SelectedStrikeSound, play);
         PlayOnce(catalog.Get(plan).Sound, play);
-        PlayOnce(catalog.GetComboSound(plan.ComboEffectTier), play);
+        PlayOnce(catalog.GetComboSound(plan.EntryTier), play);
         return true;
     }
 

@@ -7,6 +7,8 @@ public class EnhanceInfoView : MonoBehaviour
     [SerializeField] private TMP_Text _costText;
     [SerializeField] private TMP_Text _probabilityText;
     [SerializeField] private TMP_Text _comboText;
+    [SerializeField] private GameObject _comboFrame;
+    [SerializeField] private GameObject _laurel;
     [SerializeField] private TMP_Text _targetText;
     [SerializeField] private Color _normalColor = Color.white;
     [SerializeField] private Color _shortageColor = new Color32(0xF0, 0x32, 0x54, 0xFF);
@@ -45,6 +47,16 @@ public class EnhanceInfoView : MonoBehaviour
         _costText.color = display.Preview.IsAffordable ? _normalColor : _shortageColor;
         _probabilityText.text = EnhanceText.GetProbabilities(display.Breakdown.Final, display.Preview.IsFinal);
         _comboText.text = EnhanceText.GetCombo(display.Combo);
+        _comboText.color = EnhanceText.ComboColor(display.ComboTier);
+        if (_comboFrame != null)
+        {
+            _comboFrame.SetActive(display.Combo > 0);
+        }
+
+        if (_laurel != null)
+        {
+            _laurel.SetActive(display.ComboTier == ComboTier.Platinum);
+        }
         _targetText.text = EnhanceText.GetTarget(display.TargetLevel);
     }
 }
