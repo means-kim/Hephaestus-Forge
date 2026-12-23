@@ -86,7 +86,8 @@ public class BuffBurstView : MonoBehaviour
         bool trigger = _item.Type == "consume";
         float pulse = Mathf.Sin(p * Mathf.PI);
         float alpha = _elapsed < _delay ? 0 : Acquisition ? 1 - flight : 1 - p;
-        transform.position = Vector3.Lerp(_origin, _destination, flight);
+        float arc = Vector3.Distance(_origin, _destination) * 0.25f * Mathf.Sin(flight * Mathf.PI);
+        transform.position = Vector3.Lerp(_origin, _destination, flight) + Vector3.up * arc;
         float scale = Acquisition ? p + (0.4f * pulse) : end ? 1 - p : 1 + (0.35f * pulse);
         transform.localScale = Vector3.one * (Acquisition ? 1 - (0.45f * flight) : 1);
         _icon.transform.localScale = Vector3.one * scale;

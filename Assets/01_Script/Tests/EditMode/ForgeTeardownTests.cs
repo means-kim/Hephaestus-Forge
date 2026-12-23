@@ -86,6 +86,9 @@ public class ForgeTeardownTests
     public void LostLandingAndSaleTargetsDoNotBlockCleanup()
     {
         var landing = _root.AddComponent<NewEquipmentEffectView>();
+        var evolution = _root.AddComponent<EvolutionEffectView>();
+        Set(evolution, "_owner", Guid.NewGuid());
+        Set(evolution, "_equipment", _external.transform);
         var sale = _root.AddComponent<SellEffectView>();
         var sound = _external.AddComponent<AudioSource>();
         Set(landing, "_playing", true);
@@ -97,6 +100,7 @@ public class ForgeTeardownTests
         Object.DestroyImmediate(_external);
 
         Disable(landing);
+        Disable(evolution);
         Disable(sale);
         Assert.AreEqual(false, typeof(NewEquipmentEffectView).GetField("_playing", Fields).GetValue(landing));
     }

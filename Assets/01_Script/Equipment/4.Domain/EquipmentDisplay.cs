@@ -11,6 +11,7 @@ public class EquipmentDisplay
         EquipmentGradeDto grade = resolver.GetGradeData(level);
         InstanceId = equipment.InstanceId;
         Level = level;
+        NearTransition = resolver.GetIndex(level + 1) != resolver.GetIndex(level);
         Name = definition.Name;
         AssetKey = definition.AssetKey;
         Scale = definition.DisplayScale;
@@ -25,6 +26,8 @@ public class EquipmentDisplay
     public Guid InstanceId { get; }
 
     public int Level { get; }
+
+    public bool NearTransition { get; }
 
     public string Name { get; }
 

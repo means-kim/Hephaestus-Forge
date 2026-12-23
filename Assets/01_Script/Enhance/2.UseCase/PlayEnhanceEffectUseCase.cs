@@ -57,6 +57,14 @@ public class PlayEnhanceEffectUseCase
     {
         ResultRequested?.Invoke(plan);
         ShowCurrencyChanges(plan.Result);
+        if (!plan.Result.IsFinal && plan.Result.LevelAfter > plan.Result.LevelBefore)
+        {
+            if (plan.EquipmentEffect != EquipmentEffect.NewEquipment && plan.AutoSale == null)
+            {
+                _playEquipmentEffectUseCase.ShowGrowth(
+                    plan.Result.EquipmentId, plan.Result.LevelAfter, plan.Result.Evolution.FirstReachedIndices);
+            }
+        }
         if (plan.HasSpecialOnReveal)
         {
             await PlaySpecialAsync(plan);

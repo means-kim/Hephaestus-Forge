@@ -15,7 +15,44 @@ public class BuffDestructionView : MonoBehaviour
     [SerializeField] private Image _replacement;
     [SerializeField] private AudioSource _ambient;
     [SerializeField] private AudioSource _blessing;
+    [SerializeField] private SpriteRenderer _activeBlade;
+    [SerializeField] private Image[] _maskedPieces;
+    [SerializeField] private CanvasGroup _smoke;
+    private Sprite _brokenBlade;
     private float _volume;
+
+    // 상태 반영 뒤에는 이미 새 검이므로 타격을 시작할 때 원본을 보존한다.
+    public void CaptureBlade()
+    {
+        _brokenBlade = _activeBlade != null ? _activeBlade.sprite : null;
+    }
+
+    private void DrawPieces(float progress, float alpha)
+    {
+        for (int i = 0; i < (_maskedPieces?.Length ?? 0); i++)
+        {
+            Image piece = _maskedPieces[i];
+            if (piece == null)
+            {
+                continue;
+            }
+
+            piece.enabled = _brokenBlade != null && alpha > 0;
+            if (!piece.enabled)
+            {
+                continue;
+            }
+
+            piece.sprite = _brokenBlade;
+            piece.canvasRenderer.SetAlpha(alpha);
+            float side = i % 2 == 0 ? 1 : -1;
+            float distance = piece.rectTransform.rect.width * progress;
+            // 각 마스크 안의 검 조각을 중심에서 벌려 중력 방향으로 떨어뜨린다.
+            RectTransform mask = (RectTransform)piece.transform.parent;
+            mask.anchoredPosition = new Vector2(side * distance * 0.5f, distance * (0.3f - progress));
+            mask.localRotation = Quaternion.Euler(0, 0, side * progress * 90);
+        }
+    }
     private bool _played;
 
     public void Begin(Sprite replacement, string inheritance)
@@ -31,14 +68,30 @@ public class BuffDestructionView : MonoBehaviour
         gameObject.SetActive(true);
     }
 
-    public void Draw(BuffEffectPlan plan, float t)
+    public void HideBlessing()
+    {
+        _message.alpha = _beam.alpha = _circle.alpha = 0;
+        if (_blessing != null)
+        {
+            _blessing.Stop();
+        }
+    }
+
+    public void Draw(BuffEffectPlan plan, float t, bool skipped = false, bool debrisOnly = false)
     {
         bool special = plan.Special;
         float finish = Mathf.InverseLerp(plan.Total - 0.28f, plan.Total, t);
-        float split = Mathf.InverseLerp(special ? 0.45f : 0, plan.Start, t);
+        float split = special ? Mathf.InverseLerp(0.45f, plan.Start, t) : Mathf.InverseLerp(0.18f, 0.5f, t);
+        float debris = special ? Mathf.Sin(split * Mathf.PI) : Mathf.InverseLerp(0.8f, 0.7f, t);
+        bool blessing = !skipped && plan.Count > 0;
+        DrawPieces(split, special ? debris : Mathf.InverseLerp(0.8f, 0.7f, t));
+        if (_smoke != null)
+        {
+            _smoke.alpha = special ? debris : Mathf.InverseLerp(0.3f, 0.5f, t) * debris;
+        }
         float light = Mathf.InverseLerp(plan.Start - 0.22f, plan.Start, t) * (1 - finish);
         _shade.alpha = special ? Mathf.InverseLerp(0.2f, 0.55f, t) * (1 - finish) : 0;
-        _crack.alpha = special ? Mathf.InverseLerp(0.12f, 0.32f, t) * (1 - split) : 0;
+        _crack.alpha = Mathf.InverseLerp(special ? 0.12f : 0, special ? 0.32f : 0.1f, t) * (1 - split);
         if (_ambient != null)
         {
             _ambient.volume = _volume * (1 - (0.8f * _shade.alpha));
@@ -47,14 +100,14 @@ public class BuffDestructionView : MonoBehaviour
         {
             float angle = i * 2.4f;
             var shard = _shards[i];
-            shard.color = new Color(1, 1, 1, Mathf.Sin(split * Mathf.PI));
+            shard.color = new Color(1, 1, 1, split > 0 ? debris : 0);
             shard.rectTransform.anchoredPosition = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) - split) * (split * 320);
             shard.rectTransform.localRotation = Quaternion.Euler(0, 0, angle * split * 110);
         }
-        _beam.alpha = _circle.alpha = plan.Count > 0 ? light : 0;
+        _beam.alpha = _circle.alpha = blessing ? light : 0;
         _beam.transform.localScale = Vector3.one * (special ? 1.8f : 1);
         _circle.transform.localRotation = Quaternion.Euler(0, 0, 120 * t);
-        _message.alpha = special && plan.Count > 0 ? Mathf.InverseLerp(plan.Start, plan.Start + 0.15f, t) * (1 - finish) : 0;
+        _message.alpha = special && blessing ? Mathf.InverseLerp(plan.Start, plan.Start + 0.15f, t) * (1 - finish) : 0;
         if (_message.alpha > 0 && !_played)
         {
             if (_blessing != null)
@@ -64,6 +117,12 @@ public class BuffDestructionView : MonoBehaviour
             _played = true;
         }
         _inheritance.alpha = light;
+        if (debrisOnly)
+        {
+            _inheritance.alpha = _fire.alpha = 0;
+            _replacement.enabled = false;
+            return;
+        }
         _replacement.enabled = _replacement.sprite != null && finish > 0;
         _replacement.rectTransform.anchoredPosition = Vector2.up * (210 * (1 - (finish * finish)));
         _fire.alpha = Mathf.InverseLerp(0.5f, 1, finish);
@@ -79,6 +138,8 @@ public class BuffDestructionView : MonoBehaviour
         {
             _blessing.Stop();
         }
+        _brokenBlade = null;
+        DrawPieces(0, 0);
         gameObject.SetActive(false);
     }
 }

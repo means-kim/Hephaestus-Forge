@@ -13,7 +13,11 @@ public class EvolutionEffectView : MonoBehaviour
 
     private PlayEquipmentEffectUseCase _playEquipmentEffectUseCase;
 
-    private bool _playing;
+    private const float Transition = 0.3f;
+    private System.Guid? _owner;
+    private float _elapsed;
+    private float _duration;
+    private Vector3 _rest;
     private int _playCount;
 
     public void Initialize(PlayEquipmentEffectUseCase playEquipmentEffectUseCase)
@@ -22,26 +26,60 @@ public class EvolutionEffectView : MonoBehaviour
         Unsubscribe();
         _playEquipmentEffectUseCase = playEquipmentEffectUseCase;
         _playEquipmentEffectUseCase.Requested += PlayAsync;
+        _playEquipmentEffectUseCase.Growth += BeginGrowth;
     }
 
-    private void OnDisable() => CancelPlayback();
-
-    private void CancelPlayback()
+    private void BeginGrowth(System.Guid owner, float duration)
     {
-        if (!_playing)
+        if (!isActiveAndEnabled)
         {
             return;
         }
 
-        _playing = false;
-        _playCount++;
-        if (_equipment != null)
+        CancelPlayback();
+        _owner = owner;
+        _duration = duration;
+        _elapsed = 0;
+        _rest = _equipment.localScale;
+        Pose(0);
+    }
+
+    private void Update()
+    {
+        if (!_owner.HasValue)
         {
-            _equipment.localScale = Vector3.one;
+            return;
         }
-        if (_flash != null)
+
+        _elapsed += Time.unscaledDeltaTime;
+        if (_owner != _playEquipmentEffectUseCase.ActiveId || _elapsed >= _duration)
         {
-            _flash.color = new Color(1, 1, 1, 0);
+            CancelPlayback();
+            return;
+        }
+
+        Pose(Mathf.Clamp01(_elapsed / Transition));
+    }
+
+    private void OnDisable()
+    {
+        _playCount++;
+        CancelPlayback();
+    }
+
+    private void CancelPlayback()
+    {
+        if (_owner.HasValue)
+        {
+            _owner = null;
+            if (_equipment != null)
+            {
+                _equipment.localScale = _rest;
+            }
+            if (_flash != null)
+            {
+                _flash.color = Color.clear;
+            }
         }
     }
 
@@ -52,6 +90,7 @@ public class EvolutionEffectView : MonoBehaviour
         if (_playEquipmentEffectUseCase != null)
         {
             _playEquipmentEffectUseCase.Requested -= PlayAsync;
+            _playEquipmentEffectUseCase.Growth -= BeginGrowth;
         }
     }
 
@@ -67,33 +106,25 @@ public class EvolutionEffectView : MonoBehaviour
             return;
         }
 
-        CancelPlayback();
-        _playing = true;
+        // 0.5초 입력 제한은 잔광과 별개다. 긴 잔광을 기다리지 않는다.
         int playId = ++_playCount;
         for (float elapsed = 0; elapsed < Seconds; elapsed += Time.unscaledDeltaTime)
         {
-            Pose(elapsed / Seconds);
             await UniTask.Yield(destroyCancellationToken);
             if (playId != _playCount)
             {
                 return;
             }
         }
-
-        if (_equipment != null)
-        {
-            _equipment.localScale = Vector3.one;
-        }
-        if (_flash != null)
-        {
-            _flash.color = new Color(1, 1, 1, 0);
-        }
-        _playing = false;
     }
 
     private void Pose(float progress)
     {
-        _equipment.localScale = Vector3.one * (1 + (PulseScale * Mathf.Sin(progress * Mathf.PI)));
-        _flash.color = new Color(1, 1, 1, 1 - progress);
+        float pulse = Mathf.Sin(progress * Mathf.PI);
+        _equipment.localScale = _rest * (1 - PulseScale * pulse * Mathf.Cos(progress * Mathf.PI));
+        if (_flash != null)
+        {
+            _flash.color = new Color(1, 1, 1, 1 - _elapsed / _duration);
+        }
     }
 }

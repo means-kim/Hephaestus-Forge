@@ -447,6 +447,45 @@ public class EnhanceTests
         }
     }
 
+    [Test]
+    public void HammerAvoidsLastClipAndFinalStrikeHidesOutcome()
+    {
+        var catalog = CopyCatalog();
+        try
+        {
+            catalog.LoadEnhancementSounds();
+            var playback = new EnhanceSoundPlayback();
+            var played = new List<AudioClip>();
+            var serialized = new SerializedObject(catalog);
+            serialized.FindProperty("_finalStrike").objectReferenceValue = catalog.StrikeSound;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            AudioClip previous = null;
+            for (int i = 0; i < 12; i++)
+            {
+                var plan = Plan(Result("success", 10, 11));
+                playback.BeginSwing(plan, catalog, () => { }, played.Add);
+                Assert.IsTrue(playback.Reveal(plan, catalog, played.Add));
+                Assert.AreNotEqual(previous, playback.Strike);
+                previous = playback.Strike;
+            }
+
+            played.Clear();
+            var final = Result("destroy", 99, 99);
+            final.IsFinal = true;
+            final.IsDestroyed = true;
+            var last = Plan(final);
+            playback.BeginSwing(last, catalog, () => { }, played.Add);
+            Assert.That(played, Is.Empty);
+            Assert.IsTrue(playback.Reveal(last, catalog, played.Add));
+            Assert.IsFalse(playback.Reveal(last, catalog, played.Add));
+            Assert.That(played, Is.EqualTo(new[] { catalog.StrikeSound }));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(catalog);
+        }
+    }
+
     private static EnhanceEffectCatalog CopyCatalog()
     {
         var source = AssetDatabase.LoadAssetAtPath<EnhanceEffectCatalog>(

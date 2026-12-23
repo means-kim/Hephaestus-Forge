@@ -9,12 +9,17 @@ public class BuffEffectPlan
     public int Count { get; }
     public float Start { get; }
     public float Duration { get; }
+    public const float SplitSeconds = 0.8f;
+    public bool Destroyed { get; }
     public float Total => Start + Duration;
+    public float VisualEnd => Destroyed ? System.Math.Max(SplitSeconds, Total) : Total;
+    public bool CanSkipAt(float elapsed) => CanSkip && elapsed >= Start;
     public float Flight => Total - 0.16f;
 
     public BuffEffectPlan(int count, bool destroyed, bool special, bool seenNormal, bool seenSpecial)
     {
         Count = count;
+        Destroyed = destroyed;
         Special = destroyed && special;
         CanSkip = count > 0 && (Special ? seenSpecial : seenNormal);
         // 최종 파괴는 공통 타격 1초 뒤 별도 2초다. 무획득이면 축복 없이 파괴만 그린다.
