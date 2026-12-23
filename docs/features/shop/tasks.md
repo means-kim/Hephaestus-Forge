@@ -35,6 +35,8 @@
 - SHP-14·22에서 회차 종료 알림과 화면 비활성화의 두 순서를 EditMode로 검사했다. 임시 화면의 상점·교체창을 닫고 AudioSource 볼륨을 0.8 → 0.4 → 0.8로 복구했다. 타이틀에서 B02 정지를 유지하고 이어하기 후 정지와 입력 잠금을 풀어 판매·보관함·상점 사용이 가능한지 확인했다.
 - 실제 씬에서 `ShopPopupView.Bind`의 마지막 인수로 `LeaveRunUseCase`를 전달해야 한다. 실제 로그인·서버 왕복, 화면 조작과 음향 재생, 획득·시너지·도감 연출 순서, 상점 NEW 해제 요청과 분석 참여 상태별 검사는 남아 있다.
 
+- SHP-07의 NEW 확인 요청을 `update_play_state`의 변경분으로 만들었다. PGlite에서 [시험 SQL](./verify-seen.sql)이 `SHOP_SEEN_OK rollback`으로 끝났다. EditMode `ShopSeenTests`에서 저장 실패 뒤 재전송, 보내는 동안 바뀐 상품, 늦은 응답, 회차 이동을 검사했다. 실제 서버에 적용했고 그곳에서도 시험 SQL이 통과했다([적용 결과](https://github.com/means-kim/Hephaestus-Forge/pull/144)). `GameInstaller` 연결과 화면에서 열고 재접속하는 확인이 남아 SHP-07은 체크하지 않는다.
+
 ## 상품 생성과 저장
 
 - [x] SHP-01 `balance_rules`의 `shop` 규칙으로 `shop_config`와 `shop_probability_table`에 상품 3칸·잠금 1칸·유료 수동 갱신 1에테르와 상점 원본 §5.2의 확률 6구간을 등록한다. 재추첨 상한 20회는 임시값으로 표시한다.
