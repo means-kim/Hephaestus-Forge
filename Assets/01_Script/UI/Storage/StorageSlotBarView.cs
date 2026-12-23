@@ -32,6 +32,7 @@ public class StorageSlotBarView : MonoBehaviour
     private Func<int> _combo;
     private IDisposable _pause;
     private IDisposable _dragPause;
+    private Action _restoreDragImage;
     private StorageSlots _dragSnapshot;
     private int _selected = -1;
     private bool _selecting;
@@ -77,7 +78,7 @@ public class StorageSlotBarView : MonoBehaviour
         Bind(true);
     }
 
-    public bool BeginDrag(DragPoint point, int index)
+    public bool BeginDrag(DragPoint point, int index, Action restoreImage)
     {
         if (!Available || BlocksGameplay)
         {
@@ -98,6 +99,7 @@ public class StorageSlotBarView : MonoBehaviour
         }
 
         _dragSnapshot = slots;
+        _restoreDragImage = restoreImage;
         _dragPause = _input.Pause();
         Render();
         return true;
@@ -138,10 +140,19 @@ public class StorageSlotBarView : MonoBehaviour
 
     public void EndDrag()
     {
+        ClearDrag();
+        Render();
+    }
+
+    // 장비가 복원되면 포인터 종료 이벤트가 오지 않아도 드래그와 정지를 함께 해제한다.
+    private void ClearDrag()
+    {
         _dragSnapshot = null;
         _dragPause?.Dispose();
         _dragPause = null;
-        Render();
+        Action restore = _restoreDragImage;
+        _restoreDragImage = null;
+        restore?.Invoke();
     }
 
     private void Store()
@@ -356,7 +367,7 @@ public class StorageSlotBarView : MonoBehaviour
 
     private void ResetView()
     {
-        _dragSnapshot = null;
+        ClearDrag();
         _swapPopup.Cancel();
         _selected = -1;
         _selecting = false;
@@ -439,7 +450,6 @@ public class StorageSlotBarView : MonoBehaviour
             Bind(false);
             _input.Changed -= ResetView;
             ResetView();
-            EndDrag();
         }
     }
 
