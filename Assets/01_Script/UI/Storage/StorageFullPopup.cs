@@ -34,6 +34,8 @@ public class StorageFullPopup : MonoBehaviour
         {
             _description.text = preview == null ? "보관함이 가득 찼습니다. 교체하거나 판매할 장비를 선택하세요."
                 : SaleMessage.GetEquipments(preview.Equipments) + "\n판매 후 보관 시 " + SaleMessage.GetReward(preview);
+            _description.text = StorageDetailPopup.CountLabel(view.Slots) + "\n" + _description.text
+                + "\n" + StorageGuide.Full(view, preview);
             if (!string.IsNullOrEmpty(Message))
             {
                 _description.text = Message + "\n" + _description.text;

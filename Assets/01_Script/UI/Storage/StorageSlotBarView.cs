@@ -456,7 +456,7 @@ public class StorageSlotBarView : MonoBehaviour
             return;
         }
         bool managing = _full != null && _full.gameObject.activeSelf;
-        _notice.text = managing ? "교체하거나 판매할 장비를 선택하세요." : _selecting ? "빈 슬롯을 선택하세요." : "";
+        _notice.text = managing ? "교체하거나 판매할 장비를 선택하세요." : _selecting ? "빈 슬롯을 선택하세요. (1~5 선택 · Esc 취소)" : "";
     }
 
     // 처리 중 누른 버튼을 잠금 해제 뒤에 놓아도 클릭되지 않게 뒤쪽 배경이 포인터를 받는다.
