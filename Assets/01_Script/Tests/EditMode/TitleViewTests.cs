@@ -7,6 +7,45 @@ public class TitleViewTests
 {
     [TestCase(false)]
     [TestCase(true)]
+    public void ConsentBlocksLateMenuAndRestoresOnlyVisibleFirstChoice(bool hasSave)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Title.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<TitleView>();
+            var menu = instance.transform.Find("Menu").GetComponent<CanvasGroup>();
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var selection = typeof(TitleView).GetField("_selection", Flags).GetValue(view);
+            var pending = selection.GetType().GetField("_pending", Flags);
+            var first = menu.transform.Find(hasSave ? "Resume" : "Start").GetComponent<Button>();
+            view.Show(hasSave, false);
+            Assert.AreSame(first, pending.GetValue(selection));
+            view.SetConsentOpen(true);
+            Assert.IsNull(pending.GetValue(selection));
+            view.Show(hasSave, false);
+            Assert.IsFalse(menu.interactable);
+            Assert.IsNull(pending.GetValue(selection));
+            view.SetConsentOpen(false);
+            Assert.IsTrue(menu.interactable);
+            Assert.AreSame(first, pending.GetValue(selection));
+
+            view.SetConsentOpen(true);
+            menu.blocksRaycasts = false;
+            view.Show(false, false);
+            view.SetConsentOpen(false);
+            Assert.IsFalse(menu.interactable);
+            Assert.IsNull(pending.GetValue(selection));
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void MenuMatchesSaveState(bool hasSave)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Title.prefab");
