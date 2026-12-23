@@ -8,6 +8,7 @@ public class ForgeStageView : MonoBehaviour
     private const float Hold = 0.045f;
     private const float SwingDuration = 0.43f;
     private const float ImpactDuration = 0.38f;
+    private const float RiftDuration = 6f / 12f;
 
     [SerializeField] private GameFeelArtCatalog _gameFeelArt;
     private readonly GameFeelLayer _lava = new();
@@ -201,7 +202,9 @@ public class ForgeStageView : MonoBehaviour
         float fade = GrowthFade;
         DrawLava();
         float age = (float)_growth < _duration ? (float)_growth : -1;
-        _rift.Show(_gameFeelArt, "SS19", _background.transform, _stage == 7 ? age : -1,
+        // 이전 배경이 균열을 덮지 않도록 BG07 전환의 마지막 여섯 프레임에 맞춘다.
+        float riftAge = _stage == 7 && age >= 0 ? age - (_duration - RiftDuration) : -1;
+        _rift.Show(_gameFeelArt, "SS19", _background.transform, riftAge,
             new Vector2(0.7f, 0.65f), new Vector2(0.4f, 0.7f));
         _plate.Show(_gameFeelArt, "UI32", transform, age, new Vector2(0.5f, 0.8f),
             new Vector2(0.45f, 0.2f), Mathf.Sin(fade * Mathf.PI));
