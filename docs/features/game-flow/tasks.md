@@ -1,5 +1,7 @@
 # 게임 진행 시스템 구현 작업
 
+[12월 23일 결정](../../parallel/approved-scope-1223.md) · FLW-60은 기존 엔딩을 유지한다. PC 종료와 WebGL 안내 후 타이틀 복귀는 플랫폼에서 확인한다.
+
 > [진행 현황](../../parallel/progress.md) · 고유 ID별로 한 번 집계한다. 확인 기록은 당시의 검증 범위이며, 추가 확인과 보류 조건은 해당 항목을 닫기 전에 대조한다.
 
 > [SYS-12 확정본](../data-save/spec-fixed.md) · [DB-01](../data-save/db-fixed.md) · [API-01](../data-save/api-fixed.md) · [LOG-01](../analytics/spec-fixed.md)

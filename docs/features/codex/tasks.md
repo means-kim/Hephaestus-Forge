@@ -1,5 +1,7 @@
 # 도감 시스템 구현 작업
 
+[12월 23일 결정](../../parallel/approved-scope-1223.md) · CDX-14는 마지막 분류와 읽음 저장의 재전송을 보호한다. 구버전은 기존 DTO를 사용한다.
+
 > [진행 현황](../../parallel/progress.md) · 고유 ID별로 한 번 집계한다. 확인 기록은 당시의 검증 범위이며, 추가 확인과 보류 조건은 해당 항목을 닫기 전에 대조한다.
 
 > [SYS-12 확정본](../data-save/spec-fixed.md) · [DB-01](../data-save/db-fixed.md) · [API-01](../data-save/api-fixed.md) · [LOG-01](../analytics/spec-fixed.md)

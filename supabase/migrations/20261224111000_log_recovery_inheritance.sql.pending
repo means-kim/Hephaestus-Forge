@@ -1,0 +1,45 @@
+-- ANA-12. 선행 파괴의 첫 도달만 갱신한다. 새 파괴의 즉시 복구는 _log_enhance가 기록한다.
+create or replace function public._log_recovery(c public.game_events, res jsonb, ended boolean)
+returns void language plpgsql set search_path = '' as $$
+declare
+  d public.destruction_logs; dt bigint; lv int:=(res->>'level_after')::int;
+  hit boolean:=lv is not null; broken boolean:=coalesce((res->>'is_destroyed')::boolean,false);
+  paused boolean:=c.event_type in ('run_suspend','run_interrupted'); pct int; detail jsonb;
+begin
+  -- 파괴 응답의 level_after는 파괴 직전 단계다. 계승이 없는 파괴는 도달로 세지 않는다.
+  if broken then
+    lv:=(res->>'inherited_level')::int;
+  end if;
+  for d in select * from public.destruction_logs where run_id=c.run_id and recovery_status='recovering'
+    and analytics_player_id=c.analytics_player_id loop
+    dt:=greatest(0,c.elapsed_ms-d.elapsed_ms);
+    if hit then
+      d.first_retry_ms:=coalesce(d.first_retry_ms,dt);
+      d.recovery_attempts:=d.recovery_attempts+1;
+      d.recovery_gold_cost:=d.recovery_gold_cost+(res->>'actual_cost')::bigint;
+      d.repeated_destructions:=d.repeated_destructions+broken::int;
+      foreach pct in array array[50,80,100] loop
+        if lv>=d.destroyed_level*pct/100 and not d.recovery_details ? pct::text then
+          detail:=jsonb_build_object('attempts',d.recovery_attempts,'gold',d.recovery_gold_cost,'ms',dt);
+          if broken then
+            detail:=detail||jsonb_build_object('inherited_level',lv);
+          end if;
+          d.recovery_details:=d.recovery_details||jsonb_build_object(pct::text,detail);
+        end if;
+      end loop;
+    end if;
+    if paused then
+      d.recovery_details:=d.recovery_details||jsonb_build_object('interrupted',true,'last_interruption',c.event_type);
+    end if;
+    if ended then
+      d.recovery_details:=d.recovery_details||jsonb_build_object('end_reason',
+        (select status from public.game_runs where run_id=c.run_id));
+    end if;
+    update public.destruction_logs set first_retry_ms=d.first_retry_ms,recovery_attempts=d.recovery_attempts,
+      repeated_destructions=d.repeated_destructions,recovery_gold_cost=d.recovery_gold_cost,recovery_details=d.recovery_details,
+      recovery_50_ms=(d.recovery_details#>>'{50,ms}')::bigint,recovery_80_ms=(d.recovery_details#>>'{80,ms}')::bigint,
+      recovery_100_ms=(d.recovery_details#>>'{100,ms}')::bigint,
+      recovery_status=case when d.recovery_details ? '100' then 'recovered' when ended then 'ended' else 'recovering' end
+      where log_id=d.log_id;
+  end loop;
+end $$;
