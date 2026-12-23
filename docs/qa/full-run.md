@@ -2,7 +2,9 @@
 
 2026-12-23 · 인계 `3620f8e` (#236) · [PR #240](https://github.com/means-kim/Hephaestus-Forge/pull/240) · 시험 `d6bb98c` · [FullRunTests](../../Assets/01_Script/Tests/EditMode/FullRunTests.cs) · [인수 기준](../features/game-feel/tasks.md)
 
-**현재 회차 시험 8건의 Unity EditMode와 화면 인수 15건은 미확인이다.** Windows .NET 10.0.11에서 모의 상태 전환 8건이 통과했다. 원본 FullRunTests와 EquipmentTestData는 통합 후보의 참조 목록과 게임 참조 DLL(SHA-256 앞 12자리 `5D66B921278D`)로 .NET SDK 10.0.400 Roslyn C# 9 독립 컴파일을 통과했다.
+**Unity EditMode 회차 시험 8/8 통과. 화면 인수 15건은 미확인이다.** codex-integration의 후보 `93ac8a0`에 `96a4fb0`이 포함됐다. 두 커밋의 FullRunTests 파일은 Git 객체 `ba347c779d55a5268b7fce6ef083a068f0525552`로 일치한다. `Logs/core-93ac8a0-20261223-180736.xml`에서 아래 8개 시험을 이름별로 확인했다. 전체 1,173건 중 1,172건 통과, 1건 실패, 건너뜀 0건이다. 별도로 `integration/next`의 `6fea4b0`과 #240의 `96a4fb0`을 합친 후보 `5674968`에서도 `Logs/core-5674968-20261223-180925.xml`의 회차 시험 8/8 통과를 확인했다. 두 배치의 동일 시험은 한 번만 집계한다.
+
+Windows .NET 10.0.11에서 모의 상태 전환 8건도 통과했다. 원본 FullRunTests와 EquipmentTestData는 통합 후보의 참조 목록과 게임 참조 DLL(SHA-256 앞 12자리 `5D66B921278D`)로 .NET SDK 10.0.400 Roslyn C# 9 독립 컴파일을 통과했다.
 
 임시 별도 컴파일에서 NUnit 3.14와 실제 관리자·도메인 코드를 사용했다. 복사본의 UniTask를 Task로 바꾸고 프레임 대기는 수동 큐로 진행했다. Unity 속성·Mathf, 요청 관리자와 기획 데이터 로딩은 대역으로 교체했다. 각 시험마다 SetUp 후 열거자를 끝까지 실행했다. 이 검사는 Unity의 실제 프레임 순서나 직렬화 보존을 보증하지 않는다. 재검증 기준은 저장소의 원본 시험이다.
 
@@ -10,17 +12,18 @@
 
 | 우선순위·담당 | 확인한 근거 | 재개 조건과 남은 판정 |
 | --- | --- | --- |
-| P0 · integration | 첫 배치 `2c74d64`, `Logs/parallel-2c74d64-20261223-180257.xml`. 1,093건 중 1,091 통과, 2 실패. 기존 ClearAfterTradeResumeAndRetry·ExhaustionEndsOnce·AbandonSkipsGameOver 3건 통과 | 이 배치에는 #240이 없다. `d6bb98c` 포함 후보에서 아래 8개 이름과 결과를 XML로 대조한다. 기존 3건도 본문이 바뀌었다 |
-| P0 · integration | 두 실패 모두 GameRequestSessionTests의 회차 교체 후 거절 시험. 이전 요청 대기 → run-new 버전 1 시작 → VERSION_CONFLICT 또는 SAVE_FAILED 반환 | 해결됨. `5faa254`에서 ID와 버전을 개별 비교한 뒤 `Logs/core-5faa254-20261223-180526.xml` 1,093/1,093 통과. 이 배치도 회차 시험은 이전 3건만 포함 |
+| P0 · stage2·integration | `93ac8a0`의 유일 실패는 ContentEventTests.CardClickPublishesIdButRestoringSelectionDoesNot. R20 카드와 OpenCodexUseCase(null)을 바인딩하고 버튼을 클릭한다. 선택 복원·표지 클릭까지 R20 알림 한 번이 기대값이다 | 첫 클릭에서 ContentEventTests.cs 31행 → CodexView.Select 423행 → OpenCodexUseCase.ReadingSuspended 13행에서 NullReferenceException. stage2가 `4d6b68a`에서 열람 상태를 연결했다. 후속 XML에서 해당 시험을 재확인한다. 실제 화면 결함 여부는 미확인 |
 | P0 · visual·flow·forge·stage2 | [#242](https://github.com/means-kim/Hephaestus-Forge/pull/242) 입력·잠금, [#243](https://github.com/means-kim/Hephaestus-Forge/pull/243) 거래 복귀, [#246](https://github.com/means-kim/Hephaestus-Forge/pull/246) 최종·종료 경계의 기능 시험과 대조 | 같은 후보의 두 해상도 녹화 수령 시 QA01~12·15 대조. 실제 홀드·잔여음·늦은 콜백과 중복 보상부터 확인한다 |
 | 화면·성능 · visual·flow | [#245](https://github.com/means-kim/Hephaestus-Forge/pull/245) 및 visual `65188c5`의 정적 대조에서 승인 그림 30종과 시트 순서 104칸 일치, 음원 139종 중 72종 직접 참조 | QA14는 변경된 화면에서 가림·경계와 실제 출력 확인. QA13은 동일 후보의 세 플랫폼 60초 측정 대기 |
 | 저장·서버 · save·kpi | 모의 응답은 저장 결과를 주입한다. [기존 서버 사례](cases/data-save.md)의 SAV-TC-19는 확정 요청 재전송을 다룬다 | 동일 버전 서버 근거 수령 시 포기 응답 유실, 최종 판정·보상 중복 여부를 대조한다. 실서버 직접 검증은 수행하지 않았다 |
 
+첫 배치 `2c74d64`의 공용 요청 시험 실패 2건은 `5faa254`의 개별 값 비교 수정 후 1,093/1,093 통과했다. 이 두 배치의 회차 시험은 이전 3건이므로 위 8건 집계에서 제외했다.
+
 ## 재현과 관찰
 
-codex-integration에 위 시험 커밋을 포함한 후보에서 EditMode 필터 `FullRunTests` 8건 실행을 요청한다. 실패 시 후보 SHA·시험명·첫 실패 단언·스택과 XML을 남긴다. 각 시험은 새 모의 저장으로 시작한다. 판매는 기존 SellManager 처리기에 전송 함수만 주입하고 나머지 거래는 저장소 대역이 공유한 스냅샷을 쓴다. 아래 금액과 판정은 시험 입력이다. 요청 중단 두 건은 예외 후 회차 이탈을 직접 호출하며 실제 통신 재시도는 검증하지 않는다.
+재현 시 EditMode 필터 `FullRunTests`를 사용한다. 각 시험은 새 모의 저장으로 시작한다. 판매는 기존 SellManager 처리기에 전송 함수만 주입하고 나머지 거래는 저장소 대역이 공유한 스냅샷을 쓴다. 아래 금액과 판정은 시험 입력이다. 요청 중단 두 건은 예외 후 회차 이탈을 직접 호출하며 실제 통신 재시도는 검증하지 않는다.
 
-| 시험 | 입력과 중단 지점 | 기대값 | 독립 .NET 관찰 |
+| 시험 | 입력과 중단 지점 | 기대값 | EditMode·독립 .NET 관찰 |
 | --- | --- | --- | --- |
 | ClearAfterTradeResumeAndRetry | 저장 없음 조회 → 첫 시작 → +1 판매 → R01 구매 → +5를 세 번째 칸에 보관 → 타이틀·이어하기 → 새 검 +1과 교체 → +50 이어하기 → +99 요청 전 재실행 | 에테르 3→2, R01 한 개와 구매 표시 유지. +5 보관 뒤 배경 2, 원래 검으로 +99, 보관 검 +1, 배경 7. 일반 강화 차단·최종 0G 허용 | UUID·단계·잔액·입력 단언 통과 |
 | 같은 시험 후반 | 최종 성공 → 초심 → 상세 → 55종 도감 완료 신호 → 본편 8초·크레딧 5초·결과 선택 전 각각 관리자 재생성 및 조회 → 재도전 두 번 | 본편·크레딧은 해당 단계, 결과는 선택 가능 상태로 복구. 단계 저장은 ending → credits → result 각 한 번. 새 회차 하나에서 보관함·유물·상품·에테르 초기화 후 +1 가능 | 단계 순서·재시작 횟수·다음 강화 통과 |
@@ -34,7 +37,9 @@ codex-integration에 위 시험 커밋을 포함한 후보에서 EditMode 필터
 
 ## QA01~15 대응과 화면 요청
 
-codex-visual에 같은 후보의 1920×1080·1440×1080 기록을 요청한다. 아래 입력으로 기대값과 비교해 후보 SHA·플랫폼·해상도·실제값·영상 시각 또는 로그를 남긴다. 불일치하면 해당 행 담당에게 같은 입력과 최초 차이 프레임을 전달한다. 표의 기존 시험은 재사용 대상이며 이번에 별도 실행하지 않았다.
+후보 `93ac8a0`의 XML에서 아래 표의 기존 기능 시험 클래스 18개를 중복 없이 집계해 390/390 통과를 확인했다. 회차 8건은 별도다. 결과는 클래스 전체의 자동 시험 수이며 각 화면 인수 조건의 통과 횟수로 환산하지 않는다.
+
+codex-visual에 같은 후보의 1920×1080·1440×1080 기록을 요청한다. 아래 입력으로 기대값과 비교해 후보 SHA·플랫폼·해상도·실제값·영상 시각 또는 로그를 남긴다. 불일치하면 해당 행 담당에게 같은 입력과 최초 차이 프레임을 전달한다.
 
 | QA | 회차 시험이 다루는 범위와 기존 근거 | 추가 재현 입력과 기대값 | 담당 |
 | --- | --- | --- | --- |
