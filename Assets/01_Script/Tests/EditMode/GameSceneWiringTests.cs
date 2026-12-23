@@ -26,7 +26,7 @@ public class GameSceneWiringTests
         ["SynergyBadgeView"] = new[] { "_details" },
         ["RelicSlotView"] = new[] { "_rightLink", "_previewLink" },
         ["CurrencyNoticeView"] = new[] { "_etherTrail" },
-        ["RelicEffectView"] = new[] { "_lava", "_counter", "_accentMotion", "_burst._spark", "_audio", "_common", "_rare", "_legendary", "_trigger", "_protect", "_deplete" },
+        ["RelicEffectView"] = new[] { "_counter", "_accentMotion", "_burst._spark", "_audio", "_common", "_rare", "_legendary", "_trigger", "_protect", "_deplete" },
         ["SynergyActivationEffectView"] = new[] { "_audio" },
         ["SynergyTriggerEffectView"] = new[] { "_motionLayer" },
         ["FinalChallengeView"] = new[] { "_challengeButton", "_chargeSound", "_cancelSound" },
@@ -57,6 +57,19 @@ public class GameSceneWiringTests
     public void CloseScene()
     {
         EditorSceneManager.ClosePreviewScene(_scene);
+    }
+
+    [Test]
+    public void 유물_다섯_칸의_용암_궤적은_대장간의_같은_지점에서_출발한다()
+    {
+        var origin = FindAll<RectTransform>().Single(item => item.name == "LavaOrigin");
+        Assert.That(origin.IsChildOf(Find<ForgeStageView>().transform), Is.True);
+        var slots = FindAll<RelicEffectView>().ToArray();
+        Assert.That(slots, Has.Length.EqualTo(5));
+        foreach (var slot in slots)
+        {
+            Assert.That(new SerializedObject(slot).FindProperty("_lava").objectReferenceValue, Is.EqualTo(origin));
+        }
     }
 
     [Test]
