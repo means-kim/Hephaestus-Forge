@@ -1,0 +1,115 @@
+-- SAV-07. 현재 배포본의 필수 키는 검사 대상인 balance_rules 자체에서 추출하지 않는다.
+-- 가격·확률 같은 기획값은 버전마다 달라도 된다. 0.1.0의 콤보만 GF-07 이전 5단계다.
+create function public._save_require_rules(p_version text) returns void
+language plpgsql set search_path = '' as $$
+declare
+  last_tier integer := case when p_version = '0.1.0' then 4 else 6 end;
+begin
+  -- 같은 거래에서 초기화·재계산이 끝날 때까지 확인한 행을 유지한다.
+  perform 1 from public.balance_rules where balance_version_id = p_version for share;
+  if not found then
+    raise exception 'INVALID_GAME_STATE';
+  end if;
+
+  if exists (
+    with ranges(system_type, content_id, first_level, last_level) as (values
+      ('buff', 'buff_config', 0, 0),
+      ('buff', 'buff_definitions', 1, 8),
+      ('codex', 'codex_config', 0, 0),
+      ('codex', 'codex_items', 1, 55),
+      ('currency', 'currency_config', 0, 0),
+      ('enhancement', 'enhance_combo_tiers', 0, last_tier),
+      ('enhancement', 'enhance_config', 0, 0),
+      ('enhancement', 'enhance_costs', 0, 99),
+      ('enhancement', 'enhance_level_deltas', 0, 7),
+      ('enhancement', 'enhance_probabilities', 0, 99),
+      ('equipment', 'equipment_config', 0, 0),
+      ('equipment', 'equipment_definitions', 0, 20),
+      ('equipment', 'equipment_grades', 0, 6),
+      ('equipment', 'storage_config', 0, 0),
+      ('game_start', 'forge_stage', 1, 8),
+      ('relic', 'relic_config', 0, 0),
+      ('relic', 'relic_grades', 1, 3),
+      ('relic', 'relics', 1, 20),
+      ('sale', 'sell_config', 0, 0),
+      ('sale', 'sell_price_table', 0, 99),
+      ('shop', 'shop_config', 0, 0),
+      ('synergy', 'synergies', 1, 6),
+      ('synergy', 'synergy_config', 0, 0),
+      ('synergy', 'synergy_effects', 1, 14)
+    ), required(system_type, content_id, rule_level) as (
+      select system_type, content_id, generate_series(first_level, last_level) from ranges
+      union all select 'buff', 'buff_levels', b * 10 + lv from generate_series(1,8) b, generate_series(1,5) lv
+      union all select 'buff', 'buff_drop_rules', unnest(array[1,5,15,30,50,75,99])
+      union all select 'shop', 'shop_probability_table', unnest(array[0,15,30,50,75,99])
+      union all select 'relic', 'relic_effects', unnest(array[
+        11,21,31,41,51,52,61,71,81,91,101,111,121,131,132,141,151,161,171,172,173,181,191,192,201,202])
+    ), expected as (
+      select system_type, content_id, array_agg(rule_level order by rule_level) as levels
+        from required group by system_type, content_id
+    ), actual as (
+      select system_type, content_id, array_agg(rule_level order by rule_level) as levels,
+        bool_and(jsonb_typeof(rule_data) = 'object' and rule_data <> '{}') as valid
+        from public.balance_rules where balance_version_id = p_version group by system_type, content_id
+    )
+    -- Core는 알고 있는 그룹의 단계 전체를 읽는다. 새 콘텐츠는 허용하되 초과 단계도 거절한다.
+    select from expected e left join actual a using (system_type, content_id)
+      where e.levels is distinct from a.levels or not a.valid
+  ) then
+    raise exception 'INVALID_GAME_STATE';
+  end if;
+
+  -- ComboTier.Read는 단계순으로 읽는다. 행 키와 본문이 다르거나 경계가 역전되면 사용할 수 없다.
+  if exists (
+    with tiers as (
+      select rule_level, rule_data, (rule_data->>'min_combo')::integer as minimum,
+        lag((rule_data->>'min_combo')::integer) over (order by rule_level) as previous
+      from public.balance_rules where balance_version_id = p_version
+        and system_type = 'enhancement' and content_id = 'enhance_combo_tiers'
+    )
+    select from tiers where (rule_level between 0 and last_tier
+      -- jsonb 숫자 비교는 3.0과 3을 같게 보지만 클라이언트 TryGetInt32는 3.0을 거절한다.
+      and (rule_data->'tier')::text = rule_level::text
+      and jsonb_typeof(rule_data->'min_combo') = 'number'
+      and case when rule_level = 0 then minimum = 0 else minimum > previous end) is not true
+  ) then
+    raise exception 'INVALID_GAME_STATE';
+  end if;
+exception when data_exception then
+  raise exception 'INVALID_GAME_STATE';
+end $$;
+revoke all on function public._save_require_rules(text) from public, anon, authenticated;
+
+-- 공용 요청 처리의 인증·중복 검사 뒤, 기존 회차를 replaced로 바꾸기 전에 검사한다.
+alter function public._handle_start_game(uuid, uuid, jsonb) rename to _save_start_game;
+create function public._handle_start_game(p_player_id uuid, p_run_id uuid, p_payload jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  active_id text;
+begin
+  select balance_version_id into active_id from public.balance_versions where is_active for share;
+  -- 활성 버전 자체가 없으면 기존 시작 함수와 같은 설정 오류로 거래 전체를 취소한다.
+  if not found then
+    raise exception 'ACTIVE_VERSION_MISSING';
+  end if;
+  perform public._save_require_rules(active_id);
+  return public._save_start_game(p_player_id, p_run_id, p_payload);
+end $$;
+revoke all on function public._handle_start_game(uuid, uuid, jsonb) from public, anon, authenticated;
+
+-- 저장이 없는 계정의 check는 그대로 허용한다. 이어하기는 활성 버전과 무관하다.
+alter function public._handle_load_game(uuid, uuid, jsonb) rename to _save_load_game;
+create function public._handle_load_game(p_player_id uuid, p_run_id uuid, p_payload jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  saved_id text;
+begin
+  select r.balance_version_id into saved_id from public.game_saves g
+    join public.game_runs r on r.run_id = g.run_id and r.player_id = g.player_id
+    where g.player_id = p_player_id;
+  if found then
+    perform public._save_require_rules(saved_id);
+  end if;
+  return public._save_load_game(p_player_id, p_run_id, p_payload);
+end $$;
+revoke all on function public._handle_load_game(uuid, uuid, jsonb) from public, anon, authenticated;

@@ -1,5 +1,7 @@
 # 데이터 저장 시스템 구현 작업
 
+[12월 23일 결정](../../parallel/approved-scope-1223.md) · SAV-07은 불완전한 규칙을 차단한다. 기존 저장과 백업을 바꾸지 않는지 격리 DB에서 검증한다.
+
 > [진행 현황](../../parallel/progress.md) · 고유 ID별로 한 번 집계한다. 확인 기록은 당시의 검증 범위이며, 추가 확인과 보류 조건은 해당 항목을 닫기 전에 대조한다.
 
 2026-12-22 · [ADR-012](./adr.md) · [SYS-12 원문](./spec-original.md)과 [확정본](./spec-fixed.md) · [DB-01](./db-fixed.md) · [API-01](./api-fixed.md) · [분석 작업](../analytics/tasks.md)
