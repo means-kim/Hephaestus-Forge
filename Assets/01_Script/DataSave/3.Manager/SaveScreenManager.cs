@@ -86,10 +86,18 @@ public class SaveScreenManager
         }
         _owner = _session();
         Message = string.IsNullOrWhiteSpace(response.Message) ? null : response.Message;
+        // 안내를 보는 동안 타이틀에서 다른 저장을 확인했다면 이전 응답을 적용하지 않는다.
+        string run = _version.RunId;
+        long? version = _version.SaveVersion;
         var notice = new UniTaskCompletionSource<bool>();
         _notice = notice;
         Set(response.Success ? SaveScreenState.Recovered : SaveScreenState.NoBackup);
-        return await notice.Task ? SaveRecoveryDecision.Normal : SaveRecoveryDecision.Stop;
+        if (!await notice.Task)
+        {
+            return SaveRecoveryDecision.Stop;
+        }
+        return run == _version.RunId && version == _version.SaveVersion
+            ? SaveRecoveryDecision.Normal : SaveRecoveryDecision.Stop;
     }
 
     private bool Remember(string id) => string.IsNullOrEmpty(id) || _handled.Add(id);
