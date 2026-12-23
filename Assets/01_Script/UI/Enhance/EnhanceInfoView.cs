@@ -17,7 +17,7 @@ public class EnhanceInfoView : MonoBehaviour
     {
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
-        gameObject.SetActive(false);
+        Show();
     }
 
     private void OnDestroy()
@@ -38,6 +38,10 @@ public class EnhanceInfoView : MonoBehaviour
         }
 
         _costText.text = EnhanceText.GetCost(display.Preview);
+        if (display.MissingGold is long missing)
+        {
+            _costText.text += $" ({GoldFormatter.Format(missing)} 부족)";
+        }
         _costText.color = display.Preview.IsAffordable ? _normalColor : _shortageColor;
         _probabilityText.text = EnhanceText.GetProbabilities(display.Breakdown.Final, display.Preview.IsFinal);
         _comboText.text = EnhanceText.GetCombo(display.Combo);

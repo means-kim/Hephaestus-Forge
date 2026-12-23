@@ -1,16 +1,39 @@
 // 강화 화면 한 번을 그릴 때 필요한 값
 public class EnhanceDisplay
 {
-    public EnhanceDisplay(EnhanceState state, EnhanceStateDto data, ProbabilityBreakdown breakdown)
+    public EnhanceDisplay(EnhanceState state, EnhanceStateDto data, ProbabilityBreakdown breakdown, long? gold = null)
     {
         State = state;
         Combo = data.Combo;
         TargetLevel = data.IsTargetEnabled ? data.TargetLevel : null;
         Preview = data.Preview;
         Breakdown = breakdown;
+        if (Preview == null)
+        {
+            return;
+        }
+
+        if (state == EnhanceState.TargetReached && Preview.IsFinal)
+        {
+            FinalEquipmentId = data.PausedEquipmentId == Preview.EquipmentId ? Preview.EquipmentId : null;
+        }
+
+        // 서버의 지불 가능 판정은 유지하고 부족액만 실제 잔액으로 표시한다.
+        if (Preview.IsFree || Preview.IsAffordable)
+        {
+            return;
+        }
+        if (gold < Preview.Cost)
+        {
+            MissingGold = Preview.Cost - gold;
+        }
     }
 
     public EnhanceState State { get; }
+
+    public System.Guid? FinalEquipmentId { get; }
+
+    public long? MissingGold { get; }
 
     public int Combo { get; }
 

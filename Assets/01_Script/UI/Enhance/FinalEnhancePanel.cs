@@ -9,6 +9,7 @@ public class FinalEnhancePanel : MonoBehaviour
     [SerializeField] private TMP_Text _probabilityText;
     [SerializeField] private HoldButtonView _holdButton;
 
+    private Guid? _equipmentId;
     private FinalEnhanceUseCase _finalEnhanceUseCase;
     private GetEnhanceDisplayUseCase _getEnhanceDisplayUseCase;
 
@@ -18,7 +19,7 @@ public class FinalEnhancePanel : MonoBehaviour
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Show;
         _holdButton.Completed += () => ChallengeAsync().Forget();
-        gameObject.SetActive(false);
+        Show();
     }
 
     private void OnDestroy()
@@ -32,7 +33,13 @@ public class FinalEnhancePanel : MonoBehaviour
     private void Show()
     {
         EnhanceDisplay display = _getEnhanceDisplayUseCase.Execute();
-        bool isReady = display.State == EnhanceState.TargetReached && display.Preview != null;
+        // +99에서 다른 +99로 바뀌면 패널이 열린 채여도 새로 눌러야 한다.
+        if (_equipmentId.HasValue && _equipmentId != display.FinalEquipmentId)
+        {
+            _holdButton.CancelHold();
+        }
+        _equipmentId = display.FinalEquipmentId;
+        bool isReady = _equipmentId.HasValue;
         gameObject.SetActive(isReady);
         if (isReady)
         {
