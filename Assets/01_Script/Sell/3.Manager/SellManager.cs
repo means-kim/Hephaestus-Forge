@@ -124,7 +124,8 @@ public class SellManager
             if (preview.ConfirmLevel != SaleConfirmLevel.None)
             {
                 SetState(SaleState.AwaitingConfirmation);
-                if (!await confirm(preview))
+                // 확인을 기다리는 사이 다른 요청이나 입력 잠금이 시작될 수 있다.
+                if (!await confirm(preview) || IsBlockedByOthers)
                 {
                     return null;
                 }

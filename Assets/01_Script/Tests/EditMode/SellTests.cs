@@ -24,20 +24,21 @@ public class SellTests
     private BuffManager _buffManager;
     private RelicManager _relicManager;
     private SellManager _sellManager;
+    private RequestStatusManager _status;
 
     [SetUp]
     public void SetUp()
     {
         MasterDataManager masterData = CreateMasterData();
-        var status = new RequestStatusManager();
+        _status = new RequestStatusManager();
         var currency = new CurrencyManager(masterData);
         _equipmentManager = new EquipmentManager(masterData);
-        _relicManager = new RelicManager(masterData, null, status);
+        _relicManager = new RelicManager(masterData, null, _status);
         var synergy = new SynergyManager(masterData, _relicManager);
-        _buffManager = new BuffManager(status, new BuffTimer(() => 0));
-        var shop = new ShopManager(null, masterData, status, currency, _relicManager, synergy, _buffManager);
+        _buffManager = new BuffManager(_status, new BuffTimer(() => 0));
+        var shop = new ShopManager(null, masterData, _status, currency, _relicManager, synergy, _buffManager);
         _sellManager = new SellManager(
-            null, masterData, status, currency, _equipmentManager, _relicManager, _buffManager, shop,
+            null, masterData, _status, currency, _equipmentManager, _relicManager, _buffManager, shop,
             new RunStateManager(currency, _equipmentManager, _relicManager, synergy, _buffManager, shop));
     }
 
@@ -135,6 +136,31 @@ public class SellTests
         Assert.That(canSellWhileConfirming, Is.False);
         Assert.That(_buffManager.IsTimerPaused, Is.False);
         Assert.That(states, Is.EqualTo(new[] { SaleState.AwaitingConfirmation, SaleState.Idle }));
+    }
+
+    [Test]
+    public void 판매_확인_도중_새_잠금이_생기면_요청하지_않고_해제_뒤_재입력할_수_있다()
+    {
+        var item = Equipment(50, 0, null);
+        var choice = new UniTaskCompletionSource<bool>();
+        var pending = _sellManager.SellAsync(item, _ => choice.Task, null);
+        using (_status.LockInput())
+        {
+            choice.TrySetResult(true);
+            Assert.That(pending.GetAwaiter().GetResult(), Is.Null);
+            Assert.That(_sellManager.State, Is.EqualTo(SaleState.Idle));
+            Assert.That(_buffManager.IsTimerPaused, Is.False);
+            Assert.That(_status.IsInputLocked, Is.True);
+        }
+
+        int prompts = 0;
+        _sellManager.SellAsync(item, _ =>
+        {
+            prompts++;
+            return UniTask.FromResult(false);
+        }, null).GetAwaiter().GetResult();
+        Assert.That(prompts, Is.EqualTo(1));
+        Assert.That(_sellManager.CanSell, Is.True);
     }
 
     [Test]
