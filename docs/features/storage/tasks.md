@@ -39,8 +39,10 @@
   - **남은 확인** 실제 드래그 출발·도착 조합과 탭 이탈 취소를 확인한다.
 - [ ] STO-11 `StoreEquipmentUseCase`, `SwapEquipmentUseCase`, `MoveStorageSlotUseCase`를 연결한다. 교체 전 확인 팝업을 띄우고 보관 0.2초·교체 0.3초 연출 및 응답 대기 중 중복 입력을 막는다. 기존 확인창에는 실제 사라질 B04·B07만 안내한다. 보관함 이용·확인·연출 중 B02를 정지한다.
   - **남은 확인** 보관·교체·이동의 실제 입력과 귀속 경고, 서버 거절 뒤 위치를 대조한다.
+  - [x] QA08 상세 경유 확정. 이전 후보에서 가려졌던 중앙 버튼을 visual의 격리 Play `7ced9867` 1440×1080에서 재확인했다. 활성·첫 칸 모두 +1에서 Tab → Slot0 → Swap → Esc로 선택 유지 후 다시 Swap → 중앙 Accept가 Details보다 먼저 적중했다(정렬 3 > 2). `swap_equipment` 응답 1건, 창 닫힘과 콤보 표시 해제, 두 장비 ID 교환을 확인했다. 탭 복귀 후 저장 → 타이틀 → 같은 Play에서 이어하기 뒤에도 ID·회차·990G·0 에테르가 유지됐다. 근거는 visual의 `Logs/visual-play/qa2-{confirm,swap,resume}.txt`와 `qa2-cancel.png`다.
 - [ ] STO-12 `StorageFullPopup`에 교체·판매 후 보관·취소를 구성한다. `SellAndStoreUseCase`는 판매 확인 등급을 조회한 뒤 `store_equipment` 한 번만 호출한다.
   - **남은 확인** 만석에서 교체·판매 후 보관·취소를 누르고 실패 시 화면 복원을 확인한다.
+  - [x] QA08 만석 경유 교체. 같은 격리 후보에서 Store 5/5 → Slot0 → Swap → 중앙 Accept가 Full보다 먼저 적중했다(정렬 3 > 2). `swap_equipment` 응답 누계 1 → 2, 활성·첫 칸 +1 ID 교환, 904G·0 에테르 유지와 창 닫힘을 확인했다. 근거는 visual의 `Logs/visual-play/qa2-fullswap.txt`다. 판매 후 보관과 일괄 판매는 별도 경로다.
 - [ ] STO-13 개별·일괄 판매는 판매 UseCase를 재사용한다. 전체 선택에서 빈 슬롯과 99강을 제외하고 개별 99강 판매는 특별 경고를 거친다.
   - **남은 확인** 전체 선택과 +99 개별 판매 경고를 실제 슬롯에서 확인한다.
 
