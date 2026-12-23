@@ -47,6 +47,13 @@ public class BuffManager
     // 각 기능은 응답의 state_changes를 그대로 넘긴다. 버프가 바뀌지 않은 응답이면 무시한다.
     public void ApplyStateChanges(JsonElement stateChanges)
     {
+        // 시작·이어하기 응답만 시청 이력을 포함한다. 버프 변경 알림보다 먼저 반영한다.
+        if (stateChanges.TryGetProperty("presentation_state", out JsonElement history)
+            && history.ValueKind == JsonValueKind.Object)
+        {
+            Presentation.Restore(Presentation.Session, history.Deserialize<BuffPresentationDto>());
+        }
+
         if (!stateChanges.TryGetProperty(StateKey, out JsonElement buffs))
         {
             return;
