@@ -72,6 +72,7 @@ public class AnalyticsConsentView : MonoBehaviour
         }
 
         _consentUseCase.Changed += RefreshStatus;
+        _consentUseCase.SaveCompleted += ShowSaveResult;
         gameObject.SetActive(true);
         _detailView.Hide();
         _closeButton.gameObject.SetActive(true);
@@ -80,10 +81,10 @@ public class AnalyticsConsentView : MonoBehaviour
         _selection.Change(transform, _detailButton);
     }
 
-    // 보내던 선택은 계속 저장하고 화면에만 반영하지 않는다.
+    // 다시 연 창은 최신 저장 결과만 표시하고 이전 클릭의 응답으로 닫지 않는다.
     public void Hide()
     {
-        _consentUseCase.Changed -= RefreshStatus;
+        Unsubscribe();
         _choiceId++;
         _selection.Change(transform, null);
         gameObject.SetActive(false);
@@ -92,10 +93,22 @@ public class AnalyticsConsentView : MonoBehaviour
 
     private void OnDestroy()
     {
+        Unsubscribe();
+    }
+
+    private void Unsubscribe()
+    {
         if (_consentUseCase != null)
         {
             _consentUseCase.Changed -= RefreshStatus;
+            _consentUseCase.SaveCompleted -= ShowSaveResult;
         }
+    }
+
+    private void ShowSaveResult(bool saved)
+    {
+        _messageText.text = saved ? string.Empty :
+            _consentUseCase.DeclineSaveFailed ? AnalyticsText.DeclineFailed : AnalyticsText.Failed;
     }
 
     private void NotifyVisibility(bool visible)

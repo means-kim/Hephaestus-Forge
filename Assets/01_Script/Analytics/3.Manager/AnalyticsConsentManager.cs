@@ -26,6 +26,10 @@ public class AnalyticsConsentManager
 
     public event Action Changed;
 
+    // 참여 상태가 그대로여도 최신 저장 결과는 다시 연 설정창에 알려야 한다.
+    // Changed를 다시 보내면 수집 중인 대기열이 비워진다.
+    public event Action<bool> SaveCompleted;
+
     public AnalyticsParticipation Status { get; private set; }
 
     // 로그인이 유지되고 서버가 참여를 확인했을 때만 이벤트를 만들고 보낸다.
@@ -112,6 +116,7 @@ public class AnalyticsConsentManager
         if (response?.Success != true || saved != expected)
         {
             DeclineSaveFailed = _unsavedDeclines.Contains(loginId);
+            SaveCompleted?.Invoke(false);
             return false;
         }
 
@@ -119,6 +124,7 @@ public class AnalyticsConsentManager
         _unsavedDeclines.Remove(loginId);
         SavedSequence = sequence;
         SetStatus(saved);
+        SaveCompleted?.Invoke(true);
         return true;
     }
 

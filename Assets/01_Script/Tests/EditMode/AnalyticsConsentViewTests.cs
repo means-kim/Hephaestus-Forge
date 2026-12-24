@@ -94,6 +94,42 @@ public class AnalyticsConsentViewTests
     }
 
     [Test]
+    public void 타이틀에서_설정을_다시_열면_늦은_저장_결과만_갱신하고_창은_닫지_않는다()
+    {
+        void ResolveAfterReopen(string button, bool success)
+        {
+            var response = new UniTaskCompletionSource<RpcResponseDto<AnalyticsPreferenceDto>>();
+            _repository.Pending = response;
+            Click(button);
+            Click("Card/Close");
+            _view.Show();
+            response.TrySetResult(new RpcResponseDto<AnalyticsPreferenceDto>
+            {
+                Success = success,
+                Result = new AnalyticsPreferenceDto
+                {
+                    ParticipationStatus = "declined",
+                    NoticeVersion = AnalyticsPreference.NoticeVersion
+                }
+            });
+            _repository.Pending = null;
+            Assert.That(_view.gameObject.activeSelf, Is.True);
+            Assert.That(_consent.IsCollecting, Is.False);
+        }
+
+        _view.Show();
+        ResolveAfterReopen("Card/Accept", false);
+        Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.Failed));
+        Click("Card/Accept");
+        Assert.That(_consent.IsCollecting, Is.True);
+        _view.Show();
+        ResolveAfterReopen("Card/Decline", false);
+        Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.DeclineFailed));
+        ResolveAfterReopen("Card/Decline", true);
+        Assert.That(GetText("Card/Message"), Is.Empty);
+    }
+
+    [Test]
     public void 저장하지_못하면_알리고_닫을_수_있게_한다()
     {
         _repository.IsOffline = true;
@@ -146,10 +182,16 @@ public class AnalyticsConsentViewTests
 
         public int Count { get; private set; }
         public bool IsOffline { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<AnalyticsPreferenceDto>> Pending { get; set; }
 
         public override UniTask<RpcResponseDto<AnalyticsPreferenceDto>> SaveParticipationAsync(RpcRequestDto request, System.Func<bool> canSend)
         {
             Count++;
+            if (Pending != null)
+            {
+                return Pending.Task;
+            }
+
             if (IsOffline)
             {
                 return UniTask.FromException<RpcResponseDto<AnalyticsPreferenceDto>>(
