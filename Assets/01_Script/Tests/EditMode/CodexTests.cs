@@ -196,6 +196,13 @@ public class CodexTests
             Call("Select", 1, false);
             Assert.IsTrue((bool)Call("IsReadingDetail", inside));
             Assert.IsFalse((bool)Call("IsReadingDetail", list));
+            var ring = (RectTransform)Get("_selection");
+            var overview = ((Component)Get("_growth")).gameObject;
+            Assert.IsTrue(ring.gameObject.activeSelf);
+            Assert.IsFalse(overview.activeSelf);
+            Vector3 card = ((UnityEngine.UI.Button[])Get("_cards"))[1].transform.position;
+            Assert.Less(Vector3.Distance(card, ring.position), 0.01f);
+            CollectionAssert.AreEqual(new[] { false, true, false, false }, ((GameObject[])Get("_tabMarks")).Select(mark => mark.activeSelf));
 
             Read();
             Call("Select", 2, false);
@@ -206,6 +213,8 @@ public class CodexTests
             Draw(1);
             AssertTop();
             Assert.IsFalse((bool)Call("IsReadingDetail", inside));
+            Assert.IsFalse(ring.gameObject.activeSelf);
+            Assert.IsTrue(overview.activeSelf);
         }
         finally
         {

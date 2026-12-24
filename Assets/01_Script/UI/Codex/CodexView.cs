@@ -10,6 +10,11 @@ using UnityEngine.UI;
 public class CodexView : MonoBehaviour
 {
     private static readonly string[] Categories = { "equipment", "relic", "synergy", "buff" };
+    private static readonly string[] CategoryNames = { "장비", "유물", "시너지", "버프" };
+    private static readonly Color TabText = new Color32(38, 17, 42, 255);
+    private static readonly Color SelectedTabText = new Color32(255, 231, 190, 255);
+    private const float DetailHeight = 222;
+    private const float LinkRowHeight = 52;
 
     [SerializeField] private GameObject _book;
     [SerializeField] private GameObject _cover;
@@ -19,15 +24,24 @@ public class CodexView : MonoBehaviour
     [SerializeField] private InputActionReference _wheel;
     [SerializeField] private TMP_Text _unread;
     [SerializeField] private TMP_Text[] _tabs;
+    [SerializeField] private GameObject[] _tabMarks = Array.Empty<GameObject>();
+    [SerializeField] private GameObject[] _tabBadges = Array.Empty<GameObject>();
     [SerializeField] private Button[] _cards;
     [SerializeField] private GridLayoutGroup _grid;
     [SerializeField] private Image[] _art = Array.Empty<Image>();
+    [SerializeField] private GameObject[] _newMarks = Array.Empty<GameObject>();
+    [SerializeField] private RectTransform _selection;
     [SerializeField] private Image _portrait;
     [SerializeField] private Sprite _silhouette;
     [SerializeField] private Button _previous;
     [SerializeField] private Button _next;
+    [SerializeField] private TMP_Text _pageNumber;
+    [SerializeField] private TMP_Text _name;
+    [SerializeField] private TMP_Text _stage;
     [SerializeField] private TMP_Text _detail;
-    [SerializeField] private TMP_Text _title;
+    [SerializeField] private TMP_Text _category;
+    [SerializeField] private Image _categoryFill;
+    [SerializeField] private TMP_Text _total;
     [SerializeField] private TMP_Text _growth;
     [SerializeField] private CodexGrowthView _growthPanel;
     [SerializeField] private GameObject[] _seals = Array.Empty<GameObject>();
@@ -101,10 +115,10 @@ public class CodexView : MonoBehaviour
         {
             return;
         }
-        // 제목과 탭 글자의 자식으로 두어 첫 표지보다 뒤에 그린다.
-        _totalProgress = new CodexProgressGauge(_title.transform, sprite, new Vector2(528, 6), new Vector2(0, -24));
-        _tabProgress = _tabs.Select(tab => new CodexProgressGauge(tab.transform, sprite, new Vector2(256, 6),
-            new Vector2(0, -28))).ToArray();
+        // 전체 수집률과 탭 글자의 자식으로 두어 첫 표지보다 뒤에 그린다.
+        _totalProgress = new CodexProgressGauge(_total.transform, sprite, new Vector2(200, 8), new Vector2(118, 0));
+        _tabProgress = _tabs.Select(tab => new CodexProgressGauge(tab.transform, sprite, new Vector2(180, 6),
+            new Vector2(0, -19))).ToArray();
     }
 
     private void BindArt()
@@ -120,7 +134,9 @@ public class CodexView : MonoBehaviour
             return;
         }
         // 책을 닫으면 본문이 비활성화되므로 상시 활성인 도감 루트에서 역순까지 재생한다.
-        var overlay = CodexArt.Layer(transform, "SS17", new Vector2(1152, 592), Vector2.zero);
+        var overlay = CodexArt.Layer(transform, "SS17", new Vector2(1500, 740), new Vector2(0, -8));
+        // 펼친 책과 같은 크기로 늘려 재생이 끝날 때 어긋나 보이지 않게 한다.
+        overlay.preserveAspect = false;
         overlay.enabled = false;
         // 본문이 독립 캔버스이면 형제 순서만으로는 펼침 그림이 그 위에 보이지 않는다.
         if (_book.TryGetComponent<Canvas>(out var bookCanvas) && bookCanvas.overrideSorting)
@@ -442,38 +458,19 @@ public class CodexView : MonoBehaviour
         _page = page;
         var g = _page.Growth;
         _growthPanel.Show(_get.GrowthRows(_highest));
-        _title.text = $"신화의 서  {g.Registered}/{g.Target} ({_page.Percent}%)    {_page.Index + 1}/{_page.Pages}";
+        _pageNumber.text = $"{_page.Index + 1} / {_page.Pages}";
+        _total.text = $"전체 {g.Registered}/{g.Target} ({_page.Percent}%)";
         _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
             + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
-        _detail.text = "";
+        ShowOverview();
         if (pageChanged)
         {
             ResetDetailScroll();
         }
-        if (_portrait != null)
-        {
-            _portrait.enabled = false;
-        }
-        if (_page.Category == "buff" && _page.AllBuffLevels)
-        {
-            _title.text += " · 모든 버프 Lv.5 획득";
-        }
 
         _totalProgress?.Show(_page.Percent);
         HideLinks();
-        string[] names = { "장비", "유물", "시너지", "버프" };
-        var config = _get.Config;
-        for (int i = 0; i < Categories.Length; i++)
-        {
-            string key = Categories[i];
-            _page.Unread.TryGetValue(key, out int unread);
-            _tabs[i].text = $"{names[i]} {g.Counts[key]} ({_page.CategoryPercent(key, config)}%)"
-                + (unread > 0 ? $" NEW {unread}" : "");
-            if (i < _tabProgress.Length)
-            {
-                _tabProgress[i].Show(_page.CategoryPercent(key, config));
-            }
-        }
+        DrawTabs();
 
         for (int i = 0; i < _cards.Length; i++)
         {
@@ -490,13 +487,89 @@ public class CodexView : MonoBehaviour
                         _effects.Reveal(_art[i]);
                     }
                 }
-                _cards[i].GetComponentInChildren<TMP_Text>().text = $"{card.Number}  {card.Name}" + (card.IsNew ? " NEW" : "");
+                _cards[i].GetComponentInChildren<TMP_Text>().text = $"{card.Number}  {card.Name}";
+                if (i < _newMarks.Length)
+                {
+                    _newMarks[i].SetActive(card.IsNew);
+                }
             }
         }
         int selected = Array.FindIndex(page.Cards, card => card.ContentId == _selected);
         if (selected >= 0)
         {
             Select(selected, false);
+        }
+    }
+
+    private void DrawTabs()
+    {
+        var config = _get.Config;
+        for (int i = 0; i < Categories.Length; i++)
+        {
+            string key = Categories[i];
+            bool selected = key == _page.Category;
+            int percent = _page.CategoryPercent(key, config);
+            _page.Unread.TryGetValue(key, out int unread);
+            _tabs[i].text = CategoryNames[i];
+            _tabs[i].color = selected ? SelectedTabText : TabText;
+            if (i < _tabMarks.Length)
+            {
+                _tabMarks[i].SetActive(selected);
+            }
+            if (i < _tabBadges.Length)
+            {
+                _tabBadges[i].SetActive(unread > 0);
+                _tabBadges[i].GetComponentInChildren<TMP_Text>(true).text = unread.ToString();
+            }
+            if (i < _tabProgress.Length)
+            {
+                _tabProgress[i].Show(percent);
+            }
+            if (selected)
+            {
+                _category.text = $"{CategoryNames[i]} {_page.Growth.Counts[key]}/{CodexPage.CategoryTarget(key, config)} ({percent}%)"
+                    + (_page.AllBuffLevels && key == "buff" ? " · 모든 버프 Lv.5 획득" : "");
+                _categoryFill.fillAmount = percent / 100f;
+            }
+        }
+    }
+
+    // 고른 항목이 없으면 오른쪽 페이지에 영구 성장 합계를 보인다.
+    private void ShowOverview()
+    {
+        _name.text = "영구 성장 현황";
+        _stage.text = "";
+        _detail.text = "";
+        _growth.gameObject.SetActive(true);
+        _selection.gameObject.SetActive(false);
+        if (_portrait != null)
+        {
+            _portrait.enabled = false;
+        }
+    }
+
+    private void ShowHeading(int index, CodexCard card)
+    {
+        if (_name == null || _selection == null)
+        {
+            return;
+        }
+        _name.text = card.Heading;
+        _stage.text = card.StageText();
+        _growth.gameObject.SetActive(false);
+        _selection.position = _cards[index].transform.position;
+        _selection.gameObject.SetActive(true);
+    }
+
+    // 연관 항목이 차지하는 줄만큼 설명 영역을 줄인다.
+    private void FitDetail(int links)
+    {
+        var scroll = DetailScroll();
+        if (scroll != null)
+        {
+            var area = (RectTransform)scroll.transform;
+            float height = DetailHeight - (LinkRowHeight * Mathf.CeilToInt(links / 3f));
+            area.sizeDelta = new Vector2(area.sizeDelta.x, height);
         }
     }
 
@@ -525,7 +598,9 @@ public class CodexView : MonoBehaviour
             DrawIcon(_portrait, card);
         }
         HideLinks();
-        _detail.text = card.Registered ? card.DetailText() : card.PreviewText();
+        ShowHeading(index, card);
+        FitDetail(0);
+        _detail.text = card.BodyText();
         // 저장 응답으로 같은 항목을 다시 그릴 때는 읽던 위치를 유지한다.
         if (changed)
         {
@@ -541,6 +616,7 @@ public class CodexView : MonoBehaviour
         }
 
         var targets = _navigateLink.Related(card.ContentId);
+        FitDetail(Math.Min(_links.Length, targets.Length));
         for (int i = 0; i < Math.Min(_links.Length, targets.Length); i++)
         {
             var target = targets[i];
@@ -558,7 +634,7 @@ public class CodexView : MonoBehaviour
 
         foreach (var level in card.BuffLevels)
         {
-            string color = card.Levels.Contains(level.Level) ? "#FFFFFF" : "#949494";
+            string color = card.Levels.Contains(level.Level) ? "#26112A" : "#7F6758";
             string marker = card.Highest == level.Level ? "★ " : "";
             _detail.text += $"\n<color={color}>{marker}Lv.{level.Level}  {LevelText(level)}</color>";
         }
