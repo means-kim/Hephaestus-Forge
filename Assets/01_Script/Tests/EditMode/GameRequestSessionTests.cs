@@ -208,6 +208,30 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 갱신_한도만_넘은_경우_회차를_유지하고_다음_저장을_허용한다(
+        [Values(AuthFailure.TooManyRequests, AuthFailure.SessionExpired)] AuthFailure failure) => UniTask.ToCoroutine(async () =>
+    {
+        var saving = _requests.SendBackgroundAsync("update_play_state", null);
+        _rpc.Unauthorized();
+        _authRepository.RefreshPending.TrySetException(new AuthFailureException(failure));
+
+        Assert.That(await saving, Is.False);
+        Assert.That((_rpc.Calls, _authRepository.Refreshes), Is.EqualTo((1, 1)));
+        if (failure == AuthFailure.SessionExpired)
+        {
+            Assert.That(_auth.Player, Is.Null);
+            Assert.That(_interrupted, Is.EqualTo(1));
+            return;
+        }
+
+        Assert.That((_auth.Player.SessionId, _version.RunId, _interrupted), Is.EqualTo(("old", "run-old", 0)));
+        var next = _requests.SendBackgroundAsync("update_play_state", null);
+        _rpc.Complete(null);
+        Assert.That(await next, Is.True);
+        Assert.That((_rpc.Calls, _authRepository.Refreshes), Is.EqualTo((2, 1)));
+    });
+
+    [UnityTest]
     public IEnumerator 현재_회차의_버전_충돌은_한_번_다시_불러온다() => UniTask.ToCoroutine(async () =>
     {
         UniTask<bool> request = SendAsync();

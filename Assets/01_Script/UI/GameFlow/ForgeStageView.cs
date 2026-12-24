@@ -245,12 +245,10 @@ public class ForgeStageView : MonoBehaviour
             _sky.DrawSky(_background.transform, _stage, _skyFrames, _ambient);
             return;
         }
-        if (_heatShader == null || !_heatShader.isSupported)
+        if (_furnaceMask == null || _heatMask == null
+            || !GameFeelShader.Supports(_heatShader, "_FurnaceMask", "_HeatMask"))
         {
-            return;
-        }
-        if (_furnaceMask == null || _heatMask == null)
-        {
+            RestoreMaterial();
             return;
         }
         if (_heat == null)

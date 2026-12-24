@@ -65,6 +65,7 @@ public class ShopPopupView : MonoBehaviour
         BindLifetime(open, leave);
         _lastChance = lastChance;
         _warning.SetActive(false);
+        ShopActionHint.Guard(_proceed, () => _choice != null);
         _proceed.onClick.AddListener(() => _choice?.TrySetResult(true));
         _back.onClick.AddListener(() => _choice?.TrySetResult(false));
         _view = view;
@@ -209,7 +210,17 @@ public class ShopPopupView : MonoBehaviour
 
     private void Cancel(InputAction.CallbackContext context) => TryDismiss();
 
-    internal void CancelWarning()
+    internal void CancelPendingInput()
+    {
+        // 탭 이탈 시 누른 채인 입력만 폐기한다. 전송한 거래는 응답과 연출을 계속 기다린다.
+        foreach (var hint in GetComponentsInChildren<ShopActionHint>(true))
+        {
+            hint.CancelPress();
+        }
+        CancelWarning();
+    }
+
+    private void CancelWarning()
     {
         _open?.CancelApproval();
         _choice?.TrySetResult(false);

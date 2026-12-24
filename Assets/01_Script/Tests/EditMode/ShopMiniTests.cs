@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -7,6 +8,36 @@ using UnityEngine.UI;
 
 public class ShopMiniTests
 {
+    [Test]
+    public void LeavingTabDiscardsHeldShopPressWithoutBlockingFreshClick()
+    {
+        var root = new GameObject("Shop", typeof(ShopPopupView));
+        try
+        {
+            var target = new GameObject("Confirm", typeof(Button));
+            target.transform.SetParent(root.transform);
+            ShopActionHint.Bind(target.GetComponent<Button>(), _ => { }, () => "");
+            var hint = target.GetComponent<ShopActionHint>();
+            var data = new PointerEventData(null) { eligibleForClick = true };
+            hint.OnPointerDown(data);
+            Assert.IsTrue(data.eligibleForClick);
+            var cancel = typeof(ShopPopupView).GetMethod("CancelPendingInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(cancel);
+            cancel.Invoke(root.GetComponent<ShopPopupView>(), null);
+            Assert.IsFalse(data.eligibleForClick);
+            hint.OnPointerUp(data);
+
+            data.eligibleForClick = true;
+            hint.OnPointerDown(data);
+            Assert.IsTrue(data.eligibleForClick);
+            hint.OnPointerUp(data);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(2, "R02", false)]
     [TestCase(2, "R01", false)]
     [TestCase(1, "R02", false)]

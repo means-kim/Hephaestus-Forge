@@ -28,6 +28,7 @@ public class PauseRunView : MonoBehaviour
     private PauseRunUseCase _actions;
     private int? _panelOrder;
     private readonly MenuSelection _selection = new();
+    private readonly FocusReturnGuard _returned = new();
     private PauseState? _selectedState;
     private AudioToggleView _audioSettings;
 
@@ -45,12 +46,12 @@ public class PauseRunView : MonoBehaviour
         _actions = actions;
         _audioSettings = _panel.GetComponentInChildren<AudioToggleView>(true);
         _pause.onClick.AddListener(Pause);
-        _resume.onClick.AddListener(actions.Continue);
+        _resume.onClick.AddListener(Continue);
         _title.onClick.AddListener(Save);
         _retry.onClick.AddListener(Save);
-        _withoutSave.onClick.AddListener(actions.WarnLoss);
+        _withoutSave.onClick.AddListener(WarnLoss);
         _acceptLoss.onClick.AddListener(AcceptLoss);
-        _back.onClick.AddListener(actions.CancelLoss);
+        _back.onClick.AddListener(CancelLoss);
         if (isActiveAndEnabled)
         {
             OnEnable();
@@ -86,9 +87,25 @@ public class PauseRunView : MonoBehaviour
         }
     }
 
+    private void OnApplicationFocus(bool focused)
+    {
+        if (focused)
+        {
+            _returned.Return();
+        }
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (!paused)
+        {
+            _returned.Return();
+        }
+    }
+
     private void Escape(InputAction.CallbackContext context)
     {
-        if (isActiveAndEnabled)
+        if (isActiveAndEnabled && !_returned.IsBlocking)
         {
             var before = _actions.State;
             _actions.Escape();
@@ -101,6 +118,10 @@ public class PauseRunView : MonoBehaviour
 
     private void Pause()
     {
+        if (_returned.IsBlocking)
+        {
+            return;
+        }
         if (!_actions.Available || _actions.State != PauseState.Playing)
         {
             return;
@@ -117,6 +138,10 @@ public class PauseRunView : MonoBehaviour
 
     private void AcceptLoss()
     {
+        if (_returned.IsBlocking)
+        {
+            return;
+        }
         if (_actions.Available && _actions.State == PauseState.ConfirmLoss)
         {
             _sounds.Play(this, _confirmSound);
@@ -127,9 +152,43 @@ public class PauseRunView : MonoBehaviour
     // 설정 화면이 실제로 열린 시점에만 호출한다.
     public void PlaySettingsOpened() => _sounds.Play(this, _settingsSound);
 
-    private void Save() => _actions.SaveAndLeaveAsync().Forget();
+    private void Continue()
+    {
+        if (!_returned.IsBlocking)
+        {
+            _actions.Continue();
+        }
+    }
 
-    private void LateUpdate() => _selection.Apply();
+    private void Save()
+    {
+        if (!_returned.IsBlocking)
+        {
+            _actions.SaveAndLeaveAsync().Forget();
+        }
+    }
+
+    private void WarnLoss()
+    {
+        if (!_returned.IsBlocking)
+        {
+            _actions.WarnLoss();
+        }
+    }
+
+    private void CancelLoss()
+    {
+        if (!_returned.IsBlocking)
+        {
+            _actions.CancelLoss();
+        }
+    }
+
+    private void LateUpdate()
+    {
+        _returned.Tick();
+        _selection.Apply();
+    }
 
     private void SelectMenu(PauseState state)
     {
@@ -225,7 +284,7 @@ public class PauseRunView : MonoBehaviour
         }
         if (_resume != null)
         {
-            _resume.onClick.RemoveListener(_actions.Continue);
+            _resume.onClick.RemoveListener(Continue);
         }
         if (_title != null)
         {
@@ -237,7 +296,7 @@ public class PauseRunView : MonoBehaviour
         }
         if (_withoutSave != null)
         {
-            _withoutSave.onClick.RemoveListener(_actions.WarnLoss);
+            _withoutSave.onClick.RemoveListener(WarnLoss);
         }
         if (_acceptLoss != null)
         {
@@ -245,7 +304,7 @@ public class PauseRunView : MonoBehaviour
         }
         if (_back != null)
         {
-            _back.onClick.RemoveListener(_actions.CancelLoss);
+            _back.onClick.RemoveListener(CancelLoss);
         }
     }
 }

@@ -138,6 +138,45 @@ public class RelicDragResponseTests
     }
 
     [Test]
+    public void ResizeBeforeDropClearsPreviewWithoutMoving()
+    {
+        StartDrag();
+        typeof(RelicBarView).GetMethod("OnRectTransformDimensionsChange", Private).Invoke(_bar, null);
+        Drop();
+        AssertClean();
+        Assert.IsEmpty(_moves);
+    }
+
+    [Test]
+    public void ResizeFitsManagementWithoutShrinkingBlockerOrCoveringDetail()
+    {
+        var root = (RectTransform)_root.transform;
+        root.sizeDelta = new Vector2(1920, 1080);
+        _bar.Open(0);
+        var modal = (RectTransform)Get<GameObject>("_popup").transform;
+        var panel = (RectTransform)modal.GetChild(0);
+        Vector2 origin = panel.anchoredPosition;
+        void Resize(int width, int height)
+        {
+            root.sizeDelta = new Vector2(width, height);
+            typeof(RelicBarView).GetMethod("OnRectTransformDimensionsChange", Private).Invoke(_bar, null);
+            typeof(RelicBarView).GetMethod("Update", Private).Invoke(_bar, null);
+        }
+        Resize(1080, 1920);
+        _bar.Hover(0);
+        Assert.IsFalse(Get<Component>("_tooltip").transform.parent.gameObject.activeSelf);
+        Assert.AreEqual(Vector3.one, modal.localScale);
+        foreach (RectTransform child in modal)
+        {
+            float edge = Mathf.Abs(child.anchoredPosition.x) + child.rect.width * child.localScale.x / 2;
+            Assert.LessOrEqual(edge, 540.01f);
+        }
+        Resize(1920, 1080);
+        Assert.AreEqual(origin, panel.anchoredPosition);
+        Assert.AreEqual(Vector3.one, panel.localScale);
+    }
+
+    [Test]
     public void LockImmediatelyBeforeDropClearsPreviewWithoutSending()
     {
         StartDrag();
