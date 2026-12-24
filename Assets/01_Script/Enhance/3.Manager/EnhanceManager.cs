@@ -83,10 +83,13 @@ public class EnhanceManager
 
     public EnhanceDisplay GetDisplay()
     {
-        ProbabilityBreakdown breakdown =
-            _data.Preview == null ? null : new ProbabilityBreakdown(_data.Preview, !_buffManager.HasActiveTimer);
+        // 장비와 미리보기 중 어느 쪽이 먼저 도착해도 서로 다른 검의 수치를 함께 표시하지 않는다.
+        var active = _equipmentManager.Active;
+        bool pending = _data.Preview != null && !EnhanceGate.Matches(active, _data.Preview, active?.CurrentLevel == 99);
+        ProbabilityBreakdown breakdown = pending || _data.Preview == null
+            ? null : new ProbabilityBreakdown(_data.Preview, !_buffManager.HasActiveTimer);
         int tier = _data.Combo > 0 ? ComboTier.Get(ComboTier.Read(_masterDataManager.Rules), _data.Combo) : 0;
-        return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold, tier);
+        return new EnhanceDisplay(State, _data, breakdown, _currencyManager.Balance?.Gold, tier, pending);
     }
 
     // 목표 창이 열린 동안에는 강화하지 않는다(ENH-EX-07).

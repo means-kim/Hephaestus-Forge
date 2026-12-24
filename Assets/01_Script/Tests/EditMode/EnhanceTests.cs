@@ -1280,6 +1280,56 @@ public class EnhanceTests
         Assert.That(_buffManager.TimerSample.ElapsedMs, Is.EqualTo(30000));
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void DetailWaitsForMatchingEquipmentAndRefreshesAfterRelicDepletion(bool previewFirst)
+    {
+        var next = Guid.NewGuid();
+        void Preview(Guid id, int level, decimal rate) => _enhanceManager.ApplyStateChanges(
+            JsonSerializer.SerializeToElement(new
+            {
+                enhance = new
+                {
+                    preview = new
+                    {
+                        equipment_id = id,
+                        level,
+                        probabilities = new { success = rate },
+                        steps = new[] { new { stage = "relic", success = rate } }
+                    }
+                }
+            }));
+        void Equip() => _equipmentManager.ApplyStateChanges(Parse(EquipmentState(10).Replace(ActiveId.ToString(), next.ToString())));
+
+        Preview(ActiveId, 10, 0.7m);
+        Assert.AreEqual(70m, _enhanceManager.GetDisplay().Breakdown.Final.Success);
+        if (previewFirst)
+        {
+            Preview(next, 10, 0.6m);
+        }
+        else
+        {
+            Equip();
+        }
+        var pending = _enhanceManager.GetDisplay();
+        Assert.IsTrue(pending.PreviewPending);
+        Assert.IsNull(pending.Preview);
+        Assert.IsNull(pending.Breakdown);
+        if (previewFirst)
+        {
+            Equip();
+        }
+        else
+        {
+            Preview(next, 10, 0.6m);
+        }
+        Assert.AreEqual(60m, _enhanceManager.GetDisplay().Breakdown.Rows[0].Success);
+        Preview(next, 10, 0.5m);
+        Assert.AreEqual(50m, _enhanceManager.GetDisplay().Breakdown.Final.Success);
+        Preview(next, 11, 0.4m);
+        Assert.IsNull(_enhanceManager.GetDisplay().Breakdown);
+    }
+
     [Test]
     public void ExpiredPreviewStaysUntimedAfterServerRemovesBuff()
     {
