@@ -155,6 +155,9 @@ public class RecoveryView : MonoBehaviour
         {
             return;
         }
+        // 같은 회차로 다시 들어와도 이전 안내의 포기 응답은 새 안내에 적용하지 않는다.
+        _generation++;
+        _busy = false;
         _current = next;
         if (_goldWrapper != null)
         {
@@ -226,7 +229,14 @@ public class RecoveryView : MonoBehaviour
 
     private bool CanChoose() => _current != null && InputAvailable();
 
-    private bool InputAvailable() => !_busy && !_requests.IsInputLocked;
+    private bool InputAvailable()
+    {
+        if (_busy || _get?.IsPending == true)
+        {
+            return false;
+        }
+        return !_requests.IsInputLocked;
+    }
 
     private void Ask()
     {
@@ -253,7 +263,9 @@ public class RecoveryView : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_releaseAfterInput)
+        // 새 판정은 입력 잠금 해제를 기다리므로 이전 안내의 확인창이 먼저 잠금을 돌려준다.
+        bool outdated = _confirmationLock != null && _get?.IsPending == true;
+        if (_releaseAfterInput || outdated)
         {
             CloseConfirmation();
         }
