@@ -37,6 +37,7 @@ public class EnhanceStorageTests
         string[] keys = { EquipmentConfigDto.ContentId, EquipmentDefinitionDto.ContentId, EquipmentGradeDto.ContentId };
         var rules = keys.SelectMany(key => master.Rules.GetAll("equipment", key)).ToList();
         rules.Add(Rule("equipment", "storage_config", new { slot_count = 5 }));
+        rules.Add(Rule("currency", "currency_config", new { max_gold = 99999999999, max_ether = 999 }));
         rules.Add(Rule("relic", "relic_config", new { slot_count = 5 }));
         rules.Add(Rule("relic", "relic_effects", new { relic_id = "R01" }));
         rules.Add(Rule(SellConfigDto.SystemType, SellConfigDto.ContentId, new SellConfigDto
@@ -1602,6 +1603,110 @@ public class EnhanceStorageTests
         Assert.AreEqual(7, shown.Changes[1].Overflow);
         Assert.AreEqual(998, shown.Changes[1].Previous);
         Assert.AreEqual(999, shown.Changes[1].Current);
+    }
+
+    // 판매한 칸은 판매 연출 전에 비우고, 연속 거래의 연출은 각자의 칸만 가리킨다.
+    [Test]
+    public void SaleBeforeStoreClearsSlotBeforeRewardAndNextSwapKeepsOwnSlot()
+    {
+        var items = PrepareFullSale(3, out var next);
+        var order = new List<string>();
+        var effect = new PlaySaleEffectUseCase(_sell, new ShowCurrencyChangesUseCase(_currency), null);
+        var animation = new UniTaskCompletionSource();
+        effect.Requested += sale =>
+        {
+            order.Add("sale" + sale.SoldSlots.Single());
+            return animation.Task;
+        };
+        UniTask Play(StorageResponseDto result)
+        {
+            order.Add(result.Action + result.SlotIndex);
+            return UniTask.CompletedTask;
+        }
+        var pending = new SellAndStoreUseCase(_storage, effect).ExecuteAsync(3, _ => UniTask.FromResult(true), Play,
+            result =>
+            {
+                Assert.AreEqual(_active, _storage.Slots[result.SlotIndex].InstanceId);
+                order.Add("clear" + result.SlotIndex);
+            });
+        CollectionAssert.AreEqual(new[] { "clear3", "sale3" }, order);
+        Assert.IsNull(_storage.SwapAsync(3, _ => UniTask.FromResult(true), Play).GetAwaiter().GetResult());
+        animation.TrySetResult();
+        Assert.IsTrue(pending.GetAwaiter().GetResult().Success);
+
+        // 새 검을 강화한 뒤 방금 채운 칸과 바로 교체한다. 판매 연출은 다시 나오지 않는다.
+        _equipment.ApplySnapshot(new EquipmentSnapshotDto { ActiveEquipment = Item(next, 1), Storage = items.ToList() });
+        items[3] = Item(next, 1, 3);
+        _exchange.Changes = JsonSerializer.SerializeToElement(Changes(_active, 15, items));
+        Assert.IsTrue(new SwapEquipmentUseCase(_storage).ExecuteAsync(3, _ => UniTask.FromResult(true), Play)
+            .GetAwaiter().GetResult().Success);
+        CollectionAssert.AreEqual(new[] { "clear3", "sale3", "sell_and_store3", "swap3" }, order);
+        Assert.AreEqual(_active, _equipment.Active.InstanceId);
+        Assert.AreEqual(next, _storage.Slots[3].InstanceId);
+    }
+
+    [Test]
+    public void SoldSlotStaysEmptyUntilRewardEnds()
+    {
+        PrepareFullSale(3, out _);
+        var root = new UnityEngine.GameObject("SoldSlotTest");
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            StorageSlotView Slot(int index)
+            {
+                var child = new UnityEngine.GameObject("Slot" + index, typeof(UnityEngine.RectTransform));
+                child.transform.SetParent(root.transform);
+                var slot = child.AddComponent<StorageSlotView>();
+                var highlight = new UnityEngine.GameObject("Highlight");
+                highlight.transform.SetParent(child.transform);
+                Set(slot, "_highlight", highlight);
+                Set(slot, "_label", new UnityEngine.GameObject("Label").AddComponent<TMPro.TextMeshProUGUI>());
+                ((TMPro.TMP_Text)slot.GetType().GetField("_label", Fields).GetValue(slot)).transform.SetParent(child.transform);
+                return slot;
+            }
+            var slots = Enumerable.Range(0, 5).Select(Slot).ToArray();
+            bool[] Shown() => slots.Select(slot => slot.GetComponentInChildren<TMPro.TMP_Text>().enabled).ToArray();
+            var effect = new PlaySaleEffectUseCase(_sell, new ShowCurrencyChangesUseCase(_currency), null);
+            var animation = new UniTaskCompletionSource();
+            effect.Requested += _ => animation.Task;
+            var bar = root.AddComponent<StorageSlotBarView>();
+            Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
+            Set(bar, "_combined", new SellAndStoreUseCase(_storage, effect));
+            Set(bar, "_slots", slots);
+            Set(bar, "_selected", 3);
+            var pending = (UniTask)typeof(StorageSlotBarView).GetMethod("SellAndStoreAsync", Fields).Invoke(bar, null);
+            // 보관 연출이 생략돼도 칸을 다시 보이는지 확인한다.
+            bar.enabled = false;
+            Assert.AreEqual(1, _exchange.StoreCalls);
+            CollectionAssert.AreEqual(new[] { true, true, true, false, true }, Shown());
+            animation.TrySetResult();
+            pending.GetAwaiter().GetResult();
+            CollectionAssert.AreEqual(new[] { true, true, true, true, true }, Shown());
+            Assert.IsFalse(bar.BlocksGameplay);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    // 확인창 없이 팔리는 낮은 단계 장비로 5칸을 채우고 판매 후 보관 응답을 준비한다.
+    private EquipmentInstanceDto[] PrepareFullSale(int slot, out Guid next)
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 10, i)).ToArray();
+        foreach (var item in items)
+        {
+            item.InitialLevel = 10;
+        }
+        Restore(15, items);
+        next = Guid.NewGuid();
+        items[slot] = Item(_active, 15, slot);
+        var changes = Changes(next, 0, items);
+        changes["currency"] = new { gold = 1000, ether = 2, run_stats = new { }, lifetime_stats = new { } };
+        _exchange.Changes = JsonSerializer.SerializeToElement(changes);
+        return items;
     }
 
     [TestCase("restore")]

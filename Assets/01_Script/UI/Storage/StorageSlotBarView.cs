@@ -387,12 +387,26 @@ public class StorageSlotBarView : MonoBehaviour
         }
 
         BeginRequest();
+        StorageSlotView cleared = null;
+        void Clear(StorageResponseDto result)
+        {
+            cleared = _slots[result.SlotIndex];
+            if (cleared != null)
+            {
+                cleared.SetArriving(true);
+            }
+        }
         try
         {
-            Report(await _combined.ExecuteAsync(_selected, ConfirmSaleAsync, PlayAsync));
+            Report(await _combined.ExecuteAsync(_selected, ConfirmSaleAsync, PlayAsync, Clear));
         }
         finally
         {
+            // 연출이 생략되거나 중단돼도 칸을 비운 채로 두지 않는다.
+            if (cleared != null)
+            {
+                cleared.SetArriving(false);
+            }
             EndRequest();
         }
     }
