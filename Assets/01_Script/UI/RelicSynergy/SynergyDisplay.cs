@@ -41,6 +41,30 @@ public static class SynergyDisplay
         return held.Length == 0 ? $"미보유: {missing}" : $"보유: {held} / 미보유: {missing}";
     }
 
+    // 한 유물이 여러 시너지에 속하면 활성, 많이 모은 것, 기획 순서대로 하나를 고른다.
+    // 등록 전에는 이 유물이 구성에 든다는 사실도 알리지 않는다.
+    public static SynergyStatus Focus(IEnumerable<SynergyStatus> snapshot, Func<string, SynergyDto> rule, string relicId)
+    {
+        return snapshot
+            .Where(status => status.Discovery == SynergyDiscoveryState.Completed)
+            .Where(status => rule(status.SynergyId).RequiredRelicIds.Contains(relicId))
+            .OrderByDescending(status => status.IsActive)
+            .ThenByDescending(status => status.OwnedCount)
+            .ThenBy(status => rule(status.SynergyId).SortOrder)
+            .FirstOrDefault();
+    }
+
+    // 구성 유물이 한 칸에만 있으면 이을 것이 없다.
+    public static int[] BondSlots(SynergyDto rule, UserRelicDto[] slots)
+    {
+        if (rule == null)
+        {
+            return Array.Empty<int>();
+        }
+        var bonded = slots.Where(slot => rule.RequiredRelicIds.Contains(slot.RelicId)).Select(slot => slot.SlotIndex).ToArray();
+        return bonded.Length > 1 ? bonded : Array.Empty<int>();
+    }
+
     public static string CompletionHeading(SynergyChangeDto change)
     {
         if (change.IsDual)

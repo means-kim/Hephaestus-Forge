@@ -9,6 +9,8 @@ using UnityEngine.UI;
 
 public class RelicBarView : MonoBehaviour
 {
+    private const string EmptySlot = "빈 슬롯입니다. 유물을 이곳으로 끌어 놓으세요.";
+
     [SerializeField] private RelicAssetCatalog _catalog;
     [SerializeField] private Image _ghostIcon;
     [SerializeField] private RectTransform _slots;
@@ -19,6 +21,18 @@ public class RelicBarView : MonoBehaviour
     [SerializeField] private TMP_Text _ghost;
     [SerializeField] private Button _manage;
     [SerializeField] private Button _close;
+    [SerializeField] private Button _closeIcon;
+    [SerializeField] private RectTransform _panelSlots;
+    [SerializeField] private TMP_Text _detailName;
+    [SerializeField] private TMP_Text _equipped;
+    [SerializeField] private RectTransform _selection;
+    [SerializeField] private RectTransform _previewArea;
+    [SerializeField] private Button _moveButton;
+    [SerializeField] private TMP_Text _moveLabel;
+    [SerializeField] private RelicPanelPages _pages;
+    [SerializeField] private RectTransform _tutorialTarget;
+    [SerializeField] private Button _help;
+    [SerializeField] private Button _panelHelp;
 
     private RequestStatusManager _status;
     private Func<int, int, UniTask<RpcResponseDto<MoveRelicResponseDto>>> _move;
@@ -34,6 +48,7 @@ public class RelicBarView : MonoBehaviour
     private int _selected;
     private int _combo;
     private bool _pending;
+    private bool _moving;
     private bool _layoutChanged;
     private Vector2[] _panelOrigins;
     private (Vector2 Position, Vector2 Size, Vector2 Text)? _hintOrigin;
@@ -42,6 +57,7 @@ public class RelicBarView : MonoBehaviour
     private int _purchaseVersion;
     private int _previewVersion;
     private RelicSlotView[] _views;
+    private RelicSlotView[] _panelViews;
 
     private RelicSlotView[] Views
     {
@@ -56,17 +72,24 @@ public class RelicBarView : MonoBehaviour
         }
     }
 
+    // 관리창의 큰 칸은 같은 배치를 한 번 더 보여 주고 드래그와 클릭을 함께 받는다.
+    private RelicSlotView[] PanelViews => _panelViews ??= _panelSlots.GetComponentsInChildren<RelicSlotView>(true);
+
     public event Action<bool> PopupChanged;
     internal event Action RelatedTooltipChanged;
+    internal event Action SelectionChanged;
     public Func<bool> IsManagementBlocked { get; set; }
 
     public bool IsOpen => _popup.activeSelf;
+    internal UserRelicDto[] Slots => _state?.Slots ?? Array.Empty<UserRelicDto>();
+    internal string SelectedRelicId => Slots.FirstOrDefault(slot => slot.SlotIndex == _selected)?.RelicId;
     public bool CanToggleManagement => CanInteract && (IsOpen || CanOpenManagement);
     private bool CanOpenManagement => _pointer == null && IsManagementBlocked?.Invoke() != true;
     private bool Locked => _status == null || _status.IsInputLocked;
     private bool Blocked => Locked || _pending;
     private bool CanInteract => isActiveAndEnabled && HasState;
     private bool HasState => !Blocked && _state != null;
+    private bool Previewing => _pointer != null || _moving;
 
     public void Initialize(RequestStatusManager status, MoveRelicUseCase move, GetRelicMovePreviewUseCase preview,
         GetRelicSummaryUseCase summary, InputAction open, Func<string, RelicDto> definition,
@@ -92,6 +115,10 @@ public class RelicBarView : MonoBehaviour
     {
         _manage.onClick.AddListener(Toggle);
         _close.onClick.AddListener(Toggle);
+        _closeIcon.onClick.AddListener(Toggle);
+        _moveButton.onClick.AddListener(ToggleMove);
+        // 관리창이 바의 도움말 버튼을 덮으므로 창 안의 버튼이 같은 도움말을 연다.
+        _panelHelp.onClick.AddListener(() => _help.onClick.Invoke());
     }
 
     private void OnRectTransformDimensionsChange() => _layoutChanged = true;
@@ -134,6 +161,19 @@ public class RelicBarView : MonoBehaviour
             panel.anchoredPosition = _panelOrigins[i] * fit;
             panel.localScale = Vector3.one * fit;
         }
+        PlaceTutorialTarget(_panelSlots);
+    }
+
+    // 유물 안내는 지금 보이는 칸을 강조한다. 관리창을 열면 창 안의 칸, 닫으면 화면 위쪽 바다.
+    private void PlaceTutorialTarget(RectTransform area)
+    {
+        // 캔버스 배율이 정해지기 전에는 크기를 환산할 수 없다.
+        if (_tutorialTarget.lossyScale.x <= 0)
+        {
+            return;
+        }
+        _tutorialTarget.position = area.TransformPoint(area.rect.center);
+        _tutorialTarget.sizeDelta = area.rect.size * (area.lossyScale.x / _tutorialTarget.lossyScale.x);
     }
 
     private void Update()
@@ -143,6 +183,7 @@ public class RelicBarView : MonoBehaviour
         {
             _hoverAvailable = null;
             CancelDrag(_pointer);
+            CancelMove();
             return;
         }
 
@@ -183,6 +224,7 @@ public class RelicBarView : MonoBehaviour
         _layoutVersion++;
         _pending = false;
         CancelDrag(_pointer);
+        CancelMove();
     }
 
     public async UniTask RefreshAsync(int combo)
@@ -225,7 +267,7 @@ public class RelicBarView : MonoBehaviour
     {
         InvalidateLayout();
         _state = state;
-        foreach (var slot in Views)
+        foreach (var slot in Views.Concat(PanelViews))
         {
             var item = Item(slot.Index);
             Color color = new Color32(99, 80, 86, 255);
@@ -241,7 +283,8 @@ public class RelicBarView : MonoBehaviour
             slot.ShowLinks(state, null);
         }
 
-        _detail.text = Describe(_selected);
+        ShowSelection();
+        _equipped.text = $"장착 {state.Slots.Length}/{PanelViews.Length}";
         _summary.text = RelicText.Stats(state);
         RefreshSlotTooltip();
     }
@@ -417,14 +460,70 @@ public class RelicBarView : MonoBehaviour
         var item = Item(index);
         if (item == null)
         {
-            return "빈 슬롯입니다. 유물을 이곳으로 끌어 놓으세요.";
+            return EmptySlot;
         }
 
         var info = _definition(item.RelicId);
+        return $"{info.Name}   ·   {_grade(info.Grade).Name}   ·   보유\n{info.EffectText}\n{Status(item)}";
+    }
+
+    private string Status(UserRelicDto item)
+    {
         string active = _synergy?.Invoke(item.RelicId);
-        string related = string.IsNullOrEmpty(active) ? "" : $"\n★ 활성 시너지   {active}";
-        return $"{info.Name}   ·   {_grade(info.Grade).Name}   ·   보유\n{info.EffectText}\n" +
-            $"{RelicText.Current(item)}{related}";
+        return RelicText.Current(item) + (string.IsNullOrEmpty(active) ? "" : $"\n★ 활성 시너지   {active}");
+    }
+
+    // 관리창은 이름을 크게 따로 쓰고, 효과를 강조색으로 표시한다.
+    private void ShowSelection()
+    {
+        var item = Item(_selected);
+        var info = item == null ? null : _definition(item.RelicId);
+        _detail.text = item == null
+            ? EmptySlot
+            : $"<color=#94E4B0>{info.EffectText}</color>\n{_grade(info.Grade).Name}   ·   {Status(item)}";
+        string title = item == null ? "빈 슬롯" : info.Name;
+        _detailName.text = _moving ? "옮길 칸을 선택하세요" : title;
+        _moveButton.interactable = item != null;
+        _moveLabel.text = _moving ? "이동 취소" : "위치 변경";
+        _selection.position = PanelViews[_selected].transform.position;
+        SelectionChanged?.Invoke();
+    }
+
+    // 버튼으로도 드래그와 같은 이동 요청을 보낸다. 선택한 유물을 두고 옮길 칸을 누른다.
+    private void ToggleMove()
+    {
+        if (_moving)
+        {
+            CancelMove();
+            return;
+        }
+        if (!CanInteract || _pointer != null)
+        {
+            return;
+        }
+        if (!IsOpen || Item(_selected) == null)
+        {
+            return;
+        }
+
+        _pages.ShowDetail();
+        _from = _selected;
+        _moving = true;
+        ShowSelection();
+    }
+
+    private void CancelMove()
+    {
+        if (!_moving)
+        {
+            return;
+        }
+        HideTooltip();
+        _moving = false;
+        if (_state != null)
+        {
+            ShowSelection();
+        }
     }
 
     private void Toggle()
@@ -446,6 +545,16 @@ public class RelicBarView : MonoBehaviour
     {
         if (!CanInteract || !CanOpenManagement)
         {
+            return;
+        }
+
+        if (_moving)
+        {
+            CancelMove();
+            if (_from != index)
+            {
+                MoveAsync(_from, index).Forget();
+            }
             return;
         }
 
@@ -480,9 +589,10 @@ public class RelicBarView : MonoBehaviour
     {
         HideTooltip();
         _selected = index;
-        _detail.text = Describe(index);
+        ShowSelection();
         if (!IsOpen)
         {
+            _pages.ShowDetail();
             _popup.SetActive(true);
             FitManagement();
             PopupChanged?.Invoke(true);
@@ -497,7 +607,9 @@ public class RelicBarView : MonoBehaviour
         }
 
         CancelDrag(_pointer);
+        CancelMove();
         _popup.SetActive(false);
+        PlaceTutorialTarget((RectTransform)_slots.parent);
         PopupChanged?.Invoke(false);
         return true;
     }
@@ -509,7 +621,7 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
-        if (_pointer != null)
+        if (Previewing)
         {
             if (_from != index)
             {
@@ -533,12 +645,12 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
-        if (!CanInteract || _pointer == null)
+        if (!CanInteract || !Previewing)
         {
             return;
         }
 
-        foreach (var slot in Views)
+        foreach (var slot in Views.Concat(PanelViews))
         {
             slot.ShowLinks(_state, result.After);
         }
@@ -548,7 +660,7 @@ public class RelicBarView : MonoBehaviour
 
     private void ShowTooltip(string text)
     {
-        if (IsOpen && _pointer == null)
+        if (IsOpen && !Previewing)
         {
             return;
         }
@@ -558,7 +670,7 @@ public class RelicBarView : MonoBehaviour
         var origin = _hintOrigin.Value;
         if (IsOpen)
         {
-            PlaceOnDetail(hint, origin.Size - origin.Text);
+            PlacePreview(hint, origin.Size - origin.Text);
             _tooltip.text = text;
             hint.gameObject.SetActive(true);
             return;
@@ -584,22 +696,21 @@ public class RelicBarView : MonoBehaviour
         hint.gameObject.SetActive(true);
     }
 
-    // 관리 중에는 닫기 버튼과 시너지 목록을 가리지 않게 왼쪽 설명 칸 위에만 예상 효과를 겹친다.
-    private void PlaceOnDetail(RectTransform hint, Vector2 padding)
+    // 관리 중에는 슬롯·종합 능력치·버튼을 가리지 않게 선택 유물의 설명 영역에만 예상 효과를 겹친다.
+    private void PlacePreview(RectTransform hint, Vector2 padding)
     {
-        var area = _detail.rectTransform;
-        hint.position = area.TransformPoint(area.rect.center);
-        hint.localScale = Vector3.one * (area.lossyScale.x / hint.parent.lossyScale.x);
-        hint.sizeDelta = area.rect.size;
-        _tooltip.rectTransform.sizeDelta = area.rect.size - padding;
+        hint.position = _previewArea.TransformPoint(_previewArea.rect.center);
+        hint.localScale = Vector3.one * (_previewArea.lossyScale.x / hint.parent.lossyScale.x);
+        hint.sizeDelta = _previewArea.rect.size;
+        _tooltip.rectTransform.sizeDelta = _previewArea.rect.size - padding;
     }
 
     public void HideTooltip()
     {
         _previewVersion++;
-        if (_pointer != null && _slots != null)
+        if (Previewing && _slots != null)
         {
-            foreach (var slot in Views)
+            foreach (var slot in Views.Concat(PanelViews))
             {
                 slot.ShowLinks(_state, null);
             }
@@ -625,7 +736,10 @@ public class RelicBarView : MonoBehaviour
             return;
         }
 
+        CancelMove();
         HideTooltip();
+        // 시너지 목록을 보던 중이면 예상 효과와 현재 능력치를 비교할 수 있는 화면으로 돌아온다.
+        _pages.ShowDetail();
         _pointer = data;
         _from = index;
         if (_ghostIcon != null)

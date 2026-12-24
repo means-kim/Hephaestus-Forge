@@ -24,7 +24,7 @@ public class GameSceneWiringTests
         ["CodexPageEffectsView"] = new[] { "_bookOverlay" },
         ["CodexPresentationView"] = new[] { "_gauge", "_wax", "_stamp", "_laurel", "_emblem", "_registration", "_category", "_complete" },
         ["SynergyBadgeView"] = new[] { "_details" },
-        ["RelicSlotView"] = new[] { "_rightLink", "_previewLink" },
+        ["RelicSlotView"] = new[] { "_rightLink", "_previewLink", "_effects" },
         ["CurrencyNoticeView"] = new[] { "_etherTrail" },
         ["RelicEffectView"] = new[] { "_counter", "_accentMotion", "_burst._spark" },
         ["SynergyActivationEffectView"] = new[] { "_accents.Particles" },

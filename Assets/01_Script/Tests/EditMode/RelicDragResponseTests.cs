@@ -313,7 +313,68 @@ public class RelicDragResponseTests
         Assert.AreSame(_after, Get<RelicStatSummary>("_state"));
     }
 
-    // 관리 중 예상 효과는 설명 칸 안에만 뜨고, 관리창을 닫으면 원래 툴팁 자리로 돌아간다.
+    // 위치 변경 버튼은 드래그와 같은 이동 요청 한 번만 보낸다.
+    [Test]
+    public void MoveButtonPreviewsAndSendsOneMoveOrCancels()
+    {
+        var sent = new List<(int From, int To)>();
+        Set("_move", new Func<int, int, UniTask<Response>>((from, to) =>
+        {
+            sent.Add((from, to));
+            return UniTask.FromResult<Response>(null);
+        }));
+        void Press() => typeof(RelicBarView).GetMethod("ToggleMove", Private).Invoke(_bar, null);
+        _bar.Open(0);
+        Press();
+        _bar.Hover(2);
+        Assert.IsTrue(Get<Component>("_tooltip").transform.parent.gameObject.activeSelf);
+        Assert.IsTrue(Line(1, "_previewLink"));
+        Press();
+        AssertClean();
+        _bar.Open(2);
+        Assert.IsEmpty(sent);
+
+        _bar.Open(0);
+        Press();
+        _bar.Open(0);
+        Assert.IsEmpty(sent);
+
+        Press();
+        _bar.Hover(2);
+        _bar.Open(2);
+        AssertClean();
+        CollectionAssert.AreEqual(new[] { (0, 2) }, sent);
+        _bar.Open(1);
+        Assert.AreEqual(1, sent.Count);
+
+        Press();
+        _bar.TryDismissManagement();
+        _bar.Open(2);
+        Assert.AreEqual(1, sent.Count);
+    }
+
+    // 안내 강조는 관리창이 덮은 바가 아니라 지금 보이는 칸을 따라간다.
+    [TestCase(1920, 1080)]
+    [TestCase(1440, 1080)]
+    public void TutorialTargetFollowsVisibleSlots(float width, float height)
+    {
+        ((RectTransform)_root.transform).sizeDelta = new Vector2(width, height);
+        var target = Get<RectTransform>("_tutorialTarget");
+        var bar = (RectTransform)Get<RectTransform>("_slots").parent;
+        AssertArea(bar, target);
+        _bar.Open(0);
+        AssertArea(Get<RectTransform>("_panelSlots"), target);
+        _bar.TryDismissManagement();
+        AssertArea(bar, target);
+    }
+
+    private static void AssertArea(RectTransform expected, RectTransform actual)
+    {
+        Assert.Less(Vector2.Distance(Area(expected).min, Area(actual).min), 0.1f);
+        Assert.Less(Vector2.Distance(Area(expected).max, Area(actual).max), 0.1f);
+    }
+
+    // 관리 중 예상 효과는 선택 유물의 설명 영역에만 뜨고, 관리창을 닫으면 원래 툴팁 자리로 돌아간다.
     [TestCase(1920, 1080)]
     [TestCase(1440, 1080)]
     public void ManagementPreviewLeavesCloseSynergyAndSlotsVisible(float width, float height)
@@ -341,7 +402,12 @@ public class RelicDragResponseTests
             Set("_definition", new Func<string, RelicDto>(id => new RelicDto { RelicId = id, Name = "헤파이스토스의 심장" }));
             _bar.Show(_current);
             _bar.Open(0);
+            var pages = Get<RelicPanelPages>("_pages");
+            typeof(RelicPanelPages).GetMethod("Toggle", Private).Invoke(pages, null);
+            var synergies = pages.transform.Find("SynergyPanel").gameObject;
+            Assert.IsTrue(synergies.activeSelf);
             StartDrag();
+            Assert.IsFalse(synergies.activeSelf);
 
             Assert.IsTrue(hint.gameObject.activeSelf);
             StringAssert.Contains("이동 후 예상", text.text);
@@ -349,7 +415,7 @@ public class RelicDragResponseTests
             Assert.IsFalse(text.isTextOverflowing);
             Assert.LessOrEqual(text.textBounds.size.y, text.rectTransform.rect.height);
             Rect shown = Area(hint);
-            Rect detail = Area(Get<TMPro.TMP_Text>("_detail").rectTransform);
+            Rect detail = Area(Get<RectTransform>("_previewArea"));
             Assert.AreEqual(detail.center.x, shown.center.x, 0.1f);
             Assert.AreEqual(detail.center.y, shown.center.y, 0.1f);
             Assert.AreEqual(detail.width, shown.width, 0.1f);
@@ -357,12 +423,11 @@ public class RelicDragResponseTests
             Rect bounds = Area(screen);
             Assert.IsTrue(bounds.Contains(shown.min));
             Assert.IsTrue(bounds.Contains(shown.max));
-            Assert.IsFalse(shown.Overlaps(Area((RectTransform)Get<Component>("_close").transform)));
-            foreach (Transform row in Get<GameObject>("_popup").transform.Find("SynergyPanel"))
+            foreach (string field in new[] { "_close", "_closeIcon", "_moveButton", "_summary" })
             {
-                Assert.IsFalse(shown.Overlaps(Area((RectTransform)row)), row.name);
+                Assert.IsFalse(shown.Overlaps(Area((RectTransform)Get<Component>(field).transform)), field);
             }
-            foreach (Transform slot in Get<RectTransform>("_slots"))
+            foreach (Transform slot in Get<RectTransform>("_panelSlots"))
             {
                 Assert.IsFalse(shown.Overlaps(Area((RectTransform)slot)), slot.name);
             }
