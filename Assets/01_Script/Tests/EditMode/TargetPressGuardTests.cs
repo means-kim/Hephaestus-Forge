@@ -46,6 +46,21 @@ public class TargetPressGuardTests
         Assert.IsTrue(Eligible);
     }
 
+    [TestCase("OnPointerUp")]
+    [TestCase("OnDisable")]
+    public void 끝난_누름은_같은_포인터로_누른_다른_버튼을_취소하지_않는다(string end)
+    {
+        Press(true);
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        typeof(TargetPressGuard).GetMethod(end, flags).Invoke(_guard, end == "OnPointerUp" ? new[] { _pointer } : null);
+        Assert.AreEqual(end == "OnPointerUp", Eligible);
+
+        // 입력 모듈은 다른 버튼을 누를 때도 같은 데이터를 다시 쓴다.
+        Eligible = true;
+        _guard.Drop();
+        Assert.IsTrue(Eligible);
+    }
+
     private bool Interactable
     {
         set => _button.GetType().GetProperty("interactable").SetValue(_button, value);

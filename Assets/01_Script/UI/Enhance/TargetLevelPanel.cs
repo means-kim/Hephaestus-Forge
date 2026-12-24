@@ -33,7 +33,7 @@ public class TargetLevelPanel : MonoBehaviour
         _setEnhanceTargetUseCase = setEnhanceTargetUseCase;
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Refresh;
-        _getEnhanceDisplayUseCase.Restored += SelectSaved;
+        _getEnhanceDisplayUseCase.Restored += Restore;
         _openButton.onClick.AddListener(Toggle);
         _closeButton.onClick.AddListener(Close);
         _enableButton.onClick.AddListener(EnableTarget);
@@ -105,7 +105,7 @@ public class TargetLevelPanel : MonoBehaviour
         if (_getEnhanceDisplayUseCase != null)
         {
             _getEnhanceDisplayUseCase.Changed -= Refresh;
-            _getEnhanceDisplayUseCase.Restored -= SelectSaved;
+            _getEnhanceDisplayUseCase.Restored -= Restore;
         }
     }
 
@@ -139,13 +139,24 @@ public class TargetLevelPanel : MonoBehaviour
         SelectSaved();
     }
 
-    // 창을 연 채 회차나 계정이 바뀌어도 이전에 고르던 숫자를 저장하지 않게 한다.
-    private void SelectSaved()
+    // 이전 회차에서 연 창이 남으면 새 회차의 강화를 막으므로 닫는다.
+    // 저장이 거절돼 상태만 다시 받은 때에는 저장된 목표로 되돌려 열어 둔다.
+    private void Restore()
     {
         foreach (TargetPressGuard guard in _guards)
         {
             guard.Drop();
         }
+        if (!_saving)
+        {
+            Close();
+            return;
+        }
+        SelectSaved();
+    }
+
+    private void SelectSaved()
+    {
         if (gameObject.activeSelf)
         {
             Select(_setEnhanceTargetUseCase.TargetLevel ?? DefaultLevel);

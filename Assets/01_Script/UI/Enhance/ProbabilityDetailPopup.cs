@@ -49,15 +49,20 @@ public class ProbabilityDetailPopup : MonoBehaviour
 
     private void Show()
     {
-        ProbabilityBreakdown breakdown = _getEnhanceDisplayUseCase.Execute().Breakdown;
-        if (breakdown == null)
+        var display = _getEnhanceDisplayUseCase.Execute();
+        if (display.Breakdown == null)
         {
-            gameObject.SetActive(false);
+            _breakdownText.text = "";
+            if (!display.PreviewPending)
+            {
+                Close();
+            }
+            return;
         }
 
         if (gameObject.activeSelf)
         {
-            _breakdownText.text = EnhanceText.GetBreakdown(breakdown);
+            _breakdownText.text = EnhanceText.GetBreakdown(display.Breakdown);
         }
     }
 }

@@ -27,6 +27,9 @@ public class TutorialManager
     public event Action<string[], bool> Loaded;
     public event Action<string[]> Queued;
     public event Action FirstSucceeded;
+
+    // 회차에서 나왔다. 그 회차에서 시작한 연출의 결과는 더 받지 않는다.
+    public event Action Left;
     public bool Ready { get; private set; }
 
     // 현재 회차의 밸런스 버전에 등록된 안내 규칙. 버전이 바뀔 때만 다시 읽는다.
@@ -101,6 +104,7 @@ public class TutorialManager
         _pending.Clear();
         _unsaved.Clear();
         _saved = ++_revision;
+        Left?.Invoke();
     }
 
     // 강화 RPC가 최초 성공을 확정한 경우에만 호출한다. 주기 저장에는 넣지 않는다.
