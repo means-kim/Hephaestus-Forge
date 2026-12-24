@@ -36,14 +36,20 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
 
     [SerializeField] private GameObject _synergyGlow;
     [SerializeField] private GameObject _synergyIcon;
+    [SerializeField] private TMP_Text _name;
     [SerializeField] private TMP_Text _description;
     [SerializeField] private TMP_Text _purchaseLabel;
-    [SerializeField] private TMP_Text _lockLabel;
+    [SerializeField] private TMP_Text _price;
+    [SerializeField] private GameObject _priceIcon;
     [SerializeField] private Button _purchase;
     [SerializeField] private Button _toggle;
-    // 비활성 구매 버튼은 어둡게 비치므로 원래의 짙은 글자 대신 밝은 글자를 쓴다.
-    private static readonly Color DisabledLabel = Color.white;
-    private Color? _purchaseColor;
+    [SerializeField] private Image _frame;
+    [Tooltip("일반, 희귀, 전설 순서")]
+    [SerializeField] private Sprite[] _frames;
+    [SerializeField] private Sprite _buySprite;
+    [SerializeField] private Sprite _replaceSprite;
+    [SerializeField] private Sprite _lockedSprite;
+    [SerializeField] private Sprite _unlockedSprite;
     private ShopCard _card;
     private long _version;
     private string _relicId;
@@ -126,10 +132,7 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     {
         _busy = busy;
         ClearHover();
-        bool available = _card.State == ShopPurchaseState.Available || _card.State == ShopPurchaseState.ReplaceAvailable;
-        _purchase.interactable = !busy && available;
-        _purchaseColor ??= _purchaseLabel.color;
-        _purchaseLabel.color = _purchase.interactable ? _purchaseColor.Value : DisabledLabel;
+        ShopButtonLabel.SetInteractable(_purchase, !busy && _card.CanBuy);
         _toggle.interactable = !busy && !_card.Slot.IsPurchased;
     }
 
@@ -159,7 +162,19 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _version = version;
         _relicId = card.Slot.RelicId;
         _card = card;
+        _name.text = card.Relic.Name;
         _description.text = card.Description();
+        _price.text = card.Relic.Price.ToString();
+        _price.gameObject.SetActive(card.CanBuy);
+        _priceIcon.SetActive(card.CanBuy);
+        _purchase.image.sprite = card.State == ShopPurchaseState.ReplaceAvailable ? _replaceSprite : _buySprite;
+        _toggle.image.sprite = card.Slot.IsLocked ? _lockedSprite : _unlockedSprite;
+        _frame.sprite = card.Relic.Grade switch
+        {
+            "legendary" => _frames[2],
+            "rare" => _frames[1],
+            _ => _frames[0]
+        };
         _purchaseLabel.text = card.State switch
         {
             ShopPurchaseState.Available => "구매",
@@ -169,7 +184,6 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
             _ => "이미 장착 중"
         };
         SetBusy(_busy);
-        _lockLabel.text = card.Slot.IsPurchased ? "잠금 불가" : card.Slot.IsLocked ? "잠금 해제" : "잠금";
         _synergyGlow.SetActive(card.HighlightSynergy);
         _synergyIcon.SetActive(card.HighlightSynergy);
     }
