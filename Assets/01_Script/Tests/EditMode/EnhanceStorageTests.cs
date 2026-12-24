@@ -1148,6 +1148,7 @@ public class EnhanceStorageTests
                 preview = new EnhancePreviewDto
                 {
                     EquipmentId = _active,
+                    Level = level,
                     IsFinal = level == 99,
                     IsFree = true,
                     IsAffordable = true,
