@@ -418,21 +418,28 @@ public class AnalyticsWiringTests
     }
 
     [Test]
-    public void 시스템_버튼마다_해당_도움말을_한_번씩_연다()
+    public void 도움말_버튼_하나로_여섯_주제를_골라_읽는다()
     {
         var tutorial = Find<TutorialView>();
         tutorial.LoadHistory(new[] { "T01" }, false);
         int opened = 0;
         tutorial.HelpOpened += () => opened++;
-        var installer = Find<GameInstaller>();
-        foreach (string system in new[] { "sell", "storage", "shop", "relic", "buff", "codex" })
+        var help = (UnityEngine.UI.Button)Get(Find<GameInstaller>(), "_helpButton");
+        var menu = Find<HelpMenuView>();
+        help.onClick.Invoke();
+        Assert.That(menu.gameObject.activeSelf, Is.True);
+        Assert.That(Get(tutorial, "_help"), Is.EqualTo("T02"));
+        var read = new List<string>();
+        foreach (var button in menu.GetComponentsInChildren<UnityEngine.UI.Button>())
         {
-            var button = (UnityEngine.UI.Button)Get(installer, "_" + system + "Help");
             button.onClick.Invoke();
-            Assert.That(Get(tutorial, "_help"), Is.EqualTo(button.name.Substring(4)), system);
-            Assert.That(tutorial.TryDismissHelp(), Is.True, system);
+            read.Add((string)Get(tutorial, "_help"));
         }
+        Assert.That(read, Is.EqualTo(new[] { "T02", "T05", "T07", "T08", "T12", "T13" }));
         Assert.That(opened, Is.EqualTo(6));
+        help.onClick.Invoke();
+        Assert.That(Get(tutorial, "_help"), Is.Null);
+        Assert.That(menu.gameObject.activeSelf, Is.False);
     }
 
     [Test]
