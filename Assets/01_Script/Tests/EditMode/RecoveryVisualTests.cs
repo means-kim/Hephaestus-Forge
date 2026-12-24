@@ -91,6 +91,40 @@ public class RecoveryVisualTests
         }
     }
 
+    // 안내판이 떠 있는 채로 포기를 눌러도 확인창의 두 버튼이 안내판(10)에 가려지지 않아야 한다.
+    [Test]
+    public void RecoveryConfirmationOpensAboveTutorial()
+    {
+        var root = new GameObject("Root", typeof(Canvas));
+        try
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Recovery.prefab");
+            var view = Object.Instantiate(prefab, root.transform).GetComponent<RecoveryView>();
+            var type = typeof(RecoveryView);
+            type.GetField("_requests", Flags).SetValue(view, new RequestStatusManager());
+            void Invoke(string method, params object[] args) => type.GetMethod(method, Flags).Invoke(view, args);
+            Invoke("ShowRecovery", new RecoveryDto { Status = "recoverable", Shortage = 10 });
+            var confirmation = (GameObject)type.GetField("_confirmation", Flags).GetValue(view);
+
+            // 닫았다 다시 열어도 순서가 유지되어야 한다.
+            for (int i = 0; i < 2; i++)
+            {
+                Invoke("Ask");
+                var canvas = confirmation.GetComponent<Canvas>();
+                Assert.IsTrue(canvas.overrideSorting);
+                Assert.That(canvas.sortingOrder, Is.InRange(11, 19));
+                Assert.IsNotNull(confirmation.GetComponent<UnityEngine.UI.GraphicRaycaster>());
+                Invoke("Cancel");
+                Invoke("LateUpdate");
+                Assert.IsFalse(confirmation.activeSelf);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     private static void InvokeView(GameOverView view, string method, params object[] arguments)
     {
         typeof(GameOverView).GetMethod(method, Flags).Invoke(view, arguments);
