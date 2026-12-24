@@ -6,9 +6,9 @@ using UnityEngine.UI;
 // 화면 전환 때만 선택을 예약한다. 이후의 포인터 선택과 방향키 이동은 EventSystem에 맡긴다.
 internal sealed class MenuSelection
 {
-    private Button _pending;
+    private Selectable _pending;
 
-    public void Change(Transform owner, Button target)
+    public void Change(Transform owner, Selectable target)
     {
         if (target != null && !target.isActiveAndEnabled)
         {
@@ -57,11 +57,11 @@ internal sealed class MenuSelection
                 return;
             }
         }
-        var button = _pending;
+        var target = _pending;
         _pending = null;
-        if (button.IsInteractable())
+        if (target.IsInteractable())
         {
-            button.Select();
+            target.Select();
         }
     }
 }
