@@ -42,6 +42,8 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     [SerializeField] private Button _purchase;
     [SerializeField] private Button _toggle;
     private ShopCard _card;
+    private long _version;
+    private string _relicId;
     private Outline _hover;
     private bool _busy;
 
@@ -142,8 +144,15 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _toggle.onClick.AddListener(() => toggle());
     }
 
-    public void Show(ShopCard card)
+    public void Show(ShopCard card, long version = 0)
     {
+        if (_version != version || _relicId != card.Slot.RelicId)
+        {
+            _purchase.GetComponent<ShopActionHint>()?.CancelPress();
+            _toggle.GetComponent<ShopActionHint>()?.CancelPress();
+        }
+        _version = version;
+        _relicId = card.Slot.RelicId;
         _card = card;
         _description.text = card.Description();
         _purchaseLabel.text = card.State switch
