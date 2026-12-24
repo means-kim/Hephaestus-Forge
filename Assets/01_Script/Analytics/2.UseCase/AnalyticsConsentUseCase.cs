@@ -21,6 +21,12 @@ public class AnalyticsConsentUseCase
 
     public bool DeclineSaveFailed => _consentManager.DeclineSaveFailed;
 
+    public event Action<bool> SaveCompleted
+    {
+        add => _consentManager.SaveCompleted += value;
+        remove => _consentManager.SaveCompleted -= value;
+    }
+
     public void SignIn()
     {
         _consentManager.SignIn();
