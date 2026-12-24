@@ -53,7 +53,27 @@ public sealed class RelicEffectCue
         };
     }
 
-    public static RelicEffectCue ForSlot(RelicActionDto changes, EnhanceProtectionDto protection, int index)
+    private static bool IsFull(UserRelicDto change, UserRelicDto slot)
+    {
+        if (change == null)
+        {
+            return false;
+        }
+
+        // changed에는 충전 결과만 있고 증폭을 반영한 상한은 장착 슬롯에 있다.
+        int? limit = change.MaxCharges;
+        if (limit == null && slot?.SlotIndex == change.SlotIndex)
+        {
+            if (slot.RelicId == change.RelicId && slot.InstanceId == change.InstanceId)
+            {
+                limit = slot.MaxCharges;
+            }
+        }
+        return limit is > 0 && change.CurrentCharges == limit;
+    }
+
+    public static RelicEffectCue ForSlot(RelicActionDto changes, EnhanceProtectionDto protection, int index,
+        UserRelicDto slot = null)
     {
         if (changes == null)
         {
@@ -109,7 +129,7 @@ public sealed class RelicEffectCue
                     cue.Charging = true;
                     var state = Array.Find(changes.Changed ?? Array.Empty<UserRelicDto>(),
                         x => x?.SlotIndex == index && x.RelicId == entry.RelicId);
-                    cue.Full = state?.MaxCharges is > 0 && state.CurrentCharges == state.MaxCharges;
+                    cue.Full = IsFull(state, slot);
                     cue.Message ??= cue.Full ? "충전 완료" : "충전";
                     break;
                 case "consume":
