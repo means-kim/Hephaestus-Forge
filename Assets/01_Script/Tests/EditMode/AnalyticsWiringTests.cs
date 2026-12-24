@@ -211,10 +211,8 @@ public class AnalyticsWiringTests
             Set(run, "_timerPause", null);
         }
         ResumeTimer();
-        buffs.ApplyStateChanges(System.Text.Json.JsonSerializer.SerializeToElement(new
-        {
-            buffs = new[] { new { source_id = "B02", instance_id = Guid.NewGuid(), duration_ms = 10000, remaining_ms = 8000 } }
-        }));
+        // 이 씬에는 상점 마스터가 없으므로 전체 장비 갱신 없이 실제 B02 시계에 잔량을 넣는다.
+        ((BuffTimer)Get(buffs, "_timer")).Sync(Guid.NewGuid(), 10000, 2000);
         var view = Find<RecoveryView>();
         Call(view, "Awake");
         view.gameObject.SetActive(true);
