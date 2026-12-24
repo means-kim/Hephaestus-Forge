@@ -29,6 +29,8 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private AudioClip _registration;
     [SerializeField] private AudioClip _category;
     [SerializeField] private AudioClip _complete;
+    // 프리팹에 놓인 여섯 칸의 간격이다.
+    private const float SlotSpacing = 144;
     private static readonly Vector2 MarkSize = new Vector2(96, 96);
     private int _sequence;
     private Color _glowColor;
@@ -155,6 +157,7 @@ public class CodexPresentationView : MonoBehaviour
             _audio.clip = item.Complete ? _complete : item.Blocking ? _category : _registration;
             _audio.Play();
             int count = Math.Min(Math.Min(_badges.Length, _icons.Length), item.RegisteredIds.Length);
+            CenterSlots(count);
             int visible = 0;
             _current = item;
             if (Hidden)
@@ -204,6 +207,26 @@ public class CodexPresentationView : MonoBehaviour
             {
                 Hide();
             }
+        }
+    }
+
+    // 여섯 칸보다 적게 등록돼도 그림과 이름이 창 가운데에 모이게 한다.
+    private void CenterSlots(int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            float x = (i - ((count - 1) / 2f)) * SlotSpacing;
+            SetSlotX(_icons[i], x);
+            SetSlotX(_badges[i], x);
+        }
+    }
+
+    private static void SetSlotX(Graphic graphic, float x)
+    {
+        if (graphic != null)
+        {
+            var rect = graphic.rectTransform;
+            rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
         }
     }
 
