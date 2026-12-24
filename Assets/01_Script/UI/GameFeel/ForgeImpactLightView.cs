@@ -24,7 +24,8 @@ public sealed class ForgeImpactLightView : MonoBehaviour
     private RawImage CreateLayer(Image source, Texture2D mask, string id, out Material material)
     {
         material = null;
-        if (_shader == null || source == null || source.sprite == null || mask == null)
+        if (source == null || source.sprite == null || mask == null
+            || !GameFeelShader.Supports(_shader, "_ShapeTex", "_ShapeUV"))
         {
             return null;
         }
