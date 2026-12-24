@@ -36,6 +36,9 @@ public class RecoveryView : MonoBehaviour
     private IDisposable _confirmationLock;
     private bool _releaseAfterInput;
 
+    // 안내 화면(10)보다 위, 도감 완성(20)과 일시정지 창(22)보다 아래다.
+    private const int ConfirmationOrder = 12;
+
     public event Action Abandoned;
 
     public void Initialize(GetRecoveryUseCase get, AbandonRunUseCase abandon,
@@ -234,7 +237,21 @@ public class RecoveryView : MonoBehaviour
         {
             _confirmationLock = _requests.LockInput();
             _confirmation.SetActive(true);
+            RaiseConfirmation();
         }
+    }
+
+    // 안내판이 확인창의 버튼을 덮어 클릭을 가져가지 않게 한다. 꺼진 캔버스에는 순서가 적용되지 않아 켠 뒤에 부른다.
+    private void RaiseConfirmation()
+    {
+        if (!_confirmation.TryGetComponent(out Canvas canvas))
+        {
+            canvas = _confirmation.AddComponent<Canvas>();
+            canvas.additionalShaderChannels = canvas.rootCanvas.additionalShaderChannels;
+            _confirmation.AddComponent<GraphicRaycaster>();
+        }
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = ConfirmationOrder;
     }
 
     private void Cancel() => DismissConfirmation();
