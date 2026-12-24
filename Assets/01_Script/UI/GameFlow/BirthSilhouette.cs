@@ -23,7 +23,7 @@ public sealed class BirthSilhouette
     {
         float threshold = Threshold(t);
         float alpha = threshold < 1 ? Mathf.InverseLerp(AppearStart, DissolveStart, t) : 0;
-        if (dissolve == null || alpha <= 0)
+        if (alpha <= 0 || sword == null || sword.sprite == null || !GameFeelShader.HasMask(dissolve, "_Threshold"))
         {
             Hide();
             return;
