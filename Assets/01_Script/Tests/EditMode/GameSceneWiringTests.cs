@@ -58,6 +58,14 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [Test]
+    public void SaleConfirmationCoversStoragePrices()
+    {
+        var panel = Find<SellConfirmPopup>().transform.Find("Panel").GetComponent<UnityEngine.UI.Image>();
+        Assert.That(panel.enabled, Is.True);
+        Assert.That(panel.color.a, Is.EqualTo(1f));
+    }
+
     [TestCase("Title", "Start")]
     [TestCase("Title", "Resume")]
     [TestCase("PauseRun", "Resume")]
