@@ -31,7 +31,11 @@ public class CodexPresentationView : MonoBehaviour
     [SerializeField] private AudioClip _complete;
     // 프리팹에 놓인 여섯 칸의 간격이다.
     private const float SlotSpacing = 144;
+    // UI18 테두리는 위쪽 화살표만큼 안쪽 칸이 내려가 있어 그림보다 조금 위에 놓는다.
+    private const float GlowSize = 150;
+    private const float GlowOffset = 12;
     private static readonly Vector2 MarkSize = new Vector2(96, 96);
+    private Image[] _glows = Array.Empty<Image>();
     private int _sequence;
     private Color _glowColor;
     private CodexPresentation _current;
@@ -50,11 +54,46 @@ public class CodexPresentationView : MonoBehaviour
             _glowColor = _entryGlow.color;
             // 창 배경 위, 등록 그림과 이름 아래에 그려 빛 테두리가 내용을 가리지 않게 한다.
             _entryGlow.transform.SetAsFirstSibling();
+            BuildGlows();
         }
         _book.updateMode = AnimatorUpdateMode.UnscaledTime;
         var main = _sparks.main;
         main.useUnscaledTime = true;
         Hide();
+    }
+
+    // 테두리 그림은 칸 하나를 감싸는 모양이라 창 전체로 늘리지 않고 등록 그림마다 하나씩 둔다.
+    private void BuildGlows()
+    {
+        _glows = new Image[_icons.Length];
+        for (int i = 0; i < _glows.Length; i++)
+        {
+            _glows[i] = i == 0 ? _entryGlow : Instantiate(_entryGlow, _entryGlow.transform.parent);
+            _glows[i].transform.SetAsFirstSibling();
+            _glows[i].raycastTarget = false;
+            _glows[i].enabled = false;
+            var rect = _glows[i].rectTransform;
+            rect.sizeDelta = new Vector2(GlowSize, GlowSize);
+            if (_icons[i] != null)
+            {
+                rect.anchoredPosition = _icons[i].rectTransform.anchoredPosition + (Vector2.up * GlowOffset);
+            }
+        }
+    }
+
+    private void DrawGlows(int visible, float alpha)
+    {
+        for (int i = 0; i < _glows.Length; i++)
+        {
+            if (_glows[i] == null)
+            {
+                continue;
+            }
+            _glows[i].enabled = i < visible;
+            var color = _glowColor;
+            color.a = alpha;
+            _glows[i].color = color;
+        }
     }
 
     private void BindArt()
@@ -123,11 +162,6 @@ public class CodexPresentationView : MonoBehaviour
             Hide();
             _panel.alpha = 1;
             _panel.blocksRaycasts = item.Blocking;
-            if (_entryGlow != null)
-            {
-                _entryGlow.raycastTarget = false;
-                _entryGlow.enabled = !item.Blocking;
-            }
             _shade.SetActive(item.Blocking);
             if (_goldCover != null)
             {
@@ -149,8 +183,7 @@ public class CodexPresentationView : MonoBehaviour
             }
             var g = item.Growth;
             string completion = item.CompletionText.Length > 0 ? $"{item.CompletionText}\n" : "";
-            _reward.text = $"{completion}누적 보상 · 시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
-                + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
+            _reward.text = completion + GetRewardText(g);
             _book.enabled = true;
             _book.Play(item.Complete ? "Complete" : item.Blocking ? "Category" : "Registration", 0, 0);
             _sparks.Play();
@@ -192,11 +225,9 @@ public class CodexPresentationView : MonoBehaviour
                 {
                     DrawCompletion(item, fraction * item.Seconds);
                 }
-                if (_entryGlow != null && _entryGlow.enabled)
+                if (!item.Blocking)
                 {
-                    var color = _entryGlow.color;
-                    color.a = Mathf.Sin(fraction * Mathf.PI);
-                    _entryGlow.color = color;
+                    DrawGlows(visible, Mathf.Sin(fraction * Mathf.PI));
                 }
                 await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
             }
@@ -218,6 +249,10 @@ public class CodexPresentationView : MonoBehaviour
             float x = (i - ((count - 1) / 2f)) * SlotSpacing;
             SetSlotX(_icons[i], x);
             SetSlotX(_badges[i], x);
+            if (i < _glows.Length)
+            {
+                SetSlotX(_glows[i], x);
+            }
         }
     }
 
@@ -229,6 +264,12 @@ public class CodexPresentationView : MonoBehaviour
             rect.anchoredPosition = new Vector2(x, rect.anchoredPosition.y);
         }
     }
+
+    // 첫 줄은 제목처럼 크게, 보상은 아래 두 줄에 나눠 쓴다.
+    internal static string GetRewardText(CodexGrowthDto g) =>
+        "<size=120%><color=#FFD475>누적 보상</color></size>\n"
+        + $"시작 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
+        + $"희귀 +{g.RareBonus * 100:0.##}%p · 전설 +{g.LegendaryBonus * 100:0.##}%p · 버프 +{g.BuffBonus * 100:0.##}%";
 
     private void DrawCompletion(CodexPresentation item, float seconds)
     {
@@ -314,11 +355,7 @@ public class CodexPresentationView : MonoBehaviour
             _panel.alpha = 0;
             _panel.blocksRaycasts = false;
         }
-        if (_entryGlow != null)
-        {
-            _entryGlow.enabled = false;
-            _entryGlow.color = _glowColor;
-        }
+        DrawGlows(0, _glowColor.a);
         if (_sparks != null)
         {
             _sparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
