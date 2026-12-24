@@ -9,10 +9,10 @@ public static class EnhanceText
     {
         if (preview.IsFree)
         {
-            return "무료";
+            return "강화 비용 무료";
         }
 
-        return GoldFormatter.Format(preview.Cost);
+        return "강화 비용 " + GoldFormatter.Format(preview.Cost);
     }
 
     public static string GetProbabilities(EnhanceProbabilityRow row, bool isFinal)
