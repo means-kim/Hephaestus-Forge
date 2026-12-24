@@ -48,6 +48,7 @@ public class CodexView : MonoBehaviour
     private bool _unfocused;
     private bool _paused;
     private bool _showingCover;
+    private bool _layoutChanged;
     private bool _listening;
     private int _session;
     private string _selected;
@@ -282,6 +283,7 @@ public class CodexView : MonoBehaviour
             _bookMotion.Stop();
         }
         _book.SetActive(true);
+        FitBook();
         Opened?.Invoke();
         if (_effects != null)
         {
@@ -305,6 +307,52 @@ public class CodexView : MonoBehaviour
 
         PlayBook(false);
         await DisplayAsync(_open.LastCategory);
+    }
+
+    private void OnRectTransformDimensionsChange() => _layoutChanged = true;
+
+    private void LateUpdate()
+    {
+        if (_book == null || !_book.activeInHierarchy)
+        {
+            return;
+        }
+        if (!_layoutChanged && _open?.ReadingSuspended != true)
+        {
+            return;
+        }
+        foreach (var link in _links)
+        {
+            if (link != null)
+            {
+                link.HideTooltip();
+            }
+        }
+        if (_layoutChanged)
+        {
+            FitBook();
+        }
+    }
+
+    private void FitBook()
+    {
+        // 차단막은 전체 화면에 두고 표지·상세·닫기가 함께 있는 책만 축소한다.
+        if (_cover == null || _cover.transform.parent is not RectTransform surface)
+        {
+            return;
+        }
+        if (surface.parent != _book.transform || _book.transform is not RectTransform book)
+        {
+            return;
+        }
+        Vector2 size = book.rect.size;
+        if (size.x <= 0 || size.y <= 0)
+        {
+            return;
+        }
+        float fit = Mathf.Min(size.x / surface.rect.width, size.y / surface.rect.height);
+        surface.localScale = Vector3.one * Mathf.Min(1f, fit);
+        _layoutChanged = false;
     }
 
     private async UniTask DisplayAsync(string category)
