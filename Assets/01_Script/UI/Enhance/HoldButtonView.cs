@@ -37,6 +37,8 @@ public class HoldButtonView : MonoBehaviour, IPointerDownHandler, IPointerUpHand
     private bool Allowed => CanHold?.Invoke() != false;
     private bool Available => isActiveAndEnabled && !_entering;
     public bool IsSelected => isActiveAndEnabled && EventSystem.current?.currentSelectedGameObject == gameObject;
+    public bool IsHolding => Holding;
+    public bool CanStart => Available && Allowed;
     public bool HasPendingInput => Holding || IsSelected;
 
     private void OnEnable()

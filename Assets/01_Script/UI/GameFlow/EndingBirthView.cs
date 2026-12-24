@@ -69,7 +69,8 @@ public class EndingBirthView : MonoBehaviour
             _whiteSword.alpha = Mathf.InverseLerp(4, 4.8f, t) * (1 - Mathf.InverseLerp(4.8f, 5.3f, t));
         }
         _flame.alpha = Mathf.InverseLerp(0.5f, 1, t) * (1 - Mathf.InverseLerp(3, 3.5f, t));
-        _flame.transform.localPosition = Vector3.down * ((1 - _flame.alpha) * 160);
+        // 솟아오른 뒤에는 원과 중심을 맞춘 채 함께 사라진다.
+        _flame.transform.localPosition = Vector3.down * ((1 - Mathf.InverseLerp(0.5f, 1, t)) * 160);
         _myth.alpha = Mathf.InverseLerp(1, 1.5f, t) * (1 - Mathf.InverseLerp(3, 3.5f, t));
         _memories.alpha = 1 - Mathf.InverseLerp(3, 3.5f, t);
         float recall = Mathf.InverseLerp(1.5f, 3, t);
