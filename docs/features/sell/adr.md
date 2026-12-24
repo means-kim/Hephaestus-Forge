@@ -341,7 +341,7 @@ _sell_core(p_user uuid, p_sale_type text, p_equipment_ids uuid[]) returns jsonb
 | 계층 | 클래스 | 책임 |
 | --- | --- | --- |
 | UI | `SellInputView` | 판매 버튼과 F키(`InputSystem_Actions`의 Sell 액션) 입력을 받아 UseCase 호출 |
-| UI | `SellConfirmPopup` | +50 이상 확인과 +99 특별 경고에 사라지는 효과를 합쳐 한 번만 표시한다. +50 미만도 대상 효과가 있으면 확인한다. 확인 중 다른 입력은 막는다. |
+| UI | `SellConfirmPopup` | +50 이상 확인과 +99 특별 경고에 사라지는 효과를 합쳐 한 번만 표시한다. +50 미만도 대상 효과가 있으면 확인한다. 확인 중 다른 입력은 막는다. 여러 줄 경고와 사라지는 효과가 있으면 창 높이를 늘린다(`SellConfirm.prefab`). |
 | UI | `SellPriceView` | 현재 확정 판매 가격 표시(§12.1). 골드 부족 주의·부족 상태에서 버튼 강조(재화 §9.4) |
 | UI | `SellEffectView` | 0.2초 연출: 금화 변환, 금화 이동, 신규 장비 등장(§12.2, §12.3) |
 | UseCase | `SellActiveEquipmentUseCase` | 활성 장비 판매 흐름: 등급·귀속 효과 조회 및 필요 시 한 번 확인 → RPC → 결과를 각 Manager에 반영 |
