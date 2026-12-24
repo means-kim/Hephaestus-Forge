@@ -32,13 +32,15 @@ public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
         _tooltip.gameObject.SetActive(true);
     }
 
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        _tooltip.gameObject.SetActive(false);
-    }
+    public void OnPointerExit(PointerEventData eventData) => HideTooltip();
 
-    private void OnDisable()
+    private void OnDisable() => HideTooltip();
+
+    internal void HideTooltip()
     {
-        _tooltip.gameObject.SetActive(false);
+        if (_tooltip != null && _tooltip.gameObject.activeSelf)
+        {
+            _tooltip.gameObject.SetActive(false);
+        }
     }
 }

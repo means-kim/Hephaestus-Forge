@@ -34,6 +34,8 @@ public class RelicBarView : MonoBehaviour
     private int _selected;
     private int _combo;
     private bool _pending;
+    private bool _layoutChanged;
+    private Vector2[] _panelOrigins;
     private bool? _hoverAvailable;
     private int _layoutVersion;
     private int _purchaseVersion;
@@ -91,8 +93,51 @@ public class RelicBarView : MonoBehaviour
         _close.onClick.AddListener(Toggle);
     }
 
+    private void OnRectTransformDimensionsChange() => _layoutChanged = true;
+
+    private void ApplyLayoutChange()
+    {
+        if (!_layoutChanged)
+        {
+            return;
+        }
+        _layoutChanged = false;
+        CancelDrag(_pointer);
+        if (_popup != null && IsOpen)
+        {
+            FitManagement();
+        }
+    }
+
+    private void FitManagement()
+    {
+        // 차단막은 그대로 두고 중앙 기준의 두 패널을 원래 간격과 같은 비율로 줄인다.
+        var modal = (RectTransform)_popup.transform;
+        Vector2 size = modal.rect.size;
+        if (size.x <= 0 || size.y <= 0)
+        {
+            return;
+        }
+        _panelOrigins ??= modal.Cast<RectTransform>().Select(panel => panel.anchoredPosition).ToArray();
+        float fit = 1f;
+        for (int i = 0; i < modal.childCount; i++)
+        {
+            var panel = (RectTransform)modal.GetChild(i);
+            Vector2 origin = _panelOrigins[i];
+            fit = Mathf.Min(fit, size.x / (2f * Mathf.Abs(origin.x) + panel.rect.width));
+            fit = Mathf.Min(fit, size.y / (2f * Mathf.Abs(origin.y) + panel.rect.height));
+        }
+        for (int i = 0; i < modal.childCount; i++)
+        {
+            var panel = (RectTransform)modal.GetChild(i);
+            panel.anchoredPosition = _panelOrigins[i] * fit;
+            panel.localScale = Vector3.one * fit;
+        }
+    }
+
     private void Update()
     {
+        ApplyLayoutChange();
         if (!CanInteract)
         {
             _hoverAvailable = null;
@@ -408,6 +453,7 @@ public class RelicBarView : MonoBehaviour
         if (!IsOpen)
         {
             _popup.SetActive(true);
+            FitManagement();
             PopupChanged?.Invoke(true);
         }
     }
@@ -471,8 +517,26 @@ public class RelicBarView : MonoBehaviour
 
     private void ShowTooltip(string text)
     {
+        if (IsOpen && _pointer == null)
+        {
+            return;
+        }
+        var hint = (RectTransform)_tooltip.transform.parent;
+        var bounds = (RectTransform)transform;
+        if (bounds.rect.width > 0 && bounds.rect.height > 0)
+        {
+            float center = bounds.InverseTransformPoint(hint.position).y;
+            float space = Mathf.Min(bounds.rect.yMax - center, center - bounds.rect.yMin);
+            if (space <= 0)
+            {
+                hint.gameObject.SetActive(false);
+                return;
+            }
+            float fit = Mathf.Min(bounds.rect.width / hint.rect.width, 2f * space / hint.rect.height);
+            hint.localScale = Vector3.one * Mathf.Min(1f, fit);
+        }
         _tooltip.text = text;
-        _tooltip.transform.parent.gameObject.SetActive(true);
+        hint.gameObject.SetActive(true);
     }
 
     public void HideTooltip()
@@ -494,6 +558,7 @@ public class RelicBarView : MonoBehaviour
 
     public void Begin(int index, PointerEventData data)
     {
+        ApplyLayoutChange();
         if (!CanInteract || _pointer != null)
         {
             return;
@@ -550,6 +615,7 @@ public class RelicBarView : MonoBehaviour
 
     public void Drop(int index, PointerEventData data)
     {
+        ApplyLayoutChange();
         if (_pointer == null || data != _pointer)
         {
             return;
