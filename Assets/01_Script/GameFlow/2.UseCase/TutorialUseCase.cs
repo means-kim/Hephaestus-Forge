@@ -11,6 +11,12 @@ public class TutorialUseCase
         _requests = requests;
     }
 
+    public event Action Left
+    {
+        add => _manager.Left += value;
+        remove => _manager.Left -= value;
+    }
+
     public bool AllowsOtherInput => _manager.AllowsOtherInput && !_requests.IsInputLocked;
     public TutorialRuleSet Rules => _manager.Rules;
     public bool CanStrike => _manager.Mandatory && !_requests.IsInputLocked;
