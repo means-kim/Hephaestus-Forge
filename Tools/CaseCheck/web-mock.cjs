@@ -55,7 +55,7 @@ async function rpc(db,user,name,p){
     })
 }
 
-async function createMock(){
+async function createMock({now=Date.now,retrySuspend=process.env.HF_WEB_MOCK_RETRY_SUSPEND==='1'}={}){
     const db=new PGlite()
     const users=new Map()
     const tokens=new Map()
@@ -80,11 +80,12 @@ async function createMock(){
     }
     function issue(user,session){
         const access_token=id(),refresh_token=id()
-        const record={id:user.id,user,session,access_token,refresh_token}
+        const expires_at=Math.floor(now()/1000)+3600
+        const record={id:user.id,user,session,access_token,refresh_token,expires_at}
         tokens.set('Bearer '+access_token,record)
         renewals.set(refresh_token,record)
         return [200,{access_token,refresh_token,token_type:'bearer',expires_in:3600,
-            expires_at:Math.floor(Date.now()/1000)+3600,user}]
+            expires_at,user}]
     }
     function revoke(record){
         tokens.delete('Bearer '+record.access_token)
@@ -112,14 +113,23 @@ async function createMock(){
             return issue(record.user,record.session)
         }
         const record=tokens.get(bearer)
-        if(!record) return error(401,'unauthorized')
+        if(!record || Math.floor(now()/1000)>=record.expires_at) return error(401,'unauthorized')
         if(url===currentUser) return [200,record.user]
         if(url===logout || url===logout+'?scope=local'){
             revoke(record)
             await db.query('delete from auth.sessions where id=$1',[record.session])
             return [204,null]
         }
-        return rpc(db,record,url.slice('/rest/v1/rpc/'.length),p)
+        const name=url.slice('/rest/v1/rpc/'.length)
+        const result=await rpc(db,record,name,p)
+        // 타이틀 저장이 확정된 뒤 한 번만 성공 응답을 가리고 다음 요청에서 갱신을 유도한다.
+        if(retrySuspend && name==='update_play_state' && p.p_payload?.suspend===true &&
+            result[0]===200 && JSON.parse(result[1]).success===true){
+            retrySuspend=false
+            tokens.delete(bearer)
+            return error(503,'save_response_unavailable')
+        }
+        return result
     }
     let queue=Promise.resolve()
     async function handle(req,res){

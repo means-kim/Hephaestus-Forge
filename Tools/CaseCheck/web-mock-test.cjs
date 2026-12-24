@@ -4,7 +4,7 @@ const {randomUUID:id}=require('node:crypto')
 const assert=require('node:assert/strict')
 const {createMock}=require('./web-mock.cjs')
 
-async function test(api){
+async function test(api,clock,retrySuspend){
     const host='127.0.0.1:18742'
     const token='/auth/v1/token?grant_type=password'
     const refresh='/auth/v1/token?grant_type=refresh_token'
@@ -49,8 +49,24 @@ async function test(api){
     const start=await rpc('start_game',{execution_id:id()})
     assert(start.success,start.error_code)
     const run=start.result.run.run_id
-    const saved=await rpc('update_play_state',{suspend:true},run,start.save_version)
-    assert(saved.success,saved.error_code)
+    const save=prefix+'update_play_state'
+    // 인증용 시계와 별개로 DB는 회차 시작 후 실제로 경과한 시간까지만 인정한다.
+    const time={elapsed_ms:50,active_ms:30}
+    await new Promise(resolve=>setTimeout(resolve,80))
+    const request={p_request_id:id(),p_run_id:run,p_session_id:session,p_expected_version:null,
+        p_payload:{suspend:true,play_time:time}}
+    assert.equal((await call(save,{...request,p_request_id:id(),p_session_id:id()})).success,false)
+    clock.ms=auth.expires_at*1000-1
+    await getUser(200)
+    const first=await call(save,request,retrySuspend?503:200)
+    if(!retrySuspend){
+        assert(first.success,first.error_code)
+        clock.ms++
+    }
+    await getUser(401)
+    // 실패 화면에서 다시 저장하면 새 ID가 생기고, 인증 갱신 뒤에는 그 ID를 재사용한다.
+    const retry={...request,p_request_id:id()}
+    await call(save,retry,401)
     const renewed=await call(refresh,{refresh_token:auth.refresh_token})
     await getUser(401)
     await call(refresh,{refresh_token:auth.refresh_token},400)
@@ -58,6 +74,16 @@ async function test(api){
     authorization='bearer '+renewed.access_token
     assert.deepEqual(await getUser(200,{origin:undefined}),auth.user)
     assert.deepEqual(await getUser(200),auth.user)
+    const beforeRetry=await rpc('load_game',{mode:'check',execution_id:id()})
+    assert(beforeRetry.success,beforeRetry.error_code)
+    assert.equal(beforeRetry.result.run.run_id,run)
+    assert.equal(beforeRetry.result.run.elapsed_ms,time.elapsed_ms)
+    assert.equal(beforeRetry.result.run.active_ms,time.active_ms)
+    const saved=await call(save,retry)
+    assert(saved.success,saved.error_code)
+    assert.equal(saved.request_id,retry.p_request_id)
+    assert.equal(saved.save_version,beforeRetry.save_version)
+    assert.deepEqual(await call(save,retry),saved)
     await getUser(403,{origin:'https://else.invalid'})
     await getUser(403,{apikey:'wrong'})
     await call(user,{},405)
@@ -80,10 +106,18 @@ async function test(api){
     const resume=await rpc('load_game',{mode:'resume',execution_id:id()},null,null,next)
     assert(resume.success,resume.error_code)
     assert.equal(resume.result.run.run_id,run)
+    assert.equal(resume.result.run.elapsed_ms,time.elapsed_ms)
+    assert.equal(resume.result.run.active_ms,time.active_ms)
+    assert.equal(resume.result.run.resume_count,1)
     const stale=await rpc('load_game',{mode:'check',execution_id:id()})
     assert.equal(stale.success,false)
+}
+async function main(){
+    for(const retrySuspend of [false,true]){
+        const clock={ms:Date.now()}
+        const api=await createMock({now:()=>clock.ms,retrySuspend})
+        try{await test(api,clock,retrySuspend)}finally{await api.close()}
+    }
     console.log('WEB_MOCK_OK')
 }
-createMock().then(async api=>{
-    try{await test(api)}finally{await api.close()}
-}).catch(e=>{console.error(e.stack);process.exitCode=1})
+main().catch(e=>{console.error(e.stack);process.exitCode=1})
