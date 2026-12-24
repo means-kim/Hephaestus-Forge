@@ -1,13 +1,13 @@
-using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// 1280×720과 1920×1080은 비율이 같아 캔버스의 논리 크기가 모두 1920×1080이다.
+// 1280×720과 1920×1080은 비율이 같아 캔버스의 논리 크기가 모두 1920×1080이다. 2560×1080은 약 2217×935이다.
 public class AccountLayoutTests
 {
     private const string LongMessage = "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 잠시 후 다시 시도해 주세요. "
@@ -22,7 +22,6 @@ public class AccountLayoutTests
         _scene = EditorSceneManager.OpenPreviewScene("Assets/00_Scenes/GameScene.unity");
         _canvas = new GameObject("Canvas", typeof(Canvas));
         _canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-        ((RectTransform)_canvas.transform).sizeDelta = new Vector2(1920f, 1080f);
     }
 
     [TearDown]
@@ -32,20 +31,33 @@ public class AccountLayoutTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void 오류_문구가_길어도_폼이_겹치거나_화면을_벗어나지_않는다(bool isSignUp)
+    [TestCase(false, 1920f, 1080f)]
+    [TestCase(true, 1920f, 1080f)]
+    [TestCase(false, 2217f, 935f)]
+    [TestCase(true, 2217f, 935f)]
+    public void 오류_문구가_길어도_폼이_겹치거나_화면을_벗어나지_않는다(bool isSignUp, float width, float height)
     {
-        var form = isSignUp ? CreateSignUp() : CreateSignIn();
-        var message = form.Find("MessageText").GetComponent<TMP_Text>();
-        float[] empty = Rebuild(form, message, string.Empty);
-        float[] twoLines = Rebuild(form, message, "첫째 줄\n둘째 줄");
-        Assert.That(twoLines, Is.EqualTo(empty).Within(0.1f), "안내가 떠도 입력란과 버튼은 움직이지 않는다.");
-        CheckRows(form);
+        Resize(width, height);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Core/Login.prefab");
+        var popup = Object.Instantiate(prefab, _canvas.transform);
+        popup.SetActive(true);
+        var frame = (RectTransform)popup.transform.Find("Frame");
+        var form = (RectTransform)frame.Find(isSignUp ? "SignUpView" : "SignInView");
+        frame.Find("SignInView").gameObject.SetActive(!isSignUp);
+        form.gameObject.SetActive(true);
+        CheckInside(frame, (RectTransform)_canvas.transform);
 
-        Rebuild(form, message, LongMessage);
-        CheckRows(form);
-        Assert.That(message.preferredHeight, Is.LessThanOrEqualTo(message.rectTransform.rect.height + 0.1f));
+        var message = form.Find("MessageText").GetComponent<TMP_Text>();
+        message.text = LongMessage;
+        message.ForceMeshUpdate(true, true);
+        Assert.That(message.isTextOverflowing, Is.False);
+        Assert.That(message.textBounds.size.y, Is.LessThanOrEqualTo(message.rectTransform.rect.height));
+        CheckChildren(form, frame);
+        foreach (var header in new[] { "TitlePlate", "Close" })
+        {
+            var rect = GetBounds((RectTransform)frame.Find(header));
+            Assert.That(form.Cast<RectTransform>().Any(row => GetBounds(row).Overlaps(rect)), Is.False, header);
+        }
         foreach (var input in form.GetComponentsInChildren<TMP_InputField>(true))
         {
             Assert.That(input.textComponent.verticalAlignment, Is.EqualTo(VerticalAlignmentOptions.Middle));
@@ -53,71 +65,90 @@ public class AccountLayoutTests
         }
     }
 
+    // 눈 버튼은 비밀번호 칸 안에 있지만 입력한 글자를 가리지 않는다.
+    [TestCase("SignInView")]
+    [TestCase("SignUpView")]
+    public void 비밀번호_보기_버튼은_글자_영역_밖에_있다(string form)
+    {
+        Resize(1920f, 1080f);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Core/Login.prefab");
+        var root = Object.Instantiate(prefab, _canvas.transform).transform.Find("Frame/" + form);
+        var reveal = GetBounds((RectTransform)root.Find("Reveal"));
+        Assert.That(GetBounds((RectTransform)root.Find("PasswordInput")).Contains(reveal.center), Is.True);
+        Assert.That(GetBounds((RectTransform)root.Find("PasswordInput/Text Area")).Overlaps(reveal), Is.False);
+    }
+
     [Test]
     public void 계정_패널은_가장_긴_아이디도_바탕_안에_한_줄로_보여_준다()
     {
-        var view = Copy<AccountView>();
-        view.Initialize(null);
-        var panel = (RectTransform)view.transform;
+        Resize(1920f, 1080f);
+        var panel = CopyPanel();
         var id = panel.Find("LoginIdText").GetComponent<TMP_Text>();
-        Rebuild(panel, id, new string('W', 16));
-        CheckRows(panel);
-        Assert.That(id.GetPreferredValues(id.text).x, Is.LessThanOrEqualTo(id.rectTransform.rect.width));
+        id.text = new string('W', 16);
+        id.ForceMeshUpdate(true, true);
+        Assert.That(id.textInfo.lineCount, Is.EqualTo(1));
+        Assert.That(id.textBounds.size.x, Is.LessThanOrEqualTo(id.rectTransform.rect.width));
+        CheckChildren(panel, panel);
         Assert.That(panel.GetComponent<Image>().raycastTarget, Is.False);
     }
 
-    private RectTransform CreateSignIn()
+    // 2560×1080에서 초기화 버튼이 화면 아래로 나간 적이 있다.
+    [TestCase(1920f, 1080f)]
+    [TestCase(2217f, 935f)]
+    public void 계정_패널과_초기화_버튼은_넓은_화면에서도_화면_안에_있다(float width, float height)
     {
-        var view = Copy<SignInView>();
-        view.Initialize(null);
-        return (RectTransform)view.transform;
+        Resize(width, height);
+        var screen = (RectTransform)_canvas.transform;
+        var panel = CopyPanel();
+        var reset = Object.Instantiate(FindInScene<TitleView>().transform.Find("Menu/ResetData"), screen, false);
+        CheckInside(panel, screen);
+        CheckInside((RectTransform)reset, screen);
+        CheckInside((RectTransform)reset.Find("Label"), (RectTransform)reset);
+        Assert.That(GetBounds((RectTransform)reset).Overlaps(GetBounds(panel)), Is.False);
+        var label = reset.Find("Label").GetComponent<TMP_Text>();
+        label.ForceMeshUpdate(true, true);
+        Assert.That(label.isTextOverflowing, Is.False);
     }
 
-    private RectTransform CreateSignUp()
+    private void Resize(float width, float height)
     {
-        var view = Copy<SignUpView>();
-        view.Initialize(null);
-        return (RectTransform)view.transform;
+        ((RectTransform)_canvas.transform).sizeDelta = new Vector2(width, height);
     }
 
-    private T Copy<T>() where T : Component
+    private RectTransform CopyPanel()
     {
-        var source = _scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<T>(true)).First(view => view != null);
-        var copy = Object.Instantiate(source, _canvas.transform);
+        var copy = Object.Instantiate(FindInScene<AccountView>(), _canvas.transform, false);
         copy.gameObject.SetActive(true);
-        return copy;
+        return (RectTransform)copy.transform;
     }
 
-    // 안내 줄을 뺀 나머지 줄의 위치를 돌려준다.
-    private static float[] Rebuild(RectTransform panel, TMP_Text text, string value)
+    private T FindInScene<T>() where T : Component
     {
-        text.text = value;
-        LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
-        return GetRows(panel).Where(row => row != text.transform).Select(row => GetBounds(row).yMax).ToArray();
+        return _scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true)).Single();
     }
 
-    private static IEnumerable<RectTransform> GetRows(RectTransform panel)
+    // 자식이 모두 경계 안에 있고 서로 겹치지 않는다. 비밀번호 칸 안의 눈 버튼은 따로 확인한다.
+    private static void CheckChildren(RectTransform parent, RectTransform border)
     {
-        return panel.Cast<RectTransform>();
-    }
-
-    private void CheckRows(RectTransform panel)
-    {
-        var bounds = GetBounds(panel);
-        var screen = GetBounds((RectTransform)_canvas.transform);
-        Assert.That(bounds.yMin, Is.GreaterThanOrEqualTo(screen.yMin));
-        Assert.That(bounds.yMax, Is.LessThanOrEqualTo(screen.yMax));
-        float bottom = bounds.yMax;
-        // AccountView처럼 순서가 바뀐 배치도 위에서 아래로 비교한다.
-        foreach (var row in GetRows(panel).OrderByDescending(row => GetBounds(row).yMax))
+        var rows = parent.Cast<RectTransform>().Where(row => row.name != "Reveal").ToArray();
+        for (int i = 0; i < rows.Length; i++)
         {
-            var rect = GetBounds(row);
-            Assert.That(rect.yMax, Is.LessThanOrEqualTo(bottom + 0.1f), row.name);
-            Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(bounds.xMin), row.name);
-            Assert.That(rect.xMax, Is.LessThanOrEqualTo(bounds.xMax), row.name);
-            bottom = rect.yMin;
+            CheckInside(rows[i], border);
+            for (int j = i + 1; j < rows.Length; j++)
+            {
+                Assert.That(GetBounds(rows[i]).Overlaps(GetBounds(rows[j])), Is.False, $"{rows[i].name}, {rows[j].name}");
+            }
         }
-        Assert.That(bottom, Is.GreaterThanOrEqualTo(bounds.yMin - 0.1f));
+    }
+
+    private static void CheckInside(RectTransform target, RectTransform border)
+    {
+        var rect = GetBounds(target);
+        var outer = GetBounds(border);
+        Assert.That(rect.xMin, Is.GreaterThanOrEqualTo(outer.xMin - 0.1f), target.name);
+        Assert.That(rect.xMax, Is.LessThanOrEqualTo(outer.xMax + 0.1f), target.name);
+        Assert.That(rect.yMin, Is.GreaterThanOrEqualTo(outer.yMin - 0.1f), target.name);
+        Assert.That(rect.yMax, Is.LessThanOrEqualTo(outer.yMax + 0.1f), target.name);
     }
 
     private static Rect GetBounds(RectTransform target)

@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -16,6 +17,9 @@ public class TitleView : MonoBehaviour
     [SerializeField] private Button _confirm;
     [SerializeField] private Button _cancel;
     [SerializeField] private CanvasGroup _menu;
+    [SerializeField] private RectTransform _arrow;
+    // 씬에서 메뉴 아래에 두는 게임 데이터 초기화 버튼
+    [SerializeField] private Button _reset;
 
     [SerializeField] private Image _emblem;
     [SerializeField] private GameObject _book;
@@ -34,6 +38,8 @@ public class TitleView : MonoBehaviour
     private Action _restoreExitNotice;
     private readonly MenuSelection _selection = new();
     private bool _consentOpen;
+    private bool _loginOpen;
+    private Button[] _rows = Array.Empty<Button>();
     private Button _analyticsSettings;
 
     public event Action StartRequested;
@@ -92,25 +98,57 @@ public class TitleView : MonoBehaviour
         _start.gameObject.SetActive(!hasSave);
         _resume.gameObject.SetActive(hasSave);
         _newGame.gameObject.SetActive(hasSave);
-        var navigation = _exit.navigation;
-        navigation.selectOnLeft = hasSave ? _newGame : _start;
-        _exit.navigation = navigation;
-        ((RectTransform)_exit.transform).anchoredPosition = new Vector2(hasSave ? 354f : 177f, 0f);
+        Arrange(hasSave);
         ApplyLogo(codexComplete);
         UpdateSettingsNavigation();
         SelectFirst();
+    }
+
+    // 아래에서부터 쌓는다. 이어하기가 있으면 세 개가 모두 들어가게 높이와 간격을 줄인다.
+    private void Arrange(bool hasSave)
+    {
+        var rows = hasSave ? new[] { _resume, _newGame, _exit } : new[] { _start, _exit };
+        _rows = rows;
+        float height = hasSave ? 82f : 120f;
+        float gap = hasSave ? 8f : 12f;
+        float bottom = hasSave ? 18f : 34f;
+        for (int i = rows.Length - 1; i >= 0; i--)
+        {
+            var row = (RectTransform)rows[i].transform;
+            row.sizeDelta = new Vector2(row.sizeDelta.x, height);
+            row.anchoredPosition = new Vector2(0f, bottom + height / 2f);
+            bottom += height + gap;
+        }
+
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var navigation = rows[i].navigation;
+            navigation.selectOnLeft = null;
+            navigation.selectOnRight = null;
+            // 첫 버튼의 위쪽은 프리팹에 연결한 소리 설정이다.
+            if (i > 0)
+            {
+                navigation.selectOnUp = rows[i - 1];
+            }
+            navigation.selectOnDown = i < rows.Length - 1 ? rows[i + 1] : _analyticsSettings;
+            rows[i].navigation = navigation;
+        }
+    }
+
+    // 게임 데이터 초기화는 로그인한 뒤에만 보인다.
+    public void SetSignedIn(bool signedIn)
+    {
+        if (_reset != null)
+        {
+            _reset.gameObject.SetActive(signedIn);
+        }
     }
 
     // 계정 패널의 설정 버튼은 타이틀 프리팹 밖에 있다.
     public void BindAnalyticsSettings(Button settings)
     {
         _analyticsSettings = settings;
-        foreach (var button in new[] { _start, _resume, _newGame, _exit })
-        {
-            var navigation = button.navigation;
-            navigation.selectOnDown = settings;
-            button.navigation = navigation;
-        }
+        Arrange(_resume.gameObject.activeSelf);
         UpdateSettingsNavigation();
     }
 
@@ -122,7 +160,7 @@ public class TitleView : MonoBehaviour
         }
         var navigation = _analyticsSettings.navigation;
         navigation.mode = Navigation.Mode.Explicit;
-        navigation.selectOnUp = _resume.gameObject.activeSelf ? _resume : _start;
+        navigation.selectOnUp = _exit;
         _analyticsSettings.navigation = navigation;
         _analyticsSettings.interactable = _menu.interactable;
     }
@@ -143,6 +181,17 @@ public class TitleView : MonoBehaviour
         }
     }
 
+    // 로그인 창이 열린 동안 뒤의 메뉴를 막고 닫으면 게임 시작을 다시 선택한다.
+    public void SetLoginOpen(bool open)
+    {
+        _loginOpen = open;
+        ConfirmReplacement(false);
+        if (!open)
+        {
+            SelectFirst();
+        }
+    }
+
     // 메뉴를 가리던 창을 닫은 화면도 부른다. 메뉴가 막혀 있으면 아무것도 선택하지 않는다.
     public void SelectFirst()
     {
@@ -152,7 +201,33 @@ public class TitleView : MonoBehaviour
         }
     }
 
-    private void LateUpdate() => _selection.Apply();
+    private void LateUpdate()
+    {
+        _selection.Apply();
+        MoveArrow();
+    }
+
+    private void MoveArrow()
+    {
+        var system = EventSystem.current;
+        PointAt(system == null ? null : system.currentSelectedGameObject);
+    }
+
+    // 선택한 메뉴 버튼 왼쪽에만 화살표를 붙인다.
+    private void PointAt(GameObject selected)
+    {
+        bool found = false;
+        foreach (var button in _rows)
+        {
+            if (button.gameObject == selected)
+            {
+                found = true;
+                var row = (RectTransform)button.transform;
+                _arrow.anchoredPosition = row.anchoredPosition + Vector2.left * (row.sizeDelta.x / 2f + 52f);
+            }
+        }
+        _arrow.gameObject.SetActive(found);
+    }
 
     private void ApplyLogo(bool codexComplete)
     {
@@ -186,7 +261,8 @@ public class TitleView : MonoBehaviour
             // 로그인 배경으로만 열린 타이틀은 키보드 제출도 받지 않는다.
             bool visible = isActiveAndEnabled && _menu.isActiveAndEnabled;
             bool ready = visible && _menu.blocksRaycasts;
-            bool blocked = _consentOpen || show;
+            bool covered = _consentOpen || _loginOpen;
+            bool blocked = covered || show;
             _menu.interactable = ready && !blocked;
             if (_analyticsSettings != null)
             {
@@ -325,12 +401,11 @@ public class TitleView : MonoBehaviour
         if (_shine != null)
         {
             float sweep = Mathf.InverseLerp(0.3f, 1.3f, _time);
-            _shine.anchoredPosition = Vector2.right * Mathf.Lerp(-650, 650, sweep);
+            _shine.anchoredPosition = Vector2.right * Mathf.Lerp(-900, 900, sweep);
         }
-        float angle = _time < 0.3f
-            ? Mathf.Pow(_time / 0.3f, 3f)
-            : Mathf.SmoothStep(1f, 0f, (_time - 0.3f) / 0.65f);
-        _hammer.localRotation = _rest * Quaternion.Euler(0f, 0f, -80f * angle);
+        // 모루 옆에 누운 망치가 머리를 들었다가 0.3초에 바닥을 친다.
+        float lift = Mathf.Sin(Mathf.Clamp01(_time / 0.3f) * Mathf.PI);
+        _hammer.localRotation = _rest * Quaternion.Euler(0f, 0f, -45f * lift);
     }
 
     private void OnDisable()
