@@ -64,7 +64,10 @@ public class AnalyticsEventManager
             return;
         }
 
-        AnalyticsRunContext run = _getRun();
+        // 재도전은 새 회차를 시작한 다음 이전 결과창을 닫는다. 결과창은 열고 닫을 때 모두 회차 밖이다.
+        bool isResultScreen = contentId == "run_result" &&
+            (eventType == AnalyticsEventType.ScreenOpen || eventType == AnalyticsEventType.ScreenClose);
+        AnalyticsRunContext run = isResultScreen ? null : _getRun();
         _queue.Add(new AnalyticsEventDto
         {
             EventId = Guid.NewGuid().ToString(),
