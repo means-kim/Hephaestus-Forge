@@ -101,8 +101,11 @@ P0에서 새 회차부터 종료·복구까지 기본 화면으로 연결한다.
 
 - [ ] FLW-30 `Assets/01_Script/GameFlow/` 아래에 ADR §7의 2.UseCase~5.Repository 계층을 구성한다. `GameState` 14개, `RunStatus`, `FlowTransition`과 별도 파일의 `RunStateDto`·`RecoveryDto`·`RunResultDto`를 정의한다. 회차 상태와 접속 이력, 메뉴를 구분한다.
   - **남은 확인** 현행 상태·결과 DTO와 ADR의 14개 상태, 메뉴·세션 구분의 대응을 확인한다.
-- [ ] FLW-31 `GameFlowRepository`에 진행 전용 RPC를 연결하고 새 회차·조회는 Core, 강화는 강화 Repository를 사용한다. Manager만 Repository를 호출한다. `GameInstaller`에서 Repository → Manager → UseCase 순으로 생성해 `UI/GameFlow/`에 주입하고 비동기는 UniTask를 쓴다.
-  - **남은 확인** 진행 전용 저장소와 실제 Binder 주입, 새 화면의 요청 경로를 함께 확인한다.
+- [x] FLW-31 `GameFlowRepository`에 진행 전용 RPC를 연결하고 새 회차·조회는 Core, 강화는 강화 Repository를 사용한다. Manager만 Repository를 호출한다. `GameInstaller`에서 Repository → Manager → UseCase 순으로 생성해 `UI/GameFlow/`에 주입하고 비동기는 UniTask를 쓴다.
+  - 2026-12-24 `6c13819c`의 GameScene에서 타이틀·최종 도전·회생·게임 오버·일시정지·결과·엔딩·시간·상점·튜토리얼 Binder 10개의 fileID와 스크립트 GUID를 대조했다. GameInstaller의 Initialize 주입과 UniTask 호출을 추적했고, 진행 UI와 UseCase에서 저장소를 직접 호출하는 곳은 없었다.
+  - 타이틀과 결과 재도전은 RunManager → Core RunRepository의 `start_game`과 `load_game`(check·sync·resume)을 쓴다. 일반·최종 강화는 EnhanceManager → EnhanceRepository의 `enhance_equipment`·`enhance_final`이다.
+  - 상점의 마지막 기회 검사와 회생 포기는 GameFlowManager → GameFlowRepository의 `check_recovery`·`finish_run`이다. 결과에서 타이틀로 갈 때 RunResultChoiceManager가 같은 저장소로 `update_ending_phase`의 confirmed를 보낸다. 엔딩 진행은 EndingProgressManager → EndingProgressRepository로 같은 RPC를 호출한다. 주기·이탈 저장은 PlayTimeManager → PlayStateRepository의 `update_play_state`다.
+  - `a063bd1a` EditMode 1,886건 통과. 실서버 접속이나 실제 세션 전환의 판정은 포함하지 않았다.
 - [ ] FLW-32 `GameFlowManager`와 `ResolveFlowUseCase`가 각 기능의 상태를 먼저 적용한 뒤 전환·연출을 전달하게 한다. 이전 회차·낮은 버전의 응답과 중복 이벤트를 무시하고, 응답 유실 시 입력을 차단한 채 같은 요청을 재시도한다.
   - **남은 확인** 이전 회차·세션의 늦은 응답이 전환과 일회성 연출에 미치는 영향을 재검사한다.
 - [ ] FLW-33 `GameScene`의 타이틀에 저장 유무별 게임 시작·이어하기·새 게임과 종료 메뉴를 연결한다. 교체 확인창에 초기화·유지 대상을 표시한다. `StartRunUseCase`와 `ContinueRunUseCase`가 시작·재도전·복귀를 구분해야 한다.
