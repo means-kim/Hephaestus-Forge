@@ -102,6 +102,15 @@ public class GameSceneWiringTests
     {
         var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02_Prefab/GameFlow/{prefab}.prefab");
         var root = (GameObject)PrefabUtility.InstantiatePrefab(asset, _scene);
+        // 타이틀 메뉴는 화면 가장자리에 맞춰 놓이므로 실제 화면 크기의 Canvas가 있어야 위아래가 맞는다.
+        var canvas = new GameObject("MenuCanvas", typeof(Canvas));
+        SceneManager.MoveGameObjectToScene(canvas, _scene);
+        canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        ((RectTransform)canvas.transform).sizeDelta = new Vector2(1920f, 1080f);
+        if (prefab == "Title")
+        {
+            root.transform.SetParent(canvas.transform, false);
+        }
         try
         {
             root.SetActive(true);
@@ -142,6 +151,7 @@ public class GameSceneWiringTests
         finally
         {
             Object.DestroyImmediate(root);
+            Object.DestroyImmediate(canvas);
         }
     }
 

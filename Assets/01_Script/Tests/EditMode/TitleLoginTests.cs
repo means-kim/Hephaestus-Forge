@@ -186,15 +186,20 @@ public class TitleLoginTests
     [Test]
     public void 조회에_실패하면_이유와_함께_다시_로그인하게_하고_그_로그인은_시작하지_않는다()
     {
-        _runs.Error = new RequestFailedException(RequestFailure.Transient, null);
+        // 실제 통신처럼 로그인 알림이 모두 끝난 뒤에 실패가 도착한다.
+        var error = new RequestFailedException(RequestFailure.Transient, null);
+        _runs.PendingCheck = new UniTaskCompletionSource<RpcResponseDto<RunEntryDto>>();
         TitleButton("_start").onClick.Invoke();
         SignIn();
+        Assert.That(_menu.interactable, Is.False);
+        Assert.That(_runs.Starts, Is.Zero);
+        _runs.PendingCheck.TrySetException(error);
         Assert.That(_runs.Starts, Is.Zero);
         Assert.That(_auth.SignOuts, Is.EqualTo(1));
         Assert.That(_popup.gameObject.activeSelf, Is.True);
-        Assert.That(Message(), Is.EqualTo(AuthMessage.From(_runs.Error)));
+        Assert.That(Message(), Is.EqualTo(AuthMessage.From(error)));
 
-        _runs.Error = null;
+        _runs.PendingCheck = null;
         SignIn();
         Assert.That(_runs.Starts, Is.Zero);
         Assert.That(TitleButton("_start").gameObject.activeSelf, Is.True);
@@ -356,6 +361,7 @@ public class TitleLoginTests
         public RunResultDto Result { get; set; }
         public Exception Error { get; set; }
         public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> Pending { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<RunEntryDto>> PendingCheck { get; set; }
         public int Starts { get; private set; }
         public int Checks { get; private set; }
 
@@ -372,6 +378,10 @@ public class TitleLoginTests
         {
             Assert.That(mode, Is.EqualTo("check"));
             Checks++;
+            if (PendingCheck != null)
+            {
+                return PendingCheck.Task;
+            }
             if (Error != null)
             {
                 return UniTask.FromException<RpcResponseDto<RunEntryDto>>(Error);
