@@ -1,0 +1,41 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+// web-build.cjs가 검사한 임시 프로젝트에서만 사용한다.
+public static class LocalWebPlayer
+{
+    public static void Build()
+    {
+        string root = Directory.GetParent(Application.dataPath).FullName;
+        if (root != Environment.GetEnvironmentVariable("HF_WEB_PROJECT") ||
+            EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+        {
+            throw new InvalidOperationException("Expected the isolated WebGL project");
+        }
+
+        // 모의 API와 플레이어가 같은 루프백 HTTP 주소를 쓴다.
+        var previous = PlayerSettings.insecureHttpOption;
+        try
+        {
+            PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { "Assets/00_Scenes/GameScene.unity" },
+                target = BuildTarget.WebGL,
+                locationPathName = Path.Combine(root, "LocalWeb"),
+                options = BuildOptions.None
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new InvalidOperationException(report.summary.result.ToString());
+            }
+        }
+        finally
+        {
+            PlayerSettings.insecureHttpOption = previous;
+        }
+    }
+}

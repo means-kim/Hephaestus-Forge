@@ -41,7 +41,7 @@ public class ShopBinder : MonoBehaviour
     {
         if (_displayed != null && _popup != null)
         {
-            _popup.CancelWarning();
+            _popup.CancelPendingInput();
         }
     }
 

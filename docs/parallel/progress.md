@@ -1,8 +1,14 @@
 # 기능별 진행 상황
 
-2026-12-23 · [집계 기준](task-scope.md) · [배정과 보류 범위](next-work.md) · [서버 확인 기록](../qa/server-check.md)
+2026-12-24 · [집계 기준](task-scope.md) · [배정과 보류 범위](next-work.md) · [서버 확인 기록](../qa/server-check.md)
 
 **14개 작업표 · 고유 태스크 326개 · 완료 153개 · 남음 173개 · 46.9%**
+
+## CORE-12 빌드 판정
+
+2026-12-24 기준 빌드 전제를 충족한 기능은 0/14다. [유물](../features/relic/tasks.md)은 REL-19 한 항목만 남았지만 EX23·TC85는 소멸 연출 도중 프로세스가 중단된 뒤 같은 저장에서 복제와 소모 복원을 확인해야 한다. 허용된 독립 플레이어 중단 경로가 없다. [장비](../features/equipment/tasks.md)와 [판매](../features/sell/tasks.md)는 각각 세 항목이 남았고 거래 후 외형 갱신과 5칸 일괄 판매 등 화면 확인이 필요하다.
+
+[격리 WebGL 절차](../../Tools/LocalPlay/README.md)에서 기본 검사는 Unity를 시작하지 않는다. [CORE-12](../features/currency/tasks.md)의 모의 인증 갱신과 저장 회귀는 통과했다. ce7e4cc6에서 Unity EditMode 1,924건이 모두 통과했다. 실제 WebGL·itch.io·청취는 미확인이다.
 
 ## 전체 회차 P0
 

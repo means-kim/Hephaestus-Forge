@@ -10,6 +10,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
     [SerializeField] private int _slot;
     [SerializeField] private CanvasGroup _image;
 
+    // 화면 크기가 바뀌면 월드 좌표가 달라지므로 부모 기준 위치를 기억한다.
     private Vector3 _origin;
     private float _originalAlpha;
     private bool _originalRaycasts;
@@ -78,7 +79,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
                 return;
             }
 
-            _origin = _image.transform.position;
+            _origin = _image.transform.localPosition;
             _originalAlpha = _image.alpha;
             _originalRaycasts = _image.blocksRaycasts;
             _dragging = true;
@@ -138,11 +139,11 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
             _bar.EndDrag();
             return;
         }
-        Vector3 start = _image.transform.position;
+        Vector3 start = _image.transform.localPosition;
         int generation = _generation;
         for (float t = 0; t < duration && _image != null; t += Time.unscaledDeltaTime)
         {
-            _image.transform.position = Vector3.Lerp(start, _origin, t / duration);
+            _image.transform.localPosition = Vector3.Lerp(start, _origin, t / duration);
             await UniTask.Yield(destroyCancellationToken);
             if (generation != _generation)
             {
@@ -182,7 +183,7 @@ public class StorageDragController : MonoBehaviour, IInitializePotentialDragHand
         {
             return;
         }
-        _image.transform.position = _origin;
+        _image.transform.localPosition = _origin;
         _image.alpha = _originalAlpha;
         _image.blocksRaycasts = _originalRaycasts;
     }

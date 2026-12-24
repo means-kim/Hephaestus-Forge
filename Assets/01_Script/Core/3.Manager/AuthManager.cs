@@ -139,6 +139,11 @@ public class AuthManager
         {
             await _authRepository.RefreshSessionAsync();
         }
+        catch (AuthFailureException exception) when (exception.Failure == AuthFailure.TooManyRequests)
+        {
+            // 갱신 한도는 세션 만료가 아니다. 재시도 횟수는 원래 요청의 정책에 맡긴다.
+            throw new RequestFailedException(RequestFailure.Transient, exception);
+        }
         catch (AuthFailureException exception)
         {
             if (Player != owner)

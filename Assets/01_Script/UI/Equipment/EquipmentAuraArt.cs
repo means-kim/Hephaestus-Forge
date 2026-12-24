@@ -21,7 +21,8 @@ public sealed class EquipmentAuraArt
         EquipmentGrade grade, bool glow)
     {
         Hide();
-        _flowMaterial = glow ? catalog.FlowMaterial : null;
+        _flowMaterial = glow && GameFeelShader.HasMask(catalog.FlowMaterial, "_FlowOffset")
+            ? catalog.FlowMaterial : null;
         _flowOffset = visual == null ? Vector2.zero : visual.FlowOffset;
         _riseSprite = grade == EquipmentGrade.Epic ? catalog.FindEffect("FX24") : null;
     }

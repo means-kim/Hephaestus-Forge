@@ -6,7 +6,72 @@ using UnityEngine.UI;
 public class ForgeArtTests
 {
     [Test]
-    public void ImpactLightsFollowOriginalRectsAndHideAfterContact()
+    public void MissingHeatMaskRestoresOriginalBackground()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/ForgeStage.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var view = instance.GetComponent<ForgeStageView>();
+            var fields = new SerializedObject(view);
+            var background = (Image)fields.FindProperty("_background").objectReferenceValue;
+            var original = background.material;
+            view.ShowStage(5);
+            Assert.AreNotSame(original, background.material);
+            fields.Update();
+            fields.FindProperty("_heatMask").objectReferenceValue = null;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            view.ShowStage(5);
+            Assert.AreSame(original, background.material);
+            Assert.That(background.sprite.name, Does.StartWith("BG05_"));
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
+    [Test]
+    public void MissingSwordMasksLeaveOriginalArtVisible()
+    {
+        const string Folder = "Assets/07_Data/Equipment/";
+        var catalog = Object.Instantiate(AssetDatabase.LoadAssetAtPath<EquipmentVisualCatalog>(Folder + "EquipmentVisualCatalog.asset"));
+        var flow = new Material(catalog.FlowMaterial);
+        var dissolve = new Material(AssetDatabase.LoadAssetAtPath<Material>(Folder + "BirthDissolve.mat"));
+        var body = new GameObject("Body").AddComponent<SpriteRenderer>();
+        var sword = new GameObject("Sword", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        try
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/03_Sprite/Equipment/E01_RustSword.png");
+            Assert.NotNull(sprite);
+            body.sprite = sword.sprite = sprite;
+            flow.SetTexture("_MaskTex", null);
+            dissolve.SetTexture("_MaskTex", null);
+            var fields = new SerializedObject(catalog);
+            fields.FindProperty("_flowMaterial").objectReferenceValue = flow;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            var aura = new EquipmentAuraArt();
+            aura.Equip(catalog, null, EquipmentGrade.Legendary, true);
+            aura.Draw(body, Color.white, 1, 1);
+            new BirthSilhouette().Draw(sword, dissolve, 4.8f);
+            Assert.IsNull(body.transform.Find("MK05"));
+            Assert.IsNull(sword.transform.Find("MK06"));
+            Assert.AreSame(sprite, body.sprite);
+            Assert.AreSame(sprite, sword.sprite);
+        }
+        finally
+        {
+            Object.DestroyImmediate(sword.gameObject);
+            Object.DestroyImmediate(body.gameObject);
+            Object.DestroyImmediate(catalog);
+            Object.DestroyImmediate(flow);
+            Object.DestroyImmediate(dissolve);
+        }
+    }
+
+    [TestCase("GameFeel/SH08ImpactLight", true)]
+    [TestCase("GameFlow/ForgeHeat", false)]
+    public void ImpactLightsFollowOriginalRectsAndHideAfterContact(string shaderPath, bool supported)
     {
         var root = new GameObject("SH08");
         var view = root.AddComponent<ForgeImpactLightView>();
@@ -28,9 +93,17 @@ public class ForgeArtTests
         {
             var anvil = Target("OBJ02_Anvil", "MK01_AnvilGlyph", "_anvil");
             var hammer = Target("OBJ01_Hammer", "MK02_HammerHeat", "_hammer");
-            Set("_shader", AssetDatabase.LoadAssetAtPath<Shader>("Assets/01_Script/UI/GameFeel/SH08ImpactLight.shader"));
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>($"Assets/01_Script/UI/{shaderPath}.shader");
+            Assert.NotNull(shader);
+            Set("_shader", shader);
             type.GetMethod("Awake", flags).Invoke(view, null);
             view.Draw(1f);
+            if (!supported)
+            {
+                Assert.IsNull(anvil.GetComponentInChildren<RawImage>(true));
+                Assert.IsNull(hammer.GetComponentInChildren<RawImage>(true));
+                return;
+            }
             foreach (var image in new[] { anvil, hammer })
             {
                 var layer = image.GetComponentInChildren<RawImage>(true);

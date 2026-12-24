@@ -111,6 +111,41 @@ public class CodexTests
         }
     }
 
+    [Test]
+    public void ResizeKeepsBookInsideBlockerAndDismissesLinkHint()
+    {
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Codex/Codex.prefab");
+        var root = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var view = root.GetComponent<CodexView>();
+            const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var book = (GameObject)typeof(CodexView).GetField("_book", Flags).GetValue(view);
+            book.SetActive(true);
+            var surface = (RectTransform)book.transform.GetChild(0);
+            var link = book.GetComponentInChildren<CodexLinkView>(true);
+            var tip = (Component)typeof(CodexLinkView).GetField("_tooltip", Flags).GetValue(link);
+            void Resize(float width, float height)
+            {
+                ((RectTransform)root.transform).sizeDelta = new Vector2(width, height);
+                typeof(CodexView).GetMethod("OnRectTransformDimensionsChange", Flags).Invoke(view, null);
+                typeof(CodexView).GetMethod("LateUpdate", Flags).Invoke(view, null);
+            }
+            link.OnPointerEnter(null);
+            Assert.IsTrue(tip.gameObject.activeSelf);
+            Resize(1080, 1920);
+            Assert.IsFalse(tip.gameObject.activeSelf);
+            Assert.LessOrEqual(surface.rect.width * surface.localScale.x, 1080.01f);
+            Assert.AreEqual(Vector3.one, book.transform.localScale);
+            Resize(1920, 1080);
+            Assert.AreEqual(Vector3.one, surface.localScale);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase(null)]
     [TestCase("discovered")]
     public void UnregisteredEquipmentShowsOnlyItsNumberLevelAndHint(string status)
