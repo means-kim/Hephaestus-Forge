@@ -1,4 +1,8 @@
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -199,7 +203,7 @@ public class ShopMiniTests
 
     [TestCase("대장장이의 부적", false)]
     [TestCase("행운의 청동 동전", true)]
-    public void PopupKeepsPriceOnItsOwnLineAfterFirstPurchase(string name, bool purchased)
+    public void PopupShowsPriceLineOnlyForUnsoldShortage(string name, bool purchased)
     {
         var card = new ShopCard
         {
@@ -208,7 +212,7 @@ public class ShopMiniTests
         };
         card.Evaluate(purchased, true, 0);
         string price = purchased ? "1 에테르" : "<color=#FF6666>1 에테르</color>";
-        Assert.AreEqual($"{name}\n{price}\n효과", card.Description());
+        Assert.AreEqual(purchased ? "효과" : $"{price}\n효과", card.Description());
         var mini = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false);
         Assert.AreEqual($"일반 · {name} · <nobr>{price}</nobr>\n효과", mini.Tooltip);
         Assert.AreEqual(purchased ? "구매 완료" : price, mini.Label);
@@ -438,9 +442,9 @@ public class ShopMiniTests
             card.Evaluate(false, true, 3);
             view.Show(card);
             Assert.AreEqual("5 에테르 부족", label.text);
-            // UI08_Confirm 중앙색에 버튼의 비활성 색을 곱하고 PN05_Card 중앙색 위에 겹친 색이다.
+            // UI07_Sale 중앙색에 버튼의 비활성 색을 곱하고 PN05_Card 중앙색 위에 겹친 색이다.
             var tint = purchase.colors.disabledColor;
-            var button = (((Color)new Color32(59, 209, 187, 255)).linear * tint.linear).gamma;
+            var button = (((Color)new Color32(255, 185, 52, 255)).linear * tint.linear).gamma;
             var behind = Over(new Color32(66, 41, 66, 255), button, tint.a);
             Assert.Less(Contrast(original, behind), 4.5f);
             Assert.GreaterOrEqual(Contrast(label.color, behind), 4.5f);
@@ -453,6 +457,157 @@ public class ShopMiniTests
         finally
         {
             Object.DestroyImmediate(view.gameObject);
+        }
+    }
+
+    [TestCase("common", 8, true, "구매", "UI07_Sale", "UI14_Relic_1")]
+    [TestCase("rare", 8, false, "교체 구매", "UI08_Confirm", "UI14_Relic_2")]
+    [TestCase("legendary", 3, true, "5 에테르 부족", "UI07_Sale", "UI14_Relic_3")]
+    public void PopupCardFollowsMockupForGradePriceAndLock(string grade, int ether, bool space, string text, string plate, string frame)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var view = Object.Instantiate(prefab.GetComponentInChildren<ShopCardView>(true));
+        try
+        {
+            var fields = new SerializedObject(view);
+            T Get<T>(string name) where T : Object => (T)fields.FindProperty(name).objectReferenceValue;
+            var card = new ShopCard
+            {
+                Slot = new ShopSlotDto(),
+                Relic = new RelicDto { Name = "시험", Grade = grade, Price = 8, EffectText = "효과" },
+                Choices = space ? System.Array.Empty<ShopReplacement>() : new[] { new ShopReplacement(new RelicMovePreview(), ether, 8, 999) }
+            };
+            card.Evaluate(false, space, ether);
+            view.Show(card);
+            bool sellable = ether >= 8;
+            Assert.AreEqual("시험", Get<TMP_Text>("_name").text);
+            Assert.AreEqual(text, Get<TMP_Text>("_purchaseLabel").text);
+            Assert.AreEqual("8", Get<TMP_Text>("_price").text);
+            Assert.AreEqual(sellable, Get<TMP_Text>("_price").gameObject.activeSelf);
+            Assert.AreEqual(sellable, Get<GameObject>("_priceIcon").activeSelf);
+            Assert.AreEqual(plate, Get<Button>("_purchase").image.sprite.name);
+            Assert.AreEqual(frame, Get<Image>("_frame").sprite.name);
+            Assert.AreEqual("IC12_Unlock", Get<Button>("_toggle").image.sprite.name);
+
+            card.Slot.IsLocked = true;
+            view.Show(card);
+            Assert.AreEqual("IC11_Lock", Get<Button>("_toggle").image.sprite.name);
+        }
+        finally
+        {
+            Object.DestroyImmediate(view.gameObject);
+        }
+    }
+
+    [Test]
+    public void PopupKeepsBothCloseButtonsAndFitsSmallestCanvas()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var surface = (RectTransform)prefab.transform.Find("Popup/Surface");
+        foreach (string name in new[] { "Close", "CloseButton" })
+        {
+            var click = surface.Find(name).GetComponent<Button>().onClick;
+            Assert.AreEqual(1, click.GetPersistentEventCount());
+            Assert.AreEqual("Close", click.GetPersistentMethodName(0));
+        }
+        // 16:9는 1920×1080, 1440×1080은 약 1662×1247인 캔버스다. 둘 다 들어가야 한다.
+        foreach (RectTransform child in surface)
+        {
+            var half = child.sizeDelta / 2;
+            Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.x) + half.x, 830, child.name);
+            Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.y) + half.y, 540, child.name);
+        }
+
+        // 카드가 안쪽 기둥을 덮지 않고, 하늘 판의 양끝은 기둥 몸통 뒤에 숨는다.
+        var cards = (RectTransform)surface.Find("Cards");
+        float edge = 0;
+        foreach (RectTransform card in cards)
+        {
+            edge = Mathf.Max(edge, Mathf.Abs(card.anchoredPosition.x) + card.sizeDelta.x / 2);
+        }
+        foreach (string name in new[] { "PillarLeft", "PillarRight" })
+        {
+            var pillar = (RectTransform)surface.Find(name);
+            var column = (RectTransform)pillar.Find("Column");
+            float center = Mathf.Abs(pillar.anchoredPosition.x);
+            Assert.Less(edge, center - pillar.sizeDelta.x / 2, name);
+            float inner = Mathf.Abs(pillar.anchoredPosition.x + column.anchoredPosition.x) - column.sizeDelta.x / 2;
+            float sky = ((RectTransform)surface.Find("Sky")).sizeDelta.x / 2;
+            Assert.That(sky, Is.InRange(inner, inner + column.sizeDelta.x), name);
+        }
+    }
+
+    [Test]
+    public void LongestButtonTextKeepsSideMargin()
+    {
+        const float Margin = 30f;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            var popup = Object.Instantiate(prefab, canvas.transform, false).transform.Find("Popup");
+            var confirm = (RectTransform)popup.Find("Replace/Surface/Confirm");
+            float width = confirm.GetComponentInChildren<TMP_Text>(true).GetPreferredValues("대상 선택 필요").x;
+            Assert.LessOrEqual(width + Margin * 2, confirm.sizeDelta.x);
+
+            foreach (Transform card in popup.Find("Surface/Cards"))
+            {
+                var buy = (RectTransform)card.Find("Buy");
+                float content = buy.Find("Label").GetComponent<TMP_Text>().GetPreferredValues("교체 구매").x
+                    + buy.Find("Price").GetComponent<TMP_Text>().GetPreferredValues("10").x
+                    + buy.Find("EtherIcon").GetComponent<LayoutElement>().preferredWidth
+                    + buy.GetComponent<HorizontalLayoutGroup>().spacing * 2;
+                Assert.LessOrEqual(content + Margin * 2, buy.sizeDelta.x);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
+    // 실제 유물 설명에 가격 줄과 시너지 줄이 모두 붙어도 스크롤 없이 끝까지 보여야 한다.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void EveryRelicDescriptionIsFullyVisibleWithExtraLines(bool equipped)
+    {
+        string path = Path.Combine(Application.dataPath, "../supabase/migrations/20261222153000_relic_rules.sql");
+        var relics = Regex.Matches(File.ReadAllText(path), @"'relic', *'relics', *\d+, *'(\{.*\})'")
+            .Cast<Match>().Select(match => JsonSerializer.Deserialize<RelicDto>(match.Groups[1].Value)).ToArray();
+        Assert.AreEqual(20, relics.Length);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            var shop = Object.Instantiate(prefab, canvas.transform, false);
+            foreach (var view in shop.GetComponentsInChildren<ShopCardView>(true))
+            {
+                var label = (TMP_Text)new SerializedObject(view).FindProperty("_description").objectReferenceValue;
+                float height = ((RectTransform)label.transform.parent).rect.height;
+                view.Bind(() => { }, () => { });
+                // 자동 축소에 기대지 않고 원래 글자 크기로 높이를 잰다.
+                label.enableAutoSizing = false;
+                foreach (var relic in relics)
+                {
+                    var card = new ShopCard
+                    {
+                        Slot = new ShopSlotDto { RelicId = relic.RelicId },
+                        Relic = relic,
+                        Candidates = new[] { "S01" }
+                    };
+                    card.Evaluate(equipped, true, 0);
+                    view.Show(card);
+                    StringAssert.Contains($"{relic.Price} 에테르", label.text);
+                    StringAssert.EndsWith("\n시너지 완성 가능", label.text);
+                    float needed = label.GetPreferredValues(label.text, label.rectTransform.rect.width, 0).y;
+                    Assert.Greater(needed, 0);
+                    Assert.LessOrEqual(needed, height, $"{relic.RelicId} {relic.Name}");
+                }
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
         }
     }
 
