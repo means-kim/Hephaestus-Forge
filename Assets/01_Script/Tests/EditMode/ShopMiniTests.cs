@@ -210,8 +210,44 @@ public class ShopMiniTests
         string price = purchased ? "1 에테르" : "<color=#FF6666>1 에테르</color>";
         Assert.AreEqual($"{name}\n{price}\n효과", card.Description());
         var mini = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false);
-        Assert.AreEqual($"일반 · {name} · {price}\n효과", mini.Tooltip);
+        Assert.AreEqual($"일반 · {name} · <nobr>{price}</nobr>\n효과", mini.Tooltip);
         Assert.AreEqual(purchased ? "구매 완료" : price, mini.Label);
+    }
+
+    [TestCase(0, "")]
+    [TestCase(0, "\n갱신 · 1 에테르\n첫 새 상품\n일반 70% · 희귀 25% · 전설 5%")]
+    [TestCase(1, "")]
+    public void TooltipKeepsPriceAndUnitOnOneLine(int ether, string refreshInfo)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var source = prefab.GetComponentInChildren<ShopMiniView>(true);
+        var original = (TMP_Text)new SerializedObject(source).FindProperty("_tooltip").objectReferenceValue;
+        var card = new ShopCard
+        {
+            Slot = new ShopSlotDto(),
+            Relic = new RelicDto { Name = "불굴의 쐐기", Price = 1, EffectText = "실패 5회마다 성공 +1%p, 최대 +10%p" }
+        };
+        card.Evaluate(false, true, ether);
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            var tooltip = Object.Instantiate(original, canvas.transform, false);
+            tooltip.gameObject.SetActive(true);
+            // ShopMiniView.Bind가 갱신 정보를 위해 넓히는 높이다.
+            tooltip.rectTransform.sizeDelta += new Vector2(0, 76);
+            tooltip.text = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false).Tooltip + refreshInfo;
+            tooltip.ForceMeshUpdate(true, true);
+            string parsed = tooltip.GetParsedText();
+            int price = parsed.IndexOf("1 에테르", System.StringComparison.Ordinal);
+            Assert.GreaterOrEqual(price, 0);
+            var characters = tooltip.textInfo.characterInfo;
+            Assert.AreEqual(characters[price].lineNumber, characters[price + 4].lineNumber);
+            Assert.IsFalse(tooltip.isTextOverflowing);
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
     }
 
     // SHP-TC-63, 65~67. 잠금은 가격과 구매 조건을 바꾸지 않는다.
