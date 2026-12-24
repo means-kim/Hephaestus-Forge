@@ -22,7 +22,11 @@ public class RelicSlotView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
 
     public void Show(UserRelicDto item, Color color, bool synergy, Sprite icon = null)
     {
-        _effects?.RefreshOwner(item, _counter.rectTransform);
+        // 관리창의 큰 칸에는 연출 레이어가 없다.
+        if (_effects != null)
+        {
+            _effects.RefreshOwner(item, _counter.rectTransform);
+        }
         _frame.color = color;
         if (_icon != null)
         {

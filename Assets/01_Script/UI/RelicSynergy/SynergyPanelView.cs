@@ -14,9 +14,11 @@ public class SynergyPanelView : MonoBehaviour
     [SerializeField] private TMP_Text _activeCount;
     [SerializeField] private SynergyBadgeView[] _rows;
     [SerializeField] private SynergyBadgeView[] _hud;
+    [SerializeField] private SynergyFocusView _focus;
     [SerializeField] private SynergyActivationEffectView _completion;
     [SerializeField] private SynergyTriggerEffectView[] _triggers;
 
+    private RelicBarView _bar;
     private Func<UniTask<SynergyStatus[]>> _status;
     private Func<int, UniTask<RelicStatSummary>> _summary;
     private SynergyConfigDto _config;
@@ -68,6 +70,7 @@ public class SynergyPanelView : MonoBehaviour
 
         _snapshot = status;
         _slots = summary.Slots;
+        BindBar();
         var owned = new HashSet<string>(summary.Slots.Select(s => s.RelicId));
         int active = 0;
         int row = 0;
@@ -81,7 +84,7 @@ public class SynergyPanelView : MonoBehaviour
             {
                 var badge = _hud[active++];
                 badge.Show(_catalog, rule, false);
-                badge.BindRelated(GetComponentInParent<RelicBarView>(), rule, details);
+                badge.BindRelated(_bar, rule, details);
             }
         }
 
@@ -96,6 +99,39 @@ public class SynergyPanelView : MonoBehaviour
         {
             _rows[row].gameObject.SetActive(false);
         }
+        ShowFocus();
+    }
+
+    private void BindBar()
+    {
+        if (_bar != null)
+        {
+            return;
+        }
+        _bar = GetComponentInParent<RelicBarView>();
+        if (_bar != null)
+        {
+            _bar.SelectionChanged += ShowFocus;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (_bar != null)
+        {
+            _bar.SelectionChanged -= ShowFocus;
+        }
+    }
+
+    // 이동 직후에도 선이 맞도록 장착 위치는 유물 바의 최신 배치를 쓴다.
+    private void ShowFocus()
+    {
+        if (_focus == null || _bar == null)
+        {
+            return;
+        }
+        var status = SynergyDisplay.Focus(_snapshot, _rule, _bar.SelectedRelicId);
+        _focus.Show(_catalog, status, status == null ? null : _rule(status.SynergyId), _bar.Slots);
     }
 
     // ShopEffectView가 유물 획득 연출 직후 호출한다.
