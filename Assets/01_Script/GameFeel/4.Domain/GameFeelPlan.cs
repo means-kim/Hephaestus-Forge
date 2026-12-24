@@ -19,13 +19,10 @@ public sealed class GameFeelPlan
     public GameFeelFocus Focus { get; }
     public IReadOnlyList<GameFeelEvent> FollowUps { get; }
     public int ShakePixels { get; }
-    public float ShakeSeconds => ShakePixels switch
-    {
-        0 => 0,
-        // 일반 타격은 접촉(140ms)부터 다음 입력(200ms)까지 반동을 보여 준다.
-        1 => 0.06f,
-        _ => 0.045f + (ShakePixels - 1) * 0.025f
-    };
+    public float ShakeSeconds => ShakePixels == 0 ? 0 : 0.045f + (ShakePixels - 1) * 0.025f;
+    // 일반 성공·실패·미끄러짐은 떨림 대신 위아래 한 번의 반동으로 구분한다.
+    public bool Recoil => ShakePixels == 2
+        && Input.Result is GameFeelResult.Success or GameFeelResult.Failure or GameFeelResult.Slip;
     public bool Zoom => Focus is GameFeelFocus.Final or GameFeelFocus.GreatSuccess
         || Input.Has(GameFeelEvent.Milestone);
     public bool Flash => Focus != GameFeelFocus.Final && (Zoom || Focus == GameFeelFocus.Growth);
@@ -56,7 +53,7 @@ public sealed class GameFeelPlan
         {
             return 2;
         }
-        return Input.Result == GameFeelResult.None ? 0 : 1;
+        return Input.Result == GameFeelResult.None ? 0 : 2;
     }
 
     private IReadOnlyList<GameFeelEvent> Order()

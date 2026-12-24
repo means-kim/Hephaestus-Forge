@@ -305,12 +305,12 @@ public sealed class GameFeelView : MonoBehaviour
             return Vector2.zero;
         }
         float progress = elapsed / _plan.ShakeSeconds;
-        if (_plan.ShakePixels == 1)
+        if (_plan.Recoil)
         {
             // 첫 접촉 프레임이 파형의 영점에 걸려도 약한 타격이 사라지지 않게 한다.
             float kick = contactFrame ? 1 : Mathf.Cos(progress * Mathf.PI * 2) * (1 - progress);
             float sign = _plan.Input.Result == GameFeelResult.Success ? 1 : -1;
-            return Vector2.up * (sign * unit * kick);
+            return Vector2.up * (sign * unit * _plan.ShakePixels * kick);
         }
         var direction = new Vector2(Mathf.Sin(elapsed * 97) * 0.25f, -Mathf.Cos(elapsed * 145));
         return direction * (unit * _plan.ShakePixels * (1 - progress));

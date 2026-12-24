@@ -32,12 +32,12 @@ public class GameFeelTests
                 Advance(0.033f);
                 Assert.AreEqual(rest, frame.anchoredPosition);
                 Advance(0.033f);
-                Assert.AreEqual(rest + UnityEngine.Vector2.up * direction, frame.anchoredPosition);
+                Assert.AreEqual(rest + UnityEngine.Vector2.up * (2 * direction), frame.anchoredPosition);
                 Assert.AreEqual(UnityEngine.Vector3.one, frame.localScale);
                 Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
             }
             Strike("first");
-            Advance(0.034f);
+            Advance(0.045f);
             Assert.AreEqual(rest, frame.anchoredPosition);
             Strike("second");
             feel.Cancel();
@@ -309,6 +309,19 @@ public class GameFeelTests
         Assert.AreEqual("B03", plan.Input.Slots[2].Id);
         CollectionAssert.AreEqual(new[] { GameFeelEvent.Combo, GameFeelEvent.Growth, GameFeelEvent.Record },
             plan.FollowUps);
+    }
+
+    [TestCase(GameFeelResult.Success, 2, true)]
+    [TestCase(GameFeelResult.Failure, 2, true)]
+    [TestCase(GameFeelResult.Slip, 2, true)]
+    [TestCase(GameFeelResult.GreatFailure, 2, false)]
+    [TestCase(GameFeelResult.GreatSuccess, 3, false)]
+    [TestCase(GameFeelResult.Destroyed, 4, false)]
+    public void 일반_타격은_보이되_대성공보다_약하게_흔들린다(GameFeelResult result, int pixels, bool recoil)
+    {
+        var plan = new GameFeelPlan(new GameFeelInput("run", "hit", result));
+        Assert.AreEqual(pixels, plan.ShakePixels);
+        Assert.AreEqual(recoil, plan.Recoil);
     }
 
     [TestCase(GameFeelResult.Success)]
