@@ -1612,6 +1612,60 @@ public class CodexTests
         open.Close();
     }
 
+    [TestCase("relic")]
+    [TestCase("synergy")]
+    public void ResumeDuringCoverKeepsNewAccountUnreadUntilReopened(string bookmark)
+    {
+        var root = new GameObject("Codex session");
+        root.SetActive(false);
+        try
+        {
+            var status = new RequestStatusManager();
+            var buffs = new BuffManager(status, new BuffTimer(() => 0));
+            var manager = new CodexManager(_master, null, buffs, status, null);
+            string account = "first";
+            manager.RequestContext = () => (account, "run");
+            manager.Resume(State());
+            var open = new OpenCodexUseCase(manager);
+            var view = root.AddComponent<CodexView>();
+            var binder = root.AddComponent<CodexBinder>();
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            typeof(CodexView).GetField("_open", Fields).SetValue(view, open);
+            typeof(CodexBinder).GetField("_book", Fields).SetValue(binder, view);
+            var resume = typeof(CodexBinder).GetMethod("OnResumed", Fields);
+            manager.Resumed += () => resume.Invoke(binder, null);
+            var session = typeof(CodexView).GetField("_session", Fields);
+            var previous = session.GetValue(view);
+            Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
+            open.MarkCover();
+            Assert.IsFalse(open.AdvanceCover(0, true));
+            Assert.IsFalse(open.AdvanceCover(0.5, true));
+
+            account = "second";
+            var next = State();
+            next.LastCategory = bookmark;
+            manager.Resume(next);
+            Assert.AreNotEqual(previous, session.GetValue(view));
+            Assert.IsFalse(open.IsOpen);
+            Assert.IsFalse(status.IsInputLocked);
+            Assert.IsFalse(open.CoverSeen);
+            Assert.AreEqual(2, manager.Unread);
+
+            Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
+            open.MarkCover();
+            Assert.IsFalse(open.AdvanceCover(2, true));
+            Assert.IsTrue(open.AdvanceCover(3.5, true));
+            manager.Display(open.LastCategory);
+            Assert.AreEqual(1, manager.Unread);
+            Assert.IsTrue(next.Entries.Single(entry => entry.Category != bookmark).IsNew);
+            open.Close();
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void ReopeningRestoresCoverBookmarkAndOnlyUnconfirmedReads()
     {
