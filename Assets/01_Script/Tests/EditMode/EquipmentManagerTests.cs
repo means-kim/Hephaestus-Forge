@@ -139,6 +139,21 @@ public class EquipmentManagerTests
             Assert.AreEqual("uncommon", grade.text);
             Assert.AreSame(catalog.GetFrame("frame_uncommon"), frame.sprite);
             Assert.AreEqual("rare", stored.Execute()[1].GradeName);
+            AssertColors("#34D5BF", "#34D5BF");
+            // 일반 등급은 글자만 밝게 하고 테두리는 등급 색을 유지한다. 승급하면 원래 색으로 돌아온다.
+            Apply(Active.Replace("\"current_level\":17", "\"current_level\":4"));
+            Assert.AreEqual("common", grade.text);
+            AssertColors("#DCDCDC", "#929292");
+            Apply(Active);
+            AssertColors("#34D5BF", "#34D5BF");
+
+            void AssertColors(string text, string border)
+            {
+                string Hex(UnityEngine.Color color) => "#" + UnityEngine.ColorUtility.ToHtmlStringRGB(color);
+                Assert.AreEqual(text, Hex(name.color));
+                Assert.AreEqual(text, Hex(grade.color));
+                Assert.AreEqual(border, Hex(frame.color));
+            }
         }
         finally
         {

@@ -44,7 +44,7 @@ public static class EquipmentTestData
             DisplayName = grade.Grade,
             MinLevel = grade.MinLevel,
             MaxLevel = grade.MaxLevel,
-            ColorHex = "#34D5BF",
+            ColorHex = index == 0 ? "#929292" : "#34D5BF",
             EnableAura = index >= 2,
             FrameAssetKey = $"frame_{grade.Grade}"
         }).ToList();
