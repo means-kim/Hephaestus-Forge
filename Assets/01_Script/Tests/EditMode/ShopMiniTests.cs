@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -20,7 +21,9 @@ public class ShopMiniTests
             var data = new PointerEventData(null) { eligibleForClick = true };
             hint.OnPointerDown(data);
             Assert.IsTrue(data.eligibleForClick);
-            root.SendMessage("CancelPendingInput");
+            var cancel = typeof(ShopPopupView).GetMethod("CancelPendingInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(cancel);
+            cancel.Invoke(root.GetComponent<ShopPopupView>(), null);
             Assert.IsFalse(data.eligibleForClick);
             hint.OnPointerUp(data);
 
