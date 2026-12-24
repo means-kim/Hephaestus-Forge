@@ -152,6 +152,8 @@ public class SaveMenuFocusTests
 
     private static void AssertPair(Button upper, Button lower)
     {
+        AssertBorder(upper);
+        AssertBorder(lower);
         Assert.AreEqual(Navigation.Mode.Explicit, upper.navigation.mode);
         Assert.AreEqual(Navigation.Mode.Explicit, lower.navigation.mode);
         Assert.AreSame(lower, upper.navigation.selectOnDown);
@@ -162,11 +164,31 @@ public class SaveMenuFocusTests
 
     private static void AssertAlone(Button button)
     {
+        AssertBorder(button);
         Assert.AreEqual(Navigation.Mode.Explicit, button.navigation.mode);
         Assert.IsNull(button.navigation.selectOnUp);
         Assert.IsNull(button.navigation.selectOnDown);
         Assert.IsNull(button.navigation.selectOnLeft);
         Assert.IsNull(button.navigation.selectOnRight);
+    }
+
+    private static void AssertBorder(Button button)
+    {
+        var focus = button.GetComponent<AudioToggleFocus>();
+        Assert.NotNull(focus);
+        Assert.AreEqual(4, button.transform.childCount);
+        focus.OnSelect(null);
+        foreach (Transform side in button.transform)
+        {
+            var image = side.GetComponent<Image>();
+            Assert.IsTrue(image.enabled);
+            Assert.IsFalse(image.raycastTarget);
+        }
+        focus.OnDeselect(null);
+        foreach (Transform side in button.transform)
+        {
+            Assert.IsFalse(side.GetComponent<Image>().enabled);
+        }
     }
 
     private static object Selection(object view) => view.GetType().GetField("_selection", Fields).GetValue(view);
@@ -189,6 +211,7 @@ public class SaveMenuFocusTests
     private Button AddButton(object view, string field, Transform parent)
     {
         var button = Add(field, parent).AddComponent<Button>();
+        button.targetGraphic = button.gameObject.AddComponent<Image>();
         Set(view, field, button);
         return button;
     }
