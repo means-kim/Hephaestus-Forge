@@ -73,7 +73,11 @@ public class StorageManager
 
     public SalePreview Preview(int index) => _sell.Preview(new[] { _equipment.Storage[index] });
 
-    public SaleSummary Summary(SellResponseDto sale) => _sell.CreateSummary(sale);
+    // 판매한 칸은 곧바로 새 장비로 채워지므로 거래 결과의 위치로 강조와 보상 출발점을 정한다.
+    public SaleSummary Summary(StorageResponseDto result)
+    {
+        return new SaleSummary(result.Sale, _currency.Balance, new[] { (result.Sale.Sold[0].EquipmentId, result.SlotIndex) });
+    }
 
     // 개별·일괄 판매 확인 중에는 상점 등 다른 메뉴를 열지 못하게 한다.
     public async UniTask<bool> ConfirmStoredSaleAsync(SalePreview sale, Func<SalePreview, UniTask<bool>> confirm)

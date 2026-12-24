@@ -1562,6 +1562,48 @@ public class EnhanceStorageTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
+    // 판매 후 보관도 판매한 칸에서 보상이 나오고, 상한을 넘은 에테르는 실수령과 소멸량으로 나뉜다.
+    [Test]
+    public void SaleBeforeStoreShowsSoldSlotAndReceivedReward()
+    {
+        var items = Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray();
+        Restore(15, items);
+        var sold = items[3].InstanceId;
+        var next = Guid.NewGuid();
+        items[3] = Item(_active, 15, 3);
+        var changes = Changes(next, 0, items);
+        changes["currency"] = new { gold = 39405, ether = 999, run_stats = new { }, lifetime_stats = new { } };
+        _exchange.Changes = JsonSerializer.SerializeToElement(changes);
+        _exchange.StoreResult = new StorageResponseDto
+        {
+            Action = "sell_and_store",
+            StoredEquipmentId = _active,
+            SlotIndex = 3,
+            NewEquipmentId = next,
+            Sale = new SellResponseDto
+            {
+                SaleType = "stored",
+                TotalGold = 38405,
+                TotalEther = 1,
+                EtherOverflow = 7,
+                Sold = new[] { new SoldItemDto { EquipmentId = sold, Gold = 38405, Ether = 8 } }
+            }
+        };
+        SaleSummary shown = null;
+        Assert.IsTrue(_storage.SellAndStoreAsync(3, _ => UniTask.FromResult(true), result =>
+        {
+            shown = _storage.Summary(result);
+            return UniTask.CompletedTask;
+        }).GetAwaiter().GetResult().Success);
+        CollectionAssert.AreEqual(new[] { 3 }, shown.SoldSlots);
+        Assert.AreEqual(0, shown.RewardIndex(0, false));
+        Assert.AreEqual(0, shown.RewardIndex(0, true));
+        Assert.AreEqual(1, shown.Changes[1].Actual);
+        Assert.AreEqual(7, shown.Changes[1].Overflow);
+        Assert.AreEqual(998, shown.Changes[1].Previous);
+        Assert.AreEqual(999, shown.Changes[1].Current);
+    }
+
     [TestCase("restore")]
     [TestCase("logout")]
     [TestCase("same")]

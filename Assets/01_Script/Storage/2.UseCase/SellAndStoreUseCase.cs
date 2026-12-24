@@ -20,7 +20,7 @@ public class SellAndStoreUseCase
     {
         return _storage.SellAndStoreAsync(index, confirm, async result =>
         {
-            await _saleEffect.ExecuteAsync(_storage.Summary(result.Sale));
+            await _saleEffect.ExecuteAsync(_storage.Summary(result));
             if (_equipmentEffect == null)
             {
                 await play(result);
