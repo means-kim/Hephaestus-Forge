@@ -9,6 +9,8 @@ using UnityEngine.UI;
 
 public class StorageSlotBarView : MonoBehaviour
 {
+    // 막대 안내는 한 줄 높이라서 두 줄로 넘어가지 않게 짧게 쓴다.
+    private const string StoreBlocked = "최초 지급 단계보다 높은 장비만 보관할 수 있습니다.";
     [SerializeField] private AudioClip _panelOpenSound;
     [SerializeField] private AudioClip _chestCloseSound;
     [SerializeField] private AudioClip _storeSound;
@@ -130,7 +132,7 @@ public class StorageSlotBarView : MonoBehaviour
         {
             if (point == DragPoint.ActiveEquipment)
             {
-                _notice.text = "최초 지급 단계보다 높고 +100 미만인 장비만 보관할 수 있습니다.";
+                _notice.text = StoreBlocked;
             }
             return false;
         }
@@ -367,7 +369,7 @@ public class StorageSlotBarView : MonoBehaviour
                         view => _swapPopup.ConfirmAsync(view, index, _combo(), _sprite), PlayAsync);
                     break;
                 default:
-                    _message = _notice.text = "최초 지급 단계보다 높고 +100 미만인 장비만 보관할 수 있습니다.";
+                    _message = _notice.text = StoreBlocked;
                     return;
             }
 

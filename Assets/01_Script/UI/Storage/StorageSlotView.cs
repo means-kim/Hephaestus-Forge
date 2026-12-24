@@ -36,13 +36,14 @@ public class StorageSlotView : MonoBehaviour
         _button.onClick.AddListener(() => click(index));
     }
 
+    // 상세·만석 창의 긴 이름은 번호와 한 줄에 들어가지 않으므로 아래 줄에 따로 쓴다.
     public static string SlotLabel(int index, EquipmentDisplay item, bool compact)
     {
         if (item == null)
         {
             return $"{index + 1}  빈칸";
         }
-        return compact ? $"{index + 1}  +{item.Level}" : $"{index + 1}  +{item.Level} {item.Name}";
+        return compact ? $"{index + 1}  +{item.Level}" : $"{index + 1}  +{item.Level}\n{item.Name}";
     }
 
     public void Render(int index, EquipmentDisplay item, bool selected, Func<string, Sprite> sprite,
