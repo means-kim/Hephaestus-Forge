@@ -88,6 +88,12 @@ public class AnalyticsWiringTests
             ShowMenu();
         }
         SignIn("first", "pending");
+        Assert.That(consent.gameObject.activeSelf, Is.False);
+        if (!consentFirst)
+        {
+            Assert.That(menu.interactable, Is.True);
+        }
+        _consentBinder.OpenSettings();
         Assert.That(consent.gameObject.activeSelf, Is.True);
         if (consentFirst)
         {
@@ -320,6 +326,21 @@ public class AnalyticsWiringTests
         }
     }
 
+    [TestCase("pending", "분석 참여 꺼짐")]
+    [TestCase("declined", "분석 참여 꺼짐")]
+    [TestCase("accepted", "분석 참여 켜짐")]
+    public void 재로그인하면_설정을_자동으로_열지_않고_저장된_참여_상태를_표시한다(string status, string label)
+    {
+        SignIn("first", status);
+        _consentBinder.OpenSettings();
+        Call(_consentBinder, "SignOut");
+        SignIn("second", status);
+        Assert.That(Find<AnalyticsConsentView>().gameObject.activeSelf, Is.False);
+        var consent = (AnalyticsConsentUseCase)Get(_consentBinder, "_consentUseCase");
+        Assert.That(AnalyticsText.GetSettingsLabel(consent.Status), Is.EqualTo(label));
+        Assert.That(_repository.Sent, Is.Empty);
+    }
+
     [TestCase(null)]
     [TestCase("pending")]
     [TestCase("declined")]
@@ -330,9 +351,11 @@ public class AnalyticsWiringTests
             SignIn("first", status);
         }
 
+        Assert.That(Find<AnalyticsConsentView>().gameObject.activeSelf, Is.False);
         Act();
         Assert.That(_events.WaitingCount, Is.EqualTo(0));
         Assert.That(Flush(), Is.Empty);
+        Assert.That(_repository.Sent, Is.Empty);
     }
 
     [Test]

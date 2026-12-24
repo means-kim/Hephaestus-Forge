@@ -39,8 +39,9 @@ public class AnalyticsConsentViewTests
     public void 상세_보기만_열고_닫으면_선택_대기를_유지한다()
     {
         Assert.That(_view.gameObject.activeSelf, Is.False);
-        _view.Show(false);
-        Assert.That(Find("Card/Close").activeSelf, Is.False);
+        _view.Show();
+        Assert.That(Find("Card/Close").activeSelf, Is.True);
+        Assert.That(GetText("Card/Status"), Does.Contain("꺼짐"));
 
         Click("Card/Detail");
         Assert.That(Find("Detail").activeSelf, Is.True);
@@ -50,19 +51,40 @@ public class AnalyticsConsentViewTests
         Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Pending));
         Assert.That(_repository.Count, Is.EqualTo(0));
         Assert.That(_visibility, Is.EqualTo(new[] { true }));
+        Click("Card/Close");
+        Assert.That(_consent.Status, Is.EqualTo(AnalyticsParticipation.Pending));
+        Assert.That(_repository.Count, Is.Zero);
+    }
+
+    [Test]
+    public void 설정에서_참여를_켰다가_끄면_타이틀과_설정의_표시가_함께_바뀐다()
+    {
+        Assert.That(AnalyticsText.GetSettingsLabel(_consent.Status), Is.EqualTo("분석 참여 꺼짐"));
+        _view.Show();
+        Click("Card/Accept");
+        _view.Show();
+        Assert.That(_consent.IsCollecting, Is.True);
+        Assert.That(AnalyticsText.GetSettingsLabel(_consent.Status), Is.EqualTo("분석 참여 켜짐"));
+        Assert.That(GetText("Card/Status"), Does.Contain("켜짐"));
+        Click("Card/Decline");
+        _view.Show();
+        Assert.That(_consent.IsCollecting, Is.False);
+        Assert.That(AnalyticsText.GetSettingsLabel(_consent.Status), Is.EqualTo("분석 참여 꺼짐"));
+        Assert.That(GetText("Card/Status"), Does.Contain("꺼짐"));
+        Assert.That(_repository.Count, Is.EqualTo(2));
     }
 
     [TestCase("Card/Accept", AnalyticsParticipation.Accepted)]
     [TestCase("Card/Decline", AnalyticsParticipation.Declined)]
     public void 고르면_저장하고_닫으며_설정에서는_현재_상태와_닫기를_보여_준다(string button, AnalyticsParticipation expected)
     {
-        _view.Show(false);
-        _view.Show(false);
+        _view.Show();
+        _view.Show();
         Click(button);
         Assert.That(_consent.Status, Is.EqualTo(expected));
         Assert.That(_view.gameObject.activeSelf, Is.False);
 
-        _view.Show(true);
+        _view.Show();
         Assert.That(GetText("Card/Status"), Is.EqualTo(AnalyticsText.GetStatus(expected)));
         Click("Card/Close");
         _view.Hide();
@@ -75,7 +97,7 @@ public class AnalyticsConsentViewTests
     public void 저장하지_못하면_알리고_닫을_수_있게_한다()
     {
         _repository.IsOffline = true;
-        _view.Show(false);
+        _view.Show();
         Click("Card/Accept");
         Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.Failed));
         Assert.That(Find("Card/Close").activeSelf, Is.True);
@@ -87,11 +109,11 @@ public class AnalyticsConsentViewTests
         Assert.That(_visibility, Is.EqualTo(new[] { true }));
 
         Click("Card/Close");
-        _view.Show(true);
+        _view.Show();
         Assert.That(GetText("Card/Message"), Is.EqualTo(AnalyticsText.DeclineFailed));
         _repository.IsOffline = false;
         Click("Card/Decline");
-        _view.Show(true);
+        _view.Show();
         Assert.That(GetText("Card/Message"), Is.Empty);
     }
 

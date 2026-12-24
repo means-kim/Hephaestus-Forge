@@ -2,10 +2,9 @@ using System;
 using Cysharp.Threading.Tasks;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// 분석 참여를 묻고 선택을 저장한다. 최초 안내와 타이틀 설정이 함께 쓴다. 어두운 배경이 뒤의 클릭을 막는다.
+// 타이틀에서 연 설정에 현재 상태를 표시한다. 닫기와 상세 열람은 선택을 저장하지 않는다.
 public class AnalyticsConsentView : MonoBehaviour
 {
     [SerializeField] private TMP_Text _titleText;
@@ -19,6 +18,7 @@ public class AnalyticsConsentView : MonoBehaviour
     [SerializeField] private AnalyticsDetailView _detailView;
 
     private AnalyticsConsentUseCase _consentUseCase;
+    private readonly MenuSelection _selection = new();
     private int _choiceId;
     private bool _isVisible;
 
@@ -29,36 +29,73 @@ public class AnalyticsConsentView : MonoBehaviour
         _consentUseCase = consentUseCase;
         _titleText.text = AnalyticsText.Title;
         _bodyText.text = AnalyticsText.Body;
-        _detailView.Initialize();
+        _detailView.Initialize(CloseDetail);
+        SetNavigation(_detailButton, null, _declineButton);
+        SetNavigation(_declineButton, _detailButton, _acceptButton);
+        SetNavigation(_acceptButton, _declineButton, null);
+        _closeButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = _detailButton };
         // 상세 보기는 참여 선택으로 처리하지 않는다.
-        _detailButton.onClick.AddListener(_detailView.Show);
+        _detailButton.onClick.AddListener(() => _selection.Change(transform, _detailView.Show()));
         _declineButton.onClick.AddListener(() => ChooseAsync(false).Forget());
         _acceptButton.onClick.AddListener(() => ChooseAsync(true).Forget());
         _closeButton.onClick.AddListener(Hide);
         Hide();
     }
 
-    // 최초 안내는 고르기 전에 닫을 수 없다. 저장에 실패하면 닫고 게임을 할 수 있게 한다.
-    public void Show(bool canClose)
+    private void SetNavigation(Button button, Button left, Button right)
     {
+        button.navigation = new Navigation
+        {
+            mode = Navigation.Mode.Explicit,
+            selectOnLeft = left,
+            selectOnRight = right,
+            selectOnUp = _closeButton
+        };
+    }
+
+    private void CloseDetail()
+    {
+        _detailView.Hide();
+        _selection.Change(transform, _detailButton);
+    }
+
+    private void LateUpdate()
+    {
+        _selection.Apply();
+    }
+
+    public void Show()
+    {
+        if (_isVisible)
+        {
+            return;
+        }
+
+        _consentUseCase.Changed += RefreshStatus;
         gameObject.SetActive(true);
         _detailView.Hide();
-        _closeButton.gameObject.SetActive(canClose);
+        _closeButton.gameObject.SetActive(true);
         SetChoosing(true, true, _consentUseCase.DeclineSaveFailed ? AnalyticsText.DeclineFailed : string.Empty);
-        if (EventSystem.current != null)
-        {
-            // 직전에 누른 버튼이 키보드 입력을 받지 않게 한다.
-            EventSystem.current.SetSelectedGameObject(null);
-        }
         NotifyVisibility(true);
+        _selection.Change(transform, _detailButton);
     }
 
     // 보내던 선택은 계속 저장하고 화면에만 반영하지 않는다.
     public void Hide()
     {
+        _consentUseCase.Changed -= RefreshStatus;
         _choiceId++;
+        _selection.Change(transform, null);
         gameObject.SetActive(false);
         NotifyVisibility(false);
+    }
+
+    private void OnDestroy()
+    {
+        if (_consentUseCase != null)
+        {
+            _consentUseCase.Changed -= RefreshStatus;
+        }
     }
 
     private void NotifyVisibility(bool visible)
@@ -99,7 +136,6 @@ public class AnalyticsConsentView : MonoBehaviour
             return;
         }
 
-        _closeButton.gameObject.SetActive(true);
         SetChoosing(true, true, isAccepted ? AnalyticsText.Failed : AnalyticsText.DeclineFailed);
     }
 
@@ -108,6 +144,11 @@ public class AnalyticsConsentView : MonoBehaviour
         _acceptButton.interactable = canAccept;
         _declineButton.interactable = canDecline;
         _messageText.text = message;
+        RefreshStatus();
+    }
+
+    private void RefreshStatus()
+    {
         _statusText.text = AnalyticsText.GetStatus(_consentUseCase.Status);
     }
 }
