@@ -12,6 +12,8 @@ public class SynergyFocusView : MonoBehaviour
 
     [SerializeField] private Image _icon;
     [SerializeField] private TMP_Text _name;
+    // 표시할 시너지가 없을 때만 상태 줄 가운데에 보인다.
+    [SerializeField] private TMP_Text _empty;
     [SerializeField] private TMP_Text _progress;
     [SerializeField] private TMP_Text _state;
     // 노드는 칸마다 하나, 선은 이웃한 두 칸 사이마다 하나다.
@@ -23,7 +25,8 @@ public class SynergyFocusView : MonoBehaviour
         bool found = status != null;
         _icon.sprite = found ? catalog.Get(rule.SynergyId) : null;
         _icon.enabled = _icon.sprite != null;
-        _name.text = found ? rule.Name : "발견한 관련 시너지 없음";
+        _name.text = found ? rule.Name : "";
+        _empty.enabled = !found;
         bool colored = ColorUtility.TryParseHtmlString(rule?.ThemeColor ?? "", out var color);
         _name.color = colored ? color : Inactive;
         _progress.text = found ? $"{status.OwnedCount}/{rule.RequiredRelicIds.Length}" : "";

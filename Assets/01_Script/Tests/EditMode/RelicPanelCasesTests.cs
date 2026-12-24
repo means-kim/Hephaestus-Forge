@@ -165,20 +165,23 @@ public class RelicPanelCasesTests
             System.Linq.Enumerable.Select(Field<RawImage[]>(focus, field), image => image.enabled));
         _bar.Open(0);
         Assert.AreEqual("이름 S01", Text(focus, "_name"));
+        Assert.IsFalse(Field<TMPro.TMP_Text>(focus, "_empty").enabled);
         Assert.AreEqual("3/3", Text(focus, "_progress"));
         Assert.AreEqual("활성", Text(focus, "_state"));
         CollectionAssert.AreEqual(new[] { true, true, false, true, false }, Shown("_nodes"));
         CollectionAssert.AreEqual(new[] { true, true, true, false }, Shown("_links"));
 
         _bar.Open(4);
-        StringAssert.DoesNotContain("S01", Text(focus, "_name"));
+        Assert.AreEqual("", Text(focus, "_name"));
+        Assert.IsTrue(Field<TMPro.TMP_Text>(focus, "_empty").enabled);
         CollectionAssert.DoesNotContain(Shown("_nodes"), true);
 
         status.IsActive = false;
         status.Discovery = SynergyDiscoveryState.Revealed;
         Refresh(status);
         _bar.Open(0);
-        StringAssert.DoesNotContain("S01", Text(focus, "_name"));
+        Assert.AreEqual("", Text(focus, "_name"));
+        Assert.IsTrue(Field<TMPro.TMP_Text>(focus, "_empty").enabled);
         Assert.AreEqual("", Text(focus, "_progress"));
         CollectionAssert.DoesNotContain(Shown("_links"), true);
     }
