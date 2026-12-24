@@ -7,6 +7,9 @@ public enum GameFeelFocus
 
 public sealed class GameFeelPlan
 {
+    // 640×360 기준 일반 강화 반동. 720p에서는 4px, 1080p에서는 6px이다.
+    private const int NormalShakePixels = 2;
+
     public GameFeelPlan(GameFeelInput input)
     {
         Input = input;
@@ -21,7 +24,7 @@ public sealed class GameFeelPlan
     public int ShakePixels { get; }
     public float ShakeSeconds => ShakePixels == 0 ? 0 : 0.045f + (ShakePixels - 1) * 0.025f;
     // 일반 성공·실패·미끄러짐은 떨림 대신 위아래 한 번의 반동으로 구분한다.
-    public bool Recoil => ShakePixels == 2
+    public bool Recoil => ShakePixels == NormalShakePixels
         && Input.Result is GameFeelResult.Success or GameFeelResult.Failure or GameFeelResult.Slip;
     public bool Zoom => Focus is GameFeelFocus.Final or GameFeelFocus.GreatSuccess
         || Input.Has(GameFeelEvent.Milestone);
@@ -53,7 +56,7 @@ public sealed class GameFeelPlan
         {
             return 2;
         }
-        return Input.Result == GameFeelResult.None ? 0 : 2;
+        return Input.Result == GameFeelResult.None ? 0 : NormalShakePixels;
     }
 
     private IReadOnlyList<GameFeelEvent> Order()
