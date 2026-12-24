@@ -102,6 +102,7 @@ public class AuthRepository
             "refresh_token_already_used" => AuthFailure.SessionExpired,
             "session_not_found" => AuthFailure.SessionExpired,
             "session_expired" => AuthFailure.SessionExpired,
+            _ when exception.StatusCode == 429 => AuthFailure.TooManyRequests,
             _ => AuthFailure.Unknown
         };
     }
