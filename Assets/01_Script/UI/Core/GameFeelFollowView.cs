@@ -17,6 +17,11 @@ public class GameFeelFollowView : MonoBehaviour
 
     private void LateUpdate()
     {
+        // 파괴 연출은 크기를 0으로 만들어 새 장비를 숨긴다. 여기서 되살리면 검이 두 자루로 보인다.
+        if (transform.localScale == Vector3.zero)
+        {
+            return;
+        }
         Vector3 center = _frame.parent.position;
         Vector3 moved = _frame.position + (_position - center) * _frame.localScale.x;
         transform.position = new Vector3(moved.x, moved.y, _position.z);

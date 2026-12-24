@@ -8,6 +8,8 @@ public class BuffEffectBinder : MonoBehaviour
 {
     // 특별 연출에서 원래 장비가 갈라져 부서지기 시작하는 시각. BuffDestructionView와 같다.
     private const float SplitSeconds = 0.45f;
+    // 일반 파괴에서 장비가 갈라지기 시작하는 시각
+    private const float NormalSplitSeconds = 0.18f;
     private const float MaxFrameSeconds = 0.1f;
 
     [SerializeField] private BuffEffectView _buffEffectView;
@@ -42,6 +44,7 @@ public class BuffEffectBinder : MonoBehaviour
         _getActiveEquipmentDisplayUseCase = getActiveEquipmentDisplayUseCase;
         _finalImpactView = finalImpactView;
         _leaveRunUseCase = leaveRunUseCase;
+        _playEnhanceEffectUseCase.StrikeRequested += CaptureBroken;
         _playEnhanceEffectUseCase.BuffRequested += PlayAsync;
         _buffEffectView.Watched += Remember;
         _buffEffectView.SpecialSkipped += EndFinalImpact;
@@ -58,11 +61,23 @@ public class BuffEffectBinder : MonoBehaviour
             return;
         }
 
+        _playEnhanceEffectUseCase.StrikeRequested -= CaptureBroken;
         _playEnhanceEffectUseCase.BuffRequested -= PlayAsync;
         _buffEffectView.Watched -= Remember;
         _buffEffectView.SpecialSkipped -= EndFinalImpact;
         _accountView.SignedOut -= Forget;
         _leaveRunUseCase.Left -= StopEffects;
+    }
+
+    // 결과를 공개할 때는 이미 새 장비이므로 내려치는 순간의 장비 그림을 남겨 둔다.
+    private void CaptureBroken(EnhancePresentationPlan plan)
+    {
+        if (!plan.Result.IsDestroyed)
+        {
+            return;
+        }
+        EquipmentDisplay active = _getActiveEquipmentDisplayUseCase.Execute();
+        _brokenEquipment.sprite = active == null ? null : _catalog.GetEquipment(active.AssetKey)?.Sprite;
     }
 
     private async UniTask PlayAsync(EnhancePresentationPlan plan)
@@ -96,10 +111,11 @@ public class BuffEffectBinder : MonoBehaviour
                 return;
             }
 
-            if (result.IsFinal)
+            if (!result.IsFinal)
             {
-                HideBrokenAsync(plan).Forget();
+                _brokenEquipment.enabled = _brokenEquipment.sprite != null;
             }
+            HideBrokenAsync(plan, result.IsFinal ? SplitSeconds : NormalSplitSeconds).Forget();
             await PlayEventsAsync(result, _catalog.GetEquipment(replacement.AssetKey)?.Sprite);
         }
         finally
@@ -136,11 +152,11 @@ public class BuffEffectBinder : MonoBehaviour
             _hasSeenNormal, _hasSeenSpecial, replacement, inheritance);
     }
 
-    private async UniTaskVoid HideBrokenAsync(EnhancePresentationPlan plan)
+    private async UniTaskVoid HideBrokenAsync(EnhancePresentationPlan plan, float seconds)
     {
         // 파괴 화면처럼 앱이 멈춘 시간과 복귀 첫 프레임의 긴 시간은 세지 않는다.
         float age = 0;
-        while (_finalPlan == plan && age < SplitSeconds)
+        while (_finalPlan == plan && age < seconds)
         {
             await UniTask.Yield(PlayerLoopTiming.Update, destroyCancellationToken);
             age += Application.isFocused ? Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) : 0;

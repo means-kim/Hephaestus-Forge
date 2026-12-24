@@ -33,6 +33,10 @@ public class GameFeelFollowTests
             Call(follow, "LateUpdate");
             Assert.That(equipment.transform.position, Is.EqualTo(new Vector3(0, -2, 1)));
             Assert.That(equipment.transform.localScale, Is.EqualTo(Vector3.one * 2));
+
+            equipment.transform.localScale = Vector3.zero;
+            Call(follow, "LateUpdate");
+            Assert.That(equipment.transform.localScale, Is.EqualTo(Vector3.zero), "파괴 연출이 숨긴 장비는 되살리지 않는다.");
         }
         finally
         {
