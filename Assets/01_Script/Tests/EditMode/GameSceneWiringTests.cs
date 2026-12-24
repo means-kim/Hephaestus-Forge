@@ -58,6 +58,39 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [TestCase(1174, true, false, "1,174 G (부족하면 무료)")]
+    [TestCase(113889, true, false, "11.38만 G (부족하면 무료)")]
+    [TestCase(113889, false, false, "11.38만 G")]
+    [TestCase(0, false, true, "무료")]
+    public void ForgeCostFitsAboveProbability(int cost, bool emergency, bool free, string expected)
+    {
+        var panel = Find<EnhanceInfoView>();
+        var source = panel.transform.Find("CostText").GetComponent<TMPro.TextMeshProUGUI>();
+        var probability = (RectTransform)panel.transform.Find("ProbabilityText");
+        var area = source.rectTransform;
+        Assert.Greater(area.anchoredPosition.y + area.rect.yMin, probability.anchoredPosition.y + probability.rect.yMax);
+        Assert.LessOrEqual(area.anchoredPosition.y + area.rect.yMax, ((RectTransform)panel.transform).rect.yMax);
+        Assert.AreEqual(1f, panel.GetComponent<UnityEngine.UI.Image>().color.a);
+        var canvas = new GameObject("CostTest", typeof(Canvas));
+        try
+        {
+            var label = Object.Instantiate(source, canvas.transform, false);
+            label.text = EnhanceText.GetCost(new EnhancePreviewDto { Cost = cost, IsEmergencyFreeAvailable = emergency, IsFree = free });
+            label.ForceMeshUpdate(true, true);
+            Assert.AreEqual(expected, label.GetParsedText());
+            Assert.AreEqual(1, label.textInfo.lineCount);
+            Assert.IsFalse(label.isTextOverflowing);
+            Assert.IsFalse(label.isTextTruncated);
+            Assert.LessOrEqual(label.textBounds.size.x, area.rect.width);
+            Assert.LessOrEqual(label.textBounds.size.y, area.rect.height);
+            TestContext.WriteLine($"{expected} {label.fontSize}pt {label.textBounds.size}");
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
     [Test]
     public void SaleConfirmationCoversStoragePrices()
     {

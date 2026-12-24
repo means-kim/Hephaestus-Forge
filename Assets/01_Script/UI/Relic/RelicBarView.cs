@@ -36,6 +36,7 @@ public class RelicBarView : MonoBehaviour
     private bool _pending;
     private bool _layoutChanged;
     private Vector2[] _panelOrigins;
+    private (Vector2 Position, Vector2 Size, Vector2 Text)? _hintOrigin;
     private bool? _hoverAvailable;
     private int _layoutVersion;
     private int _purchaseVersion;
@@ -552,6 +553,20 @@ public class RelicBarView : MonoBehaviour
             return;
         }
         var hint = (RectTransform)_tooltip.transform.parent;
+        var body = _tooltip.rectTransform;
+        _hintOrigin ??= (hint.anchoredPosition, hint.sizeDelta, body.sizeDelta);
+        var origin = _hintOrigin.Value;
+        if (IsOpen)
+        {
+            PlaceOnDetail(hint, origin.Size - origin.Text);
+            _tooltip.text = text;
+            hint.gameObject.SetActive(true);
+            return;
+        }
+
+        hint.anchoredPosition = origin.Position;
+        hint.sizeDelta = origin.Size;
+        body.sizeDelta = origin.Text;
         var bounds = (RectTransform)transform;
         if (bounds.rect.width > 0 && bounds.rect.height > 0)
         {
@@ -567,6 +582,16 @@ public class RelicBarView : MonoBehaviour
         }
         _tooltip.text = text;
         hint.gameObject.SetActive(true);
+    }
+
+    // 관리 중에는 닫기 버튼과 시너지 목록을 가리지 않게 왼쪽 설명 칸 위에만 예상 효과를 겹친다.
+    private void PlaceOnDetail(RectTransform hint, Vector2 padding)
+    {
+        var area = _detail.rectTransform;
+        hint.position = area.TransformPoint(area.rect.center);
+        hint.localScale = Vector3.one * (area.lossyScale.x / hint.parent.lossyScale.x);
+        hint.sizeDelta = area.rect.size;
+        _tooltip.rectTransform.sizeDelta = area.rect.size - padding;
     }
 
     public void HideTooltip()

@@ -234,7 +234,7 @@ public class ShopMiniTests
             var tooltip = Object.Instantiate(original, canvas.transform, false);
             tooltip.gameObject.SetActive(true);
             // ShopMiniView.Bind가 갱신 정보를 위해 넓히는 높이다.
-            tooltip.rectTransform.sizeDelta += new Vector2(0, 76);
+            tooltip.rectTransform.sizeDelta += new Vector2(0, 136);
             tooltip.text = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false).Tooltip + refreshInfo;
             tooltip.ForceMeshUpdate(true, true);
             string parsed = tooltip.GetParsedText();
@@ -248,6 +248,89 @@ public class ShopMiniTests
         {
             Object.DestroyImmediate(canvas);
         }
+    }
+
+    [Test]
+    public void TooltipBackCoversLongestTextWithoutBlockingInput()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            var shop = Object.Instantiate(prefab, canvas.transform, false);
+            var popup = shop.GetComponentInChildren<ShopPopupView>(true);
+            var longest = new ShopCard
+            {
+                Slot = new ShopSlotDto(),
+                Relic = new RelicDto
+                {
+                    Name = "하데스의 계약서",
+                    Grade = "legendary",
+                    Price = 10,
+                    EffectText = "파괴를 현재 단계 20% 하락으로 대체(장비당 1회), 비용 +45%"
+                },
+                Candidates = new[] { "S05" }
+            };
+            var brief = new ShopCard
+            {
+                Slot = new ShopSlotDto(),
+                Relic = new RelicDto { Name = "행운의 청동 동전", Price = 1, EffectText = "성공 확률 +5%p" }
+            };
+            longest.Evaluate(false, true, 0);
+            brief.Evaluate(false, true, 0);
+            const string Info = "갱신 · 1 에테르\n첫 새 상품\n일반 45.00% / 희귀 40.00% / 전설 15.00%";
+            var views = shop.GetComponentsInChildren<ShopMiniView>(true);
+            Assert.AreEqual(3, views.Length);
+            foreach (var view in views)
+            {
+                view.Bind(popup, _ => null, _ => new RelicGradeDto { Name = "전설", ColorHex = "#FFFFFF" });
+                var tooltip = (TMP_Text)new SerializedObject(view).FindProperty("_tooltip").objectReferenceValue;
+                var back = tooltip.transform.parent.Find("TooltipBack").GetComponent<Image>();
+                view.Draw(longest, false, false, Info);
+                Assert.IsFalse(back.gameObject.activeSelf);
+
+                view.OnPointerEnter(null);
+                Assert.IsTrue(back.gameObject.activeSelf);
+                Assert.IsFalse(back.raycastTarget);
+                Assert.IsFalse(tooltip.raycastTarget);
+                Assert.Less(back.transform.GetSiblingIndex(), tooltip.transform.GetSiblingIndex());
+                AssertCovered(view, tooltip, back);
+                // 1280×720에서도 글자가 12픽셀 아래로 줄지 않는 크기다.
+                Assert.GreaterOrEqual(tooltip.fontSize, 18f);
+                float tall = back.rectTransform.rect.height;
+
+                // 보는 동안 상품이 바뀌어도 배경이 새 글자에 맞아야 한다.
+                view.Draw(brief, false, false, Info);
+                AssertCovered(view, tooltip, back);
+                Assert.Less(back.rectTransform.rect.height, tall);
+
+                view.OnPointerExit(null);
+                Assert.IsFalse(back.gameObject.activeSelf);
+                Assert.IsFalse(tooltip.gameObject.activeSelf);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
+    private static void AssertCovered(ShopMiniView view, TMP_Text tooltip, Image back)
+    {
+        Assert.IsFalse(tooltip.isTextOverflowing);
+        var parent = tooltip.transform.parent;
+        var text = tooltip.textBounds;
+        Vector2 min = parent.InverseTransformPoint(tooltip.transform.TransformPoint(text.min));
+        Vector2 max = parent.InverseTransformPoint(tooltip.transform.TransformPoint(text.max));
+        var rect = back.rectTransform.rect;
+        Vector2 low = parent.InverseTransformPoint(back.transform.TransformPoint(rect.min));
+        Vector2 high = parent.InverseTransformPoint(back.transform.TransformPoint(rect.max));
+        Assert.LessOrEqual(low.x, min.x);
+        Assert.LessOrEqual(low.y, min.y);
+        Assert.GreaterOrEqual(high.x, max.x);
+        Assert.GreaterOrEqual(high.y, max.y);
+        Assert.LessOrEqual(rect.width, tooltip.rectTransform.rect.width + 12.1f);
+        Assert.LessOrEqual(high.y, ((RectTransform)view.transform).rect.yMin);
     }
 
     // SHP-TC-63, 65~67. 잠금은 가격과 구매 조건을 바꾸지 않는다.
