@@ -1908,6 +1908,61 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void SwapPressDoesNotCarryOverUnlockOrReopenedConfirmation()
+    {
+        var root = new UnityEngine.GameObject("SwapPressTest", typeof(UnityEngine.UI.Image));
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            UnityEngine.UI.Button Button(object owner, string key)
+            {
+                var button = new UnityEngine.GameObject(key).AddComponent<UnityEngine.UI.Button>();
+                button.transform.SetParent(root.transform);
+                owner.GetType().GetField(key, Fields).SetValue(owner, button);
+                return button;
+            }
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+            // 입력 모듈은 누를 때마다 클릭 가능 표시를 켠 뒤 처리기를 부른다.
+            bool Press(UnityEngine.UI.Button button)
+            {
+                data.eligibleForClick = true;
+                button.GetComponent<StoragePressGuard>().OnPointerDown(data);
+                return data.eligibleForClick;
+            }
+
+            bool ready = false;
+            var full = root.AddComponent<StorageFullPopup>();
+            var buttons = new[] { Button(full, "_swap"), Button(full, "_sellAndStore") };
+            Button(full, "_cancel");
+            full.Initialize(_ => { }, () => { }, () => { }, () => { }, () => ready);
+            foreach (var button in buttons)
+            {
+                ready = false;
+                Assert.IsFalse(Press(button));
+                // 놓기 전에 잠금이 풀려도 누를 때의 상태를 따른다.
+                ready = true;
+                Assert.IsFalse(data.eligibleForClick);
+                Assert.IsTrue(Press(button));
+                button.interactable = false;
+                Assert.IsFalse(Press(button));
+            }
+
+            var popup = root.AddComponent<StorageSwapConfirmPopup>();
+            var accept = Button(popup, "_accept");
+            Button(popup, "_cancel");
+            popup.Initialize();
+            Assert.IsTrue(Press(accept));
+            typeof(StoragePressGuard).GetMethod("OnDisable", Fields).Invoke(accept.GetComponent<StoragePressGuard>(), null);
+            Assert.IsFalse(data.eligibleForClick, "닫힌 확인창의 누름은 다음 확인창으로 이어지지 않는다.");
+            Assert.IsTrue(Press(accept));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
     {
         Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
