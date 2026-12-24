@@ -147,7 +147,10 @@ public class AnalyticsWiringTests
         var selection = Get(view, "_selection");
         Assert.That(Get(titleSelection, "_pending"), Is.SameAs(resume));
         Assert.That(resume.FindSelectableOnDown(), Is.SameAs(settings));
-        settings.onClick.Invoke();
+        // 씬에 저장된 RuntimeOnly 호출은 EditMode에서 실행되지 않는다.
+        int open = Enumerable.Range(0, settings.onClick.GetPersistentEventCount()).Single(index =>
+            settings.onClick.GetPersistentMethodName(index) == nameof(AnalyticsBinder.OpenSettings));
+        ((AnalyticsBinder)settings.onClick.GetPersistentTarget(open)).OpenSettings();
         Assert.That(Get(titleSelection, "_pending"), Is.Null);
         Assert.That(Get(selection, "_pending"), Is.SameAs(detail));
         detail.onClick.Invoke();
@@ -213,6 +216,8 @@ public class AnalyticsWiringTests
             buffs = new[] { new { source_id = "B02", instance_id = Guid.NewGuid(), duration_ms = 10000, remaining_ms = 8000 } }
         }));
         var view = Find<RecoveryView>();
+        Call(view, "Awake");
+        view.gameObject.SetActive(true);
         var flow = (GameFlowManager)Get(Get(view, "_get"), "_gameFlowManager");
         var receive = typeof(GameFlowManager).GetMethod("SetRecovery", Members);
         var state = System.Text.Json.JsonSerializer.Deserialize<RecoveryDto>(
