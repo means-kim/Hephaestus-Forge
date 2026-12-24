@@ -373,6 +373,48 @@ public class EnhanceTests
         Assert.IsNull(display.Execute().TargetLevel);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void 회차에_돌아오면_목표_창을_닫고_저장_거절이면_저장된_목표로_되돌린다(bool saving)
+    {
+        var root = new GameObject("Target", typeof(RectTransform));
+        try
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var panel = root.AddComponent<TargetLevelPanel>();
+            FieldInfo Field(string name) => typeof(TargetLevelPanel).GetField(name, flags);
+            GameObject Child(string name)
+            {
+                var child = new GameObject(name, typeof(RectTransform));
+                child.transform.SetParent(root.transform);
+                return child;
+            }
+            // EditMode 어셈블리에는 uGUI 직접 참조가 없다.
+            foreach (string name in new[] { "_openButton", "_closeButton", "_enableButton", "_disableButton" })
+            {
+                Field(name).SetValue(panel, Child(name).AddComponent(Field(name).FieldType));
+            }
+            var text = Child("_levelText").AddComponent<TMPro.TextMeshProUGUI>();
+            Field("_levelText").SetValue(panel, text);
+            Field("_autoSaleNotice").SetValue(panel, Child("_autoSaleNotice"));
+            Field("_stepButtons").SetValue(panel, Array.CreateInstance(Field("_stepButtons").FieldType.GetElementType(), 0));
+            panel.Initialize(new SetEnhanceTargetUseCase(_enhanceManager), new GetEnhanceDisplayUseCase(_enhanceManager));
+
+            typeof(TargetLevelPanel).GetMethod("Toggle", flags).Invoke(panel, null);
+            typeof(TargetLevelPanel).GetMethod("Select", flags).Invoke(panel, new object[] { 70 });
+            Field("_saving").SetValue(panel, saving);
+            Assert.IsTrue(root.activeSelf);
+            _runState.Restore(Parse(EquipmentState(10)));
+
+            Assert.AreEqual(saving, root.activeSelf);
+            Assert.AreEqual(saving ? "+15" : "+70", text.text);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void FinalDefenseBlocksEvenWhenEquipmentDoesNotChange()
     {
