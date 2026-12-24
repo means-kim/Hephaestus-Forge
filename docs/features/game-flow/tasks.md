@@ -101,7 +101,7 @@ P0에서 새 회차부터 종료·복구까지 기본 화면으로 연결한다.
 ## P0. Unity 상태와 기본 화면
 
 - [ ] FLW-30 `Assets/01_Script/GameFlow/` 아래에 ADR §7의 2.UseCase~5.Repository 계층을 구성한다. `GameState` 14개, `RunStatus`, `FlowTransition`과 별도 파일의 `RunStateDto`·`RecoveryDto`·`RunResultDto`를 정의한다. 회차 상태와 접속 이력, 메뉴를 구분한다.
-  - **남은 확인** 현행 상태·결과 DTO와 ADR의 14개 상태, 메뉴·세션 구분의 대응을 확인한다.
+  - **코드 대조** [14개 상태의 진입·이탈과 복귀 경로](final-check.md#flw-30-상태-대응표)를 711972d7에서 확인했다. 회차·접속 이력·메뉴를 분리해 처리한다. 전이 누락은 찾지 못했다. 원문과 동명인 단일 상태 타입은 없으며 기존 분산 구현을 유지했다.
 - [x] FLW-31 `GameFlowRepository`에 진행 전용 RPC를 연결하고 새 회차·조회는 Core, 강화는 강화 Repository를 사용한다. Manager만 Repository를 호출한다. `GameInstaller`에서 Repository → Manager → UseCase 순으로 생성해 `UI/GameFlow/`에 주입하고 비동기는 UniTask를 쓴다.
   - 2026-12-24 `6c13819c`의 GameScene에서 타이틀·최종 도전·회생·게임 오버·일시정지·결과·엔딩·시간·상점·튜토리얼 Binder 10개의 fileID와 스크립트 GUID를 대조했다. GameInstaller의 Initialize 주입과 UniTask 호출을 추적했고, 진행 UI와 UseCase에서 저장소를 직접 호출하는 곳은 없었다.
   - 타이틀과 결과 재도전은 RunManager → Core RunRepository의 `start_game`과 `load_game`(check·sync·resume)을 쓴다. 일반·최종 강화는 EnhanceManager → EnhanceRepository의 `enhance_equipment`·`enhance_final`이다.
@@ -153,6 +153,7 @@ P0에서 새 회차부터 종료·복구까지 기본 화면으로 연결한다.
   - **확인 완료** [4차 격리 Play](final-check.md#4차-격리-play--678e7de6)에서 초심부터 누른 Space를 상세에서 놓아도 진행하지 않고 새 Space로 도감에 진입했다. 본편과 크레딧에서 각각 Space 건너뛰기가 차단됐다. 반복 엔딩과 Enter 경로의 실기 확인은 남았다.
 - [ ] FLW-40 결과 화면에 최고 단계·전체 플레이 시간·총 강화 횟수, 상세 통계, 영구 성장 이전·증가·다음 값을 표시한다. 다시 도전과 타이틀을 구분하고 Space로 재도전하지 않게 한다. 종료 후 결과 복귀와 명시적 타이틀 이동을 각각 확인한다.
   - **남은 확인** 실제 결과 버튼과 상세 통계·영구 성장의 전후 표시를 대조한다.
+  - **누적 재화** [종료 네 경로와 재조회](final-check.md#flw-40-종료-재화-표시)를 대조했다. 포기와 재조회에는 누적값이 없어 회차 통계만 표시한다. 전체 누적 표시에는 종료 응답과 재조회 양쪽의 계약이 필요하다.
   - **12월 24일 CUR-TC-62·63** 400b3197의 상세에는 회차 골드 획득만 있었다. 종료 기록의 골드·에테르 획득과 소비를 각각 표시한다. 잔액과 다른 값, 50억 골드, 999 초과 에테르를 넣은 RunResultTextTests의 게임 오버·클리어·포기 3건이 .NET 10 NUnitLite에서 수정 전 실패, 수정 후 통과했다. 종료·check 응답에 전체 누적 재화가 없어 0이나 다른 회차의 값으로 채우지 않았다. [재화 원문 §15.2](../currency/spec-original.md#152-결과-화면-표시-정보)의 전체 누적 4개는 서버 계약이 필요하며 실제 상세 스크롤과 줄바꿈은 미확인이다.
   - 결과 탭·성장 비교와 선택 이벤트를 작성했다. 서버 확인·재접속과 프리팹 검증은 남았다.
   - **확인 기록** · 데이터 부분. run_result DTO와 회차·누적 통계 분리, 성장 전후와 변화량, 단계별 복원 및 확인 후 해제, 조회 UseCase와 모의 응답 테스트 작성

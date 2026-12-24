@@ -164,10 +164,11 @@ public class GameRequestManager
         bool IsCurrentRun() => !generation.HasValue || generation == _runVersion.Generation;
         bool CanSend() => IsCurrentSession(request) && IsCurrentRun();
 
-        // 인증 갱신 중에도 회차가 교체될 수 있다.
-        async UniTask<RpcResponseDto<TResult>> AttemptIfCurrentAsync()
+        // 회차가 같아도 제한 시간이 지난 시도는 인증 갱신이나 추가 전송을 시작하지 않는다.
+        int expiredAttempts = 0;
+        async UniTask<RpcResponseDto<TResult>> AttemptIfCurrentAsync(int attempt)
         {
-            if (!CanSend())
+            if (attempt != expiredAttempts || !CanSend())
             {
                 return null;
             }
@@ -175,7 +176,7 @@ public class GameRequestManager
             {
                 return await AttemptAsync<TResult>(rpcName, request, false);
             }
-            catch (RequestFailedException) when (!CanSend())
+            catch (RequestFailedException) when (attempt != expiredAttempts || !CanSend())
             {
                 return null;
             }
@@ -193,7 +194,8 @@ public class GameRequestManager
 
                 try
                 {
-                    return await _authManager.CallWithSessionAsync(AttemptIfCurrentAsync);
+                    int attempt = expiredAttempts;
+                    return await _authManager.CallWithSessionAsync(() => AttemptIfCurrentAsync(attempt));
                 }
                 catch (RequestFailedException) when (!CanSend())
                 {
@@ -201,7 +203,8 @@ public class GameRequestManager
                 }
             }
 
-            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(rpcName, SendIfCurrentAsync);
+            RpcResponseDto<TResult> response = await _requestManager.ExecuteAsync(
+                rpcName, SendIfCurrentAsync, () => expiredAttempts++);
             if (response == null || !IsCurrentSession(request))
             {
                 return null;

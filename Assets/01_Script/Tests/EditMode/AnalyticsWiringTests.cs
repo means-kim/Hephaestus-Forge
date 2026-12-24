@@ -132,6 +132,117 @@ public class AnalyticsWiringTests
     }
 
     [Test]
+    public void ResumeReturnsAfterSettingsAndDetailWithoutJoining()
+    {
+        SignIn("returning", "pending");
+        var binder = Find<TitleBinder>();
+        typeof(TitleBinder).GetMethod("ShowTitle", Members).Invoke(binder, new object[] { true });
+        var title = Find<TitleView>();
+        title.Show(true, false);
+        var resume = (UnityEngine.UI.Button)Get(title, "_resume");
+        var settings = (UnityEngine.UI.Button)Get(Find<GameInstaller>(), "_analyticsSettings");
+        var view = Find<AnalyticsConsentView>();
+        var detail = (UnityEngine.UI.Button)Get(view, "_detailButton");
+        var titleSelection = Get(title, "_selection");
+        var selection = Get(view, "_selection");
+        Assert.That(Get(titleSelection, "_pending"), Is.SameAs(resume));
+        Assert.That(resume.FindSelectableOnDown(), Is.SameAs(settings));
+        // 씬에 저장된 RuntimeOnly 호출은 EditMode에서 실행되지 않는다.
+        int open = Enumerable.Range(0, settings.onClick.GetPersistentEventCount()).Single(index =>
+            settings.onClick.GetPersistentMethodName(index) == nameof(AnalyticsBinder.OpenSettings));
+        ((AnalyticsBinder)settings.onClick.GetPersistentTarget(open)).OpenSettings();
+        Assert.That(Get(titleSelection, "_pending"), Is.Null);
+        Assert.That(Get(selection, "_pending"), Is.SameAs(detail));
+        detail.onClick.Invoke();
+        var close = (UnityEngine.UI.Button)Get(Find<AnalyticsDetailView>(), "_closeButton");
+        Assert.That(Get(selection, "_pending"), Is.SameAs(close));
+        close.onClick.Invoke();
+        Assert.That(Get(selection, "_pending"), Is.SameAs(detail));
+        ((UnityEngine.UI.Button)Get(view, "_closeButton")).onClick.Invoke();
+        Assert.That(Get(titleSelection, "_pending"), Is.SameAs(resume));
+        Assert.That(_events.WaitingCount, Is.Zero);
+        Assert.That(_repository.Sent, Is.Empty);
+    }
+
+    [TestCase("game_over")]
+    [TestCase("cleared")]
+    [TestCase("abandoned")]
+    public void ResultDetailsWithoutLifetimeShowOnlyRunTotals(string status)
+    {
+        var view = Find<RunResultView>();
+        Call(view, "Awake");
+        var manager = (RunResultManager)Get(Get(view, "_get"), "_manager");
+        manager.Restore(new RunResultDto
+        {
+            RunId = "run",
+            Status = status,
+            EndingPhase = "result",
+            Statistics = new RunStatisticsDto
+            {
+                RunGoldEarned = 1234,
+                RunGoldSpent = 987,
+                RunEtherEarned = 51,
+                RunEtherSpent = 32
+            },
+            InitialGrowth = new CodexGrowthDto(),
+            FinalState = new RunFinalStateDto { Gold = 77, Ether = 8, CodexGrowth = new CodexGrowthDto() }
+        });
+        ((UnityEngine.UI.Button)Get(view, "_detailsTab")).onClick.Invoke();
+        var scroll = (UnityEngine.UI.ScrollRect)Get(view, "_scroll");
+        Assert.That(scroll.gameObject.activeSelf, Is.True);
+        string text = ((TMPro.TMP_Text)Get(view, "_details")).text;
+        StringAssert.Contains("획득 골드  1,234 G", text);
+        StringAssert.Contains("소비 골드  987 G", text);
+        StringAssert.Contains("획득 에테르  51", text);
+        StringAssert.Contains("소비 에테르  32", text);
+        StringAssert.DoesNotContain("누적 골드", text);
+        StringAssert.DoesNotContain("누적 에테르", text);
+    }
+
+    [Test]
+    public void RecoveryCancelAndRelicExitReleaseOnlyTheirOwnTimers()
+    {
+        var time = (PlayTimeManager)Get(Get(Find<PlayTimeBinder>(), "_trackPlayTimeUseCase"), "_playTimeManager");
+        var run = (RunManager)Get(time, "_runManager");
+        var buffs = (BuffManager)Get(time, "_buffManager");
+        void ResumeTimer()
+        {
+            ((IDisposable)Get(run, "_timerPause")).Dispose();
+            Set(run, "_timerPause", null);
+        }
+        ResumeTimer();
+        // 이 씬에는 상점 마스터가 없으므로 전체 장비 갱신 없이 실제 B02 시계에 잔량을 넣는다.
+        ((BuffTimer)Get(buffs, "_timer")).Sync(Guid.NewGuid(), 10000, 2000);
+        var view = Find<RecoveryView>();
+        Call(view, "Awake");
+        view.gameObject.SetActive(true);
+        var flow = (GameFlowManager)Get(Get(view, "_get"), "_gameFlowManager");
+        var receive = typeof(GameFlowManager).GetMethod("SetRecovery", Members);
+        var state = System.Text.Json.JsonSerializer.Deserialize<RecoveryDto>(
+            @"{""status"":""recoverable"",""cost"":10,""shortage"":10,""first_action"":{""type"":""refresh_shop""}}");
+        receive.Invoke(flow, new object[] { state });
+        Assert.That(buffs.IsTimerPaused, Is.True);
+        double remaining = buffs.RemainingMs;
+        Assert.That(remaining, Is.Positive);
+        ((UnityEngine.UI.Button)Get(view, "_giveUp")).onClick.Invoke();
+        Assert.That(view.DismissConfirmation(), Is.True);
+        Call(view, "LateUpdate");
+        Assert.That(buffs.IsTimerPaused, Is.True);
+        var bar = Find<RelicBarView>();
+        Set(bar, "_state", new RelicStatSummary(Array.Empty<UserRelicDto>()));
+        typeof(RelicBarView).GetMethod("ShowManagement", Members).Invoke(bar, new object[] { 0 });
+        receive.Invoke(flow, new object[] { null });
+        Assert.That(buffs.IsTimerPaused, Is.True);
+        Assert.That(buffs.RemainingMs, Is.EqualTo(remaining));
+        run.Leave();
+        Assert.That(bar.IsOpen, Is.False);
+        Assert.That(buffs.IsTimerPaused, Is.True);
+        EnterRun(run);
+        ResumeTimer();
+        Assert.That(buffs.IsTimerPaused, Is.False);
+    }
+
+    [Test]
     public void ShopBlocksManagementUntilClosed()
     {
         var bar = Find<RelicBarView>();

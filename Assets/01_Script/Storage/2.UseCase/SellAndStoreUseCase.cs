@@ -16,10 +16,13 @@ public class SellAndStoreUseCase
     }
 
     public UniTask<RpcResponseDto<StorageResponseDto>> ExecuteAsync(int index,
-        Func<SalePreview, UniTask<bool>> confirm, Func<StorageResponseDto, UniTask> play)
+        Func<SalePreview, UniTask<bool>> confirm, Func<StorageResponseDto, UniTask> play,
+        Action<StorageResponseDto> clear = null)
     {
         return _storage.SellAndStoreAsync(index, confirm, async result =>
         {
+            // 판매 연출 동안에는 이미 반영된 새 장비가 판매한 칸에 먼저 보이지 않게 비운다.
+            clear?.Invoke(result);
             await _saleEffect.ExecuteAsync(_storage.Summary(result));
             if (_equipmentEffect == null)
             {

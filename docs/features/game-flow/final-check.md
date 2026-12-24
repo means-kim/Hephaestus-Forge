@@ -2,6 +2,44 @@
 
 2026-12-23 · 기준 `3620f8e` → 검사 코드 `74c76b8` · Windows .NET 10 / NUnitLite 3.14
 
+## FLW-30 상태 대응표
+
+2026-12-24 · `711972d7` 기준으로 [원문 §23](spec-original.md)과 [ADR §1](adr.md)의 전환을 [GameInstaller](../../../Assets/01_Script/Core/GameInstaller.cs)에서 각 화면까지 추적했다. 아래 표는 코드 대조 결과다. 제목의 상태 이름은 기획 용어이고, 실제 분기는 회차·강화·안내·결과 담당 코드에 나뉜다.
+
+| 상태 | 진입 조건과 코드 | 다음 전환과 복귀 |
+| --- | --- | --- |
+| Title | `TitleBinder.OpenAsync`에서 `CheckRunUseCase`로 저장을 조회한다. | 미확인 엔딩·결과를 먼저 연다. 그 외에는 `HasRunInProgress`로 이어하기와 시작을 구분한다. 이어하기는 `RunManager.ResumeAsync`로 시작 보상과 연출을 건너뛴다. |
+| Starting | 새 게임·교체 성공 시 `TitleBinder.NewRunStarted`가 `RunOpeningView.Play`를 호출한다. 재도전은 `RunResultBinder.CheckRetry`가 새 회차 ID를 확인한다. | 시작 연출이 끝나면 입력을 돌려주고 T01 이력에 따라 Tutorial 또는 Playing으로 간다. 이탈 때는 시작 연출을 취소한다. |
+| Tutorial | `TutorialManager.Restore`가 이력을 읽고 `Mandatory`가 T01 미완료를 판정한다. | 첫 성공 확정 후 `FirstSucceeded`가 안내를 넘기고 다른 입력을 허용한다. |
+| Playing | `RunManager.EnterAsync`가 상태를 복원하고 회차 밖 잠금을 해제한 뒤 `Entered`를 알린다. | 강화는 Enhancing으로 간다. 복원·판매·교체·구매 뒤에는 활성 장비와 최신 회생 판정으로 다시 분기한다. |
+| Enhancing | `EnhanceManager`가 일반 요청을 접수하면 `Requesting`으로 바뀐다. | `PresentAsync`가 일반 결과는 즉시, 입력을 막는 결과는 타격 뒤 반영한다. 대기 종료 후 일반 강화·최종 대기·회생·소진을 구분한다. |
+| FinalReady | `EnhanceDisplay.FinalEquipmentId`는 최종 미리보기가 준비되고 정지한 장비 ID가 일치해야 생긴다. `FinalChallengeBinder.Refresh`가 화면을 연다. | 새 입력만 받는다. `Exit` 뒤에는 이전 장비로 재진입하지 않고 `Resume`에서 복원된 장비를 확인한다. |
+| FinalCharging | `HoldButtonView.OnPointerDown` 또는 선택 뒤 `ReadSpace`에서 새 홀드를 시작한다. | 단순 해제는 진행도만 초기화한다. 메뉴·이탈은 `CancelHold`로 선택도 지운다. 1.5초에 `Completed`를 한 번 보낸다. |
+| FinalResolving | `FinalEnhancePanel`이 완료를 받아 `FinalEnhanceUseCase.ExecuteAsync`를 호출한다. | `FinalImpactSequence`의 공통 1초를 포함해 방어 2.5초 뒤 같은 장비로 대기하고 파괴 3초 뒤 신규 장비로 재판정한다. 성공은 `Leave`를 거쳐 Ending으로 간다. |
+| Recoverable | `GameFlowManager.ApplyAsync`가 잠금 해제 뒤 최신 판정을 적용한다. `SetRecovery`는 실제 시간과 B02를 정지하고 `RecoveryView`는 첫 행동을 표시한다. | 새 판정 대기 중 이전 포기 확인을 닫는다. 회복·이탈 시 자체 정지를 해제한다. 포기 성공은 Result로 직행하고 소진만 GameOver로 간다. |
+| Paused | `PauseRunManager.Pause` 또는 `SetAway`에서 진입한다. 요청·연출 중 이탈하면 `Refresh`가 입력 반환을 기다린다. | 계속하기는 기존 회차로, 중단 저장 성공은 Title로 간다. 실패하면 재시도 또는 손실 확인을 거친다. |
+| GameOver | 최신 판정이 `exhausted`일 때만 `GameFlowManager.EndAsync`가 `PlayGameOver`를 기다린다. | `GameOverView`의 3초 뒤 유효한 판정이면 이탈한다. `RunEndManager`가 보관한 결과를 전달한다. 중단 후 미확인 결과는 조회로 복원한다. |
+| Ending | `EndingBinder.StartPhase`가 새 성공의 `birth`와 조회된 `ending`을 구분한다. | 새 성공은 초심 7초 → 상세 입력 해제와 새 확인 → 해당 도감 연출 → 본편 순서다. 본편 복귀는 본편 처음부터 재생한다. |
+| Credits | `EndingSequence`에서 본편 20초 뒤 자동 진입한다. 저장 단계가 `credits`이면 처음부터 다시 스크롤한다. | 종료 시 `EndingProgressManager.AdvanceAsync`가 단계별로 저장한다. 결과 저장 실패 시 재시도를 제공한다. |
+| Result | `RunResultSummary.CanChoose`는 `result`에서만 참이다. `RunResultView.Refresh`가 종료 기록을 표시한다. | `RunResultChoiceManager.ChooseAsync`는 타이틀 이동 시 `confirmed`, 재도전 시 새 게임을 요청한다. 응답 유실 시 `RecoverAsync`가 확인 여부와 새 ID를 조회한다. |
+
+회차 수명은 `RunSummaryDto.Status`와 `RunResultDto.Status`로 구분한다. 진행 중 회차의 교체는 이전 회차를 `replaced`로 마감하고 새 ID를 받는다. 접속 이력은 `RunRepository`의 실행 ID, 이어하기 모드와 `PlayTimeManager`의 중단 저장으로 구분한다. 메뉴는 `GameInstaller`의 창별 열림·닫힘 처리와 `HoldCancelBinder`가 담당한다. 메뉴 닫기나 탭 이탈만으로 포기 요청을 보내지 않는다.
+
+## FLW-40 종료 재화 표시
+
+[재화 원문 §15.2](../currency/spec-original.md)에는 회차와 전체 누적을 각각 표시하도록 되어 있다. [재화 확정본 §5](../currency/spec-fixed.md)는 회차 수입·지출과 판매 에테르 실수령 누계를 구분하며 마감 때 중복 합산하지 않는다.
+
+KPI 담당이 `711972d7`에서 메모리 PGlite로 관찰한 값이다. 각 칸은 골드 획득 / 골드 소비 / 에테르 획득 / 에테르 소비 순이다.
+
+| 종료 경로 | 결과의 회차 통계 | 해당 응답의 별도 `state_changes.currency.lifetime_stats` |
+| --- | --- | --- |
+| 최종 성공 | 2550 / 113899 / 2 / 2 | 5100 / 113909 / 4 / 4 |
+| 강화 실패로 소진 | 2550 / 20 / 2 / 2 | 5100 / 30 / 4 / 4 |
+| 동기화로 소진 | 2550 / 10 / 2 / 2 | 5100 / 20 / 4 / 4 |
+| 포기 | 2550 / 10 / 2 / 2 | 미수신 |
+
+엔딩 단계 저장과 네 경로의 재조회·새 로그인 조회에는 누적 재화가 없다. 종료 뒤 동기화·이어하기는 거절된다. [RunResultText.Details](../../../Assets/01_Script/UI/GameFlow/RunResultText.cs)는 이번 회차의 네 값만 표시한다. 별도 `CurrencyResultStatsView`는 씬에서 비활성이고 초기화 뒤 표시 호출이 없다. 누적값이 없을 때 0을 표시하는 경로는 코드에서 발견되지 않았다. 재접속까지 같은 누적값을 표시하려면 종료 시점의 네 값이 결과와 함께 보존되고 재조회에서도 제공되어야 한다. 실제 WebGL 화면은 미확인이다.
+
 ## 격리 GameScene Play 후속 관찰 · FLW-59·62
 
 12월 23일 visual의 `f99e700d` 보고다. 모의 인증과 Play마다 초기화되는 메모리 RPC를 사용했다. #269 포함, #275 및 CPR-01 기록음 수정 전이다. 이전 로그인 차단 캡처와 별도로 집계한다.
