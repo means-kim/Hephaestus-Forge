@@ -99,7 +99,11 @@ public class SynergyVisualTests
         Assert.That(hidden, Is.EqualTo("필요 유물 3개\n힌트"));
         status.Discovery = SynergyDiscoveryState.Completed;
         string text = SynergyDisplay.Details(status, rule, owned, id => id, "힌트");
-        Assert.That(text, Does.Contain("R01 · 미보유: R06 · R07").And.Contain("효과").And.Not.Contain("비공개"));
+        Assert.That(text, Does.Contain("\n보유: R01 / 미보유: R06 · R07\n").And.Contain("효과").And.Not.Contain("비공개"));
+        owned.Clear();
+        Assert.That(SynergyDisplay.Details(status, rule, owned, id => id, "힌트"), Does.Contain("\n미보유: R01 · R06 · R07\n"));
+        owned.UnionWith(rule.RequiredRelicIds);
+        Assert.That(SynergyDisplay.Details(status, rule, owned, id => id, "힌트"), Does.Contain("\nR01 · R06 · R07\n"));
     }
 
     // 서버 유물명과 효과로 보유 조합 8가지를 모두 넣어 진행도·구성·효과가 한 줄씩 들어가는지 확인한다.
