@@ -1409,6 +1409,7 @@ MonoBehaviour:
   _fresh: {fileID: 4168605711168364190}
   _tooltip: {fileID: 6314874518914311252}
   _pulse: {fileID: 6129239061201339633}
+  _tooltipArt: {fileID: 21300000, guid: ea1b020584bb43d49a771b9f44164a73, type: 3}
 --- !u!95 &6129239061201339633
 Animator:
   serializedVersion: 7
@@ -3007,6 +3008,7 @@ MonoBehaviour:
   _fresh: {fileID: 3564664349381688352}
   _tooltip: {fileID: 3511326409129803135}
   _pulse: {fileID: 1999565595292951171}
+  _tooltipArt: {fileID: 21300000, guid: ea1b020584bb43d49a771b9f44164a73, type: 3}
 --- !u!95 &1999565595292951171
 Animator:
   serializedVersion: 7
@@ -4584,6 +4586,7 @@ MonoBehaviour:
   _fresh: {fileID: 8053700030065483432}
   _tooltip: {fileID: 4122971958931705977}
   _pulse: {fileID: 4800316690559460825}
+  _tooltipArt: {fileID: 21300000, guid: ea1b020584bb43d49a771b9f44164a73, type: 3}
 --- !u!95 &4800316690559460825
 Animator:
   serializedVersion: 7

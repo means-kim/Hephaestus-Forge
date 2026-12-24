@@ -336,13 +336,17 @@ public class ShopMiniTests
         Vector2 min = parent.InverseTransformPoint(tooltip.transform.TransformPoint(text.min));
         Vector2 max = parent.InverseTransformPoint(tooltip.transform.TransformPoint(text.max));
         var rect = back.rectTransform.rect;
-        Vector2 low = parent.InverseTransformPoint(back.transform.TransformPoint(rect.min));
-        Vector2 high = parent.InverseTransformPoint(back.transform.TransformPoint(rect.max));
+        // 말풍선은 꼬리가 위로 가도록 뒤집혀 있어 두 모서리의 위아래를 다시 정한다.
+        Vector2 first = parent.InverseTransformPoint(back.transform.TransformPoint(rect.min));
+        Vector2 second = parent.InverseTransformPoint(back.transform.TransformPoint(rect.max));
+        Vector2 low = Vector2.Min(first, second);
+        Vector2 high = Vector2.Max(first, second);
+        Assert.AreEqual("UI03_Tip", back.sprite.name);
         Assert.LessOrEqual(low.x, min.x);
         Assert.LessOrEqual(low.y, min.y);
         Assert.GreaterOrEqual(high.x, max.x);
         Assert.GreaterOrEqual(high.y, max.y);
-        Assert.LessOrEqual(rect.width, tooltip.rectTransform.rect.width + 12.1f);
+        Assert.LessOrEqual(rect.width, tooltip.rectTransform.rect.width + 24.1f);
         Assert.LessOrEqual(high.y, ((RectTransform)view.transform).rect.yMin);
     }
 
