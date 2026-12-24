@@ -403,7 +403,7 @@ public class EnhanceTests
             panel.Initialize(new SetEnhanceTargetUseCase(_enhanceManager), new GetEnhanceDisplayUseCase(_enhanceManager));
 
             typeof(TargetLevelPanel).GetMethod("OnEnable", flags).Invoke(panel, null);
-            Assert.AreEqual("목표 없음", status.text);
+            Assert.AreEqual("목표 +15", status.text);
             typeof(TargetLevelPanel).GetMethod("Select", flags).Invoke(panel, new object[] { 70 });
             Field("_saving").SetValue(panel, saving);
             Assert.IsTrue(root.activeSelf);

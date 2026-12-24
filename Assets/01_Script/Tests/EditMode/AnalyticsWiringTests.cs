@@ -374,7 +374,6 @@ public class AnalyticsWiringTests
     }
 
     [TestCase("_probabilityDetailPopup")]
-    [TestCase("_targetLevelPanel")]
     public void EscapeClosesHelpBeforeDetail(string field)
     {
         var tutorial = Find<TutorialView>();

@@ -15,7 +15,7 @@ public class TargetPressGuardTests
     {
         _root = new GameObject("Target", typeof(RectTransform));
         // EditMode 어셈블리에는 uGUI 직접 참조가 없다.
-        var button = typeof(TargetLevelPanel).GetField("_openButton", BindingFlags.Instance | BindingFlags.NonPublic);
+        var button = typeof(TargetLevelPanel).GetField("_enableButton", BindingFlags.Instance | BindingFlags.NonPublic);
         _button = _root.AddComponent(button.FieldType);
         _guard = _root.AddComponent<TargetPressGuard>();
         var down = typeof(TargetPressGuard).GetMethod("OnPointerDown");
