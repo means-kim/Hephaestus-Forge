@@ -233,6 +233,32 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 만료된_시도의_인증_응답은_성공한_거래를_다시_보내지_않는다(
+        [Values] bool refreshing) => UniTask.ToCoroutine(async () =>
+    {
+        string rpc = refreshing ? "enhance_equipment" : "sell_equipment";
+        var pending = _requests.SendAsync<JsonElement>(rpc, null);
+        Action unauthorized = _rpc.Unauthorized;
+        if (refreshing)
+        {
+            unauthorized();
+        }
+
+        await UniTask.WaitUntil(() => _rpc.Calls == 2).Timeout(TimeSpan.FromSeconds(15), DelayType.Realtime);
+        _rpc.Complete(null);
+        Assert.That((await pending).Success, Is.True);
+        if (!refreshing)
+        {
+            unauthorized();
+        }
+        _authRepository.RefreshPending.TrySetResult();
+        await UniTask.Yield();
+        Assert.That(_authRepository.Refreshes, Is.EqualTo(refreshing ? 1 : 0));
+        Assert.That((_rpc.Calls, _changed, _interrupted), Is.EqualTo((2, 1, 0)));
+        Assert.That(_status.IsInputLocked, Is.False);
+    });
+
+    [UnityTest]
     public IEnumerator 주기_저장_제한_뒤_끝난_인증_갱신은_이전_요청을_재전송하지_않는다() => UniTask.ToCoroutine(async () =>
     {
         var saving = _requests.SendBackgroundAsync("update_play_state", null);
