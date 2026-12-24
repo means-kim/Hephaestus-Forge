@@ -176,6 +176,10 @@ public class SaveMenuFocusTests
     {
         var focus = button.GetComponent<AudioToggleFocus>();
         Assert.NotNull(focus);
+        // 같은 저장 안내 버튼에 다시 연결해도 기존 테두리 한 벌만 남아야 한다.
+        var binding = typeof(RequestStatusView).Assembly.GetType("SaveButtonFocus", true);
+        binding.GetMethod("Attach", BindingFlags.Static | BindingFlags.Public).Invoke(null, new object[] { button });
+        Assert.AreEqual(1, button.GetComponents<AudioToggleFocus>().Length);
         Assert.AreEqual(4, button.transform.childCount);
         focus.OnSelect(null);
         foreach (Transform side in button.transform)
