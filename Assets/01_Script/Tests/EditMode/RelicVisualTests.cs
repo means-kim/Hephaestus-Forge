@@ -1,3 +1,4 @@
+using System.Text.Json;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -85,6 +86,30 @@ public class RelicVisualTests
         Assert.That(cue.IsProtection, Is.EqualTo(shield));
         Assert.That(cue.Consumed, Is.False);
         Assert.That(cue.Depleted, Is.False);
+    }
+
+    [TestCase(2, 3, false)]
+    [TestCase(3, 3, true)]
+    [TestCase(3, 5, false)]
+    [TestCase(5, 5, true)]
+    public void ChargeWithoutCapacityUsesOnlyTheMatchingSlot(int current, int limit, bool full)
+    {
+        const string payload = @"{""changed"":[{""slot_index"":2,""relic_id"":""R18"",""instance_id"":""a"",
+            ""current_charges"":#,""trigger_progress"":0}],""removed"":[],
+            ""events"":[{""type"":""charge"",""slot_index"":2,""relic_id"":""R18""}]}";
+        var changes = JsonSerializer.Deserialize<RelicActionDto>(payload.Replace("#", current.ToString()));
+        var slot = new UserRelicDto { SlotIndex = 2, RelicId = "R18", InstanceId = "a", MaxCharges = limit, CurrentCharges = current - 1 };
+        var cue = RelicEffectCue.ForSlot(changes, null, 2, slot);
+        Assert.AreEqual(full, cue.Full);
+        Assert.AreEqual(full ? "충전 완료" : "충전", cue.Message);
+        Assert.IsNull(changes.Changed[0].MaxCharges);
+        slot.MaxCharges = current;
+        Assert.IsFalse(RelicEffectCue.ForSlot(changes, null, 2, slot.AtSlot(1)).Full);
+        slot.RelicId = "R19";
+        Assert.IsFalse(RelicEffectCue.ForSlot(changes, null, 2, slot).Full);
+        slot.RelicId = "R18";
+        slot.InstanceId = "b";
+        Assert.IsFalse(RelicEffectCue.ForSlot(changes, null, 2, slot).Full);
     }
 
     [Test]

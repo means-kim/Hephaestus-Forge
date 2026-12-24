@@ -344,13 +344,16 @@ public class RelicBarView : MonoBehaviour
 
         // 한 슬롯의 보호와 소멸은 순서대로, 서로 다른 슬롯은 동시에 재생한다.
         var actions = Views.Where(slot => slot != null && slot.Effects != null)
-            .Select(slot => (Slot: slot, Cue: RelicEffectCue.ForSlot(changes, protection, slot.Index)))
+            .Select(slot =>
+            {
+                var item = _state == null ? null : Item(slot.Index);
+                return (slot, item, Cue: RelicEffectCue.ForSlot(changes, protection, slot.Index, item));
+            })
             .Where(action => action.Cue != null)
             .OrderBy(action => action.Cue.Priority);
         int voices = 0;
-        foreach (var (slot, cue) in actions)
+        foreach (var (slot, item, cue) in actions)
         {
-            var item = _state == null ? null : Item(slot.Index);
             if (item != null && item.RelicId != cue.RelicId)
             {
                 continue;
