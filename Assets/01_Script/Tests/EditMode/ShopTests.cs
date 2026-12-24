@@ -1308,6 +1308,7 @@ public class ShopTests
     [TestCase("restore", false)]
     [TestCase("leave", false)]
     [TestCase("logout", false)]
+    [TestCase("away", false)]
     public void LastChanceRequiresConfirmationForCurrentShop(string reason, bool expected)
     {
         var server = new DelayedShopRepository();
@@ -1332,6 +1333,10 @@ public class ShopTests
         if (reason == "logout")
         {
             session = null;
+        }
+        if (reason == "away")
+        {
+            open.CancelApproval();
         }
         decision.TrySetResult(reason != "cancel");
         bool approved = pending.GetAwaiter().GetResult();
