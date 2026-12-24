@@ -27,6 +27,7 @@ public class StorageDetailPopup : MonoBehaviour
         _selectAll.onClick.AddListener(() => selectAll());
         _sell.onClick.AddListener(() => sell());
         _swap.onClick.AddListener(() => swap());
+        StoragePressGuard.Bind(_sell, canPress);
         StoragePressGuard.Bind(_swap, canPress);
         _close.onClick.AddListener(() => close());
     }
