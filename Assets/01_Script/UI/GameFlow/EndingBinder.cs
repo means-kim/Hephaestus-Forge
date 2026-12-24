@@ -6,6 +6,11 @@ using Phase = EndingSequence.Phase;
 
 public sealed class EndingBinder : MonoBehaviour
 {
+    // 상세 영역은 글자 22pt로 여섯 줄까지 들어간다. 문단 사이를 비우지 않고 긴 문장은 뜻이 끊기는 곳에서 나눈다.
+    public const string Description = "세상에 존재하는 모든 명검의 경지를 넘어선 끝에 완성된 검.\n" +
+        "화려한 장식도, 신성한 문양도 사라진 그 모습은\n처음 모루 위에 올려놓았던 낡은 철검과 같았다.";
+    public const string Quote = "이제야 알겠군. 내가 그토록 두드려 온 것은 쇳덩이가 아니었던 게야.";
+
     [SerializeField] private EndingView _view;
     [SerializeField] private FinalChallengeBinder _challenge;
     [SerializeField] private Button _retrySave;
@@ -61,10 +66,7 @@ public sealed class EndingBinder : MonoBehaviour
         string time = $"{ms / 3600000}시간 {ms / 60000 % 60}분 {ms / 1000 % 60}초";
         _view.Play(_requests, start, playback.Attempts, playback.Destroyed, time,
             playback.CollectionPercent.ToString("0.##"),
-            "세상에 존재하는 모든 명검의 경지를 넘어선 끝에 완성된 검.\n\n" +
-            "화려한 장식도, 신성한 문양도 사라진 그 모습은 처음 모루 위에 올려놓았던 낡은 철검과 같았다.",
-            "이제야 알겠군. 내가 그토록 두드려 온 것은 쇳덩이가 아니었던 게야.", _runId, _afterDetail,
-            waitForResult: true);
+            Description, Quote, _runId, _afterDetail, waitForResult: true);
         return true;
     }
 
