@@ -1,9 +1,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
 using UnityEngine.TestTools;
 
 public class GameFlowTests
@@ -52,6 +55,60 @@ public class GameFlowTests
         _flow = new GameFlowManager(_repository, requests, _runManager, _runState, _status, _time);
         _left = 0;
         _runManager.Left += () => _left++;
+    }
+
+    [UnityTest]
+    public IEnumerator 포기_확인창이_새_회생_판정과_재접속을_막지_않는다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            await EnterAsync(Recoverable);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Recovery.prefab");
+            var instance = UnityEngine.Object.Instantiate(prefab);
+            try
+            {
+                var view = instance.GetComponent<RecoveryView>();
+                view.Initialize(new GetRecoveryUseCase(_flow), new AbandonRunUseCase(_flow, _time), _status, null);
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                void Invoke(string method) => typeof(RecoveryView).GetMethod(method, flags).Invoke(view, null);
+
+                Invoke("Ask");
+                Assert.IsTrue(_status.IsInputLocked);
+                using (_status.LockInput())
+                {
+                    Receive(Ready(1000));
+                    Invoke("LateUpdate");
+                    Assert.IsTrue(_status.IsInputLocked);
+                }
+                Invoke("Ask");
+                Assert.IsFalse(_status.IsInputLocked);
+                await WaitAsync();
+                Assert.IsTrue(_flow.Recovery.IsReady);
+                Assert.IsFalse(_timer.IsPaused);
+
+                Receive(Recoverable);
+                await WaitAsync();
+                var old = new UniTaskCompletionSource<RpcResponseDto<RunEntryDto>>();
+                _repository.PendingAbandon = old;
+                Invoke("Ask");
+                Invoke("Confirm");
+                Assert.IsNotNull(_repository.Abandoned);
+                _runManager.Leave();
+                await EnterAsync(Recoverable);
+                Invoke("Ask");
+                Assert.IsTrue(_status.IsInputLocked);
+                old.TrySetResult(new RpcResponseDto<RunEntryDto> { Success = true });
+                Assert.IsTrue(view.DismissConfirmation());
+                Invoke("LateUpdate");
+                Assert.IsFalse(_status.IsInputLocked);
+                Assert.IsTrue(_timer.IsPaused);
+                Assert.AreEqual(1, _left);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(instance);
+            }
+        });
     }
 
     [UnityTest]

@@ -18,10 +18,9 @@ public class GameFlowManager
 
     // 마지막으로 받은 판정의 번호. 회차에서 나오면 기다리던 판정을 버린다.
     private int _receivedId;
-    private bool _pendingRecovery;
 
     // 새 판정이 화면에 반영될 때까지 이전 금액과 회생 안내로 행동하지 않는다.
-    private bool InputBlocked => _pendingRecovery || _requestStatusManager.IsInputLocked;
+    private bool InputBlocked => IsRecoveryPending || _requestStatusManager.IsInputLocked;
 
     public GameFlowManager(
         GameFlowRepository repository, GameRequestManager gameRequestManager, RunManager runManager,
@@ -45,6 +44,7 @@ public class GameFlowManager
 
     // 회차 밖이거나 아직 받지 못했으면 null이다.
     public RecoveryDto Recovery { get; private set; }
+    public bool IsRecoveryPending { get; private set; }
 
     // 유물 구매나 상점 갱신으로 강화할 방법이 모두 사라질 수 있는지 확인한다. 확인하지 못하면 null이다.
     public async UniTask<bool?> IsLastChanceAsync(RecoveryActionDto action)
@@ -117,7 +117,7 @@ public class GameFlowManager
     private async UniTaskVoid ApplyAsync(RecoveryDto recovery)
     {
         int id = ++_receivedId;
-        _pendingRecovery = true;
+        IsRecoveryPending = true;
         // 응답을 받은 쪽이 연출을 시작하며 입력을 잠글 틈을 준다.
         await UniTask.Yield();
         await UniTask.WaitWhile(() => id == _receivedId && _requestStatusManager.IsInputLocked);
@@ -126,7 +126,7 @@ public class GameFlowManager
             return;
         }
 
-        _pendingRecovery = false;
+        IsRecoveryPending = false;
         SetRecovery(recovery);
         if (id == _receivedId && recovery.IsExhausted)
         {
@@ -168,7 +168,7 @@ public class GameFlowManager
     private void Clear()
     {
         _receivedId++;
-        _pendingRecovery = false;
+        IsRecoveryPending = false;
         SetRecovery(null);
     }
 }
