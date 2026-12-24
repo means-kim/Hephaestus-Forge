@@ -199,7 +199,7 @@ public class ShopMiniTests
 
     [TestCase("대장장이의 부적", false)]
     [TestCase("행운의 청동 동전", true)]
-    public void PopupKeepsPriceOnItsOwnLineAfterFirstPurchase(string name, bool purchased)
+    public void PopupShowsPriceLineWhenButtonHasNoPrice(string name, bool purchased)
     {
         var card = new ShopCard
         {
@@ -208,7 +208,7 @@ public class ShopMiniTests
         };
         card.Evaluate(purchased, true, 0);
         string price = purchased ? "1 에테르" : "<color=#FF6666>1 에테르</color>";
-        Assert.AreEqual($"{name}\n{price}\n효과", card.Description());
+        Assert.AreEqual($"{price}\n효과", card.Description());
         var mini = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false);
         Assert.AreEqual($"일반 · {name} · <nobr>{price}</nobr>\n효과", mini.Tooltip);
         Assert.AreEqual(purchased ? "구매 완료" : price, mini.Label);
@@ -438,9 +438,9 @@ public class ShopMiniTests
             card.Evaluate(false, true, 3);
             view.Show(card);
             Assert.AreEqual("5 에테르 부족", label.text);
-            // UI08_Confirm 중앙색에 버튼의 비활성 색을 곱하고 PN05_Card 중앙색 위에 겹친 색이다.
+            // UI07_Sale 중앙색에 버튼의 비활성 색을 곱하고 PN05_Card 중앙색 위에 겹친 색이다.
             var tint = purchase.colors.disabledColor;
-            var button = (((Color)new Color32(59, 209, 187, 255)).linear * tint.linear).gamma;
+            var button = (((Color)new Color32(255, 185, 52, 255)).linear * tint.linear).gamma;
             var behind = Over(new Color32(66, 41, 66, 255), button, tint.a);
             Assert.Less(Contrast(original, behind), 4.5f);
             Assert.GreaterOrEqual(Contrast(label.color, behind), 4.5f);
@@ -453,6 +453,65 @@ public class ShopMiniTests
         finally
         {
             Object.DestroyImmediate(view.gameObject);
+        }
+    }
+
+    [TestCase("common", 8, true, "구매", "UI07_Sale", "UI14_Relic_1")]
+    [TestCase("rare", 8, false, "교체 구매", "UI08_Confirm", "UI14_Relic_2")]
+    [TestCase("legendary", 3, true, "5 에테르 부족", "UI07_Sale", "UI14_Relic_3")]
+    public void PopupCardFollowsMockupForGradePriceAndLock(string grade, int ether, bool space, string text, string plate, string frame)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var view = Object.Instantiate(prefab.GetComponentInChildren<ShopCardView>(true));
+        try
+        {
+            var fields = new SerializedObject(view);
+            T Get<T>(string name) where T : Object => (T)fields.FindProperty(name).objectReferenceValue;
+            var card = new ShopCard
+            {
+                Slot = new ShopSlotDto(),
+                Relic = new RelicDto { Name = "시험", Grade = grade, Price = 8, EffectText = "효과" },
+                Choices = space ? System.Array.Empty<ShopReplacement>() : new[] { new ShopReplacement(new RelicMovePreview(), ether, 8, 999) }
+            };
+            card.Evaluate(false, space, ether);
+            view.Show(card);
+            bool sellable = ether >= 8;
+            Assert.AreEqual("시험", Get<TMP_Text>("_name").text);
+            Assert.AreEqual(text, Get<TMP_Text>("_purchaseLabel").text);
+            Assert.AreEqual("8", Get<TMP_Text>("_price").text);
+            Assert.AreEqual(sellable, Get<TMP_Text>("_price").gameObject.activeSelf);
+            Assert.AreEqual(sellable, Get<GameObject>("_priceIcon").activeSelf);
+            Assert.AreEqual(plate, Get<Button>("_purchase").image.sprite.name);
+            Assert.AreEqual(frame, Get<Image>("_frame").sprite.name);
+            Assert.AreEqual("IC12_Unlock", Get<Button>("_toggle").image.sprite.name);
+
+            card.Slot.IsLocked = true;
+            view.Show(card);
+            Assert.AreEqual("IC11_Lock", Get<Button>("_toggle").image.sprite.name);
+        }
+        finally
+        {
+            Object.DestroyImmediate(view.gameObject);
+        }
+    }
+
+    [Test]
+    public void PopupKeepsBothCloseButtonsAndFitsSmallestCanvas()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var surface = (RectTransform)prefab.transform.Find("Popup/Surface");
+        foreach (string name in new[] { "Close", "CloseButton" })
+        {
+            var click = surface.Find(name).GetComponent<Button>().onClick;
+            Assert.AreEqual(1, click.GetPersistentEventCount());
+            Assert.AreEqual("Close", click.GetPersistentMethodName(0));
+        }
+        // 16:9는 1920×1080, 1440×1080은 약 1662×1247인 캔버스다. 둘 다 들어가야 한다.
+        foreach (RectTransform child in surface)
+        {
+            var half = child.sizeDelta / 2;
+            Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.x) + half.x, 830, child.name);
+            Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.y) + half.y, 540, child.name);
         }
     }
 

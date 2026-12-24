@@ -16,6 +16,8 @@ public class ShopPopupView : MonoBehaviour
     [SerializeField] private ShopEffectView _effects;
     [SerializeField] private TMP_Text _probability;
     [SerializeField] private TMP_Text _cost;
+    [SerializeField] private GameObject _costIcon;
+    [SerializeField] private TMP_Text _ether;
     [SerializeField] private TMP_Text _error;
     [SerializeField] private Button _refresh;
     [SerializeField] private ForgeMusicView _music;
@@ -143,7 +145,7 @@ public class ShopPopupView : MonoBehaviour
         {
             card.SetBusy(working);
         }
-        _refresh.interactable = !working && _data?.CanRefresh == true;
+        ShopButtonLabel.SetInteractable(_refresh, !working && _data?.CanRefresh == true);
         if (_replace.gameObject.activeSelf)
         {
             _replace.SetWorking(working);
@@ -414,8 +416,11 @@ public class ShopPopupView : MonoBehaviour
         }
 
         _probability.text = $"첫 새 상품 · {odds}";
-        _cost.text = cost;
-        _refresh.interactable = !_working && _data.CanRefresh;
+        // 버튼 안에서는 단위 대신 에테르 그림을 쓴다. 무료일 때는 남은 횟수만 적는다.
+        _cost.text = next.Free > 0 ? cost : next.Cost.ToString();
+        _costIcon.SetActive(next.Free <= 0);
+        _ether.text = next.Ether.ToString();
+        ShopButtonLabel.SetInteractable(_refresh, !_working && _data.CanRefresh);
         ShowHint(null);
         if (displayed)
         {

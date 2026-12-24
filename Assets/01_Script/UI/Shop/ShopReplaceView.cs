@@ -29,7 +29,7 @@ public class ShopReplaceView : MonoBehaviour
 
     internal void SetWorking(bool working)
     {
-        _confirm.interactable = !working && _selected?.Missing == 0;
+        ShopButtonLabel.SetInteractable(_confirm, !working && _selected?.Missing == 0);
         foreach (var option in _choices)
         {
             _slots[option.Move.Removed.SlotIndex].interactable = !working;

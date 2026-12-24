@@ -10,17 +10,21 @@ public class ShopCard
     public bool IsFresh => Slot.IsNewSlot && CanShowNew;
     private bool CanShowNew => !Slot.IsPurchased && !Slot.IsLocked;
     public bool HighlightSynergy => !Slot.IsPurchased && Candidates.Length > 0;
+    public bool CanBuy => State == ShopPurchaseState.Available || State == ShopPurchaseState.ReplaceAvailable;
     public string PriceLabel => State == ShopPurchaseState.InsufficientEther
         ? $"<color=#FF6666>{Relic.Price} 에테르</color>" : $"{Relic.Price} 에테르";
 
     public string Description(bool compact = false)
     {
-        // 팝업은 긴 이름 뒤에 가격 단위 한 글자만 다음 줄로 밀리지 않도록 가격 줄을 분리한다.
-        string separator = compact ? " · " : "\n";
-        // 툴팁은 가격이 이름 뒤에 이어지므로 값과 단위가 다른 줄로 갈라지지 않게 묶는다.
-        string price = compact ? $"<nobr>{PriceLabel}</nobr>" : PriceLabel;
         string synergy = HighlightSynergy ? "\n시너지 완성 가능" : "";
-        return $"{Relic.Name}{separator}{price}\n{Relic.EffectText}{synergy}";
+        if (compact)
+        {
+            // 툴팁은 가격이 이름 뒤에 이어지므로 값과 단위가 다른 줄로 갈라지지 않게 묶는다.
+            return $"{Relic.Name} · <nobr>{PriceLabel}</nobr>\n{Relic.EffectText}{synergy}";
+        }
+        // 팝업은 이름이 따로 있고 살 수 있으면 버튼에 가격이 있다. 살 수 없을 때만 가격 줄을 넣는다.
+        string price = CanBuy ? "" : $"{PriceLabel}\n";
+        return $"{price}{Relic.EffectText}{synergy}";
     }
     public ShopReplacement[] Choices { get; set; } = Array.Empty<ShopReplacement>();
     public SynergyPreview Synergy { get; set; }
