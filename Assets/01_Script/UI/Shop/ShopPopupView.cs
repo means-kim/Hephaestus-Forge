@@ -55,6 +55,7 @@ public class ShopPopupView : MonoBehaviour
     public void BindMini(ShopMiniView[] slots, Func<string, Sprite> sprite, Func<string, RelicGradeDto> grade)
     {
         _mini = slots;
+        _replace.BindIcons(sprite);
         foreach (var slot in slots)
         {
             slot.Bind(this, sprite, grade);
