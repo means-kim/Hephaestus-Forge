@@ -53,6 +53,40 @@ public class TitleViewTests
         }
     }
 
+    // 빌드에서는 타이틀이 켜지기 전에 메뉴를 먼저 표시해 게임 시작과 종료가 눌리지 않았다.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void 타이틀보다_먼저_표시한_메뉴도_시작하면_누를_수_있다(bool hasMenu)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Title.prefab");
+        var parent = new GameObject("Parent");
+        parent.SetActive(false);
+        try
+        {
+            var instance = Object.Instantiate(prefab, parent.transform);
+            var view = instance.GetComponent<TitleView>();
+            var menu = instance.transform.Find("Menu").GetComponent<CanvasGroup>();
+            menu.blocksRaycasts = hasMenu;
+            view.Show(false, false);
+            Assert.IsFalse(menu.interactable);
+
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            parent.SetActive(true);
+            typeof(TitleView).GetMethod("Start", Flags).Invoke(view, null);
+
+            // 저장을 조회하느라 숨긴 메뉴는 계속 잠겨 있어야 한다.
+            Assert.AreEqual(hasMenu, menu.interactable);
+            var selection = typeof(TitleView).GetField("_selection", Flags).GetValue(view);
+            var pending = selection.GetType().GetField("_pending", Flags).GetValue(selection);
+            Assert.AreSame(hasMenu ? menu.transform.Find("Start").GetComponent<Button>() : null, pending);
+        }
+        finally
+        {
+            Object.DestroyImmediate(parent);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void MenuMatchesSaveState(bool hasSave)
