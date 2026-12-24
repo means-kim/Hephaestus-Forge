@@ -31,6 +31,8 @@ public class RequestStatusView : MonoBehaviour
     // 버튼은 세로로 놓인다. 방향키가 안내 뒤의 게임 버튼으로 넘어가지 않게 두 버튼끼리만 잇는다.
     private static void Link(Button upper, Button lower)
     {
+        SaveButtonFocus.Attach(upper);
+        SaveButtonFocus.Attach(lower);
         upper.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnDown = lower };
         lower.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = upper };
     }

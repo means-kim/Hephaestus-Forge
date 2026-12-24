@@ -32,6 +32,8 @@ public class SaveScreenView : MonoBehaviour
         _reset.onClick.AddListener(actions.Warn);
         _cancel.onClick.AddListener(Cancel);
         _confirm.onClick.AddListener(Confirm);
+        SaveButtonFocus.Attach(_cancel);
+        SaveButtonFocus.Attach(_confirm);
         // 두 버튼은 함께 나오지 않는다. 방향키가 창 뒤의 버튼으로 넘어가지 않게 이동할 곳을 비워 둔다.
         _cancel.navigation = new Navigation { mode = Navigation.Mode.Explicit };
         _confirm.navigation = new Navigation { mode = Navigation.Mode.Explicit };
