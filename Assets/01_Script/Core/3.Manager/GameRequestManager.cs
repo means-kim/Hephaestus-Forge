@@ -74,11 +74,12 @@ public class GameRequestManager
     public async UniTask<bool> SendBackgroundAsync(string rpcName, object payload)
     {
         string sessionId = _authManager.Player?.SessionId;
+        long generation = _runVersion.Generation;
         bool pending = true;
         try
         {
             RpcRequestDto request = CreateRequest(_runVersion.RunId, null, payload);
-            bool CanSend() => pending && IsCurrentSession(request) && request.RunId == _runVersion.RunId;
+            bool CanSend() => pending && IsCurrentSession(request) && generation == _runVersion.Generation;
 
             // 제한 시간이 끝나도 통신이나 인증 갱신은 뒤늦게 끝날 수 있다.
             async UniTask<RpcResponseDto<JsonElement>> SendIfCurrentAsync()
@@ -106,7 +107,7 @@ public class GameRequestManager
 
             await _authManager.ThrowIfSessionEndedAsync(response.ErrorCode);
             // 이전 회차의 저장 완료로 새 회차의 변경 표시를 지우지 않는다.
-            return response.Success && request.RunId == _runVersion.RunId;
+            return response.Success && generation == _runVersion.Generation;
         }
         catch (RequestFailedException)
         {

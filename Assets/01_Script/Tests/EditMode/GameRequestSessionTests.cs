@@ -260,6 +260,30 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 같은_회차_재진입_전에_시작한_주기_저장은_재전송하거나_성공을_알리지_않는다(
+        [Values("success", "unauthorized", "refreshing")] string stage) => UniTask.ToCoroutine(async () =>
+    {
+        _version.Start("A", 7);
+        var saving = _requests.SendBackgroundAsync("update_play_state", null);
+        if (stage == "refreshing")
+        {
+            _rpc.Unauthorized();
+        }
+        _version.Clear();
+        _version.Start("A", 7);
+        if (stage == "unauthorized")
+        {
+            _rpc.Unauthorized();
+        }
+        _authRepository.RefreshPending.TrySetResult();
+        _rpc.Complete(null);
+        Assert.That(await saving, Is.False);
+        Assert.That(_authRepository.Refreshes, Is.EqualTo(stage == "refreshing" ? 1 : 0));
+        Assert.That((_rpc.Calls, _interrupted, _changed), Is.EqualTo((1, 0, 0)));
+        Assert.That(_version.SaveVersion, Is.EqualTo(7L));
+    });
+
+    [UnityTest]
     public IEnumerator 주기_저장의_로그아웃_대기_중_시작된_세션은_중단하지_않는다() => UniTask.ToCoroutine(async () =>
     {
         _authRepository.SignOutPending = new UniTaskCompletionSource();
