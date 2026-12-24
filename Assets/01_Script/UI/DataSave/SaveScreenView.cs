@@ -13,7 +13,9 @@ public class SaveScreenView : MonoBehaviour
     [SerializeField] private Image _progress;
     [SerializeField] private Button _cancel;
     [SerializeField] private Button _confirm;
+    private readonly MenuSelection _selection = new();
     private SaveScreenUseCase _actions;
+    private TitleView _title;
     private bool _unfocused;
     private bool _paused;
 
@@ -24,12 +26,58 @@ public class SaveScreenView : MonoBehaviour
             throw new System.InvalidOperationException("이미 연결된 저장 화면입니다.");
         }
         _actions = actions;
+        _title = _reset.GetComponentInParent<TitleView>(true);
         _hold.Initialize(actions);
         _actions.Changed += Draw;
         _reset.onClick.AddListener(actions.Warn);
-        _cancel.onClick.AddListener(actions.Cancel);
-        _confirm.onClick.AddListener(actions.Confirm);
+        _cancel.onClick.AddListener(Cancel);
+        _confirm.onClick.AddListener(Confirm);
+        // 두 버튼은 함께 나오지 않는다. 방향키가 창 뒤의 버튼으로 넘어가지 않게 이동할 곳을 비워 둔다.
+        _cancel.navigation = new Navigation { mode = Navigation.Mode.Explicit };
+        _confirm.navigation = new Navigation { mode = Navigation.Mode.Explicit };
         Draw();
+    }
+
+    private void Cancel()
+    {
+        _actions.Cancel();
+        ReturnToTitle();
+    }
+
+    private void Confirm()
+    {
+        // 거절 안내만 타이틀에 그대로 남는다. 나머지는 로그인이나 이어하기가 다음 화면을 연다.
+        bool stays = _actions.State == SaveScreenState.Rejected;
+        _actions.Confirm();
+        if (stays)
+        {
+            ReturnToTitle();
+        }
+    }
+
+    // 직접 닫은 때만 메뉴를 다시 선택한다. 통신이나 로그아웃으로 닫히면 다음 화면이 선택을 정한다.
+    private void ReturnToTitle()
+    {
+        if (_title != null)
+        {
+            _title.SelectFirst();
+        }
+    }
+
+    private void LateUpdate() => _selection.Apply();
+
+    // 되돌릴 수 없는 초기화 대신 취소를 먼저 선택한다. 누르고 있거나 처리 중이면 선택하지 않는다.
+    private void SelectButton(SaveScreenState state)
+    {
+        var target = state switch
+        {
+            SaveScreenState.Warning => _cancel,
+            SaveScreenState.Closed or SaveScreenState.Holding => null,
+            SaveScreenState.Sending or SaveScreenState.SigningOut => null,
+            _ => _confirm
+        };
+        // 이 컴포넌트는 화면 전체의 상위에 붙어 있으므로 창 안의 선택만 지운다.
+        _selection.Change(_dialog.transform, target);
     }
 
     private void Draw()
@@ -41,6 +89,7 @@ public class SaveScreenView : MonoBehaviour
         _hold.gameObject.SetActive(warning);
         _cancel.gameObject.SetActive(warning);
         _confirm.gameObject.SetActive(!warning && state is not (SaveScreenState.Sending or SaveScreenState.SigningOut));
+        SelectButton(state);
         _progress.fillAmount = _actions.Progress;
         _message.richText = false;
         _message.text = state switch
@@ -94,7 +143,7 @@ public class SaveScreenView : MonoBehaviour
         _actions.Changed -= Draw;
         _actions.Disconnect();
         _reset.onClick.RemoveListener(_actions.Warn);
-        _cancel.onClick.RemoveListener(_actions.Cancel);
-        _confirm.onClick.RemoveListener(_actions.Confirm);
+        _cancel.onClick.RemoveListener(Cancel);
+        _confirm.onClick.RemoveListener(Confirm);
     }
 }

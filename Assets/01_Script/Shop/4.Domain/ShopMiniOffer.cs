@@ -8,6 +8,7 @@ public class ShopMiniOffer
         Border = grade.ColorHex;
         Purchased = slot.IsPurchased;
         Label = Purchased ? "구매 완료" : card.PriceLabel;
+        Short = card.State == ShopPurchaseState.InsufficientEther;
         Locked = slot.IsLocked;
         Legendary = !slot.IsPurchased && relic.Grade == "legendary";
         Candidate = !slot.IsPurchased && card.Candidates.Length > 0;
@@ -19,6 +20,7 @@ public class ShopMiniOffer
     public string Border { get; }
     public string Label { get; }
     public bool Purchased { get; }
+    public bool Short { get; }
     public bool Locked { get; }
     public bool Legendary { get; }
     public bool Candidate { get; }

@@ -21,6 +21,11 @@ public static class SynergyDisplay
         }
 
         string effect = string.IsNullOrWhiteSpace(status.EffectText) ? rule.EffectText : status.EffectText;
+        // 관리 목록에서만 줄인다. 밸런스가 달라진 경우에는 전달받은 설명을 그대로 쓴다.
+        if (effect == "파괴 장비 강화 단계 50% 계승, 최초 강화 확정 대성공, 파괴 확률 +5%p")
+        {
+            effect = "파괴 장비 강화 단계 50% 계승, 첫 강화 대성공 확정, 파괴율 +5%p";
+        }
         return $"{progress}\n{Components(rule, owned, relicName)}\n{effect}";
     }
 

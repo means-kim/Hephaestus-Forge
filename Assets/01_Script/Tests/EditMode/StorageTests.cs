@@ -15,7 +15,7 @@ public class StorageTests
         var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
         var item = equipment.GetDisplay(Item(index, level));
         Assert.AreEqual(label, StorageSlotView.SlotLabel(index, item, true));
-        Assert.AreEqual($"{label} {item.Name}", StorageSlotView.SlotLabel(index, item, false));
+        Assert.AreEqual($"{label}\n{item.Name}", StorageSlotView.SlotLabel(index, item, false));
         Assert.AreEqual($"{index + 1}  빈칸", StorageSlotView.SlotLabel(index, null, true));
     }
 
