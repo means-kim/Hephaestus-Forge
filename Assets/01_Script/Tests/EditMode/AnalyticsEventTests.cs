@@ -104,6 +104,35 @@ public class AnalyticsEventTests
     }
 
     [Test]
+    public void 재도전으로_새_회차가_시작된_뒤_닫힌_결과창은_회차_밖에_남는다()
+    {
+        SignIn("accepted");
+        double nowMs = 100;
+        var screens = new RecordScreenUseCase(_events, _consent, () => nowMs);
+        screens.Open("run_result");
+        nowMs += 3000;
+        _run = new AnalyticsRunContext("next", new PlayTimeDto { ElapsedMs = 50, ActiveMs = 20 });
+        screens.Close("run_result");
+        screens.Close("run_result");
+        _events.Record(AnalyticsEventType.KeyboardEnhance, null, null, null);
+        Flush();
+
+        JsonElement[] sent = Events(0);
+        Assert.That(sent.Select(item => item.GetProperty("event_type").GetString()),
+            Is.EqualTo(new[] { "screen_open", "screen_close", "keyboard_enhance" }));
+        foreach (JsonElement item in sent.Take(2))
+        {
+            Assert.That(item.GetProperty("run_id").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(item.GetProperty("elapsed_ms").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            Assert.That(item.GetProperty("active_ms").ValueKind, Is.EqualTo(JsonValueKind.Null));
+        }
+        Assert.That(sent[1].GetProperty("data").GetProperty("duration_ms").GetInt64(), Is.EqualTo(3000));
+        Assert.That(sent[2].GetProperty("run_id").GetString(), Is.EqualTo("next"));
+        Assert.That(sent[2].GetProperty("elapsed_ms").GetInt64(), Is.EqualTo(50));
+        Assert.That(sent[2].GetProperty("active_ms").GetInt64(), Is.EqualTo(20));
+    }
+
+    [Test]
     public void 일시_실패한_한_건만_원래_ID와_새_요청_ID로_다시_보낸다()
     {
         SignIn("accepted");
