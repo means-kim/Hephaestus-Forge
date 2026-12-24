@@ -123,6 +123,8 @@ public class SynergyVisualTests
         {
             var row = Object.Instantiate((SynergyBadgeView)rows.GetArrayElementAtIndex(0).objectReferenceValue,
                 canvas.transform, false);
+            // 프리팹의 행은 처음에 꺼져 있다. 목록을 열 때처럼 활성화해야 TMP가 글자를 배치한다.
+            row.gameObject.SetActive(true);
             var label = (TMP_Text)new SerializedObject(row).FindProperty("_details").objectReferenceValue;
             for (int mask = 0; mask < 8; mask++)
             {
