@@ -35,6 +35,27 @@ public class RunResultTextTests
         StringAssert.Contains("50G / +300G / 350G", text.Growth());
     }
 
+    [TestCase("game_over")]
+    [TestCase("cleared")]
+    [TestCase("abandoned")]
+    public void DetailsUseRunCurrencyTotalsInsteadOfFinalBalance(string status)
+    {
+        var report = Sample();
+        report.Status = status;
+        report.Statistics.RunGoldEarned = 1255099;
+        report.Statistics.RunGoldSpent = 5000000000L;
+        report.Statistics.RunEtherEarned = 1250;
+        report.Statistics.RunEtherSpent = 1102;
+        report.FinalState.Gold = 77;
+        report.FinalState.Ether = 8;
+
+        var details = new RunResultText(new RunResultSummary(report)).Details();
+        StringAssert.Contains("획득 골드  125.50만 G", details);
+        StringAssert.Contains("소비 골드  50.00억 G", details);
+        StringAssert.Contains("획득 에테르  1,250", details);
+        StringAssert.Contains("소비 에테르  1,102", details);
+    }
+
     [Test]
     public void ClearUsesFinalDestructionsAndSeparateClock()
     {

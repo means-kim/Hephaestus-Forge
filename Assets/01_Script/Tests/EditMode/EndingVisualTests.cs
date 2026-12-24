@@ -166,6 +166,8 @@ public class EndingVisualTests
         string text = EndingCreditText.Compose("김민수", extra);
         StringAssert.Contains("김민수", text);
         StringAssert.Contains("SIL Open Font License 1.1", text);
+        StringAssert.Contains("갈무리11", text);
+        StringAssert.Contains("Liberation Sans", text);
         StringAssert.Contains("MIT", text);
         if (extra != null)
         {

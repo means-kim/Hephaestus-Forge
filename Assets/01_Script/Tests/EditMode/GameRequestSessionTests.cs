@@ -72,6 +72,52 @@ public class GameRequestSessionTests
     });
 
     [UnityTest]
+    public IEnumerator 재시도_선택_전_회차가_바뀌면_이전_판매를_재전송하거나_새_회차를_끊지_않는다(
+        [Values] bool retry) => UniTask.ToCoroutine(async () =>
+    {
+        _version.Start("A", 7);
+        var pending = _requests.SendAsync<JsonElement>("sell_equipment", null);
+        _rpc.Unexpected();
+        Assert.That(_status.Status, Is.EqualTo(RequestStatus.Failed));
+
+        _version.Start("B", 1);
+        _status.ChooseRetry(retry);
+        _rpc.Complete(null);
+        try
+        {
+            Assert.That(await pending, Is.Null);
+        }
+        catch (RequestAbandonedException) when (!retry)
+        {
+        }
+
+        Assert.That((_version.RunId, _version.SaveVersion), Is.EqualTo(("B", (long?)1)));
+        Assert.That((_rpc.Calls, _interrupted, _changed), Is.EqualTo((1, 0, 0)));
+        Assert.That(_status.IsInputLocked, Is.False);
+    });
+
+    [UnityTest]
+    public IEnumerator 회차_교체_전후의_인증_갱신으로_이전_거래를_다시_보내지_않는다(
+        [Values] bool refreshing) => UniTask.ToCoroutine(async () =>
+    {
+        var pending = SendAsync();
+        if (refreshing)
+        {
+            _rpc.Unauthorized();
+        }
+        _version.Start("B", 1);
+        if (!refreshing)
+        {
+            _rpc.Unauthorized();
+        }
+        _authRepository.RefreshPending.TrySetResult();
+        _rpc.Complete(null);
+        Assert.That(await pending, Is.False);
+        Assert.That(_authRepository.Refreshes, Is.EqualTo(refreshing ? 1 : 0));
+        Assert.That((_rpc.Calls, _interrupted, _changed), Is.EqualTo((1, 0, 0)));
+    });
+
+    [UnityTest]
     public IEnumerator 인증_저장소의_갱신이나_로그아웃_중에는_새_인증을_시작하지_않는다(
         [Values] bool logout, [Values] bool registration) => UniTask.ToCoroutine(async () =>
     {
