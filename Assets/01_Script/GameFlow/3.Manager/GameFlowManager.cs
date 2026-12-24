@@ -13,6 +13,8 @@ public class GameFlowManager
     private readonly GameFlowRepository _repository;
     private readonly RunManager _runManager;
     private readonly RequestStatusManager _requestStatusManager;
+    private readonly PlayTimeManager _playTime;
+    private IDisposable _recoveryPause;
 
     // 마지막으로 받은 판정의 번호. 회차에서 나오면 기다리던 판정을 버린다.
     private int _receivedId;
@@ -23,11 +25,13 @@ public class GameFlowManager
 
     public GameFlowManager(
         GameFlowRepository repository, GameRequestManager gameRequestManager, RunManager runManager,
-        RunStateManager runStateManager, RequestStatusManager requestStatusManager)
+        RunStateManager runStateManager, RequestStatusManager requestStatusManager,
+        PlayTimeManager playTimeManager = null)
     {
         _repository = repository;
         _runManager = runManager;
         _requestStatusManager = requestStatusManager;
+        _playTime = playTimeManager;
         gameRequestManager.StateChangesReceived += Receive;
         runStateManager.Restored += Receive;
         runManager.Left += Clear;
@@ -123,8 +127,7 @@ public class GameFlowManager
         }
 
         _pendingRecovery = false;
-        Recovery = recovery;
-        Changed?.Invoke();
+        SetRecovery(recovery);
         if (id == _receivedId && recovery.IsExhausted)
         {
             await EndAsync(id);
@@ -146,11 +149,26 @@ public class GameFlowManager
         }
     }
 
+    private void SetRecovery(RecoveryDto recovery)
+    {
+        // 포기 확인도 회생 안내에 포함한다. 전체 시간은 계속 재고 실제 시간과 B02만 멈춘다.
+        if (recovery?.IsRecoverable == true)
+        {
+            _recoveryPause ??= _playTime?.PauseBuffs();
+        }
+        else
+        {
+            _recoveryPause?.Dispose();
+            _recoveryPause = null;
+        }
+        Recovery = recovery;
+        Changed?.Invoke();
+    }
+
     private void Clear()
     {
         _receivedId++;
         _pendingRecovery = false;
-        Recovery = null;
-        Changed?.Invoke();
+        SetRecovery(null);
     }
 }

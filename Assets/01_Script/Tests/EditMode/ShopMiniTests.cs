@@ -9,6 +9,39 @@ using UnityEngine.UI;
 public class ShopMiniTests
 {
     [Test]
+    public void SoldIconsUseGrayscaleAndRecoverOriginalMaterialOnRefresh()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var root = new GameObject("ShopTest");
+        root.SetActive(false);
+        try
+        {
+            var shop = Object.Instantiate(prefab, root.transform);
+            var products = shop.GetComponentsInChildren<ShopProductView>(true);
+            Assert.AreEqual(6, products.Length);
+            var grade = new RelicGradeDto { ColorHex = "#FFFFFF" };
+            var card = new ShopCard { Slot = new ShopSlotDto(), Relic = new RelicDto { Price = 1 } };
+            var fresh = new ShopMiniOffer(card, grade, false);
+            card.Slot.IsPurchased = true;
+            var sold = new ShopMiniOffer(card, grade, false);
+            foreach (var product in products)
+            {
+                var icon = (Image)new SerializedObject(product).FindProperty("_icon").objectReferenceValue;
+                var original = icon.material;
+                product.Draw(sold, icon.sprite);
+                Assert.AreEqual("Hephaestus/ShopSoldIcon", icon.material.shader.name);
+                Assert.IsFalse(ShaderUtil.ShaderHasError(icon.material.shader));
+                product.Draw(fresh, icon.sprite);
+                Assert.AreSame(original, icon.material);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void LeavingTabDiscardsHeldShopPressWithoutBlockingFreshClick()
     {
         var root = new GameObject("Shop", typeof(ShopPopupView));

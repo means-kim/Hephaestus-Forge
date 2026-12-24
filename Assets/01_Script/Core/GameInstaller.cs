@@ -224,7 +224,8 @@ public class GameInstaller : MonoBehaviour
         shopManager.CurrentSaveVersion = () => runVersion.SaveVersion;
         storageManager.RequestContext = requestContext;
         var gameFlowManager = new GameFlowManager(
-            new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager);
+            new GameFlowRepository(gameRequestManager), gameRequestManager, runManager, runStateManager, requestStatusManager,
+            playTimeManager);
         var runResultManager = new RunResultManager();
         var runResultChoiceManager = new RunResultChoiceManager(
             runResultManager, runManager, runVersion, new GameFlowRepository(gameRequestManager), entry => entry.RunResult);
@@ -334,6 +335,7 @@ public class GameInstaller : MonoBehaviour
         bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
             _targetLevelPanel.gameObject.activeInHierarchy;
         _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay() || HasEnhancePopup();
+        _relicBarView.PopupChanged += new HoldBuffTimerUseCase(buffManager).Set;
         _relicBarView.Initialize(
             requestStatusManager, moveRelicUseCase, getRelicMovePreviewUseCase, getRelicSummaryUseCase,
             _relicBarBinder.OpenAction, getRelicInfoUseCase.GetRelic, getRelicInfoUseCase.GetGrade,

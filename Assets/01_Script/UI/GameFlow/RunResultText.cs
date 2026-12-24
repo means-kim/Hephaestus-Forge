@@ -30,7 +30,11 @@ public class RunResultText
             $"일반 실패  {stats.FailureCount:N0}   미끄러짐  {stats.SlipCount:N0}\n" +
             $"장비 파괴  {stats.DestructionCount:N0}   파괴 방어  {stats.ProtectionCount:N0}\n" +
             $"최대 콤보  {Record("max_combo", stats.MaxCombo.ToString("N0"))}\n" +
-            $"획득 골드  {stats.RunGoldEarned:N0} G\n역대 최고 판매가  {sale}";
+            $"역대 최고 판매가  {sale}\n\n이번 회차 재화\n" +
+            $"획득 골드  {GoldFormatter.Format(stats.RunGoldEarned)}\n" +
+            $"소비 골드  {GoldFormatter.Format(stats.RunGoldSpent)}\n" +
+            $"획득 에테르  {EtherFormatter.Format(stats.RunEtherEarned)}\n" +
+            $"소비 에테르  {EtherFormatter.Format(stats.RunEtherSpent)}";
     }
 
     public string Growth() =>

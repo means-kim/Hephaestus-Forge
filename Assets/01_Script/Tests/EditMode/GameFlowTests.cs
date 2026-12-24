@@ -21,6 +21,9 @@ public class GameFlowTests
     private FakeRunRepository _runs;
     private FakeFlowRepository _repository;
     private GameFlowManager _flow;
+    private double _nowMs;
+    private BuffTimer _timer;
+    private PlayTimeManager _time;
     private int _left;
 
     [SetUp]
@@ -28,7 +31,9 @@ public class GameFlowTests
     {
         MasterDataManager masterData = EquipmentTestData.CreateMasterData();
         _status = new RequestStatusManager();
-        var buffs = new BuffManager(_status, new BuffTimer(() => 0));
+        _nowMs = 0;
+        _timer = new BuffTimer(() => _nowMs);
+        var buffs = new BuffManager(_status, _timer);
         var equipment = new EquipmentManager(masterData);
         var currency = new CurrencyManager(masterData);
         var relics = new RelicManager(masterData, null, _status);
@@ -43,9 +48,46 @@ public class GameFlowTests
         _runs = new FakeRunRepository { BalanceVersionId = masterData.Rules.VersionId };
         _runManager = new RunManager(_runs, version, masterData, requests, _status, buffs, enhance, _runState);
         _repository = new FakeFlowRepository();
-        _flow = new GameFlowManager(_repository, requests, _runManager, _runState, _status);
+        _time = new PlayTimeManager(null, _runManager, buffs, _status, new PausableClock(() => _nowMs));
+        _flow = new GameFlowManager(_repository, requests, _runManager, _runState, _status, _time);
         _left = 0;
         _runManager.Left += () => _left++;
+    }
+
+    [UnityTest]
+    public IEnumerator 회생_안내와_포기_확인은_전체_시간만_늘리고_다른_정지를_풀지_않는다()
+    {
+        return UniTask.ToCoroutine(async () =>
+        {
+            await EnterAsync(Recoverable);
+            _timer.Sync(Guid.NewGuid(), 10000, 0);
+            _nowMs += 3000;
+            using (_status.LockInput())
+            {
+                _nowMs += 1000;
+            }
+            Assert.That(_time.Current.ElapsedMs, Is.EqualTo(4000));
+            Assert.That(_time.Current.ActiveMs, Is.Zero);
+            Assert.That(_timer.RemainingMs, Is.EqualTo(10000));
+
+            Receive(Recoverable);
+            await WaitAsync();
+            using (_time.PauseBuffs())
+            {
+                Receive(Ready(1000));
+                await WaitAsync();
+                _nowMs += 500;
+                Assert.That(_time.Current.ActiveMs, Is.Zero);
+            }
+            _nowMs += 250;
+            Assert.That(_time.Current.ActiveMs, Is.EqualTo(250));
+            Receive(Recoverable);
+            await WaitAsync();
+            _runManager.Leave();
+            await EnterAsync(Ready(1000));
+            _nowMs += 100;
+            Assert.That(_time.Current.ActiveMs, Is.EqualTo(100));
+        });
     }
 
     [UnityTest]

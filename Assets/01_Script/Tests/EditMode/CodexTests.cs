@@ -1581,6 +1581,37 @@ public class CodexTests
         Assert.AreEqual(0.25m, manager.Growth.BuffBonus);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FirstCoverDefersCategoryReadsUntilVisibleTimeElapses(bool hiddenFrames)
+    {
+        var status = new RequestStatusManager();
+        var buffs = new BuffManager(status, new BuffTimer(() => 0));
+        var manager = new CodexManager(_master, null, buffs, status, null);
+        var open = new OpenCodexUseCase(manager);
+        manager.Resume(State());
+        Assert.IsTrue(open.ExecuteAsync().GetAwaiter().GetResult());
+        open.MarkCover();
+        Assert.IsFalse(open.AdvanceCover(0, true));
+        Assert.IsFalse(open.AdvanceCover(0.5, true));
+        open.SyncPause(true, false);
+        if (hiddenFrames)
+        {
+            Assert.IsFalse(open.AdvanceCover(5, false));
+            Assert.IsFalse(open.AdvanceCover(10, true));
+        }
+        Assert.IsTrue(open.CoverSeen);
+        Assert.AreEqual(2, manager.Unread);
+        open.SyncPause(false, true);
+        Assert.IsFalse(open.AdvanceCover(12, true));
+        Assert.IsFalse(open.AdvanceCover(12.99, true));
+        Assert.IsTrue(open.AdvanceCover(13, true));
+        manager.Display("relic");
+        Assert.AreEqual(1, manager.Unread);
+        Assert.IsFalse(open.AdvanceCover(14, true));
+        open.Close();
+    }
+
     [Test]
     public void ReopeningRestoresCoverBookmarkAndOnlyUnconfirmedReads()
     {

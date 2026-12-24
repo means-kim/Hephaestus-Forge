@@ -197,6 +197,33 @@ public class PauseRunTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
+    // 연출 중 이탈한 사이 회차가 끝나면, 복귀한 엔딩과 결과 화면을 대기 창이 가리지 않는다.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ReturnAfterRunEndsDoesNotShowPause(bool leftBeforeReturn)
+    {
+        IDisposable effect = _status.LockInput();
+        _pause.SetAway(true);
+        Assert.AreEqual(PauseState.Waiting, _actions.State);
+        if (!leftBeforeReturn)
+        {
+            _pause.SetAway(false);
+            Assert.AreEqual(PauseState.Waiting, _actions.State);
+        }
+        _run.Leave();
+        effect.Dispose();
+        _pause.SetAway(false);
+        _pause.Refresh();
+        Assert.AreEqual(PauseState.Playing, _actions.State);
+
+        // 결과 화면에서 다시 나갔다 와도 열리지 않는다.
+        _pause.SetAway(true);
+        _pause.SetAway(false);
+        _pause.Refresh();
+        Assert.AreEqual(PauseState.Playing, _actions.State);
+        AssertUnlockedAfterReentry();
+    }
+
     // 창을 다시 고르는 클릭으로 계속하거나 타이틀로 나가지 않는다. 다음 클릭은 그대로 받는다.
     [Test]
     public void ReturnClickKeepsPauseUntilNextClick()
