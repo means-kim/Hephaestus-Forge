@@ -99,8 +99,8 @@ public class GameSceneWiringTests
         Assert.That(panel.color.a, Is.EqualTo(1f));
     }
 
-    [TestCase("Shop", "Content", 264, "유료 강화 3회마다 무료 강화 1회")]
-    [TestCase("Shop", "Content", 264, "미끄러짐·대실패 각각 25% 상대 감소, 감소분은 일반 실패로")]
+    [TestCase("Shop", "Content", 256, "유료 강화 3회마다 무료 강화 1회")]
+    [TestCase("Shop", "Content", 256, "미끄러짐·대실패 각각 25% 상대 감소, 감소분은 일반 실패로")]
     [TestCase("Shop", "Tooltip", 312, "실패 5회마다 성공 +1%p, 최대 +10%p")]
     [TestCase("AnalyticsConsent", "Body", 980, AnalyticsText.Body)]
     [TestCase("AnalyticsConsent", "Body", 980, AnalyticsText.Detail)]
