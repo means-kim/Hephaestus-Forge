@@ -294,11 +294,17 @@ public class CodexView : MonoBehaviour
             _showingCover = true;
             _cover.SetActive(true);
             _open.MarkCover();
-            await UniTask.Delay(TimeSpan.FromSeconds(_open.CoverSeconds), ignoreTimeScale: true,
-                cancellationToken: destroyCancellationToken);
-            if (session != _session || _cover == null)
+            while (!_open.AdvanceCover(Time.unscaledTimeAsDouble, !_unfocused && !_paused))
             {
-                return;
+                await UniTask.NextFrame(cancellationToken: destroyCancellationToken);
+                if (session != _session || _cover == null)
+                {
+                    return;
+                }
+                if (!_open.IsOpen)
+                {
+                    return;
+                }
             }
 
             _cover.SetActive(false);
@@ -609,6 +615,7 @@ public class CodexView : MonoBehaviour
     {
         if (!focused && !_unfocused && !_paused && _enter != null)
         {
+            _open.PauseCover();
             _enter.FlushAsync().Forget();
         }
         _unfocused = !focused;
@@ -618,6 +625,7 @@ public class CodexView : MonoBehaviour
     {
         if (paused && !_paused && !_unfocused && _enter != null)
         {
+            _open.PauseCover();
             _enter.FlushAsync().Forget();
         }
         _paused = paused;
