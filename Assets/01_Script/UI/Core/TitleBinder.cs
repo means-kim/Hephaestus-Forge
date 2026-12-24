@@ -52,7 +52,7 @@ public class TitleBinder : MonoBehaviour
         _titleView.StartRequested += RequestStart;
         _titleView.ReplaceRequested += StartRun;
         _titleView.ResumeRequested += ContinueRun;
-        _titleView.ExitRequested += Application.Quit;
+        _titleView.ExitRequested += Quit;
         ShowSignedOut();
     }
 
@@ -74,7 +74,17 @@ public class TitleBinder : MonoBehaviour
         _titleView.StartRequested -= RequestStart;
         _titleView.ReplaceRequested -= StartRun;
         _titleView.ResumeRequested -= ContinueRun;
-        _titleView.ExitRequested -= Application.Quit;
+        _titleView.ExitRequested -= Quit;
+    }
+
+    // Application.Quit은 에디터에서 아무 일도 하지 않으므로 플레이 모드를 끝낸다.
+    private static void Quit()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     // 회차가 끝나서 나왔으면 엔딩이나 결과를 열고, 아니면 타이틀 메뉴를 연다.

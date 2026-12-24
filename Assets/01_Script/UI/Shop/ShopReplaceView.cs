@@ -6,8 +6,11 @@ using UnityEngine.UI;
 public class ShopReplaceView : MonoBehaviour
 {
     [SerializeField] private Button[] _slots;
+    [SerializeField] private Image[] _icons;
+    [SerializeField] private GameObject[] _marks;
     [SerializeField] private TMP_Text _detail;
     [SerializeField] private Button _confirm;
+    private Func<string, Sprite> _sprite;
     private OpenShopUseCase _open;
     private Action<ShopReplacement> _buy;
     private ShopReplacement _selected;
@@ -16,6 +19,8 @@ public class ShopReplaceView : MonoBehaviour
     private TMP_Text _confirmLabel;
     private string _confirmText;
     private ScrollRect _scroll;
+
+    internal void BindIcons(Func<string, Sprite> sprite) => _sprite = sprite;
 
     private void Awake()
     {
@@ -63,13 +68,20 @@ public class ShopReplaceView : MonoBehaviour
     {
         for (int i = 0; i < _slots.Length; i++)
         {
-            if (_labels[i] == null)
-            {
-                continue;
-            }
-            string label = _slots[i].interactable ? $"유물 {i + 1}" : "빈 칸";
-            _labels[i].text = _selected?.Move.Removed.SlotIndex == i
-                ? $"<color=#FFD475>[ {label} ]</color>" : label;
+            _marks[i].SetActive(_selected?.Move.Removed.SlotIndex == i);
+        }
+    }
+
+    // 그림을 찾지 못한 유물은 고를 수 있게 이름 대신 ID를 적는다.
+    private void DrawIcons()
+    {
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            var option = Array.Find(_choices, choice => choice.Move.Removed.SlotIndex == i);
+            string key = option?.RemovedAssetKey;
+            _icons[i].sprite = string.IsNullOrEmpty(key) ? null : _sprite?.Invoke(key);
+            _icons[i].enabled = _icons[i].sprite != null;
+            _labels[i].text = option == null ? "빈 칸" : RelicText.IconFallback(option.Move.Removed, _icons[i].enabled);
         }
     }
 
@@ -113,6 +125,7 @@ public class ShopReplaceView : MonoBehaviour
             button.onClick.AddListener(() => Select(option));
         }
         SetWorking(false);
+        DrawIcons();
         MarkTarget();
         FocusTarget();
     }

@@ -335,8 +335,7 @@ public class GameInstaller : MonoBehaviour
         _sellEffectView.Initialize(playSaleEffectUseCase);
         // Tab 직후에는 StorageInputBinder.Update가 아직 입력을 잠그지 않았다.
         bool StorageBlocksGameplay() => _storageBinder != null && _storageBinder.BlocksGameplay;
-        bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy ||
-            _targetLevelPanel.gameObject.activeInHierarchy;
+        bool HasEnhancePopup() => _probabilityDetailPopup.gameObject.activeInHierarchy;
         _relicBarView.IsManagementBlocked = () => shopManager.State != ShopState.Closed || StorageBlocksGameplay() || HasEnhancePopup();
         _relicBarView.PopupChanged += new HoldBuffTimerUseCase(buffManager).Set;
         _relicBarView.Initialize(
@@ -539,7 +538,7 @@ public class GameInstaller : MonoBehaviour
             };
             pauseRunManager = new PauseRunManager(
                 runManager, requestStatusManager, playTimeManager, holdCancelBinder.Cancel);
-            var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
+            var popupDismisser = new PopupDismisser(_sellConfirmPopup, _probabilityDetailPopup);
             _pauseRunBinder.Initialize(new PauseRunUseCase(
                 pauseRunManager,
                 () => _recoveryBinder.DismissConfirmation() || popupDismisser.DismissConfirmation(),
@@ -621,7 +620,7 @@ public class GameInstaller : MonoBehaviour
 
         _analyticsScreenBinder.Initialize(
             new RecordScreenUseCase(analyticsEventManager, analyticsConsentManager, getNowMs),
-            _relicBarView, _sellConfirmPopup, _probabilityDetailPopup, _targetLevelPanel);
+            _relicBarView, _sellConfirmPopup, _probabilityDetailPopup);
         _analyticsScreenBinder.AddContent(
             new RecordContentUseCase(
                 analyticsEventManager, analyticsConsentManager, runManager, shopManager, currencyManager, codexManager, getNowMs),

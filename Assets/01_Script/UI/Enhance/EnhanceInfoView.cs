@@ -99,6 +99,8 @@ public class EnhanceInfoView : MonoBehaviour
             _costText.text += $" ({GoldFormatter.Format(missing)} 부족)";
         }
         _costText.color = display.Preview.IsAffordable ? _normalColor : _shortageColor;
+        // 여섯 결과는 세 칸씩 줄을 맞추고, 최종 강화의 두 결과는 가운데에 둔다.
+        _probabilityText.alignment = display.Preview.IsFinal ? TextAlignmentOptions.Center : TextAlignmentOptions.Left;
         _probabilityText.text = EnhanceText.GetProbabilities(display.Breakdown.Final, display.Preview.IsFinal);
         _comboText.text = EnhanceText.GetCombo(display.Combo);
         _comboText.color = EnhanceText.ComboColor(display.ComboTier);

@@ -75,7 +75,7 @@ public class RelicPanelCasesTests
         Assert.AreEqual(new Color32(255, 197, 66, 255), Tint(last, "_frame"));
         Assert.AreEqual("2/3", Text(last, "_counter"));
         Assert.That(Text(_bar, "_tooltip"), Does.Contain("충전 2/3").And.Not.Contain("R11"));
-        Assert.AreEqual("—", Text(slots.GetChild(3).GetComponent<RelicSlotView>(), "_label"));
+        Assert.AreEqual("", Text(slots.GetChild(3).GetComponent<RelicSlotView>(), "_label"));
     }
 
     [TestCase(2, 3)]

@@ -8,6 +8,10 @@ public class ShopReplacement
     private readonly int _price;
     private readonly IReadOnlyDictionary<string, RelicDto> _catalog;
 
+    // 교체 대상 칸에 그릴 유물 그림
+    public string RemovedAssetKey =>
+        _catalog != null && _catalog.TryGetValue(Move.Removed.RelicId, out RelicDto relic) ? relic.AssetKey : null;
+
     public ShopReplacement(RelicMovePreview move, int ether, int price, int limit,
         IReadOnlyDictionary<string, RelicDto> catalog = null)
     {
