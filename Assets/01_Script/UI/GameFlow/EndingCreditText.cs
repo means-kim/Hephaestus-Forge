@@ -11,7 +11,8 @@ public static class EndingCreditText
             "System.Text.Json · .NET Foundation and Contributors\n" +
             "System.Reactive · Websocket.Client · BirdMessenger · MimeMapping" +
             Heading("애니메이션") + "DOTween · Demigiant\ndotween.demigiant.com/license.php" +
-            Heading("사용 폰트") + "갈무리11\nCopyright (c) 2019–2025 Lee Minseo\nSIL Open Font License 1.1" +
+            Heading("사용 폰트 · SIL Open Font License 1.1") + "갈무리11\nCopyright (c) 2019–2025 Lee Minseo\n" +
+            "Liberation Sans\nCopyright (c) 2010 Google Corporation\nCopyright (c) 2012 Red Hat, Inc." +
             Heading("게임 엔진") + "Unity 6000.3.22f1" +
             Heading("개발 지원") + "Claude · Codex" + extra +
             Heading("제작 연도") + "2026" +
