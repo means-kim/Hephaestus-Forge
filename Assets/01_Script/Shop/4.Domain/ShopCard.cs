@@ -17,8 +17,10 @@ public class ShopCard
     {
         // 팝업은 긴 이름 뒤에 가격 단위 한 글자만 다음 줄로 밀리지 않도록 가격 줄을 분리한다.
         string separator = compact ? " · " : "\n";
+        // 툴팁은 가격이 이름 뒤에 이어지므로 값과 단위가 다른 줄로 갈라지지 않게 묶는다.
+        string price = compact ? $"<nobr>{PriceLabel}</nobr>" : PriceLabel;
         string synergy = HighlightSynergy ? "\n시너지 완성 가능" : "";
-        return $"{Relic.Name}{separator}{PriceLabel}\n{Relic.EffectText}{synergy}";
+        return $"{Relic.Name}{separator}{price}\n{Relic.EffectText}{synergy}";
     }
     public ShopReplacement[] Choices { get; set; } = Array.Empty<ShopReplacement>();
     public SynergyPreview Synergy { get; set; }
