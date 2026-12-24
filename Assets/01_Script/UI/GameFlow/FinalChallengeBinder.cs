@@ -15,6 +15,7 @@ public sealed class FinalChallengeBinder : MonoBehaviour
     private Action _recordSeen;
     private bool _active;
     private bool _submitted;
+    private bool _left;
     private Guid? _equipmentId;
 
     public void Initialize(GetEnhanceDisplayUseCase display, LeaveRunUseCase leave,
@@ -27,7 +28,8 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         _alreadySeen = alreadySeen;
         _recordSeen = recordSeen;
         _display.Changed += Refresh;
-        _leave.Left += Stop;
+        _display.Restored += Resume;
+        _leave.Left += Exit;
         _view.EntryFinished += _recordSeen;
         _view.Enabled += Refresh;
         if (_impact != null)
@@ -37,9 +39,22 @@ public sealed class FinalChallengeBinder : MonoBehaviour
         Refresh();
     }
 
+    // 진행 중이던 강화 요청은 회차에서 나온 뒤에 끝난다. 남아 있는 +99로 타이틀 뒤에서 다시 진입하지 않는다.
+    private void Exit()
+    {
+        _left = true;
+        Stop();
+    }
+
+    private void Resume()
+    {
+        _left = false;
+        Refresh();
+    }
+
     private void Refresh()
     {
-        if (_view == null)
+        if (_left || _view == null)
         {
             return;
         }
@@ -174,7 +189,8 @@ public sealed class FinalChallengeBinder : MonoBehaviour
             return;
         }
         _display.Changed -= Refresh;
-        _leave.Left -= Stop;
+        _display.Restored -= Resume;
+        _leave.Left -= Exit;
         if (_view != null)
         {
             _view.EntryFinished -= _recordSeen;
@@ -195,5 +211,6 @@ public sealed class FinalChallengeBinder : MonoBehaviour
             }
         }
         _submitted = false;
+        _left = false;
     }
 }

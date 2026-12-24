@@ -18,6 +18,10 @@ public class SynergyBadgeView : MonoBehaviour, IPointerEnterHandler, IPointerExi
     // 활성 HUD만 유물 관리로 연결한다. 목록의 실루엣과 연출용 배지는 입력을 받지 않는다.
     internal void BindRelated(RelicBarView bar, SynergyDto rule, string details)
     {
+        if (_bar != bar)
+        {
+            EndHover();
+        }
         _bar = bar;
         _required = rule.RequiredRelicIds;
         _tooltip = $"{rule.Name}   ·   [R] 유물 관리\n{details}";
@@ -45,12 +49,16 @@ public class SynergyBadgeView : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
     public void OnPointerEnter(PointerEventData data)
     {
-        if (_bar != null)
+        if (_bar != null && !_hovered)
         {
             _hovered = true;
-            _bar.ShowRelated(_required, _tooltip);
+            _bar.RelatedTooltipChanged += RefreshTooltip;
+            RefreshTooltip();
         }
     }
+
+    // 잠금 해제 뒤에도 구성 유물을 다시 확인한 경우에만 표시한다.
+    private void RefreshTooltip() => _bar.ShowRelated(_required, _tooltip);
 
     public void OnPointerExit(PointerEventData data) => EndHover();
 
@@ -58,6 +66,7 @@ public class SynergyBadgeView : MonoBehaviour, IPointerEnterHandler, IPointerExi
     {
         if (_hovered && _bar != null)
         {
+            _bar.RelatedTooltipChanged -= RefreshTooltip;
             _bar.HideTooltip();
         }
         _hovered = false;

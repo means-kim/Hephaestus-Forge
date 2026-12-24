@@ -54,6 +54,7 @@ public class RelicBarView : MonoBehaviour
     }
 
     public event Action<bool> PopupChanged;
+    internal event Action RelatedTooltipChanged;
     public Func<bool> IsManagementBlocked { get; set; }
 
     public bool IsOpen => _popup.activeSelf;
@@ -212,6 +213,12 @@ public class RelicBarView : MonoBehaviour
         if (hovered != null)
         {
             Hover(hovered.Index);
+            return;
+        }
+        if (RelatedTooltipChanged != null)
+        {
+            HideTooltip();
+            RelatedTooltipChanged.Invoke();
         }
     }
 

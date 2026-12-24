@@ -396,7 +396,7 @@ public class ShopPopupView : MonoBehaviour
         string refreshInfo = $"갱신 · {cost}\n첫 새 상품\n{odds}";
         for (int i = 0; i < _cards.Length; ++i)
         {
-            _cards[i].Show(_data.Cards[i]);
+            _cards[i].Show(_data.Cards[i], next.Version);
             _mini?[i].Draw(next.Cards[i], _notice.Badge, _notice.Pulse, refreshInfo);
         }
 

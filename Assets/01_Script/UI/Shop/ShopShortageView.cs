@@ -12,7 +12,9 @@ public class ShopShortageView : MonoBehaviour, IPointerUpHandler
 
     internal void Begin(int pointer) => _pointer = pointer;
 
-    private void OnDisable() => _pointer = null;
+    internal void CancelPress() => _pointer = null;
+
+    private void OnDisable() => CancelPress();
 
     public static void Bind(Button button, Action notify)
     {

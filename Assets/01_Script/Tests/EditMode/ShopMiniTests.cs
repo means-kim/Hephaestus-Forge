@@ -7,6 +7,46 @@ using UnityEngine.UI;
 
 public class ShopMiniTests
 {
+    [TestCase(2, "R02", false)]
+    [TestCase(2, "R01", false)]
+    [TestCase(1, "R02", false)]
+    [TestCase(1, "R01", true)]
+    public void HeldPurchaseOnlySurvivesSameOffer(long version, string relicId, bool eligible)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var view = Object.Instantiate(prefab.GetComponentInChildren<ShopCardView>(true));
+        try
+        {
+            var purchase = (Button)new SerializedObject(view).FindProperty("_purchase").objectReferenceValue;
+            ShopActionHint.Bind(purchase, _ => { }, () => "");
+            var hint = purchase.GetComponent<ShopActionHint>();
+            var card = new ShopCard
+            {
+                Slot = new ShopSlotDto { RelicId = "R01" },
+                Relic = new RelicDto { Name = "상품", Price = 1 }
+            };
+            card.Evaluate(false, true, 1);
+            view.Show(card, 1);
+            var data = new PointerEventData(null) { eligibleForClick = true };
+            hint.OnPointerDown(data);
+            Assert.IsTrue(data.eligibleForClick);
+
+            card.Slot.RelicId = relicId;
+            view.Show(card, version);
+            Assert.AreEqual(eligible, data.eligibleForClick);
+            hint.OnPointerUp(data);
+
+            data.eligibleForClick = true;
+            hint.OnPointerDown(data);
+            Assert.IsTrue(data.eligibleForClick);
+            hint.OnPointerUp(data);
+        }
+        finally
+        {
+            Object.DestroyImmediate(view.gameObject);
+        }
+    }
+
     [Test]
     public void BlockedPressCannotBecomePurchaseBeforePointerUp()
     {

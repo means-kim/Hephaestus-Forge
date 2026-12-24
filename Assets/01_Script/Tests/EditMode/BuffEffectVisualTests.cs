@@ -91,6 +91,33 @@ public class BuffEffectVisualTests
         }
     }
 
+    [Test]
+    public void 재생하는_동안만_먼저_열린_창보다_앞에_그린다()
+    {
+        var parent = new GameObject("화면", typeof(Canvas));
+        var root = new GameObject("축복", typeof(RectTransform));
+        var popup = new GameObject("확률 상세", typeof(RectTransform));
+        root.transform.SetParent(parent.transform, false);
+        popup.transform.SetParent(parent.transform, false);
+        try
+        {
+            var layer = new BuffPlaybackLayer(root);
+            layer.SetPlaying(true);
+            layer.RestoreOrder();
+            layer.SetPlaying(true);
+            Assert.Greater(root.transform.GetSiblingIndex(), popup.transform.GetSiblingIndex());
+            Assert.IsNull(root.GetComponent<Canvas>());
+
+            layer.SetPlaying(false);
+            layer.RestoreOrder();
+            Assert.Less(root.transform.GetSiblingIndex(), popup.transform.GetSiblingIndex());
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(parent);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void 창으로_돌아온_첫_클릭은_축복을_건너뛰지_않는다(bool accepts)

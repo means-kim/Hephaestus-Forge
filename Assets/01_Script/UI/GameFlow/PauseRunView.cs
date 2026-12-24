@@ -15,6 +15,8 @@ public class PauseRunView : MonoBehaviour
     private readonly ContentSoundPlayer _sounds = new();
     [SerializeField] private InputActionReference _cancel;
     [SerializeField] private GameObject _panel;
+    [SerializeField] private GameObject _surface;
+    [SerializeField] private TMP_Text _waitingMessage;
     [SerializeField] private TMP_Text _message;
     [SerializeField] private Button _pause;
     [SerializeField] private Button _resume;
@@ -170,8 +172,25 @@ public class PauseRunView : MonoBehaviour
         _withoutSave.gameObject.SetActive(failed);
         _acceptLoss.gameObject.SetActive(confirming);
         _back.gameObject.SetActive(confirming);
+        DrawMessage(state);
         SelectMenu(_actions.Available ? state : PauseState.Playing);
-        _message.text = state switch
+    }
+
+    private void DrawMessage(PauseState state)
+    {
+        // 복귀 뒤 축복 검이 중앙을 가린다. 입력을 막는 패널은 유지하고 대기 문구만 위로 옮긴다.
+        bool connected = _surface != null && _waitingMessage != null;
+        bool separate = connected && state == PauseState.Waiting;
+        if (_surface != null)
+        {
+            _surface.SetActive(!separate);
+        }
+        if (_waitingMessage != null)
+        {
+            _waitingMessage.gameObject.SetActive(separate);
+        }
+        var message = separate ? _waitingMessage : _message;
+        message.text = state switch
         {
             PauseState.Waiting => "진행 중인 결과를 확인하고 있습니다.",
             PauseState.Saving => "진행 상황을 저장하고 있습니다.",

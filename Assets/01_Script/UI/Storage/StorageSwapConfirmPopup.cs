@@ -18,6 +18,7 @@ public class StorageSwapConfirmPopup : MonoBehaviour
     public void Initialize()
     {
         _accept.onClick.AddListener(() => _choice?.TrySetResult(true));
+        StoragePressGuard.Bind(_accept);
         _cancel.onClick.AddListener(Cancel);
     }
 

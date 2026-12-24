@@ -1132,6 +1132,71 @@ public class EnhanceStorageTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
+    // 통신이 끊기면 회차에서 먼저 나오고 강화 요청이 나중에 끝난다.
+    [TestCase(0)]
+    [TestCase(99)]
+    public void LateFinalFailureDoesNotReenterChallengeAfterLeaving(int nextLevel)
+    {
+        const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        JsonElement Snapshot(int level)
+        {
+            var changes = Changes(_active, level, new EquipmentInstanceDto[5]);
+            changes["enhance"] = new
+            {
+                combo = 0,
+                paused_equipment_id = level == 99 ? _active : (Guid?)null,
+                preview = new EnhancePreviewDto
+                {
+                    EquipmentId = _active,
+                    Level = level,
+                    IsFinal = level == 99,
+                    IsFree = true,
+                    IsAffordable = true,
+                    Probabilities = new EnhanceRatesDto(),
+                    Steps = Array.Empty<EnhanceStepDto>()
+                }
+            };
+            return JsonSerializer.SerializeToElement(changes);
+        }
+        var source = new SavedRun { Snapshot = Snapshot(99) };
+        var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/02_Prefab/GameFlow/FinalChallenge.prefab");
+        var root = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var binder = root.GetComponentInChildren<FinalChallengeBinder>(true);
+            var view = root.GetComponentInChildren<FinalChallengeView>(true);
+            var music = root.AddComponent<ForgeMusicView>();
+            var forge = root.AddComponent<ForgeMusicBinder>();
+            typeof(ForgeMusicBinder).GetField("_music", Fields).SetValue(forge, music);
+            typeof(FinalChallengeBinder).GetField("_music", Fields).SetValue(binder, forge);
+            void Check(bool challenge, string step)
+            {
+                Assert.AreEqual(challenge, view.IsActive, step);
+                Assert.AreEqual(challenge ? 0f : 1f, typeof(ForgeMusicView).GetField("_gain", Fields).GetValue(music), step);
+            }
+            binder.Initialize(new GetEnhanceDisplayUseCase(_enhance), new LeaveRunUseCase(runs), null, () => true, () => { });
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Check(true, "resume");
+            _response.Pending = new UniTaskCompletionSource<RpcResponseDto<EnhanceResultDto>>();
+            var attempt = _enhance.EnhanceFinalAsync(Guid.NewGuid(), null, null, null);
+            Assert.IsFalse(view.IsActive);
+            runs.Leave();
+            Check(false, "leave");
+            _response.Pending.TrySetException(new RequestAbandonedException(null));
+            Assert.Throws<RequestAbandonedException>(() => attempt.GetAwaiter().GetResult());
+            Assert.AreEqual(EnhanceState.TargetReached, _enhance.State);
+            Check(false, "late failure");
+            source.Snapshot = Snapshot(nextLevel);
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Check(nextLevel == 99, "next run");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void AboveTargetResponseDoesNotStoreAgain()
     {
@@ -1908,6 +1973,190 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void SwapPressDoesNotCarryOverUnlockOrReopenedConfirmation()
+    {
+        var root = new UnityEngine.GameObject("SwapPressTest", typeof(UnityEngine.UI.Image));
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            UnityEngine.UI.Button Button(object owner, string key)
+            {
+                var button = new UnityEngine.GameObject(key).AddComponent<UnityEngine.UI.Button>();
+                button.transform.SetParent(root.transform);
+                owner.GetType().GetField(key, Fields).SetValue(owner, button);
+                return button;
+            }
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+            // 입력 모듈은 누를 때마다 클릭 가능 표시를 켠 뒤 처리기를 부른다.
+            bool Press(UnityEngine.UI.Button button)
+            {
+                data.eligibleForClick = true;
+                button.GetComponent<StoragePressGuard>().OnPointerDown(data);
+                return data.eligibleForClick;
+            }
+
+            bool ready = false;
+            var full = root.AddComponent<StorageFullPopup>();
+            var buttons = new[] { Button(full, "_swap"), Button(full, "_sellAndStore") };
+            Button(full, "_cancel");
+            full.Initialize(_ => { }, () => { }, () => { }, () => { }, () => ready);
+            foreach (var button in buttons)
+            {
+                ready = false;
+                Assert.IsFalse(Press(button));
+                // 놓기 전에 잠금이 풀려도 누를 때의 상태를 따른다.
+                ready = true;
+                Assert.IsFalse(data.eligibleForClick);
+                Assert.IsTrue(Press(button));
+                button.interactable = false;
+                Assert.IsFalse(Press(button));
+            }
+
+            var popup = root.AddComponent<StorageSwapConfirmPopup>();
+            var accept = Button(popup, "_accept");
+            Button(popup, "_cancel");
+            popup.Initialize();
+            Assert.IsTrue(Press(accept));
+            typeof(StoragePressGuard).GetMethod("OnDisable", Fields).Invoke(accept.GetComponent<StoragePressGuard>(), null);
+            Assert.IsFalse(data.eligibleForClick, "닫힌 확인창의 누름은 다음 확인창으로 이어지지 않는다.");
+            Assert.IsTrue(Press(accept));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase("_storeButton")]
+    [TestCase("_sell")]
+    public void ImmediateRequestIgnoresLockedPressAndRunsOnceAfterNewPress(string key)
+    {
+        // 확인창 없이 바로 보관하는 빈칸 1개와 바로 판매하는 낮은 단계 장비를 쓴다.
+        var items = Enumerable.Range(0, 5).Select(i => i == 4 ? null : Item(Guid.NewGuid(), 10, i)).ToArray();
+        items[0].InitialLevel = 10;
+        Restore(15, items);
+        _exchange.Reject = true;
+        _batch.ActiveReply.TrySetResult(new RpcResponseDto<SellResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
+        var root = new UnityEngine.GameObject("ImmediatePressTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string name, object value) => owner.GetType().GetField(name, Fields).SetValue(owner, value);
+            T Child<T>(string name) where T : UnityEngine.Component
+            {
+                var child = new UnityEngine.GameObject(name);
+                child.transform.SetParent(root.transform);
+                return child.AddComponent<T>();
+            }
+            void Buttons(object owner, params string[] names)
+            {
+                foreach (string name in names)
+                {
+                    Set(owner, name, Child<UnityEngine.UI.Button>(name));
+                }
+            }
+
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var detail = Child<StorageDetailPopup>("Detail");
+            var full = Child<StorageFullPopup>("Full");
+            var swap = Child<StorageSwapConfirmPopup>("Swap");
+            Buttons(bar, "_storeButton", "_detailButton");
+            Buttons(detail, "_selectAll", "_sell", "_swap", "_close");
+            Buttons(full, "_swap", "_sellAndStore", "_cancel");
+            Buttons(swap, "_accept", "_cancel");
+            Set(detail, "_slots", Array.Empty<StorageSlotView>());
+            Set(bar, "_slots", Array.Empty<StorageSlotView>());
+            Set(bar, "_detail", detail);
+            Set(bar, "_full", full);
+            Set(bar, "_swapPopup", swap);
+            var play = new PlaySaleEffectUseCase(_sell, null, null);
+            bar.Initialize(new ResolveStorageInputUseCase(_storage), new StoreEquipmentUseCase(_storage),
+                new SwapEquipmentUseCase(_storage), new MoveStorageSlotUseCase(_storage), new SellAndStoreUseCase(_storage, null),
+                new SellStoredEquipmentUseCase(_sell, _equipment, play), new BulkSellUseCase(_sell, _equipment, play),
+                _ => null, () => 0);
+            Set(bar, "_selected", 0);
+
+            bool store = key == "_storeButton";
+            object target = store ? bar : detail;
+            var button = (UnityEngine.UI.Button)target.GetType().GetField(key, Fields).GetValue(target);
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+            int Calls() => store ? _exchange.StoreCalls : _batch.ActiveCalls;
+            void Press()
+            {
+                data.eligibleForClick = true;
+                button.GetComponent<StoragePressGuard>().OnPointerDown(data);
+            }
+            // 입력 모듈처럼 클릭할 수 있는 누름만 버튼에 전달한다.
+            void Release()
+            {
+                if (data.eligibleForClick)
+                {
+                    button.onClick.Invoke();
+                }
+            }
+
+            using (_status.LockInput())
+            {
+                Press();
+            }
+            Release();
+            Assert.AreEqual(0, Calls());
+
+            Press();
+            Release();
+            Assert.AreEqual(1, Calls());
+            Assert.IsFalse(bar.BlocksGameplay);
+            Assert.IsFalse(_status.IsInputLocked);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void ReleasedPressDoesNotCancelAnotherButtonWhenClosed()
+    {
+        var root = new UnityEngine.GameObject("ReleasedPressTest");
+        try
+        {
+            StoragePressGuard Guard(string name)
+            {
+                var button = new UnityEngine.GameObject(name).AddComponent<UnityEngine.UI.Button>();
+                button.transform.SetParent(root.transform);
+                typeof(StoragePressGuard).GetMethod("Bind", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { button, null });
+                return button.GetComponent<StoragePressGuard>();
+            }
+            // 입력 모듈은 포인터마다 같은 데이터를 다시 쓴다.
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+            void Press(StoragePressGuard guard)
+            {
+                data.eligibleForClick = true;
+                guard.OnPointerDown(data);
+            }
+            void Close(StoragePressGuard guard) => typeof(StoragePressGuard)
+                .GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(guard, null);
+
+            var first = Guard("First");
+            var second = Guard("Second");
+            Press(first);
+            first.OnPointerUp(data);
+            Assert.IsTrue(data.eligibleForClick, "정상 클릭은 취소하지 않는다.");
+            Press(second);
+            Close(first);
+            Assert.IsTrue(data.eligibleForClick, "먼저 놓은 버튼이 닫혀도 새 누름은 유지한다.");
+            Close(second);
+            Assert.IsFalse(data.eligibleForClick, "누르고 있는 버튼이 닫히면 취소한다.");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
     {
         Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
@@ -2402,6 +2651,7 @@ public class EnhanceStorageTests
         public Guid FinalEquipment { get; private set; }
         public PlayTimeDto PlayTime { get; private set; }
         public RpcResponseDto<EnhanceResultDto> Final { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<EnhanceResultDto>> Pending { get; set; }
 
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
             Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
@@ -2409,6 +2659,10 @@ public class EnhanceStorageTests
             Attempts.Add(attemptId);
             FinalEquipment = equipmentId;
             PlayTime = playTime;
+            if (Pending != null)
+            {
+                return Pending.Task;
+            }
             // 거절 응답으로 게이트를 다시 열어 버튼 자체가 중복 호출을 막는지 본다.
             return UniTask.FromResult(Final ?? new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.VersionConflict });
         }

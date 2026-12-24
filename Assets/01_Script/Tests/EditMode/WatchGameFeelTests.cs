@@ -21,6 +21,10 @@ public class WatchGameFeelTests
         Raise(run, nameof(RunManager.Entered));
 
         Strike(effects, "first");
+        int cancellations = 0;
+        feel.Cancelled += () => cancellations++;
+        Raise(effects, nameof(PlayEnhanceEffectUseCase.Cancelled));
+        Assert.That(cancellations, Is.EqualTo(1));
         Strike(effects, "first");
         Assert.That(count, Is.EqualTo(1));
 
