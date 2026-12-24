@@ -41,6 +41,30 @@ public class BuffTests
     }
 
     [Test]
+    public void 유물_관리창은_자기_정지만_풀고_다시_열면_또_멈춘다()
+    {
+        Apply(Timed(First, 5000));
+        var relics = new HoldBuffTimerUseCase(_manager);
+        double activeMs = _manager.ActiveMs;
+        relics.Set(false);
+        relics.Set(true);
+        relics.Set(true);
+        IDisposable tab = _manager.PauseTimer();
+        _nowMs += 3000;
+        relics.Set(false);
+        _nowMs += 3000;
+        Assert.That(_manager.RemainingMs, Is.EqualTo(5000));
+        Assert.That(_manager.ActiveMs, Is.EqualTo(activeMs));
+
+        tab.Dispose();
+        _nowMs += 500;
+        Assert.That(_manager.RemainingMs, Is.EqualTo(4500));
+        relics.Set(true);
+        _nowMs += 500;
+        Assert.That(_manager.RemainingMs, Is.EqualTo(4500));
+    }
+
+    [Test]
     public void 서버_응답을_기다리는_동안_시간이_멈춘다()
     {
         Apply(Timed(First, 5000));
