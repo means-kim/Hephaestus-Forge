@@ -209,17 +209,13 @@ public class GameSceneWiringTests
         Assert.That(sound.clip.name, Is.EqualTo("SE01_L2_Anvil"));
     }
 
-    [TestCase("_sellHelp", "HelpT02")]
-    [TestCase("_storageHelp", "HelpT05")]
-    [TestCase("_shopHelp", "HelpT07")]
-    [TestCase("_relicHelp", "HelpT08")]
-    [TestCase("_buffHelp", "HelpT12")]
-    [TestCase("_codexHelp", "HelpT13")]
-    public void 도움말_버튼은_각_시스템의_활성_대상을_참조한다(string field, string name)
+    [Test]
+    public void 도움말_버튼은_일시정지_옆에_하나만_있다()
     {
         var installer = new SerializedObject(Find<GameInstaller>());
-        var button = (UnityEngine.UI.Button)installer.FindProperty(field).objectReferenceValue;
-        Assert.That(button.name, Is.EqualTo(name));
+        var button = (UnityEngine.UI.Button)installer.FindProperty("_helpButton").objectReferenceValue;
+        Assert.That(button.transform.parent.name, Is.EqualTo("Pause"));
+        Assert.That(FindAll<UnityEngine.UI.Button>().Where(item => item.name.StartsWith("HelpT")), Is.Empty);
         Assert.That(button.gameObject.activeSelf, Is.True);
         Assert.That(button.targetGraphic.raycastTarget, Is.True);
     }

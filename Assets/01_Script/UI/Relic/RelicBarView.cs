@@ -31,8 +31,6 @@ public class RelicBarView : MonoBehaviour
     [SerializeField] private TMP_Text _moveLabel;
     [SerializeField] private RelicPanelPages _pages;
     [SerializeField] private RectTransform _tutorialTarget;
-    [SerializeField] private Button _help;
-    [SerializeField] private Button _panelHelp;
 
     private RequestStatusManager _status;
     private Func<int, int, UniTask<RpcResponseDto<MoveRelicResponseDto>>> _move;
@@ -117,8 +115,6 @@ public class RelicBarView : MonoBehaviour
         _close.onClick.AddListener(Toggle);
         _closeIcon.onClick.AddListener(Toggle);
         _moveButton.onClick.AddListener(ToggleMove);
-        // 관리창이 바의 도움말 버튼을 덮으므로 창 안의 버튼이 같은 도움말을 연다.
-        _panelHelp.onClick.AddListener(() => _help.onClick.Invoke());
     }
 
     private void OnRectTransformDimensionsChange() => _layoutChanged = true;
