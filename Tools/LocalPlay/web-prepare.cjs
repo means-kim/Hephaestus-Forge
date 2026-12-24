@@ -1,4 +1,4 @@
-﻿// 실제 서비스와 분리한 소스만 준비한다. 빌드와 Editor 실행은 별도다.
+// 실제 서비스와 분리한 소스만 준비한다. 빌드와 Editor 실행은 별도다.
 const fs = require('node:fs')
 const path = require('node:path')
 const {tmpdir} = require('node:os')
@@ -18,16 +18,7 @@ execFileSync('tar',['-xf',archive,'-C',root])
 fs.unlinkSync(archive)
 const repo = path.join(root,'Assets/01_Script/Core/5.Repository')
 const api = path.join(repo,'SupabaseApi.cs')
-fs.writeFileSync(api, [
-    '#if !UNITY_WEBGL && !UNITY_EDITOR',
-    '#error WebGL player fixture only.',
-    '#endif',
-    'public static class SupabaseApi',
-    '{',
-    '    public const string Url = "http://127.0.0.1:18742";',
-    '    public const string PublishableKey = "local-only";',
-    '}', ''
-].join('\n'))
+fs.writeFileSync(api, require('./web-api.cjs'))
 for (const file of files.filter(file => /^Assets\/01_Script\/.*\.cs$/.test(file))) {
     const code = fs.readFileSync(path.join(root,file),'utf8')
     if (/supabase\.co|https:\/\/|LOCAL PLAY|PGlite|Process\.Start/i.test(code))
