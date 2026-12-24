@@ -20,6 +20,8 @@ public class EndingView : MonoBehaviour
     [SerializeField] private GameObject _story;
     [SerializeField] private CanvasGroup _forge;
     [SerializeField] private TMP_Text _subtitle;
+    [SerializeField] private TMP_Text _monologue;
+    [SerializeField] private EndingStageView _stage;
     [SerializeField] private EndingCreditsView _credits;
 
     [SerializeField] private AudioSource _creditsMusic;
@@ -404,9 +406,14 @@ public class EndingView : MonoBehaviour
         if (_shown != line)
         {
             _shown = line;
-            _subtitle.text = line < 0 ? "" : _lines[line];
+            // 기록은 검은 배경의 자막으로, 독백은 대장간 앞의 두루마리로 보여 준다.
+            string text = line < 0 ? "" : _lines[line];
+            bool speaking = line >= EndingSequence.FirstMonologue;
+            _subtitle.text = speaking ? "" : text;
+            _monologue.text = speaking ? text : "";
         }
-        _subtitle.alpha = StoryAlpha(t);
+        _subtitle.alpha = _monologue.alpha = StoryAlpha(t);
+        _stage.Draw(t);
     }
 
     public static float StoryAlpha(float t)

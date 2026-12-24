@@ -4,6 +4,9 @@ public class EndingSequence
 {
     public enum Phase { Birth, Detail, Codex, Story, Credits, Done }
 
+    // 앞의 네 문장은 누적 기록이고 여기부터 헤파이스토스의 독백이다.
+    public const int FirstMonologue = 4;
+
     private double _elapsed;
 
     public Phase Current { get; private set; }
