@@ -146,7 +146,13 @@ visual의 Logs/visual-play/qa3-cases.txt에서 READY로 사례를 구분했다. 
 ## 완료 확인
 
 - [ ] ENH-31 원본 §19·§21(ENH-EX-01~45, ENH-TC-01~88)에서 구현 범위에 해당하는 사례를 실행하고 결과를 기록한다. 원본과 다른 기대값은 확정 기획서와 ADR §2.8~2.9를 따른다.
-  - **남은 확인** #179에서 유료 사례를 고쳤다. 133건 중 입력·연출 등 40건이 미확인이다.
+  - **12/24 원본 번호 대조** [서버 사례표](../../qa/cases/enhance.md)는 133건 중 통과 94건, 미확인 39건이다. 종전 40건 중 TC65는 `1cdf8c79`에서 +10 보관·재장착·교체 재전송 뒤 UUID와 외형·최초 도전 이력을 확인했다. 아래는 나머지 39건의 별도 근거다.
+  - **기존 격리 Play** TC02는 `f99e700d`의 local-start·hit·first에서 Space 1회로 +0→+1, 1,000G 유지와 강화 응답 1건을 확인했다. [EQ-16](../equipment/tasks.md)의 공개 기록으로 EX32·33, TC56·58·60·61의 +5 최초 입력 제한 0.502초, 재도달 연출 생략, +10 특수 연출 우선, +15 희귀 오라를 대조했다. 재생 횟수만으로 TC57의 재도달 입력 제한 시간을 판정하지 않는다. EX34·TC59는 같은 검의 같은 10단위 재도전이 남았다.
+  - **종료 복원** EX44·TC85는 visual의 `6c3384ba` 1920×1080 qa5-hitend-stop·hitagain, qa5-cases.txt에서 소비 아이콘 표시 중 +1·1,067,199G 저장 후 정상 종료 → 프로세스 재시작 → 모의 재인증 → 이어하기를 대조했다. 실행 ID가 바뀌고 SAME 6개가 모두 참이었다. 강제 종료는 다루지 않았다.
+  - **기존 EditMode** 통합 `72d1cd62` 전체 1,402건 통과(Logs/core-72d1cd62-20261223-195757.xml)에 포함된 EnhanceTests를 대조했다. EX04·TC31은 `BlockedInputDoesNotShowShortageUntilPopupCloses`에서 잠금 중 안내 0건, 해제 뒤 골드 부족 신호 1건과 Idle 유지까지다. EX07·TC08·54·55는 `PopupBlocksEnhancementWithoutResettingComboAfterLongIdle`에서 모의 시계 1시간 경과 후 잠금 중 거절, 해제 후 허용, 양쪽 3 COMBO를 확인했다. 실제 안내 노출과 유물 교체 전후 콤보는 남았다.
+  - **입력 경계** EX05는 아래 GF-04의 잠금 중 Space 이월 0건, TC05는 위 시험의 접수 후 199ms에 잔여 1ms, 200ms에 0ms까지다. EX10·TC10은 [EQ-16](../equipment/tasks.md)의 교체 중 입력과 같다. EX11·TC09는 `678e7de6` EnhanceStorageTests의 `SaleBeforeStoreNotifiesShopOnlyAfterPaymentAndReplacement`에서 판매 후 보관 연출 대기 중 일반·최종 강화 거절을 확인했다. 활성 검 단독 판매 연출은 별도다.
+  - **입력 대역 5건 통과** `400b3197`의 EnhanceInputView에서 CaptureInput·Update·ClearInput을 발췌하고 포인터 위치와 강화 호출을 모사했다. EX06·TC06은 UI 위 클릭 0회, TC01·03·04는 UI 밖 클릭 또는 Space 콜백 1회 후 Update 120번 동안 각각 1회, EX12·TC07은 같은 프레임의 클릭→Space와 역순 모두 1회였다. 실제 길게 누를 때의 콜백 수, UI 레이캐스트와 서버 전송은 이 시험에 포함하지 않았다.
+  - **나머지 조건** EX08·09는 강화 중 판매·유물 교체, TC30은 표시와 실제 판정 확률을 대조한다. EX27·28과 TC49는 안전 구간 효과를 지급할 수 없어 하락 하한과 별도 파괴 판정이 미확인이다. TC82는 [CPR-16](../../qa/claude-play-review.md)의 +100 초심 표시와 공개 시점 결함을 구분한다. TC84의 거대화 후 복귀는 EQ-TC-48과 함께 확인한다.
   - 조건(ENH-32): [공통 기반](../currency/tasks.md#core)과 연결해 권한·재접속을 검사한다. Unity 컴파일과 [lint](../../../CLAUDE.md)를 통과하고 변경한 에셋과 `.meta` 파일을 대조한다.
 
 ## 후속 기획
