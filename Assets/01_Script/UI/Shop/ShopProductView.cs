@@ -22,6 +22,10 @@ public class ShopProductView : MonoBehaviour
         }
         _icon.sprite = sprite;
         _icon.enabled = sprite != null;
+        if (offer.Purchased && _grayscale == null)
+        {
+            _grayscale = Resources.Load<Material>("ShopSoldIcon");
+        }
         _icon.material = offer.Purchased ? _grayscale : _original;
         _border.color = ColorUtility.TryParseHtmlString(offer.Border, out var color) ? color : Color.white;
         _soldStamp.SetActive(offer.Purchased);
