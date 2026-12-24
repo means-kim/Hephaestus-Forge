@@ -81,6 +81,47 @@ public class TitleViewTests
         }
     }
 
+    // 저장이 있을 때 버튼만 낮추고 글자를 그대로 두어 위 테두리에 닿은 적이 있다.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LabelsStayInsideBrightFaceOfButtons(bool hasSave)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Title.prefab");
+        var canvas = new GameObject("Canvas", typeof(Canvas));
+        var instance = Object.Instantiate(prefab, canvas.transform);
+        try
+        {
+            instance.GetComponent<TitleView>().Show(hasSave, false);
+            foreach (string name in hasSave ? new[] { "Resume", "NewGame", "Exit" } : new[] { "Start", "Exit" })
+            {
+                var button = (RectTransform)instance.transform.Find("Menu/" + name);
+                var image = button.GetComponent<Image>();
+                var label = button.Find("Label").GetComponent<TMPro.TMP_Text>();
+                label.ForceMeshUpdate(true, true);
+                // 버튼 그림은 위 5픽셀이 테두리, 아래 11픽셀이 테두리와 그림자다.
+                float pixel = 100f / image.sprite.pixelsPerUnit / image.pixelsPerUnitMultiplier;
+                float top = button.rect.yMax - 5f * pixel;
+                float bottom = button.rect.yMin + 11f * pixel;
+                for (int i = 0; i < label.textInfo.characterCount; i++)
+                {
+                    var letter = label.textInfo.characterInfo[i];
+                    if (!letter.isVisible)
+                    {
+                        continue;
+                    }
+                    var metrics = letter.textElement.glyph.metrics;
+                    float upper = label.transform.localPosition.y + letter.baseLine + metrics.horizontalBearingY * letter.scale;
+                    Assert.That(upper, Is.LessThan(top), name + letter.character);
+                    Assert.That(upper - metrics.height * letter.scale, Is.GreaterThan(bottom), name + letter.character);
+                }
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
     [TestCase(false, "Exit")]
     [TestCase(true, "NewGame")]
     public void ArrowPointsAtSelectedMenuButtonOnly(bool hasSave, string selected)

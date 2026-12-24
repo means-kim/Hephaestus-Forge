@@ -117,6 +117,11 @@ public class TitleView : MonoBehaviour
             var row = (RectTransform)rows[i].transform;
             row.sizeDelta = new Vector2(row.sizeDelta.x, height);
             row.anchoredPosition = new Vector2(0f, bottom + height / 2f);
+            // 낮은 버튼은 그림의 테두리도 얇게 하고 글자를 아래 그림자 위의 밝은 면에 맞춘다.
+            rows[i].GetComponent<Image>().pixelsPerUnitMultiplier = hasSave ? 0.5f : 1f / 3f;
+            var label = (RectTransform)row.Find("Label");
+            label.sizeDelta = new Vector2(label.sizeDelta.x, hasSave ? -28f : -20f);
+            label.anchoredPosition = new Vector2(0f, hasSave ? 2f : 5f);
             bottom += height + gap;
         }
 
