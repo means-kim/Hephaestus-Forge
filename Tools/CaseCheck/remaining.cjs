@@ -787,7 +787,8 @@ async function main(){
     const currency=require('./currency-replay.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,
         shop,equip,enhance,draw,chooseRoll})
     const effects=require('./enhance-effects.cjs')({rows,one,save,level,equip,enhance,request,reconnect,login,draw,pause})
-    const tests=[...effects,...currency,...sales,...trades,hitBefore,hitAfter,finalCompletion,endingCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
+    const book=require('./codex-awards.cjs')({exec,one,save,level,shop,purchase,request,reconnect,registerExcept})
+    const tests=[...effects,...book,...currency,...sales,...trades,hitBefore,hitAfter,finalCompletion,endingCompletion,replaceCompletion,timerRecovery,lateLogFailure,batchRefund,
         consentReplay,interruptedFinal,saleRecovery,
         spentSale,lostRestart,lostFinal,clear,broken,protectedFinal,over,
         lastPurchase,chain,codex,cap,logFailure,limit]
