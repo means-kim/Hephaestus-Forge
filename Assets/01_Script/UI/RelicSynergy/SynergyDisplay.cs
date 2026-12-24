@@ -21,6 +21,8 @@ public static class SynergyDisplay
         }
 
         string effect = string.IsNullOrWhiteSpace(status.EffectText) ? rule.EffectText : status.EffectText;
+        // 긴 효과는 쉼표 뒤에서만 줄을 바꿔 수치가 이름과 떨어지지 않게 한다.
+        effect = $"<nobr>{effect.Replace(", ", ",</nobr> <nobr>")}</nobr>";
         return $"{progress}\n{Components(rule, owned, relicName)}\n{effect}";
     }
 

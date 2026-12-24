@@ -106,14 +106,14 @@ public class SynergyVisualTests
         Assert.That(SynergyDisplay.Details(status, rule, owned, id => id, "힌트"), Does.Contain("\nR01 · R06 · R07\n"));
     }
 
-    // 서버 유물명과 효과로 보유 조합 8가지를 모두 넣어 진행도·구성·효과가 한 줄씩 들어가는지 확인한다.
-    [TestCase("행운의 청동 동전|대장장이의 부적|불굴의 쐐기", "성공 확률 +10%p, 일반 성공 확률 상한 98%")]
-    [TestCase("불씨의 결정|헤라클레스의 망치|제우스의 번개", "대성공 확률 +15%p, 다음 대성공 확률 +20%p, 파괴 확률 +5%p")]
-    [TestCase("대장장이의 부적|아테나의 방패|헤파이스토스의 심장", "보호 횟수 미소모 확률 50%, 다음 강화 무료")]
-    [TestCase("단단한 숫돌|불굴의 쐐기|운명의 실타래", "미끄러짐 및 대실패 완전 방어, 다음 성공 확률 +10%p")]
-    [TestCase("꺼지지 않는 불씨|프로메테우스의 불꽃|제우스의 번개", "파괴 장비 강화 단계 50% 계승, 최초 강화 확정 대성공, 파괴 확률 +5%p")]
-    [TestCase("행운의 청동 동전|운명의 실타래|크로노스의 모래시계", "일반 실패 시 콤보 50% 유지, 5콤보마다 성공 확률 +3%p")]
-    public void CompletedRowKeepsEachDetailOnOneLine(string names, string effect)
+    // 서버 유물명과 효과로 보유 조합 8가지를 모두 넣어 칸을 넘지 않고 효과 항목이 중간에서 끊기지 않는지 확인한다. S05만 효과가 두 줄이다.
+    [TestCase("행운의 청동 동전|대장장이의 부적|불굴의 쐐기", "성공 확률 +10%p, 일반 성공 확률 상한 98%", 3)]
+    [TestCase("불씨의 결정|헤라클레스의 망치|제우스의 번개", "대성공 확률 +15%p, 다음 대성공 확률 +20%p, 파괴 확률 +5%p", 3)]
+    [TestCase("대장장이의 부적|아테나의 방패|헤파이스토스의 심장", "보호 횟수 미소모 확률 50%, 다음 강화 무료", 3)]
+    [TestCase("단단한 숫돌|불굴의 쐐기|운명의 실타래", "미끄러짐 및 대실패 완전 방어, 다음 성공 확률 +10%p", 3)]
+    [TestCase("꺼지지 않는 불씨|프로메테우스의 불꽃|제우스의 번개", "파괴 장비 강화 단계 50% 계승, 최초 강화 확정 대성공, 파괴 확률 +5%p", 4)]
+    [TestCase("행운의 청동 동전|운명의 실타래|크로노스의 모래시계", "일반 실패 시 콤보 50% 유지, 5콤보마다 성공 확률 +3%p", 3)]
+    public void CompletedRowFitsWithoutSplittingEffects(string names, string effect, int lines)
     {
         var rule = new SynergyDto { RequiredRelicIds = names.Split('|'), EffectText = effect };
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Relic/RelicBar.prefab");
@@ -130,7 +130,14 @@ public class SynergyVisualTests
                 var status = new SynergyStatus { Discovery = SynergyDiscoveryState.Completed, OwnedCount = owned.Count };
                 label.text = SynergyDisplay.Details(status, rule, owned, id => id, "힌트");
                 label.ForceMeshUpdate(true, true);
-                Assert.AreEqual(3, label.textInfo.lineCount, label.text);
+                Assert.AreEqual(lines, label.textInfo.lineCount, label.text);
+                string parsed = label.GetParsedText();
+                var shown = label.textInfo.lineInfo.Take(lines)
+                    .Select(line => parsed.Substring(line.firstCharacterIndex, line.characterCount)).ToArray();
+                foreach (string part in effect.Split(new[] { ", " }, System.StringSplitOptions.None))
+                {
+                    Assert.IsTrue(shown.Any(line => line.Contains(part)), $"{part}\n{string.Join("|", shown)}");
+                }
                 Assert.IsFalse(label.isTextOverflowing, label.text);
                 Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width, label.text);
                 Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height, label.text);
