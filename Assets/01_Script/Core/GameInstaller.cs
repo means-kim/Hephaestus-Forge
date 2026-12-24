@@ -46,6 +46,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private RunOpeningView _runOpeningView;
     [SerializeField] private PlayTimeBinder _playTimeBinder;
     [SerializeField] private AnalyticsBinder _analyticsBinder;
+    [SerializeField] private Button _analyticsSettings;
     [SerializeField] private AnalyticsFlushBinder _analyticsFlushBinder;
 
     [SerializeField] private AnalyticsInputBinder _analyticsInputBinder;
@@ -96,6 +97,7 @@ public class GameInstaller : MonoBehaviour
     [SerializeField] private AudioToggleView _pauseAudioToggles;
 
     private WatchAudioDuckUseCase _audioDuck;
+    private Action _unbindAnalyticsLabel;
     private RelicEffectView[] _relicEffects;
     private SynergyActivationEffectView _synergyEffect;
 
@@ -126,6 +128,7 @@ public class GameInstaller : MonoBehaviour
 
     private void OnDestroy()
     {
+        _unbindAnalyticsLabel?.Invoke();
         if (_analyticsBinder != null && _titleBinder != null)
         {
             _analyticsBinder.VisibilityChanged -= _titleBinder.SetConsentOpen;
@@ -432,6 +435,7 @@ public class GameInstaller : MonoBehaviour
         _runOpeningView.Finished += ResumeTimer;
         _runOpeningView.Cancelled += ResumeTimer;
         runManager.Left += _runOpeningView.Cancel;
+        runManager.Left += () => _relicBarView.TryDismissManagement();
         _titleBinder.NewRunStarted += () => _runOpeningView.Play(requestStatusManager, false);
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
@@ -588,6 +592,15 @@ public class GameInstaller : MonoBehaviour
                 tutorialUseCase, _tutorialView, leaveRunUseCase);
         }
 
+        _titleBinder.BindAnalyticsSettings(_analyticsSettings);
+        var settingsLabel = _analyticsSettings.GetComponentInChildren<TMPro.TMP_Text>(true);
+        void RefreshSettingsLabel()
+        {
+            settingsLabel.text = AnalyticsText.GetSettingsLabel(analyticsConsentManager.Status);
+        }
+        analyticsConsentManager.Changed += RefreshSettingsLabel;
+        _unbindAnalyticsLabel = () => analyticsConsentManager.Changed -= RefreshSettingsLabel;
+        RefreshSettingsLabel();
         _analyticsBinder.VisibilityChanged += _titleBinder.SetConsentOpen;
         _analyticsBinder.Initialize(new AnalyticsConsentUseCase(analyticsConsentManager), _accountView);
         _analyticsFlushBinder.Initialize(new FlushAnalyticsUseCase(analyticsEventManager), leaveRunUseCase);

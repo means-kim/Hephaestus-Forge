@@ -9,16 +9,18 @@ public class AnalyticsDetailView : MonoBehaviour
     [SerializeField] private TMP_Text _bodyText;
     [SerializeField] private Button _closeButton;
 
-    public void Initialize()
+    public void Initialize(UnityEngine.Events.UnityAction onClose)
     {
         _titleText.text = AnalyticsText.DetailTitle;
         _bodyText.text = AnalyticsText.Detail;
-        _closeButton.onClick.AddListener(Hide);
+        _closeButton.navigation = new Navigation { mode = Navigation.Mode.None };
+        _closeButton.onClick.AddListener(onClose);
     }
 
-    public void Show()
+    public Button Show()
     {
         gameObject.SetActive(true);
+        return _closeButton;
     }
 
     public void Hide()

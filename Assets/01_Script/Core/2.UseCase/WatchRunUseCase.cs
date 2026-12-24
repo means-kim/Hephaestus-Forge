@@ -43,6 +43,8 @@ public class WatchRunUseCase
         bool isSignedOut = _authManager.Player == null;
         if (isSignedOut && HasResult)
         {
+            // 로그아웃 응답을 기다리는 동안 엔딩 음악이 타이틀 음악과 겹치지 않게 먼저 닫는다.
+            CloseResult();
             SessionLost?.Invoke();
         }
     }

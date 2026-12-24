@@ -25,13 +25,18 @@ public static class AnalyticsText
 
     public const string DeclineFailed = "수집은 멈췄지만 서버에 저장하지 못했습니다. 다시 시도해 주세요.";
 
+    public static string GetSettingsLabel(AnalyticsParticipation status)
+    {
+        return status == AnalyticsParticipation.Accepted ? "분석 참여 켜짐" : "분석 참여 꺼짐";
+    }
+
     public static string GetStatus(AnalyticsParticipation status)
     {
         return status switch
         {
-            AnalyticsParticipation.Accepted => "현재 상태: 참여 중",
-            AnalyticsParticipation.Declined => "현재 상태: 참여하지 않음",
-            _ => string.Empty
+            AnalyticsParticipation.Accepted => "현재 상태: 켜짐 (참여 중)",
+            AnalyticsParticipation.Declined => "현재 상태: 꺼짐 (참여하지 않음)",
+            _ => "현재 상태: 꺼짐 (미선택)"
         };
     }
 }

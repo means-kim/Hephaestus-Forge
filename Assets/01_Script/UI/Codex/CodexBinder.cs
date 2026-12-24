@@ -29,7 +29,7 @@ public class CodexBinder : MonoBehaviour
         _book.Bind(open, enter, get, navigate);
         _book.Opened += Opened;
         _get = get;
-        _get.Resumed += ResetEffects;
+        _get.Resumed += OnResumed;
     }
 
     public UniTask ShowAsync(CodexPresentation item) => _presentation.ShowAsync(item);
@@ -63,11 +63,12 @@ public class CodexBinder : MonoBehaviour
 
     private void Opened() => _tutorial.Notify(TutorialTrigger.Codex);
 
-    private void ResetEffects()
+    private void OnResumed()
     {
         if (_book != null)
         {
-            _book.ResetEffects();
+            // 이전 표지의 대기가 새 계정의 책갈피를 읽음 처리하지 않도록 열람 세션도 끝낸다.
+            _book.EndSession();
         }
         if (_presentation != null && _presentation.isActiveAndEnabled)
         {
@@ -79,7 +80,7 @@ public class CodexBinder : MonoBehaviour
     {
         if (_get != null)
         {
-            _get.Resumed -= ResetEffects;
+            _get.Resumed -= OnResumed;
         }
         if (_book != null)
         {

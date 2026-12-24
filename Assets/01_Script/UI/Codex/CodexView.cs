@@ -228,7 +228,7 @@ public class CodexView : MonoBehaviour
         }
     }
 
-    internal void ResetEffects()
+    private void ResetEffects()
     {
         if (_bookMotion != null)
         {
@@ -301,8 +301,9 @@ public class CodexView : MonoBehaviour
                 {
                     return;
                 }
-                if (!_open.IsOpen)
+                if (!_open.IsOpen || !_open.CoverSeen)
                 {
+                    EndSession();
                     return;
                 }
             }
