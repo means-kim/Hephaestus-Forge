@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public class CurrencyNoticeView : MonoBehaviour
 {
     [SerializeField] private TMP_Text _noticeText;
+    [SerializeField] private Image _noticeBackdrop;
     [SerializeField] private Image _goldIcon;
     [SerializeField] private Image _etherIcon;
     [SerializeField] private Image _etherTrail;
@@ -177,6 +178,16 @@ public class CurrencyNoticeView : MonoBehaviour
         if (_noticeText != null)
         {
             _noticeText.text = string.Join("\n", _policy.Notices.Select(CurrencyMessage.Get));
+            if (_noticeBackdrop != null)
+            {
+                _noticeBackdrop.enabled = _noticeText.text.Length > 0;
+                if (_noticeBackdrop.enabled)
+                {
+                    var area = _noticeText.rectTransform.rect.size;
+                    var size = new Vector2(_noticeText.preferredWidth, _noticeText.preferredHeight);
+                    _noticeBackdrop.rectTransform.sizeDelta = Vector2.Min(area, size) + new Vector2(20, 12);
+                }
+            }
         }
     }
 }
