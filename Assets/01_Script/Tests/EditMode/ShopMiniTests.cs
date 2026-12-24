@@ -531,6 +531,35 @@ public class ShopMiniTests
         }
     }
 
+    [Test]
+    public void LongestButtonTextKeepsSideMargin()
+    {
+        const float Margin = 30f;
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            var popup = Object.Instantiate(prefab, canvas.transform, false).transform.Find("Popup");
+            var confirm = (RectTransform)popup.Find("Replace/Surface/Confirm");
+            float width = confirm.GetComponentInChildren<TMP_Text>(true).GetPreferredValues("대상 선택 필요").x;
+            Assert.LessOrEqual(width + Margin * 2, confirm.sizeDelta.x);
+
+            foreach (Transform card in popup.Find("Surface/Cards"))
+            {
+                var buy = (RectTransform)card.Find("Buy");
+                float content = buy.Find("Label").GetComponent<TMP_Text>().GetPreferredValues("교체 구매").x
+                    + buy.Find("Price").GetComponent<TMP_Text>().GetPreferredValues("10").x
+                    + buy.Find("EtherIcon").GetComponent<LayoutElement>().preferredWidth
+                    + buy.GetComponent<HorizontalLayoutGroup>().spacing * 2;
+                Assert.LessOrEqual(content + Margin * 2, buy.sizeDelta.x);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
     private static float Contrast(Color first, Color second)
     {
         float a = Luminance(first);
