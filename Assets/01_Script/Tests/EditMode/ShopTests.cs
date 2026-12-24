@@ -240,8 +240,25 @@ public class ShopTests
 
             var open = new OpenShopUseCase(shop);
             panel.Show(card, open, _ => Assert.Fail("취소한 교체 구매"));
+            var scroll = detail.GetComponentInParent<UnityEngine.UI.ScrollRect>(true);
+            void Read()
+            {
+                scroll.content.anchoredPosition = new Vector2(0, 40);
+                scroll.velocity = new Vector2(0, 500);
+            }
+            void AssertTop()
+            {
+                Assert.AreEqual(0, scroll.content.anchoredPosition.y, 0.1f);
+                Assert.AreEqual(Vector2.zero, scroll.velocity);
+            }
+
+            Read();
             Choose(2);
+            AssertTop();
             string selected = detail.text;
+            Read();
+            Choose(2);
+            Assert.AreEqual(500, scroll.velocity.y);
             Assert.IsTrue(detail.enableAutoSizing);
             StringAssert.Contains("제우스의 번개 반환 4", selected);
             StringAssert.Contains("신규 불굴의 쐐기 구매 1 에테르", selected);
@@ -257,11 +274,16 @@ public class ShopTests
             decision.TrySetResult(false);
             Assert.IsFalse(pending.GetAwaiter().GetResult());
             Assert.AreEqual(selected, detail.text);
+            Assert.AreEqual(500, scroll.velocity.y);
             Choose(0);
+            AssertTop();
             StringAssert.Contains("행운의 청동 동전 반환 0", detail.text);
             StringAssert.Contains("1 에테르 부족", detail.text);
             StringAssert.Contains(card.Choices[0].Synergy.Describe(), detail.text);
             StringAssert.DoesNotContain("제우스의 번개", detail.text);
+            Read();
+            panel.Show(card, open, _ => Assert.Fail("취소한 교체 구매"));
+            AssertTop();
         }
         finally
         {

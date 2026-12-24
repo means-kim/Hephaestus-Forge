@@ -19,6 +19,9 @@ public class TutorialView : MonoBehaviour
     // 안내 대상 목록에서 일시정지 버튼을 찾는 이름이다. 없으면 화면 전체를 첫 강화로 받는다.
     public const string PauseTarget = "Pause";
 
+    // 화살표 간격 16, 흔들림 5, 화살표 높이의 절반 24를 더한 값이다.
+    private const float ArrowSpace = 45;
+
     private readonly Vector3[] _corners = new Vector3[4];
     private readonly FocusReturnGuard _returned = new();
     private TutorialDisplayQueue _queue = new();
@@ -276,11 +279,17 @@ public class TutorialView : MonoBehaviour
     }
 
     // 유물 안내(T08~T10)는 상점이나 유물 창 위에 뜬다. 세로 중앙은 구매 버튼과 창 닫기 버튼 사이다.
+    // 최종 강화 안내(T14)는 기본 자리에 두면 도전 버튼과 확률, 화살표를 덮으므로 그 위로 올린다.
     private void PlacePanel()
     {
         var panel = (RectTransform)_panel.transform;
         _panelPlace ??= (panel.anchorMin.y, panel.anchoredPosition.y);
-        var (anchor, height) = Key is "T08" or "T09" or "T10" ? (0.5f, 0f) : _panelPlace.Value;
+        var (anchor, height) = Key switch
+        {
+            "T08" or "T09" or "T10" => (0.5f, 0f),
+            "T14" => (0.5f, 24f),
+            _ => _panelPlace.Value
+        };
         panel.anchorMin = new Vector2(panel.anchorMin.x, anchor);
         panel.anchorMax = new Vector2(panel.anchorMax.x, anchor);
         panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, height);
@@ -303,6 +312,7 @@ public class TutorialView : MonoBehaviour
         if (_arrow != null)
         {
             _arrow.anchoredPosition = _arrowPosition;
+            _arrow.localScale = Vector3.one;
         }
         if (_glow != null)
         {
@@ -347,13 +357,21 @@ public class TutorialView : MonoBehaviour
 
         // 같은 Overlay 캔버스의 좌표로 바꿔 레이아웃 변경과 해상도 전환을 따라간다.
         target.GetWorldCorners(_corners);
-        var parent = _frame.parent;
+        var parent = (RectTransform)_frame.parent;
         Vector3 min = parent.InverseTransformPoint(_corners[0]);
         Vector3 max = parent.InverseTransformPoint(_corners[2]);
         _frame.localPosition = (min + max) * 0.5f;
         _frame.sizeDelta = new Vector2(max.x - min.x + 16, max.y - min.y + 16);
         float pulse = Mathf.Sin(Time.unscaledTime * 6);
         _glow.alpha = 0.75f + (0.25f * pulse);
-        _arrow.anchoredPosition = Vector2.up * (16 + (5 * pulse));
+        PlaceArrow(16 + (5 * pulse), parent.rect.yMax - max.y - 8);
+    }
+
+    // 화면 위쪽에 붙은 유물 칸은 테두리 위에 화살표가 들어갈 자리가 없다. 아래로 옮기고 뒤집어 위를 가리킨다.
+    private void PlaceArrow(float gap, float space)
+    {
+        bool below = space < ArrowSpace;
+        _arrow.localScale = new Vector3(1, below ? -1 : 1, 1);
+        _arrow.anchoredPosition = Vector2.up * (below ? -_frame.sizeDelta.y - gap : gap);
     }
 }

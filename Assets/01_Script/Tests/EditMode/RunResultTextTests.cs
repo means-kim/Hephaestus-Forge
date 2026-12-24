@@ -56,6 +56,19 @@ public class RunResultTextTests
         StringAssert.Contains("소비 에테르  1,102", details);
     }
 
+    // 포기와 재조회 응답에는 누계가 없다. 0이나 회차 값으로 채우지 않는다.
+    [Test]
+    public void MissingLifetimeTotalsStayBlank()
+    {
+        var report = Sample();
+        report.Status = "abandoned";
+        report.FinalState.Statistics = null;
+        report.FinalState.NewRecords = new[] { "highest_sale_price" };
+        var details = new RunResultText(new RunResultSummary(report)).Details();
+        StringAssert.Contains("역대 최고 판매가  —\n", details);
+        StringAssert.DoesNotContain("NEW RECORD", details);
+    }
+
     [Test]
     public void ClearUsesFinalDestructionsAndSeparateClock()
     {

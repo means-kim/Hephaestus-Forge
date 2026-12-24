@@ -58,6 +58,43 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
+    [Test]
+    public void SaleConfirmationCoversStoragePrices()
+    {
+        var panel = Find<SellConfirmPopup>().transform.Find("Panel").GetComponent<UnityEngine.UI.Image>();
+        Assert.That(panel.enabled, Is.True);
+        Assert.That(panel.color.a, Is.EqualTo(1f));
+    }
+
+    [TestCase("Shop", "Content", 264, "유료 강화 3회마다 무료 강화 1회")]
+    [TestCase("Shop", "Content", 264, "미끄러짐·대실패 각각 25% 상대 감소, 감소분은 일반 실패로")]
+    [TestCase("Shop", "Tooltip", 312, "실패 5회마다 성공 +1%p, 최대 +10%p")]
+    [TestCase("AnalyticsConsent", "Body", 980, AnalyticsText.Body)]
+    [TestCase("AnalyticsConsent", "Body", 980, AnalyticsText.Detail)]
+    public void WrappedKoreanFitsPanel(string prefab, string field, int width, string text)
+    {
+        var source = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02_Prefab/{(prefab == "Shop" ? "Shop" : "Analytics")}/{prefab}.prefab");
+        var labels = source.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true)
+            .Where(t => t.name == field && t.rectTransform.sizeDelta.x == width)
+            .OrderBy(t => t.rectTransform.sizeDelta.y);
+        var original = text == AnalyticsText.Detail ? labels.Last() : labels.First();
+        var canvas = new GameObject("Wrap", typeof(Canvas));
+        try
+        {
+            var label = Object.Instantiate(original, canvas.transform, false);
+            label.gameObject.SetActive(true);
+            label.text = text;
+            label.ForceMeshUpdate(true, true);
+            var height = label.rectTransform.rect.height;
+            TestContext.WriteLine($"{prefab}/{field}: {label.preferredHeight} / {height}");
+            Assert.That(label.preferredHeight, Is.InRange(1f, height + 1f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
     [TestCase("Title", "Start")]
     [TestCase("Title", "Resume")]
     [TestCase("PauseRun", "Resume")]

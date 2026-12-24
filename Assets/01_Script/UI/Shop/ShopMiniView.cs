@@ -14,6 +14,7 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     [SerializeField] private GameObject _fresh;
     [SerializeField] private TMP_Text _tooltip;
     [SerializeField] private Animator _pulse;
+    private Image _priceBack;
     private Func<string, Sprite> _sprite;
     private Func<string, RelicGradeDto> _grade;
 
@@ -38,6 +39,7 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _mini.Draw(offer, sprite);
         _full.Draw(offer, sprite);
         _price.text = offer.Label;
+        ShowPriceBack(offer.Short);
         _candidate.SetActive(offer.Candidate);
         _fresh.SetActive(offer.Fresh);
         _tooltip.text = $"{offer.Tooltip}\n{refreshInfo}";
@@ -45,6 +47,33 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         {
             _pulse.SetTrigger("AutoRefresh");
         }
+    }
+
+    // 갈색 상품판 위의 빨간 가격은 대비가 2.2:1이라 부족할 때만 글자 뒤에 어두운 판을 깐다.
+    private void ShowPriceBack(bool visible)
+    {
+        var price = _price.rectTransform;
+        if (_priceBack == null)
+        {
+            if (!visible)
+            {
+                return;
+            }
+            _priceBack = new GameObject("PriceBack", typeof(RectTransform)).AddComponent<Image>();
+            _priceBack.raycastTarget = false;
+            _priceBack.color = new Color(0.07f, 0.04f, 0.09f, 0.88f);
+            var rect = _priceBack.rectTransform;
+            rect.SetParent(price.parent, false);
+            rect.SetAsFirstSibling();
+            rect.anchorMin = price.anchorMin;
+            rect.anchorMax = price.anchorMax;
+            rect.pivot = price.pivot;
+            rect.anchoredPosition = price.anchoredPosition;
+        }
+        _priceBack.enabled = visible;
+        // 양옆 금색 테두리를 덮지 않도록 글자 폭에 맞춘다.
+        float width = Mathf.Min(_price.preferredWidth + 8f, price.rect.width);
+        _priceBack.rectTransform.sizeDelta = new Vector2(width, 28f);
     }
 
     public void OnPointerEnter(PointerEventData data) => _tooltip.gameObject.SetActive(true);

@@ -51,6 +51,73 @@ public class ForgeMotionTests
         AssertRest();
     }
 
+    [Test]
+    public void HammerShowsOnlyWhileSwinging()
+    {
+        Assert.IsFalse(HammerVisible);
+        _view.ShowStage(1);
+        _view.ShowStage(3, true);
+        Advance(0.1f);
+        Assert.IsFalse(HammerVisible);
+
+        _view.Strike();
+        Assert.IsTrue(HammerVisible);
+        Advance(0.14f);
+        Assert.IsTrue(HammerVisible);
+        // 연속 타격은 중간에 깜빡이지 않고 마지막 타격 뒤에 숨는다.
+        _view.Strike();
+        Advance(0.4f);
+        Assert.IsTrue(HammerVisible);
+        Advance(0.04f);
+        Assert.IsFalse(HammerVisible);
+        Advance(1f);
+        Assert.IsFalse(HammerVisible);
+    }
+
+    [Test]
+    public void CancelRestoreAndDisableHideHammer()
+    {
+        _view.ShowStage(1);
+        foreach (System.Action stop in new System.Action[]
+            { _view.CancelStrike, () => _view.ShowStage(1), () => InvokeView("OnDisable") })
+        {
+            _view.Strike();
+            Advance(0.1f);
+            Assert.IsTrue(HammerVisible);
+            stop();
+            Assert.IsFalse(HammerVisible);
+            Advance(0.1f);
+            Assert.IsFalse(HammerVisible);
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void FinalStrikeShowsHammerUntilItEnds(bool completed)
+    {
+        const System.Reflection.BindingFlags Flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var impact = _frame.gameObject.AddComponent<FinalImpactView>();
+        var strike = typeof(FinalImpactView).GetField("_strike", Flags);
+        var ended = typeof(FinalImpactView).GetField("StrikeEnded", Flags);
+        typeof(ForgeStageView).GetField("_finalImpact", Flags).SetValue(_view, impact);
+        for (int i = 0; i < 2; i++)
+        {
+            strike.SetValue(impact, System.Activator.CreateInstance(strike.FieldType));
+            Advance(0.1f);
+            Advance(0.5f);
+            _view.CancelStrike();
+            Assert.IsTrue(HammerVisible);
+
+            strike.SetValue(impact, null);
+            ((System.Action<bool>)ended.GetValue(impact)).Invoke(completed);
+            Assert.IsFalse(HammerVisible);
+            Assert.IsNull(ended.GetValue(impact));
+        }
+    }
+
+    private bool HammerVisible => _hammer.GetComponent<CanvasGroup>().alpha > 0f;
+
     [TestCase(0.07f)]
     [TestCase(0.18f)]
     [TestCase(0.46f)]

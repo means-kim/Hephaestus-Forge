@@ -20,6 +20,7 @@ public class SignInView : MonoBehaviour
     public void Initialize(SignInUseCase signInUseCase)
     {
         _signInUseCase = signInUseCase;
+        AccountPanelLayout.ApplyForm(this);
         _signInButton.onClick.AddListener(() => SignInAsync().Forget());
         _openSignUpButton.onClick.AddListener(OpenSignUp);
     }

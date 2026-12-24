@@ -264,6 +264,10 @@ public class CurrencyHudRefreshTests
     public void NoticesResetOnDisableAndIgnorePreviousSourceAfterRebind()
     {
         var view = _hud.GetComponentInChildren<CurrencyNoticeView>(true);
+        var backdrop = (UnityEngine.UI.Image)Reference(view, "_noticeBackdrop");
+        Assert.IsFalse(backdrop.enabled);
+        Assert.IsFalse(backdrop.raycastTarget);
+        Assert.Less(backdrop.transform.GetSiblingIndex(), view.transform.GetSiblingIndex());
         view.Initialize(_changes);
         view.Initialize(_changes);
         _manager.SetEnhanceCost(100, false);
@@ -272,9 +276,13 @@ public class CurrencyHudRefreshTests
         _changes.NotifyShortage(CurrencyType.Gold, 100);
         _changes.NotifyShortage(CurrencyType.Ether, 5);
         Assert.AreEqual("골드가 부족합니다.\n에테르가 부족합니다.", Text(view, "_noticeText"));
+        Assert.IsTrue(backdrop.enabled);
+        float twoLines = backdrop.rectTransform.rect.height;
         _manager.SetEnhanceCost(100, true);
         Assert.AreEqual("에테르가 부족합니다.", Text(view, "_noticeText"));
+        Assert.Less(backdrop.rectTransform.rect.height, twoLines);
         Lifecycle(view, "OnDisable");
+        Assert.IsFalse(backdrop.enabled);
         _changes.NotifyShortage(CurrencyType.Ether, 6);
         Lifecycle(view, "OnEnable");
         Assert.IsEmpty(Text(view, "_noticeText"));

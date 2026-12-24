@@ -179,6 +179,66 @@ public class RecoveryVisualTests
         StringAssert.Contains("에테르 5", advice);
     }
 
+    // 가장 긴 유물 이름과 큰 금액으로도 경고와 행동이 안내 영역을 넘지 않아야 한다.
+    [TestCase("store_equipment", null)]
+    [TestCase("swap_equipment", null)]
+    [TestCase("sell_equipment", null)]
+    [TestCase("move_relic", null)]
+    [TestCase("purchase_relic", null)]
+    [TestCase("purchase_relic", 4)]
+    [TestCase("refresh_shop", null)]
+    [TestCase(null, null)]
+    public void AdviceFitsNoticeWithLongestValues(string type, int? replace)
+    {
+        var action = new RecoveryActionDto
+        {
+            Type = type,
+            SlotIndex = 4,
+            GoldGain = 999999999999,
+            RelicId = "R18",
+            ReplaceRelicSlot = replace,
+            EtherCost = 123
+        };
+        var root = new GameObject("Root", typeof(Canvas));
+        try
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Recovery.prefab");
+            var view = Object.Instantiate(prefab, root.transform).GetComponent<RecoveryView>();
+            var label = (TMPro.TMP_Text)typeof(RecoveryView).GetField("_advice", Flags).GetValue(view);
+            var area = label.rectTransform.rect;
+            foreach (bool chance in new[] { true, false })
+            {
+                var state = new RecoveryDto { FirstAction = type == null ? null : action, IsChance = chance };
+                string text = RecoveryText.Advice(state, "헤파이스토스의 심장");
+                float height = label.GetPreferredValues(text, area.width, Mathf.Infinity).y;
+                Assert.LessOrEqual(height, area.height, text);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void ChancePurchaseKeepsWarningSlotsAndCostInTwoLines()
+    {
+        var action = new RecoveryActionDto
+        {
+            Type = RecoveryActionDto.PurchaseRelic,
+            SlotIndex = 2,
+            ReplaceRelicSlot = 4,
+            EtherCost = 12
+        };
+        var state = new RecoveryDto { FirstAction = action, IsChance = true };
+        Assert.AreEqual("확률에 따른 회생 · 보장은 없네. 유물 5번 교체 구매\n상점 3번 불씨 (에테르 12개 소모)",
+            RecoveryText.Advice(state, "불씨"));
+        action.ReplaceRelicSlot = null;
+        action.EtherCost = 0;
+        Assert.AreEqual("확률에 따른 회생 · 보장은 없네. 유물 구매\n상점 3번 불씨 (에테르 소모 없음)",
+            RecoveryText.Advice(state, "불씨"));
+    }
+
     [Test]
     public void ShortagePulseReturnsToOriginalSize()
     {
