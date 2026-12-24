@@ -22,8 +22,8 @@ public class ShopCard
             // 툴팁은 가격이 이름 뒤에 이어지므로 값과 단위가 다른 줄로 갈라지지 않게 묶는다.
             return $"{Relic.Name} · <nobr>{PriceLabel}</nobr>\n{Relic.EffectText}{synergy}";
         }
-        // 팝업은 이름이 따로 있고 살 수 있으면 버튼에 가격이 있다. 살 수 없을 때만 가격 줄을 넣는다.
-        string price = CanBuy ? "" : $"{PriceLabel}\n";
+        // 팝업은 이름이 따로 있고 살 수 있으면 버튼에 가격이 있다. 사지 못한 상품만 가격 줄을 넣는다.
+        string price = CanBuy || Slot.IsPurchased ? "" : $"{PriceLabel}\n";
         return $"{price}{Relic.EffectText}{synergy}";
     }
     public ShopReplacement[] Choices { get; set; } = Array.Empty<ShopReplacement>();

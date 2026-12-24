@@ -199,7 +199,7 @@ public class ShopMiniTests
 
     [TestCase("대장장이의 부적", false)]
     [TestCase("행운의 청동 동전", true)]
-    public void PopupShowsPriceLineWhenButtonHasNoPrice(string name, bool purchased)
+    public void PopupShowsPriceLineOnlyForUnsoldShortage(string name, bool purchased)
     {
         var card = new ShopCard
         {
@@ -208,7 +208,7 @@ public class ShopMiniTests
         };
         card.Evaluate(purchased, true, 0);
         string price = purchased ? "1 에테르" : "<color=#FF6666>1 에테르</color>";
-        Assert.AreEqual($"{price}\n효과", card.Description());
+        Assert.AreEqual(purchased ? "효과" : $"{price}\n효과", card.Description());
         var mini = new ShopMiniOffer(card, new RelicGradeDto { Name = "일반" }, false);
         Assert.AreEqual($"일반 · {name} · <nobr>{price}</nobr>\n효과", mini.Tooltip);
         Assert.AreEqual(purchased ? "구매 완료" : price, mini.Label);
@@ -512,6 +512,22 @@ public class ShopMiniTests
             var half = child.sizeDelta / 2;
             Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.x) + half.x, 830, child.name);
             Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.y) + half.y, 540, child.name);
+        }
+
+        // 카드가 안쪽 기둥을 덮지 않는다. 기둥은 가로 채우기로 바깥쪽만 보인다.
+        var cards = (RectTransform)surface.Find("Cards");
+        float edge = 0;
+        foreach (RectTransform card in cards)
+        {
+            edge = Mathf.Max(edge, Mathf.Abs(card.anchoredPosition.x) + card.sizeDelta.x / 2);
+        }
+        foreach (string name in new[] { "PillarLeft", "PillarRight" })
+        {
+            var pillar = surface.Find(name).GetComponent<Image>();
+            Assert.AreEqual(Image.Type.Filled, pillar.type);
+            float width = pillar.rectTransform.sizeDelta.x;
+            float outer = Mathf.Abs(pillar.rectTransform.anchoredPosition.x) + width / 2;
+            Assert.Less(edge, outer - width * pillar.fillAmount, name);
         }
     }
 
