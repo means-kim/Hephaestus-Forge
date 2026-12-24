@@ -17,6 +17,7 @@ public static class StorageGuide
         {
             lines.Add("보관한 장비가 없습니다.");
         }
+        AddGrades(lines, preview);
         AddSale(lines, preview);
         if (selected > 1)
         {
@@ -32,7 +33,6 @@ public static class StorageGuide
         {
             lines.Add(FinalOnly);
         }
-        lines.Add("Tab·Esc 닫기");
         return string.Join("\n", lines);
     }
 
@@ -46,6 +46,28 @@ public static class StorageGuide
         }
         lines.Add("1~5 선택 · Esc 취소");
         return string.Join("\n", lines);
+    }
+
+    // 여러 개면 합계 아래에 고른 장비의 단계와 등급을 한 줄로 쓴다.
+    private static void AddGrades(List<string> lines, SalePreview preview)
+    {
+        if (preview == null)
+        {
+            return;
+        }
+        var notes = new List<string>();
+        if (preview.Equipments.Count > 1)
+        {
+            notes.Add(string.Join(", ", preview.Equipments.Select(item => $"+{item.Level} {item.GradeName}")));
+        }
+        if (preview.Equipments.Any(item => item.Grade >= EquipmentGrade.Legendary))
+        {
+            notes.Add("전설 등급 이상 장비 포함");
+        }
+        if (notes.Count > 0)
+        {
+            lines.Add(string.Join(" · ", notes));
+        }
     }
 
     private static void AddSale(List<string> lines, SalePreview preview)

@@ -335,10 +335,15 @@ public class StorageSlotBarView : MonoBehaviour
         }
 
         _message = null;
+        // 이미 모두 골랐으면 체크 상자처럼 선택을 푼다.
+        bool all = StorageDetailPopup.IsAllSelected(_input.View.Slots, _bulk.SelectedIds);
         _bulk.Clear();
-        foreach (Guid id in _input.View.Slots.BulkCandidates)
+        if (!all)
         {
-            _bulk.Toggle(id);
+            foreach (Guid id in _input.View.Slots.BulkCandidates)
+            {
+                _bulk.Toggle(id);
+            }
         }
 
         _selected = _bulk.SelectedIds.Count == 1 ? FindSelected() : -1;

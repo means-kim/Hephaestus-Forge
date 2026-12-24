@@ -10,6 +10,7 @@ public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     [SerializeField] private TMP_Text _label;
     [SerializeField] private TMP_Text _tooltip;
     [SerializeField] private Image _icon;
+    [SerializeField] private GameObject _tooltipPanel;
     internal Image Icon => _icon;
     private Action _navigate;
 
@@ -29,7 +30,7 @@ public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        _tooltip.gameObject.SetActive(true);
+        ShowTooltip(true);
     }
 
     public void OnPointerExit(PointerEventData eventData) => HideTooltip();
@@ -40,7 +41,16 @@ public class CodexLinkView : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     {
         if (_tooltip != null && _tooltip.gameObject.activeSelf)
         {
-            _tooltip.gameObject.SetActive(false);
+            ShowTooltip(false);
+        }
+    }
+
+    private void ShowTooltip(bool visible)
+    {
+        _tooltip.gameObject.SetActive(visible);
+        if (_tooltipPanel != null)
+        {
+            _tooltipPanel.SetActive(visible);
         }
     }
 }

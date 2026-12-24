@@ -512,6 +512,24 @@ public class StorageTests
     }
 
     [Test]
+    public void DetailNamesSelectionAndChecksOnlyWhenAllCandidatesAreSelected()
+    {
+        StorageSlots slots = Sample();
+        var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
+        EquipmentDisplay item = equipment.GetDisplay(slots[0]);
+        Assert.AreEqual("장비를 선택하세요.", StorageDetailPopup.NameLabel(Array.Empty<EquipmentDisplay>()));
+        Assert.AreEqual($"{item.GradeName}  +3 {item.Name}", StorageDetailPopup.NameLabel(new[] { item }));
+        Assert.AreEqual("장비 2개 선택", StorageDetailPopup.NameLabel(new[] { item, item }));
+        Assert.AreEqual("+3", StorageSlotView.LevelLabel(item));
+        Assert.AreEqual("", StorageSlotView.LevelLabel(null));
+
+        Assert.IsTrue(StorageDetailPopup.IsAllSelected(slots, new[] { slots[0].InstanceId }));
+        Assert.IsFalse(StorageDetailPopup.IsAllSelected(slots, new[] { slots[4].InstanceId }));
+        var empty = new StorageSlots(Item(null), new EquipmentInstance[5], 5);
+        Assert.IsFalse(StorageDetailPopup.IsAllSelected(empty, Array.Empty<Guid>()));
+    }
+
+    [Test]
     public void GuideExplainsUnavailableActionsAndKeys()
     {
         var equipment = new EquipmentManager(EquipmentTestData.CreateMasterData());
@@ -522,10 +540,11 @@ public class StorageTests
 
         string none = StorageGuide.Detail(view, 0, null);
         StringAssert.Contains("+99 장비는 일괄 판매할 수 없습니다", none);
-        StringAssert.EndsWith("Tab·Esc 닫기", none);
-        Assert.AreEqual("Tab·Esc 닫기", StorageGuide.Detail(view, 1, Preview(10, 4)));
+        Assert.AreEqual("전설 등급 이상 장비 포함", StorageGuide.Detail(view, 1, Preview(10, 4)));
         StringAssert.Contains("보상이 없습니다", StorageGuide.Detail(view, 1, Preview(0, 0)));
-        StringAssert.Contains("하나만 선택", StorageGuide.Detail(view, 2, Preview(10, 0, 0)));
+        string many = StorageGuide.Detail(view, 2, Preview(10, 0, 0));
+        StringAssert.Contains("하나만 선택", many);
+        StringAssert.StartsWith($"+3 {view.Items[0].GradeName}, +3 {view.Items[0].GradeName}", many);
         Assert.AreEqual("1~5 선택 · Esc 취소", StorageGuide.Full(view, Preview(10, 0)));
         var blocked = new SalePreview(new[] { view.Items[0] }, 10, 0, SaleConfirmLevel.Blocked, Array.Empty<string>());
         StringAssert.StartsWith("판매 불가", StorageGuide.Full(view, blocked));

@@ -46,12 +46,15 @@ public class StorageSlotView : MonoBehaviour
         return compact ? $"{index + 1}  +{item.Level}" : $"{index + 1}  +{item.Level}\n{item.Name}";
     }
 
+    // 상세 창은 고른 장비의 이름을 아래에 크게 쓰므로 칸에는 단계만 보인다. 빈칸은 배경만 보인다.
+    public static string LevelLabel(EquipmentDisplay item) => item == null ? "" : $"+{item.Level}";
+
     public void Render(int index, EquipmentDisplay item, bool selected, Func<string, Sprite> sprite,
-        bool selection = false, bool compact = false)
+        bool selection = false, bool compact = false, bool levelOnly = false)
     {
         _icon.sprite = item == null ? null : sprite(item.AssetKey);
         _icon.enabled = !_arriving && _icon.sprite != null;
-        _label.text = SlotLabel(index, item, compact);
+        _label.text = levelOnly ? LevelLabel(item) : SlotLabel(index, item, compact);
         _frame.color = item != null && ColorUtility.TryParseHtmlString(item.GradeColorHex, out Color color)
             ? color : Color.white;
         _highlight.SetActive(selected);

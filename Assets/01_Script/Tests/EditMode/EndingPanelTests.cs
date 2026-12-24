@@ -7,6 +7,77 @@ using Phase = EndingSequence.Phase;
 
 public class EndingPanelTests
 {
+    // 1280×720은 1920×1080과 같은 기준 좌표를 쓴다. 4:3은 높이와 중간값 맞춤을 모두 확인한다.
+    [TestCase(1920, 1080)]
+    [TestCase(1440, 1080)]
+    [TestCase(1662, 1247)]
+    public void MonologueStaysOnOneLineInsideScroll(int width, int height)
+    {
+        const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var root = new GameObject("Root", typeof(Canvas));
+        try
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+            var view = Object.Instantiate(prefab, root.transform).GetComponent<EndingView>();
+            var area = (RectTransform)view.transform;
+            area.anchorMin = area.anchorMax = new Vector2(0.5f, 0.5f);
+            area.sizeDelta = new Vector2(width, height);
+            view.Play(new RequestStatusManager(), Phase.Story, 1, 0, "1분", "100", "", "", "run", null);
+            var sequence = (EndingSequence)typeof(EndingView).GetField("_sequence", Flags).GetValue(view);
+            var subtitle = view.transform.Find("Overlay/Story/Subtitle").GetComponent<TMPro.TMP_Text>();
+            var scroll = (RectTransform)view.transform.Find("Overlay/Story/Forge/Scroll");
+            var label = scroll.Find("Monologue").GetComponent<TMPro.TMP_Text>();
+            Assert.AreEqual("1번의 망치질.", subtitle.text);
+            Assert.IsEmpty(label.text);
+            foreach (float time in new[] { 11.5f, 14.5f, 17.5f })
+            {
+                sequence.Tick(time - sequence.Age);
+                typeof(EndingView).GetMethod("Draw", Flags).Invoke(view, null);
+                Assert.IsEmpty(subtitle.text);
+                Assert.AreEqual(1, label.alpha);
+                label.ForceMeshUpdate(true, true);
+                Assert.AreEqual(1, label.textInfo.lineCount, label.text);
+                Assert.IsFalse(label.isTextOverflowing, label.text);
+                Assert.LessOrEqual(label.textBounds.size.x, label.rectTransform.rect.width, label.text);
+                Assert.LessOrEqual(label.textBounds.size.y, label.rectTransform.rect.height, label.text);
+            }
+            StringAssert.Contains("<color=#97712C>손</color>", label.text);
+            Assert.LessOrEqual(scroll.rect.width, width);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void SwordFloatsAboveAnvilBehindScroll()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+        var instance = Object.Instantiate(prefab);
+        try
+        {
+            var forge = instance.transform.Find("Overlay/Story/Forge");
+            var stage = forge.GetComponent<EndingStageView>();
+            var sword = (RectTransform)forge.Find("SwordPivot/Sword");
+            stage.Draw(0);
+            Assert.AreEqual(0, sword.anchoredPosition.y, 0.001f);
+            stage.Draw(1);
+            Assert.Greater(sword.anchoredPosition.y, 0);
+            Assert.AreEqual(forge.childCount - 1, forge.Find("Scroll").GetSiblingIndex());
+            Assert.Less(forge.Find("Anvil").GetSiblingIndex(), forge.Find("SwordPivot").GetSiblingIndex());
+            foreach (var image in forge.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+            {
+                Assert.IsNotNull(image.sprite, image.name);
+                Assert.IsFalse(image.raycastTarget, image.name);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(instance);
+        }
+    }
+
     [Test]
     public void FirstSwordDetailFitsItsAreaWithoutLosingText()
     {
