@@ -2115,6 +2115,47 @@ public class EnhanceStorageTests
     }
 
     [Test]
+    public void ReleasedPressDoesNotCancelAnotherButtonWhenClosed()
+    {
+        var root = new UnityEngine.GameObject("ReleasedPressTest");
+        try
+        {
+            StoragePressGuard Guard(string name)
+            {
+                var button = new UnityEngine.GameObject(name).AddComponent<UnityEngine.UI.Button>();
+                button.transform.SetParent(root.transform);
+                typeof(StoragePressGuard).GetMethod("Bind", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { button, null });
+                return button.GetComponent<StoragePressGuard>();
+            }
+            // 입력 모듈은 포인터마다 같은 데이터를 다시 쓴다.
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+            void Press(StoragePressGuard guard)
+            {
+                data.eligibleForClick = true;
+                guard.OnPointerDown(data);
+            }
+            void Close(StoragePressGuard guard) => typeof(StoragePressGuard)
+                .GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(guard, null);
+
+            var first = Guard("First");
+            var second = Guard("Second");
+            Press(first);
+            first.OnPointerUp(data);
+            Assert.IsTrue(data.eligibleForClick, "정상 클릭은 취소하지 않는다.");
+            Press(second);
+            Close(first);
+            Assert.IsTrue(data.eligibleForClick, "먼저 놓은 버튼이 닫혀도 새 누름은 유지한다.");
+            Close(second);
+            Assert.IsFalse(data.eligibleForClick, "누르고 있는 버튼이 닫히면 취소한다.");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
     {
         Restore(15, Enumerable.Range(0, 5).Select(i => Item(Guid.NewGuid(), 50, i)).ToArray());
