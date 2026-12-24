@@ -110,9 +110,13 @@ public class AnalyticsWiringTests
 
         _consentBinder.OpenSettings();
         Call(binder, "Close");
-        consent.Hide();
         Assert.That(menu.interactable, Is.False);
         Assert.That(Get(selection, "_pending"), Is.Null);
+        consent.Hide();
+        // 로그아웃하면 로그인 전 타이틀이 열리므로 게임 시작을 고를 수 있다.
+        Assert.That(menu.interactable, Is.True);
+        Assert.That(binder.IsMenuReady, Is.False);
+        Assert.That(Get(selection, "_pending"), Is.SameAs(Get(title, "_start")));
     }
 
     [Test]
@@ -146,7 +150,9 @@ public class AnalyticsWiringTests
         var titleSelection = Get(title, "_selection");
         var selection = Get(view, "_selection");
         Assert.That(Get(titleSelection, "_pending"), Is.SameAs(resume));
-        Assert.That(resume.FindSelectableOnDown(), Is.SameAs(settings));
+        var exit = (UnityEngine.UI.Button)Get(title, "_exit");
+        Assert.That(resume.FindSelectableOnDown().FindSelectableOnDown(), Is.SameAs(exit));
+        Assert.That(exit.FindSelectableOnDown(), Is.SameAs(settings));
         // 씬에 저장된 RuntimeOnly 호출은 EditMode에서 실행되지 않는다.
         int open = Enumerable.Range(0, settings.onClick.GetPersistentEventCount()).Single(index =>
             settings.onClick.GetPersistentMethodName(index) == nameof(AnalyticsBinder.OpenSettings));

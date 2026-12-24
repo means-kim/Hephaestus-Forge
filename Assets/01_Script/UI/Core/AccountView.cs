@@ -9,21 +9,20 @@ public class AccountView : MonoBehaviour
 {
     [SerializeField] private TMP_Text _loginIdText;
     [SerializeField] private Button _signOutButton;
-    [SerializeField] private SignInView _signInView;
 
     private SignOutUseCase _signOutUseCase;
 
     public event Action SignedIn;
     public event Action SignedOut;
 
+    // 세션 만료처럼 이유가 있어 다시 로그인해야 한다. 직접 로그아웃하면 부르지 않는다.
+    public event Action<string> LoginRequired;
+
     public bool IsSignedIn { get; private set; }
 
     public void Initialize(SignOutUseCase signOutUseCase)
     {
         _signOutUseCase = signOutUseCase;
-        // 이 패널은 씬에서 절반 크기로 표시한다.
-        _loginIdText.fontSize = 36f;
-        AccountPanelLayout.Apply(this, 688f, 100f, 24);
         _signOutButton.onClick.AddListener(() => SignOut(string.Empty));
     }
 
@@ -35,7 +34,7 @@ public class AccountView : MonoBehaviour
         SignedIn?.Invoke();
     }
 
-    // message는 로그인 화면에 보일 이유다.
+    // message는 로그인 창에 보일 이유다. 비어 있으면 창을 열지 않고 타이틀로 돌아간다.
     public void SignOut(string message)
     {
         SignOutAsync(message).Forget();
@@ -58,6 +57,9 @@ public class AccountView : MonoBehaviour
         gameObject.SetActive(false);
         IsSignedIn = false;
         SignedOut?.Invoke();
-        _signInView.Show(message);
+        if (!string.IsNullOrEmpty(message))
+        {
+            LoginRequired?.Invoke(message);
+        }
     }
 }

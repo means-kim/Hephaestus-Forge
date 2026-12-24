@@ -2,12 +2,13 @@ using System;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
-// 로그인하면 타이틀 메뉴를 열고 선택을 회차 시작과 이어하기로 연결한다. 확인하지 않은 결과가 있으면 메뉴보다 먼저 연다.
+// 타이틀 메뉴의 선택을 로그인, 회차 시작과 이어하기로 연결한다. 확인하지 않은 결과가 있으면 메뉴보다 먼저 연다.
 public class TitleBinder : MonoBehaviour
 {
     [SerializeField] private TitleView _titleView;
     [SerializeField] private CanvasGroup _menu;
     [SerializeField] private AccountView _accountView;
+    [SerializeField] private LoginPopupView _loginPopup;
 
     private CheckRunUseCase _checkRunUseCase;
     private StartRunUseCase _startRunUseCase;
@@ -17,11 +18,13 @@ public class TitleBinder : MonoBehaviour
     private EndingBinder _endingBinder;
     private bool _isBusy;
     private int _accountVersion;
+    // 게임 시작을 눌러 로그인하는 중이다. 저장 조회가 끝나면 한 번만 쓰고 지운다.
+    private bool _startsAfterSignIn;
 
     public event Action NewRunStarted;
 
-    // 메뉴가 열려 있고 처리 중인 선택이 없다.
-    public bool IsMenuReady => _menu.blocksRaycasts && _menu.interactable && !_isBusy;
+    // 로그인한 메뉴가 열려 있고 처리 중인 선택이 없다.
+    public bool IsMenuReady => _accountView.IsSignedIn && _menu.blocksRaycasts && _menu.interactable && !_isBusy;
 
     public void SetConsentOpen(bool open) => _titleView.SetConsentOpen(open);
 
@@ -39,14 +42,18 @@ public class TitleBinder : MonoBehaviour
         _endingBinder = endingBinder;
         _accountView.SignedIn += OpenAccount;
         _accountView.SignedOut += Close;
+        _accountView.LoginRequired += OpenLogin;
+        _loginPopup.Initialize();
+        _loginPopup.SignedIn += CompleteLogin;
+        _loginPopup.Dismissed += CancelLogin;
         _leaveRunUseCase.Left += OnLeft;
         _watchRunUseCase.Entered += Hide;
         _watchRunUseCase.SessionLost += Open;
-        _titleView.StartRequested += StartRun;
+        _titleView.StartRequested += RequestStart;
         _titleView.ReplaceRequested += StartRun;
         _titleView.ResumeRequested += ContinueRun;
         _titleView.ExitRequested += Application.Quit;
-        ShowTitle(false);
+        ShowSignedOut();
     }
 
     private void OnDestroy()
@@ -58,10 +65,13 @@ public class TitleBinder : MonoBehaviour
 
         _accountView.SignedIn -= OpenAccount;
         _accountView.SignedOut -= Close;
+        _accountView.LoginRequired -= OpenLogin;
+        _loginPopup.SignedIn -= CompleteLogin;
+        _loginPopup.Dismissed -= CancelLogin;
         _leaveRunUseCase.Left -= OnLeft;
         _watchRunUseCase.Entered -= Hide;
         _watchRunUseCase.SessionLost -= Open;
-        _titleView.StartRequested -= StartRun;
+        _titleView.StartRequested -= RequestStart;
         _titleView.ReplaceRequested -= StartRun;
         _titleView.ResumeRequested -= ContinueRun;
         _titleView.ExitRequested -= Application.Quit;
@@ -79,7 +89,7 @@ public class TitleBinder : MonoBehaviour
     // 결과 화면에서 타이틀로 돌아왔을 때도 부른다.
     public void Open()
     {
-        // 로그아웃하면서 회차를 나온 경우에는 로그인 화면이 열린다.
+        // 로그아웃하면서 회차를 나온 경우에는 로그인 전 타이틀이 열린다.
         if (_accountView.IsSignedIn)
         {
             RunAsync(OpenAsync).Forget();
@@ -95,9 +105,41 @@ public class TitleBinder : MonoBehaviour
     private void Close()
     {
         _accountVersion++;
+        _startsAfterSignIn = false;
         _leaveRunUseCase.Execute();
         _watchRunUseCase.CloseResult();
-        ShowTitle(false);
+        ShowSignedOut();
+    }
+
+    // 로그인 전에는 로그인 창을 먼저 연다. 로그인에 성공하면 이 선택을 이어서 처리한다.
+    private void RequestStart()
+    {
+        if (_accountView.IsSignedIn)
+        {
+            StartRun();
+            return;
+        }
+
+        _startsAfterSignIn = true;
+        OpenLogin(string.Empty);
+    }
+
+    private void OpenLogin(string message)
+    {
+        _titleView.SetLoginOpen(true);
+        _loginPopup.Open(message);
+    }
+
+    private void CompleteLogin(string loginId)
+    {
+        _titleView.SetLoginOpen(false);
+        _accountView.Show(loginId);
+    }
+
+    private void CancelLogin()
+    {
+        _startsAfterSignIn = false;
+        _titleView.SetLoginOpen(false);
     }
 
     private void Hide()
@@ -136,13 +178,24 @@ public class TitleBinder : MonoBehaviour
         {
             return;
         }
+        bool starts = _startsAfterSignIn;
+        _startsAfterSignIn = false;
         if (ShowResult(false))
         {
             Hide();
             return;
         }
 
+        // 확인하지 않은 결과가 남아 있으면 자동으로 시작하지 않는다.
+        bool hasProgress = entry.HasRunInProgress || _watchRunUseCase.HasResult;
+        if (starts && !hasProgress)
+        {
+            await EnterAsync(StartNewRunAsync);
+            return;
+        }
+
         ShowTitle(true);
+        _titleView.SetSignedIn(true);
         _titleView.Show(entry.HasRunInProgress, entry.IsCodexComplete);
     }
 
@@ -176,7 +229,14 @@ public class TitleBinder : MonoBehaviour
         }
     }
 
-    // 메뉴가 없는 타이틀은 로그인 화면의 배경이 되고 뒤의 게임 화면을 가린다.
+    private void ShowSignedOut()
+    {
+        ShowTitle(true);
+        _titleView.SetSignedIn(false);
+        _titleView.Show(false, false);
+    }
+
+    // 메뉴가 없는 타이틀은 저장을 확인하는 동안 뒤의 게임 화면을 가린다.
     private void ShowTitle(bool hasMenu)
     {
         _titleView.gameObject.SetActive(true);

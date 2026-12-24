@@ -46,7 +46,8 @@ public sealed class AudioToggleNavigation : MonoBehaviour, ISelectHandler
             return null;
         }
         Selectable best = null;
-        float bestScore = 0;
+        float nearestRow = float.PositiveInfinity;
+        float nearestColumn = float.PositiveInfinity;
         foreach (var item in _menu.GetComponentsInChildren<Selectable>())
         {
             // 같은 줄의 스위치는 좌우로만 오간다.
@@ -60,11 +61,12 @@ public sealed class AudioToggleNavigation : MonoBehaviour, ISelectHandler
             {
                 continue;
             }
-            // uGUI 자동 이동과 같은 기준으로 가깝고 방향이 맞는 버튼을 고른다.
-            float score = forward / offset.sqrMagnitude;
-            if (score > bestScore)
+            // 넓은 화면에서 첫 줄을 건너뛰지 않도록 같은 줄에서만 가로 거리를 비교한다.
+            float horizontal = Mathf.Abs(offset.x);
+            if (forward < nearestRow || (forward == nearestRow && horizontal < nearestColumn))
             {
-                bestScore = score;
+                nearestRow = forward;
+                nearestColumn = horizontal;
                 best = item;
             }
         }
