@@ -316,6 +316,7 @@ public class BuffEffectView : MonoBehaviour
         {
             return;
         }
+        _layer?.RestoreOrder();
         if (_requests?.IsInputLocked == false)
         {
             _layer?.Settle();

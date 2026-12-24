@@ -1,7 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// 창을 떠났다 돌아오면 일시정지의 결과 대기 창이 축복을 가린다. 그때만 연출을 대기 창 위로 올린다.
+// 재생하는 동안 축복을 가리는 창보다 앞에 그린다.
+// 열어 둔 확률 상세·목표 창은 같은 캔버스라 형제 순서로, 창 복귀 뒤의 결과 대기 창은 정렬 순서로 넘는다.
 public sealed class BuffPlaybackLayer
 {
     // 결과 대기 창(5)보다 위, 안내 화면(10)보다 아래다.
@@ -11,6 +12,7 @@ public sealed class BuffPlaybackLayer
     private Canvas _canvas;
     private bool _left;
     private bool _playing;
+    private int? _sibling;
 
     public BuffPlaybackLayer(GameObject root)
     {
@@ -34,7 +36,23 @@ public sealed class BuffPlaybackLayer
     public void SetPlaying(bool playing)
     {
         _playing = playing;
+        if (playing)
+        {
+            Transform root = _root.transform;
+            _sibling ??= root.GetSiblingIndex();
+            root.SetAsLastSibling();
+        }
         Apply();
+    }
+
+    // 화면이 꺼지는 중에는 형제 순서를 바꿀 수 없어 재생이 끝난 다음 프레임에 되돌린다.
+    public void RestoreOrder()
+    {
+        if (!_playing && _sibling is int index)
+        {
+            _sibling = null;
+            _root.transform.SetSiblingIndex(index);
+        }
     }
 
     private void Apply()
