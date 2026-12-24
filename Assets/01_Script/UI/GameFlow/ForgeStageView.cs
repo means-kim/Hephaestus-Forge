@@ -42,6 +42,7 @@ public class ForgeStageView : MonoBehaviour
     private int _stage;
     private Vector3 _revealScale;
     private Quaternion _rest;
+    private CanvasGroup _hammerGroup;
     private double _growth;
     private float _lavaTime;
     private float _duration;
@@ -58,6 +59,12 @@ public class ForgeStageView : MonoBehaviour
             _revealScale = _radialReveal.localScale;
         }
         _rest = _hammer.localRotation;
+        // 타격 열기 층(MK02)이 망치의 자식이라 그림만 끄지 않고 함께 숨긴다.
+        if (!_hammer.TryGetComponent(out _hammerGroup))
+        {
+            _hammerGroup = _hammer.gameObject.AddComponent<CanvasGroup>();
+        }
+        DrawHammer();
         ApplyFrame();
     }
 
@@ -137,6 +144,26 @@ public class ForgeStageView : MonoBehaviour
         }
     }
 
+    private bool FinalStriking => _finalImpact != null && _finalImpact.IsStriking;
+
+    // 대기 중에는 망치를 숨기고 일반 타격이나 최종 타격이 진행될 때만 보인다.
+    public static bool ShowsHammer(float swing, bool finalStriking) => swing < SwingDuration || finalStriking;
+
+    private void DrawHammer()
+    {
+        if (_hammerGroup != null)
+        {
+            _hammerGroup.alpha = ShowsHammer(_swing, FinalStriking) ? 1f : 0f;
+        }
+    }
+
+    // 최종 타격은 LateUpdate에서 끝난다. 다음 Update를 기다리면 대기 자세가 한 프레임 보인다.
+    private void HideAfterFinal(bool completed)
+    {
+        _finalImpact.StrikeEnded -= HideAfterFinal;
+        DrawHammer();
+    }
+
     private void RevealFinal(bool completed)
     {
         StopWaiting();
@@ -157,6 +184,7 @@ public class ForgeStageView : MonoBehaviour
         {
             _swing = 0f;
             _hammer.localRotation = _rest;
+            DrawHammer();
         }
     }
 
@@ -173,6 +201,7 @@ public class ForgeStageView : MonoBehaviour
         {
             _hammer.localRotation = _rest;
         }
+        DrawHammer();
         DrawImpact(_from.FadeTo(_target, GrowthFade).Heat);
     }
 
@@ -191,6 +220,9 @@ public class ForgeStageView : MonoBehaviour
         {
             _swing = SwingDuration;
             _impact = ImpactDuration;
+            _finalImpact.StrikeEnded -= HideAfterFinal;
+            _finalImpact.StrikeEnded += HideAfterFinal;
+            DrawHammer();
             ApplyFrame();
             return;
         }
@@ -224,6 +256,7 @@ public class ForgeStageView : MonoBehaviour
         float up = Mathf.Clamp01((_swing - Contact - Hold) / (SwingDuration - Contact - Hold));
         float angle = -60.5f * down * down * (1f - Mathf.SmoothStep(0f, 1f, up));
         _hammer.localRotation = _rest * Quaternion.Euler(0f, 0f, angle);
+        DrawHammer();
         ApplyFrame();
     }
 
@@ -372,6 +405,7 @@ public class ForgeStageView : MonoBehaviour
         if (_ready && _hammer != null)
         {
             _hammer.localRotation = _rest;
+            DrawHammer();
         }
         if (_ready && _background != null)
         {
@@ -385,8 +419,16 @@ public class ForgeStageView : MonoBehaviour
     private void OnDisable()
     {
         StopWaiting();
+        if (_finalImpact != null)
+        {
+            _finalImpact.StrikeEnded -= HideAfterFinal;
+        }
         _sky.Hide();
         RestoreMaterial();
         ResetMotion();
+        if (_hammerGroup != null)
+        {
+            _hammerGroup.alpha = 0f;
+        }
     }
 }
