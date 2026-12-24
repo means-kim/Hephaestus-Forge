@@ -20,6 +20,7 @@ public class TutorialView : MonoBehaviour
     public const string PauseTarget = "Pause";
 
     private readonly Vector3[] _corners = new Vector3[4];
+    private readonly FocusReturnGuard _returned = new();
     private TutorialDisplayQueue _queue = new();
     private TutorialRuleSet _rules = TutorialRuleSet.Default;
     private RequestStatusManager _requests;
@@ -158,8 +159,28 @@ public class TutorialView : MonoBehaviour
 
     private bool Available() => _requests != null && !_requests.IsInputLocked;
 
+    private void OnApplicationFocus(bool focused)
+    {
+        if (focused)
+        {
+            _returned.Return();
+        }
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (!paused)
+        {
+            _returned.Return();
+        }
+    }
+
     private void Strike()
     {
+        if (_returned.IsBlocking)
+        {
+            return;
+        }
         if (Available() && RequiresFirstStrike)
         {
             StrikeRequested?.Invoke();
@@ -169,7 +190,8 @@ public class TutorialView : MonoBehaviour
     // 안내를 닫는 일은 거래가 아니다. 도감 열람이나 타격 중의 입력 잠금과 관계없이 받는다.
     private void Next()
     {
-        if (RequiresFirstStrike)
+        // 결과를 기다리는 동안 복귀하면 안내가 일시정지 창보다 위에 있다.
+        if (RequiresFirstStrike || _returned.IsBlocking)
         {
             return;
         }
@@ -184,7 +206,7 @@ public class TutorialView : MonoBehaviour
 
     public void SkipAll()
     {
-        if (_help != null)
+        if (_help != null || _returned.IsBlocking)
         {
             return;
         }
@@ -290,6 +312,7 @@ public class TutorialView : MonoBehaviour
 
     private void LateUpdate()
     {
+        _returned.Tick();
         // 숨어 있는 동안에는 0.25초마다, 보이는 동안에는 매 프레임 확률을 읽는다.
         if (_id == "T14" || Time.unscaledTimeAsDouble >= _nextFinalRead)
         {

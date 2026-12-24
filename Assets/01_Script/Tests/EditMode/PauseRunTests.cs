@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.Json;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
 
 // 일시정지 화면의 타이틀 이동 저장과 탭 복귀가 겹치는 순서를 확인한다.
 public class PauseRunTests
@@ -191,6 +195,39 @@ public class PauseRunTests
         _actions.Continue();
         Assert.IsFalse(_status.IsInputLocked);
         Assert.IsFalse(_buffs.IsTimerPaused);
+    }
+
+    // 창을 다시 고르는 클릭으로 계속하거나 타이틀로 나가지 않는다. 다음 클릭은 그대로 받는다.
+    [Test]
+    public void ReturnClickKeepsPauseUntilNextClick()
+    {
+        const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        var root = UnityEngine.Object.Instantiate(
+            AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/PauseRun.prefab"));
+        try
+        {
+            var view = root.GetComponentInChildren<PauseRunView>(true);
+            object Field(string name) => typeof(PauseRunView).GetField(name, Private).GetValue(view);
+            view.Initialize(_actions);
+            _pause.SetAway(true);
+            _pause.SetAway(false);
+            int sent = _saves.Sent.Count;
+            typeof(PauseRunView).GetMethod("OnApplicationFocus", Private).Invoke(view, new object[] { true });
+            ((Button)Field("_title")).onClick.Invoke();
+            ((Button)Field("_resume")).onClick.Invoke();
+            Assert.AreEqual(PauseState.Paused, _actions.State);
+            Assert.AreEqual(sent, _saves.Sent.Count);
+
+            var guard = (FocusReturnGuard)Field("_returned");
+            guard.Tick(false);
+            guard.Tick(false);
+            ((Button)Field("_resume")).onClick.Invoke();
+            Assert.AreEqual(PauseState.Playing, _actions.State);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     private void Enter() => _run.ResumeAsync().GetAwaiter().GetResult();
