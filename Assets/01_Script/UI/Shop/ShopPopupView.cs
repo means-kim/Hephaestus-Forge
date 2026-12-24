@@ -404,7 +404,9 @@ public class ShopPopupView : MonoBehaviour
         _newBadge.SetActive(_notice.Badge);
         string cost = next.RefreshLabel;
         string odds = next.ProbabilityLabel;
-        string refreshInfo = $"갱신 · {cost}\n첫 새 상품\n{odds}";
+        // 좁은 툴팁에서 등급 이름과 확률이 다른 줄로 갈라지지 않게 묶는다.
+        string groupedOdds = $"<nobr>{odds.Replace(" / ", "</nobr> / <nobr>")}</nobr>";
+        string refreshInfo = $"갱신 · {cost}\n첫 새 상품\n{groupedOdds}";
         for (int i = 0; i < _cards.Length; ++i)
         {
             _cards[i].Show(_data.Cards[i], next.Version);
