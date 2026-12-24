@@ -338,10 +338,14 @@ public class GameSceneWiringTests
     [Test]
     public void 설정_버튼은_설정_창과_열림_소리를_함께_부른다()
     {
-        var calls = FindAll<UnityEngine.UI.Button>().Select(button => button.onClick)
-            .Select(click => Enumerable.Range(0, click.GetPersistentEventCount())
-                .Select(index => (click.GetPersistentTarget(index)?.GetType(), click.GetPersistentMethodName(index))).ToArray())
-            .Single(targets => targets.Contains((typeof(AnalyticsBinder), nameof(AnalyticsBinder.OpenSettings))));
+        var button = FindAll<UnityEngine.UI.Button>().Single(item => item.name == "AnalyticsSettingsButton");
+        Assert.That(_installer.FindProperty("_analyticsSettings").objectReferenceValue, Is.EqualTo(button));
+        var label = button.GetComponentInChildren<TMPro.TMP_Text>(true);
+        Assert.That(label.text, Is.EqualTo(AnalyticsText.GetSettingsLabel(AnalyticsParticipation.Pending)));
+        var click = button.onClick;
+        var calls = Enumerable.Range(0, click.GetPersistentEventCount())
+            .Select(index => (click.GetPersistentTarget(index)?.GetType(), click.GetPersistentMethodName(index))).ToArray();
+        Assert.That(calls, Does.Contain((typeof(AnalyticsBinder), nameof(AnalyticsBinder.OpenSettings))));
         Assert.That(calls, Does.Contain((typeof(PauseRunBinder), nameof(PauseRunBinder.PlaySettingsOpened))));
     }
 

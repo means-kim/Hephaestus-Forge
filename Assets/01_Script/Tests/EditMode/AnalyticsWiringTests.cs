@@ -116,6 +116,22 @@ public class AnalyticsWiringTests
     }
 
     [Test]
+    public void SettingsLabelFollowsCurrentConsentUntilInstallerIsDestroyed()
+    {
+        var installer = Find<GameInstaller>();
+        var button = (UnityEngine.UI.Button)Get(installer, "_analyticsSettings");
+        var label = button.GetComponentInChildren<TMPro.TMP_Text>(true);
+        Assert.That(label.text, Is.EqualTo("분석 참여 꺼짐"));
+        SignIn("first", "accepted");
+        Assert.That(label.text, Is.EqualTo("분석 참여 켜짐"));
+        SignIn("second", "pending");
+        Assert.That(label.text, Is.EqualTo("분석 참여 꺼짐"));
+        Call(installer, "OnDestroy");
+        SignIn("third", "accepted");
+        Assert.That(label.text, Is.EqualTo("분석 참여 꺼짐"));
+    }
+
+    [Test]
     public void ShopBlocksManagementUntilClosed()
     {
         var bar = Find<RelicBarView>();
