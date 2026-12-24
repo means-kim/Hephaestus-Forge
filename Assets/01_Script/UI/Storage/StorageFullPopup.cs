@@ -11,7 +11,8 @@ public class StorageFullPopup : MonoBehaviour
     [SerializeField] private Button _sellAndStore;
     [SerializeField] private Button _cancel;
 
-    public void Initialize(Action<int> select, Action swap, Action sellAndStore, Action cancel)
+    public void Initialize(Action<int> select, Action swap, Action sellAndStore, Action cancel,
+        Func<bool> canPress = null)
     {
         for (int i = 0; i < _slots.Length; i++)
         {
@@ -19,6 +20,8 @@ public class StorageFullPopup : MonoBehaviour
         }
         _swap.onClick.AddListener(() => swap());
         _sellAndStore.onClick.AddListener(() => sellAndStore());
+        StoragePressGuard.Bind(_swap, canPress);
+        StoragePressGuard.Bind(_sellAndStore, canPress);
         _cancel.onClick.AddListener(() => cancel());
     }
 

@@ -106,8 +106,8 @@ public class StorageSlotBarView : MonoBehaviour
             _slots[i].Initialize(i, ClickSlot);
         }
 
-        _detail.Initialize(Select, SelectAll, () => SellAsync().Forget(), SwapSelected, Cancel);
-        _full.Initialize(ClickSlot, SwapSelected, () => SellAndStoreAsync().Forget(), Cancel);
+        _detail.Initialize(Select, SelectAll, () => SellAsync().Forget(), SwapSelected, Cancel, () => Available);
+        _full.Initialize(ClickSlot, SwapSelected, () => SellAndStoreAsync().Forget(), Cancel, () => Available);
         _swapPopup.Initialize();
         _storeButton.onClick.AddListener(Store);
         _detailButton.onClick.AddListener(Toggle);
