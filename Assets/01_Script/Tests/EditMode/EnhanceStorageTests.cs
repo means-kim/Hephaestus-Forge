@@ -1132,6 +1132,70 @@ public class EnhanceStorageTests
         Assert.IsFalse(_buffs.IsTimerPaused);
     }
 
+    // 통신이 끊기면 회차에서 먼저 나오고 강화 요청이 나중에 끝난다.
+    [TestCase(0)]
+    [TestCase(99)]
+    public void LateFinalFailureDoesNotReenterChallengeAfterLeaving(int nextLevel)
+    {
+        const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        JsonElement Snapshot(int level)
+        {
+            var changes = Changes(_active, level, new EquipmentInstanceDto[5]);
+            changes["enhance"] = new
+            {
+                combo = 0,
+                paused_equipment_id = level == 99 ? _active : (Guid?)null,
+                preview = new EnhancePreviewDto
+                {
+                    EquipmentId = _active,
+                    IsFinal = level == 99,
+                    IsFree = true,
+                    IsAffordable = true,
+                    Probabilities = new EnhanceRatesDto(),
+                    Steps = Array.Empty<EnhanceStepDto>()
+                }
+            };
+            return JsonSerializer.SerializeToElement(changes);
+        }
+        var source = new SavedRun { Snapshot = Snapshot(99) };
+        var runs = new RunManager(source, _version, _master, _requests, _status, _buffs, _enhance, _runState);
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/02_Prefab/GameFlow/FinalChallenge.prefab");
+        var root = UnityEngine.Object.Instantiate(prefab);
+        try
+        {
+            var binder = root.GetComponentInChildren<FinalChallengeBinder>(true);
+            var view = root.GetComponentInChildren<FinalChallengeView>(true);
+            var music = root.AddComponent<ForgeMusicView>();
+            var forge = root.AddComponent<ForgeMusicBinder>();
+            typeof(ForgeMusicBinder).GetField("_music", Fields).SetValue(forge, music);
+            typeof(FinalChallengeBinder).GetField("_music", Fields).SetValue(binder, forge);
+            void Check(bool challenge, string step)
+            {
+                Assert.AreEqual(challenge, view.IsActive, step);
+                Assert.AreEqual(challenge ? 0f : 1f, typeof(ForgeMusicView).GetField("_gain", Fields).GetValue(music), step);
+            }
+            binder.Initialize(new GetEnhanceDisplayUseCase(_enhance), new LeaveRunUseCase(runs), null, () => true, () => { });
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Check(true, "resume");
+            _response.Pending = new UniTaskCompletionSource<RpcResponseDto<EnhanceResultDto>>();
+            var attempt = _enhance.EnhanceFinalAsync(Guid.NewGuid(), null, null, null);
+            Assert.IsFalse(view.IsActive);
+            runs.Leave();
+            Check(false, "leave");
+            _response.Pending.TrySetException(new RequestAbandonedException(null));
+            Assert.Throws<RequestAbandonedException>(() => attempt.GetAwaiter().GetResult());
+            Assert.AreEqual(EnhanceState.TargetReached, _enhance.State);
+            Check(false, "late failure");
+            source.Snapshot = Snapshot(nextLevel);
+            runs.ResumeAsync().GetAwaiter().GetResult();
+            Check(nextLevel == 99, "next run");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void AboveTargetResponseDoesNotStoreAgain()
     {
@@ -2402,6 +2466,7 @@ public class EnhanceStorageTests
         public Guid FinalEquipment { get; private set; }
         public PlayTimeDto PlayTime { get; private set; }
         public RpcResponseDto<EnhanceResultDto> Final { get; set; }
+        public UniTaskCompletionSource<RpcResponseDto<EnhanceResultDto>> Pending { get; set; }
 
         public override UniTask<RpcResponseDto<EnhanceResultDto>> EnhanceFinalAsync(
             Guid equipmentId, Guid attemptId, BuffTimerSampleDto buffTimer, PlayTimeDto playTime)
@@ -2409,6 +2474,10 @@ public class EnhanceStorageTests
             Attempts.Add(attemptId);
             FinalEquipment = equipmentId;
             PlayTime = playTime;
+            if (Pending != null)
+            {
+                return Pending.Task;
+            }
             // 거절 응답으로 게이트를 다시 열어 버튼 자체가 중복 호출을 막는지 본다.
             return UniTask.FromResult(Final ?? new RpcResponseDto<EnhanceResultDto> { ErrorCode = RpcErrorCode.VersionConflict });
         }
