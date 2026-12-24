@@ -514,7 +514,7 @@ public class ShopMiniTests
             Assert.LessOrEqual(Mathf.Abs(child.anchoredPosition.y) + half.y, 540, child.name);
         }
 
-        // 카드가 안쪽 기둥을 덮지 않는다. 기둥은 가로 채우기로 바깥쪽만 보인다.
+        // 카드가 안쪽 기둥을 덮지 않고, 하늘 판의 양끝은 기둥 몸통 뒤에 숨는다.
         var cards = (RectTransform)surface.Find("Cards");
         float edge = 0;
         foreach (RectTransform card in cards)
@@ -523,11 +523,13 @@ public class ShopMiniTests
         }
         foreach (string name in new[] { "PillarLeft", "PillarRight" })
         {
-            var pillar = surface.Find(name).GetComponent<Image>();
-            Assert.AreEqual(Image.Type.Filled, pillar.type);
-            float width = pillar.rectTransform.sizeDelta.x;
-            float outer = Mathf.Abs(pillar.rectTransform.anchoredPosition.x) + width / 2;
-            Assert.Less(edge, outer - width * pillar.fillAmount, name);
+            var pillar = (RectTransform)surface.Find(name);
+            var column = (RectTransform)pillar.Find("Column");
+            float center = Mathf.Abs(pillar.anchoredPosition.x);
+            Assert.Less(edge, center - pillar.sizeDelta.x / 2, name);
+            float inner = Mathf.Abs(pillar.anchoredPosition.x + column.anchoredPosition.x) - column.sizeDelta.x / 2;
+            float sky = ((RectTransform)surface.Find("Sky")).sizeDelta.x / 2;
+            Assert.That(sky, Is.InRange(inner, inner + column.sizeDelta.x), name);
         }
     }
 
