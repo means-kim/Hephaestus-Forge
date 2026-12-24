@@ -260,7 +260,8 @@ public sealed class GameFeelView : MonoBehaviour
                 _audio.Play(_plan.SoundKey);
             }
         }
-        if (!_burst && elapsed >= 0)
+        bool contactFrame = !_burst && elapsed >= 0;
+        if (contactFrame)
         {
             _burst = true;
             if (_particles != null)
@@ -277,10 +278,8 @@ public sealed class GameFeelView : MonoBehaviour
                 ? Mathf.InverseLerp(0.15f, 0.35f, _age) * (1 - Mathf.InverseLerp(0.9f, 1, _age))
                 : Mathf.Sin(Mathf.Clamp01(elapsed / 0.18f) * Mathf.PI);
             _frame.localScale = _scale * (1 + (_plan.Zoom ? zoom * 0.055f : 0));
-            float shake = elapsed < 0 ? 0 : 1 - Mathf.InverseLerp(0, _plan.ShakeSeconds, elapsed);
             float unit = _frame.rect.height / 360f;
-            var direction = new Vector2(Mathf.Sin(elapsed * 97) * 0.25f, -Mathf.Cos(elapsed * 145));
-            _frame.anchoredPosition = _position + direction * (unit * _plan.ShakePixels * shake);
+            _frame.anchoredPosition = _position + ShakeOffset(elapsed, contactFrame, unit);
         }
         if (_flash != null && _plan.Flash)
         {
@@ -297,6 +296,24 @@ public sealed class GameFeelView : MonoBehaviour
             }
             RestoreFrame();
         }
+    }
+
+    private Vector2 ShakeOffset(float elapsed, bool contactFrame, float unit)
+    {
+        if (elapsed < 0 || elapsed >= _plan.ShakeSeconds)
+        {
+            return Vector2.zero;
+        }
+        float progress = elapsed / _plan.ShakeSeconds;
+        if (_plan.ShakePixels == 1)
+        {
+            // 첫 접촉 프레임이 파형의 영점에 걸려도 약한 타격이 사라지지 않게 한다.
+            float kick = contactFrame ? 1 : Mathf.Cos(progress * Mathf.PI * 2) * (1 - progress);
+            float sign = _plan.Input.Result == GameFeelResult.Success ? 1 : -1;
+            return Vector2.up * (sign * unit * kick);
+        }
+        var direction = new Vector2(Mathf.Sin(elapsed * 97) * 0.25f, -Mathf.Cos(elapsed * 145));
+        return direction * (unit * _plan.ShakePixels * (1 - progress));
     }
 
     private void PlayRecord()

@@ -4,6 +4,55 @@ using NUnit.Framework;
 
 public class GameFeelTests
 {
+    [TestCase(GameFeelResult.Success, 1)]
+    [TestCase(GameFeelResult.Failure, -1)]
+    public void NormalContactKicksOnceAndRestoresOnChainAndCancel(GameFeelResult result, int direction)
+    {
+        var root = new UnityEngine.GameObject("NormalHit", typeof(UnityEngine.RectTransform));
+        try
+        {
+            var frame = (UnityEngine.RectTransform)root.transform;
+            frame.sizeDelta = new UnityEngine.Vector2(640, 360);
+            var rest = new UnityEngine.Vector2(12, 34);
+            frame.anchoredPosition = rest;
+            var view = root.AddComponent<GameFeelView>();
+            const System.Reflection.BindingFlags Flags =
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            typeof(GameFeelView).GetField("_frame", Flags).SetValue(view, frame);
+            var feel = new GameFeelUseCase(new GameFeelManager());
+            feel.BeginRun("run");
+            view.Initialize(feel);
+            void Advance(float delta) => typeof(GameFeelView).GetMethod("Advance", Flags)
+                .Invoke(view, new object[] { delta, true });
+            void Strike(string id)
+            {
+                var input = new GameFeelInput("run", id, result);
+                Assert.IsTrue(feel.PlayAsync(input).GetAwaiter().GetResult());
+                Advance(0.1f);
+                Advance(0.033f);
+                Assert.AreEqual(rest, frame.anchoredPosition);
+                Advance(0.033f);
+                Assert.AreEqual(rest + UnityEngine.Vector2.up * direction, frame.anchoredPosition);
+                Assert.AreEqual(UnityEngine.Vector3.one, frame.localScale);
+                Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
+            }
+            Strike("first");
+            Advance(0.034f);
+            Assert.AreEqual(rest, frame.anchoredPosition);
+            Strike("second");
+            feel.Cancel();
+            Assert.AreEqual(rest, frame.anchoredPosition);
+            Strike("third");
+            feel.EndRun();
+            Advance(0.1f);
+            Assert.AreEqual(rest, frame.anchoredPosition);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [TestCase("OnApplicationFocus", false)]
     [TestCase("OnApplicationPause", true)]
     public void HidingGreatSuccessRestoresPoseWithoutRepeatingRequest(string signal, bool hidden)
