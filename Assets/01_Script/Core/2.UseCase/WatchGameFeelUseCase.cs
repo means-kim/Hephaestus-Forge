@@ -17,6 +17,7 @@ public class WatchGameFeelUseCase
         _runManager.Left += _gameFeelUseCase.EndRun;
         runStateManager.Restored += _ => _highestLevel = runStateManager.HighestLevel;
         playEnhanceEffectUseCase.StrikeRequested += Play;
+        playEnhanceEffectUseCase.Cancelled += _gameFeelUseCase.Cancel;
     }
 
     private void Play(EnhancePresentationPlan plan)
