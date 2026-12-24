@@ -1,4 +1,8 @@
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -554,6 +558,51 @@ public class ShopMiniTests
                     + buy.Find("EtherIcon").GetComponent<LayoutElement>().preferredWidth
                     + buy.GetComponent<HorizontalLayoutGroup>().spacing * 2;
                 Assert.LessOrEqual(content + Margin * 2, buy.sizeDelta.x);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
+    // 실제 유물 설명에 가격 줄과 시너지 줄이 모두 붙어도 스크롤 없이 끝까지 보여야 한다.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void EveryRelicDescriptionIsFullyVisibleWithExtraLines(bool equipped)
+    {
+        string path = Path.Combine(Application.dataPath, "../supabase/migrations/20261222153000_relic_rules.sql");
+        var relics = Regex.Matches(File.ReadAllText(path), @"'relic', *'relics', *\d+, *'(\{.*\})'")
+            .Cast<Match>().Select(match => JsonSerializer.Deserialize<RelicDto>(match.Groups[1].Value)).ToArray();
+        Assert.AreEqual(20, relics.Length);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var canvas = new GameObject("ShopTest", typeof(Canvas));
+        try
+        {
+            var shop = Object.Instantiate(prefab, canvas.transform, false);
+            foreach (var view in shop.GetComponentsInChildren<ShopCardView>(true))
+            {
+                var label = (TMP_Text)new SerializedObject(view).FindProperty("_description").objectReferenceValue;
+                float height = ((RectTransform)label.transform.parent).rect.height;
+                view.Bind(() => { }, () => { });
+                // 자동 축소에 기대지 않고 원래 글자 크기로 높이를 잰다.
+                label.enableAutoSizing = false;
+                foreach (var relic in relics)
+                {
+                    var card = new ShopCard
+                    {
+                        Slot = new ShopSlotDto { RelicId = relic.RelicId },
+                        Relic = relic,
+                        Candidates = new[] { "S01" }
+                    };
+                    card.Evaluate(equipped, true, 0);
+                    view.Show(card);
+                    StringAssert.Contains($"{relic.Price} 에테르", label.text);
+                    StringAssert.EndsWith("\n시너지 완성 가능", label.text);
+                    float needed = label.GetPreferredValues(label.text, label.rectTransform.rect.width, 0).y;
+                    Assert.Greater(needed, 0);
+                    Assert.LessOrEqual(needed, height, $"{relic.RelicId} {relic.Name}");
+                }
             }
         }
         finally
