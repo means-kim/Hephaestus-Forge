@@ -20,15 +20,20 @@ public static class SynergyDisplay
             return $"{progress}\n{status.Hint ?? hint}".TrimEnd();
         }
 
-        // 유물마다 (미보유)를 붙이면 상세 칸을 넘으므로 없는 유물을 뒤로 모아 한 번만 표시한다.
-        var relics = rule.RequiredRelicIds.Where(owned.Contains).Select(relicName).ToList();
-        string missing = string.Join(" · ", rule.RequiredRelicIds.Where(id => !owned.Contains(id)).Select(relicName));
-        if (missing.Length > 0)
-        {
-            relics.Add($"미보유: {missing}");
-        }
         string effect = string.IsNullOrWhiteSpace(status.EffectText) ? rule.EffectText : status.EffectText;
-        return $"{progress}\n{string.Join(" · ", relics)}\n{effect}";
+        return $"{progress}\n{Components(rule, owned, relicName)}\n{effect}";
+    }
+
+    // 유물마다 (미보유)를 붙이면 상세 칸을 넘으므로 보유와 미보유로 묶어 한 번씩만 표시한다.
+    private static string Components(SynergyDto rule, ISet<string> owned, Func<string, string> relicName)
+    {
+        string held = string.Join(" · ", rule.RequiredRelicIds.Where(owned.Contains).Select(relicName));
+        string missing = string.Join(" · ", rule.RequiredRelicIds.Where(id => !owned.Contains(id)).Select(relicName));
+        if (missing.Length == 0)
+        {
+            return held;
+        }
+        return held.Length == 0 ? $"미보유: {missing}" : $"보유: {held} / 미보유: {missing}";
     }
 
     public static string CompletionHeading(SynergyChangeDto change)
