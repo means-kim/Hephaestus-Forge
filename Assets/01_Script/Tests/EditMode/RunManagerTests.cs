@@ -448,6 +448,30 @@ public class RunManagerTests
         Assert.That(watch.IsEnding, Is.True);
     }
 
+    [Test]
+    public void 엔딩_중_로그인이_풀리면_타이틀을_열기_전에_결과를_닫는다()
+    {
+        var results = new RunResultManager();
+        var watch = new WatchRunUseCase(_runManager, results, new AuthManager(null, null, null), _gameRequestManager);
+        RunResultDto report = Finished("run");
+        report.Status = "cleared";
+        report.EndingPhase = "ending";
+        results.Restore(report);
+        var order = new List<string>();
+        results.Changed += () => order.Add("닫힘");
+        watch.SessionLost += () => order.Add("타이틀");
+
+        var interrupt = typeof(GameRequestManager).GetMethod(
+            "Interrupt", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        interrupt.Invoke(_gameRequestManager, null);
+        interrupt.Invoke(_gameRequestManager, null);
+        Assert.That(order, Is.EqualTo(new[] { "닫힘", "타이틀" }));
+
+        // 다시 로그인해 조회하면 서버에 남은 엔딩을 이어서 본다.
+        results.Restore(report);
+        Assert.That(watch.IsEnding, Is.True);
+    }
+
     private sealed class Confirmation : GameFlowRepository
     {
         public Confirmation() : base(null) { }

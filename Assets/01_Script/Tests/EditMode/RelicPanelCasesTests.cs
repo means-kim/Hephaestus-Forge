@@ -77,6 +77,48 @@ public class RelicPanelCasesTests
         Assert.AreEqual("—", Text(slots.GetChild(3).GetComponent<RelicSlotView>(), "_label"));
     }
 
+    [TestCase(2, 3)]
+    [TestCase(3, 2)]
+    [TestCase(1, 0)]
+    public void ChargeCounterMatchesDetailAtRevealBeforeCooldown(int before, int after)
+    {
+        UserRelicDto Heart(int charges) => new()
+        {
+            SlotIndex = 2,
+            RelicId = "R18",
+            InstanceId = "heart",
+            CurrentCharges = charges,
+            MaxCharges = 3
+        };
+        _bar.Show(new RelicStatSummary(new[] { Heart(before) }));
+        _bar.Open(2);
+        var confirmed = new RelicStatSummary(new[] { Heart(after) });
+        Set(_bar, "_readSummary", new Func<int, UniTask<RelicStatSummary>>(_ => UniTask.FromResult(confirmed)));
+        var change = Heart(after);
+        change.MaxCharges = null;
+        bool defended = before > after;
+        var result = new EnhanceResultDto
+        {
+            IsFinal = defended,
+            InitialResult = defended ? "destroy" : "success",
+            Protection = defended ? new EnhanceProtectionDto { Type = "full", RelicId = "R18", SlotIndex = 2 } : null,
+            Special = new EnhanceSpecialDto { Boundaries = defended ? Array.Empty<int>() : new[] { 10 } },
+            Evolution = new EnhanceEvolutionDto { FirstReachedIndices = Array.Empty<int>() },
+            RelicChanges = new RelicActionDto { Changed = new[] { change } }
+        };
+        int level = defended ? 99 : 9;
+        var diff = new EquipmentEvolutionDiff(EquipmentTestData.CreateResolver(), level, defended ? 99 : 10);
+        _bar.PlayResult(new EnhancePresentationPlan(result, diff, 0));
+        var slot = Field<RectTransform>(_bar, "_slots").GetChild(2).GetComponent<RelicSlotView>();
+        Assert.AreEqual($"{after}/3", Text(slot, "_counter"));
+        StringAssert.Contains($"충전 {after}/3", Text(_bar, "_detail"));
+        StringAssert.Contains($"보호 {after}회", Text(_bar, "_summary"));
+        if (after == 0)
+        {
+            StringAssert.Contains("충전 필요", Text(_bar, "_detail"));
+        }
+    }
+
     // REL-TC-73. 요약을 교체하면 이전 회차의 수치가 남지 않는다.
     [Test]
     [SetCulture("ko-KR")]

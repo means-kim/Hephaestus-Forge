@@ -36,6 +36,9 @@ public class RecoveryView : MonoBehaviour
     private IDisposable _confirmationLock;
     private bool _releaseAfterInput;
 
+    // 안내 화면(10)보다 위, 도감 완성(20)과 일시정지 창(22)보다 아래다.
+    private const int ConfirmationOrder = 12;
+
     public event Action Abandoned;
 
     public void Initialize(GetRecoveryUseCase get, AbandonRunUseCase abandon,
@@ -155,6 +158,9 @@ public class RecoveryView : MonoBehaviour
         {
             return;
         }
+        // 같은 회차로 다시 들어와도 이전 안내의 포기 응답은 새 안내에 적용하지 않는다.
+        _generation++;
+        _busy = false;
         _current = next;
         if (_goldWrapper != null)
         {
@@ -226,7 +232,14 @@ public class RecoveryView : MonoBehaviour
 
     private bool CanChoose() => _current != null && InputAvailable();
 
-    private bool InputAvailable() => !_busy && !_requests.IsInputLocked;
+    private bool InputAvailable()
+    {
+        if (_busy || _get?.IsPending == true)
+        {
+            return false;
+        }
+        return !_requests.IsInputLocked;
+    }
 
     private void Ask()
     {
@@ -234,7 +247,21 @@ public class RecoveryView : MonoBehaviour
         {
             _confirmationLock = _requests.LockInput();
             _confirmation.SetActive(true);
+            RaiseConfirmation();
         }
+    }
+
+    // 안내판이 확인창의 버튼을 덮어 클릭을 가져가지 않게 한다. 꺼진 캔버스에는 순서가 적용되지 않아 켠 뒤에 부른다.
+    private void RaiseConfirmation()
+    {
+        if (!_confirmation.TryGetComponent(out Canvas canvas))
+        {
+            canvas = _confirmation.AddComponent<Canvas>();
+            canvas.additionalShaderChannels = canvas.rootCanvas.additionalShaderChannels;
+            _confirmation.AddComponent<GraphicRaycaster>();
+        }
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = ConfirmationOrder;
     }
 
     private void Cancel() => DismissConfirmation();
@@ -253,7 +280,9 @@ public class RecoveryView : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (_releaseAfterInput)
+        // 새 판정은 입력 잠금 해제를 기다리므로 이전 안내의 확인창이 먼저 잠금을 돌려준다.
+        bool outdated = _confirmationLock != null && _get?.IsPending == true;
+        if (_releaseAfterInput || outdated)
         {
             CloseConfirmation();
         }

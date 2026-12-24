@@ -312,6 +312,12 @@ public class RelicBarView : MonoBehaviour
             return;
         }
         var result = plan.Result;
+        // 최종 도전·특수 연출은 공개가 끝난 뒤에야 Cooldown에 들어간다.
+        // 슬롯의 숫자가 이전 값이면 연출 시작 전에 이미 반영한 장착 상태를 읽는다.
+        if (plan.IsBlocking && NeedsChargeRefresh(result.RelicChanges))
+        {
+            RefreshAsync(result.NewCombo).Forget();
+        }
         if (result.IsDestroyed && _slots != null)
         {
             // 계승해도 유물 인스턴스는 그대로라 슬롯 소유자 변경만으로는 이전 검의 방어 표시가 사라지지 않는다.
@@ -324,6 +330,27 @@ public class RelicBarView : MonoBehaviour
             }
         }
         PlayActions(result.RelicChanges, result.IsDestroyed ? null : result.Protection, result.AppliedDelta, true);
+    }
+
+    private bool NeedsChargeRefresh(RelicActionDto changes)
+    {
+        if (_state == null || changes?.Changed == null)
+        {
+            return false;
+        }
+        foreach (var change in changes.Changed)
+        {
+            if (change?.RelicId != "R18")
+            {
+                continue;
+            }
+            var item = Item(change.SlotIndex);
+            if (item?.RelicId == change.RelicId && item.InstanceId == change.InstanceId)
+            {
+                return item.CurrentCharges != change.CurrentCharges;
+            }
+        }
+        return false;
     }
 
     public void PlayActions(RelicActionDto changes, EnhanceProtectionDto protection = null, int appliedDelta = 0,

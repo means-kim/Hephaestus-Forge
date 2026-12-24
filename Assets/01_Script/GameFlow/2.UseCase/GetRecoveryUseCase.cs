@@ -10,6 +10,8 @@ public class GetRecoveryUseCase
         _gameFlowManager = gameFlowManager;
     }
 
+    public bool IsPending => _gameFlowManager.IsRecoveryPending;
+
     public event Action Changed
     {
         add => _gameFlowManager.Changed += value;

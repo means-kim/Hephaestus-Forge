@@ -25,6 +25,8 @@ public class TitleBinder : MonoBehaviour
 
     public void SetConsentOpen(bool open) => _titleView.SetConsentOpen(open);
 
+    public void BindAnalyticsSettings(UnityEngine.UI.Button settings) => _titleView.BindAnalyticsSettings(settings);
+
     public void Initialize(
         CheckRunUseCase checkRunUseCase, StartRunUseCase startRunUseCase, ContinueRunUseCase continueRunUseCase,
         LeaveRunUseCase leaveRunUseCase, WatchRunUseCase watchRunUseCase, EndingBinder endingBinder)

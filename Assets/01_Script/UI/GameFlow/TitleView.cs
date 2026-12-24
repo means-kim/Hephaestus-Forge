@@ -34,6 +34,7 @@ public class TitleView : MonoBehaviour
     private Action _restoreExitNotice;
     private readonly MenuSelection _selection = new();
     private bool _consentOpen;
+    private Button _analyticsSettings;
 
     public event Action StartRequested;
     public event Action ResumeRequested;
@@ -96,7 +97,34 @@ public class TitleView : MonoBehaviour
         _exit.navigation = navigation;
         ((RectTransform)_exit.transform).anchoredPosition = new Vector2(hasSave ? 354f : 177f, 0f);
         ApplyLogo(codexComplete);
+        UpdateSettingsNavigation();
         SelectFirst();
+    }
+
+    // 계정 패널의 설정 버튼은 타이틀 프리팹 밖에 있다.
+    public void BindAnalyticsSettings(Button settings)
+    {
+        _analyticsSettings = settings;
+        foreach (var button in new[] { _start, _resume, _newGame, _exit })
+        {
+            var navigation = button.navigation;
+            navigation.selectOnDown = settings;
+            button.navigation = navigation;
+        }
+        UpdateSettingsNavigation();
+    }
+
+    private void UpdateSettingsNavigation()
+    {
+        if (_analyticsSettings == null)
+        {
+            return;
+        }
+        var navigation = _analyticsSettings.navigation;
+        navigation.mode = Navigation.Mode.Explicit;
+        navigation.selectOnUp = _resume.gameObject.activeSelf ? _resume : _start;
+        _analyticsSettings.navigation = navigation;
+        _analyticsSettings.interactable = _menu.interactable;
     }
 
     public void SetConsentOpen(bool open)
@@ -159,6 +187,10 @@ public class TitleView : MonoBehaviour
             bool ready = visible && _menu.blocksRaycasts;
             bool blocked = _consentOpen || show;
             _menu.interactable = ready && !blocked;
+            if (_analyticsSettings != null)
+            {
+                _analyticsSettings.interactable = _menu.interactable;
+            }
         }
         if (_confirmation != null)
         {

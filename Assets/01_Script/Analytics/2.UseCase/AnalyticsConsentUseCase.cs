@@ -1,3 +1,4 @@
+using System;
 using Cysharp.Threading.Tasks;
 
 // 분석 참여 안내에 필요한 상태를 알려 주고 선택을 저장한다.
@@ -11,6 +12,12 @@ public class AnalyticsConsentUseCase
     }
 
     public AnalyticsParticipation Status => _consentManager.Status;
+
+    public event Action Changed
+    {
+        add => _consentManager.Changed += value;
+        remove => _consentManager.Changed -= value;
+    }
 
     public bool DeclineSaveFailed => _consentManager.DeclineSaveFailed;
 
