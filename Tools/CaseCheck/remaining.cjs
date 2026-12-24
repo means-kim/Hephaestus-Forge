@@ -786,7 +786,7 @@ async function main(){
     const sales=require('./sale-replay.cjs')({one,prepare,request,save,snapshot,level,load,events,chooseRoll})
     const currency=require('./currency-replay.cjs')({exec,rows,one,prepare,request,save,snapshot,level,reconnect,
         shop,equip,enhance,draw,chooseRoll})
-    const states=require('./enhance-state.cjs')({exec,rows,one,request,save,snapshot,level,reconnect,login,equip,pause,draw,lost})
+    const states=require('./enhance-state.cjs')({exec,rows,one,request,save,snapshot,level,reconnect,login,equip,pause,draw,lost,enhance})
     const effects=require('./enhance-effects.cjs')({rows,one,save,level,equip,enhance,request,reconnect,login,draw,pause})
     const book=require('./codex-awards.cjs')({exec,one,save,level,shop,purchase,request,reconnect,registerExcept})
     const tradeAcrossRuns=require('./trade-across-runs.cjs')({one,prepare,request,save,snapshot,level,shop,equip,events,lost})

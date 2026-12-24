@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict')
 const {randomUUID:id}=require('node:crypto')
 
-module.exports=({exec,rows,one,request,save,snapshot,level,reconnect,login,equip,pause,draw,lost})=>{
+module.exports=({exec,rows,one,request,save,snapshot,level,reconnect,login,equip,pause,draw,lost,enhance})=>{
     const plan=timed=>one("select _enhance_plan(auth.uid(),$1)->'probabilities'",[timed])
     // 응답의 미리보기 두 벌이 저장 상태로 다시 계산한 판정 입력과 같은지 본다.
     async function match(state,timed){
@@ -124,5 +124,44 @@ module.exports=({exec,rows,one,request,save,snapshot,level,reconnect,login,equip
         assert.deepEqual(after.inventory_state,before.inventory_state)
         assert.equal(await one('select count(*)::int from sale_logs'),0)
     }
-    return [timerMove,finalOnce,releasedPause]
+    // 방어한 같은 검으로 다시 도전하는 동안 직전 응답의 확률, 판정 기록, 효과와 보호의 잔량을 매번 잇는다.
+    async function finalBuffRetry(){
+        await pause()
+        await equip('R11',0,4)
+        await equip('R18',1,8)
+        const buffs=[['B01',3],['B03',2]].map(([buff_id,uses],i)=>({buff_id,instance_id:id(),level:1,
+            acquired_order:i+1,granted_uses:uses,remaining_uses:uses}))
+        await rows(`update game_saves set destruction_buffs=$1,
+            relic_state=jsonb_set(jsonb_set(relic_state,'{0,consumed_uses}','3'),'{1,current_charges}','1')`,
+            [JSON.stringify(buffs)])
+        const {equipment_state:{instance_id:eq},play_state:{execution_id}}=await save()
+        let state=(await request('load_game',{mode:'sync',execution_id},{load:true})).state_changes
+        const [b01,b03]=buffs.map(b=>b.instance_id)
+        const left=s=>s.buffs.filter(b=>b.source_type==='destruction').map(b=>[b.source_id,b.remaining_uses])
+        const shields=s=>s.relics.map(r=>[r.relic_id,r.relic_id==='R11'?r.max_uses-r.consumed_uses:r.current_charges])
+        assert.deepEqual([left(state),shields(state)],[[['B01',3],['B03',2]],[['R11',2],['R18',1]]])
+        const steps=[
+            {success:.865,used:[b01,b03],source:'R11',left:[['B01',2],['B03',1]],shields:[['R11',1],['R18',1]]},
+            {success:.865,used:[b01,b03],source:'R11',left:[['B01',1]],shields:[['R18',1]]},
+            {success:.85,used:[b01],source:'R18',left:[],shields:[['R18',0]]},
+            {success:.8,used:[],source:null,left:[],shields:[['R18',0]]}]
+        for(const [i,step] of steps.entries()){
+            const shown=await match(state,false)
+            assert.deepEqual([shown.equipment_id,shown.probabilities.success,shown.probabilities.destroy],
+                [eq,step.success,+(1-step.success).toFixed(4)])
+            const {result,state_changes}=await enhance(step.source?'destroy':'success',true)
+            const logs=await rows(`select final_probabilities as rates,triggered_effects->'buffs' as used
+                from enhancement_logs where is_final order by attempt_number`)
+            assert.equal(logs.length,i+1)
+            assert.deepEqual(logs[i],{rates:shown.probabilities,used:step.used})
+            assert.deepEqual([result.equipment_id,result.actual_cost,result.protection?.source_id??null,result.level_after],
+                [eq,0,step.source,step.source?99:100])
+            assert.deepEqual([left(state_changes),shields(state_changes)],[step.left,step.shields])
+            state=state_changes
+            if(step.source) assert.equal(state.enhance.paused_equipment_id,eq)
+        }
+        assert.equal(state.enhance.preview,null)
+        assert.equal(await one('select count(*)::int from destruction_logs'),0)
+    }
+    return [timerMove,finalOnce,releasedPause,finalBuffRetry]
 }
