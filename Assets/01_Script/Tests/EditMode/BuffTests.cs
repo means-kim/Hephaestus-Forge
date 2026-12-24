@@ -110,6 +110,32 @@ public class BuffTests
         Assert.That(_manager.RemainingMs, Is.EqualTo(2000));
     }
 
+    // 판매와 교체 응답의 B02 잔여 시간은 마지막 저장 시점 값이라 화면보다 클 수 있다.
+    [Test]
+    public void 회생_판매_응답은_B02를_이어_가고_귀속_버프만_끝낸다()
+    {
+        Apply(Timed(First, 5000), Counted("B04", 2), Counted("B07", 3));
+        _nowMs += 1500;
+        IDisposable recovery = _manager.PauseTimer();
+        _nowMs += 3000;
+        using (_manager.PauseTimer())
+        {
+            Apply(Timed(First, 5000));
+            recovery.Dispose();
+            _nowMs += 1000;
+            Assert.That(Ids(), Is.EqualTo(new[] { "B02" }));
+            Assert.That(_manager.RemainingMs, Is.EqualTo(3500));
+            Assert.That(_manager.TimerSample.InstanceId, Is.EqualTo(Guid.Parse(First)));
+        }
+
+        _nowMs += 500;
+        Assert.That(_manager.RemainingMs, Is.EqualTo(3000));
+        // 다른 인스턴스로 바뀌면 이전 경과를 버린다.
+        Apply(Timed(Second, 5000));
+        Assert.That(_manager.RemainingMs, Is.EqualTo(5000));
+        Assert.That(_manager.TimerSample.ElapsedMs, Is.Zero);
+    }
+
     [Test]
     public void 정해진_우선순위와_획득_순서로_정렬한다()
     {
