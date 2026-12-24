@@ -148,6 +148,21 @@ public class CodexCard
         return $"{text}\n획득 힌트 · {Hint}";
     }
 
+    // 상세 화면은 이름, 등급과 단계, 본문을 나눠 그린다. 공개 범위는 위 문구와 같다.
+    public string Heading => Registered ? Name : $"{Number} {Name}";
+    private string Grade => Category is "equipment" or "relic" && Detail != Hint ? Detail?.Split('\n')[0] : null;
+
+    public string StageText()
+    {
+        return string.Join(" · ", new[] { Clue, Grade, Loadout }.Where(part => !string.IsNullOrEmpty(part)));
+    }
+
+    public string BodyText()
+    {
+        int heading = new[] { Heading, Clue, Grade }.Count(part => !string.IsNullOrEmpty(part));
+        return string.Join("\n", (Registered ? DetailText() : PreviewText()).Split('\n').Skip(heading));
+    }
+
     internal void SetLoadout(JsonElement source, string[] owned)
     {
         if (owned == null)

@@ -15,7 +15,12 @@ public class CodexPage
 
     public int CategoryPercent(string category, CodexConfigDto config)
     {
-        int target = category switch
+        return (int)Math.Round(100m * Growth.Counts[category] / CategoryTarget(category, config), MidpointRounding.AwayFromZero);
+    }
+
+    public static int CategoryTarget(string category, CodexConfigDto config)
+    {
+        return category switch
         {
             "equipment" => config.EquipmentTarget,
             "relic" => config.RelicTarget,
@@ -23,6 +28,5 @@ public class CodexPage
             "buff" => config.BuffTarget,
             _ => throw new ArgumentException(nameof(category))
         };
-        return (int)Math.Round(100m * Growth.Counts[category] / target, MidpointRounding.AwayFromZero);
     }
 }
