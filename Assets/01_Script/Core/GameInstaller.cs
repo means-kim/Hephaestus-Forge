@@ -432,6 +432,7 @@ public class GameInstaller : MonoBehaviour
         _runOpeningView.Finished += ResumeTimer;
         _runOpeningView.Cancelled += ResumeTimer;
         runManager.Left += _runOpeningView.Cancel;
+        runManager.Left += () => _relicBarView.TryDismissManagement();
         _titleBinder.NewRunStarted += () => _runOpeningView.Play(requestStatusManager, false);
         _titleBinder.Initialize(
             checkRunUseCase, new StartRunUseCase(runManager), new ContinueRunUseCase(runManager), leaveRunUseCase,
