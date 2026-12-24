@@ -1962,6 +1962,94 @@ public class EnhanceStorageTests
         }
     }
 
+    [TestCase("_storeButton")]
+    [TestCase("_sell")]
+    public void ImmediateRequestIgnoresLockedPressAndRunsOnceAfterNewPress(string key)
+    {
+        // 확인창 없이 바로 보관하는 빈칸 1개와 바로 판매하는 낮은 단계 장비를 쓴다.
+        var items = Enumerable.Range(0, 5).Select(i => i == 4 ? null : Item(Guid.NewGuid(), 10, i)).ToArray();
+        items[0].InitialLevel = 10;
+        Restore(15, items);
+        _exchange.Reject = true;
+        _batch.ActiveReply.TrySetResult(new RpcResponseDto<SellResponseDto> { ErrorCode = RpcErrorCode.VersionConflict });
+        var root = new UnityEngine.GameObject("ImmediatePressTest");
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string name, object value) => owner.GetType().GetField(name, Fields).SetValue(owner, value);
+            T Child<T>(string name) where T : UnityEngine.Component
+            {
+                var child = new UnityEngine.GameObject(name);
+                child.transform.SetParent(root.transform);
+                return child.AddComponent<T>();
+            }
+            void Buttons(object owner, params string[] names)
+            {
+                foreach (string name in names)
+                {
+                    Set(owner, name, Child<UnityEngine.UI.Button>(name));
+                }
+            }
+
+            var bar = root.AddComponent<StorageSlotBarView>();
+            var detail = Child<StorageDetailPopup>("Detail");
+            var full = Child<StorageFullPopup>("Full");
+            var swap = Child<StorageSwapConfirmPopup>("Swap");
+            Buttons(bar, "_storeButton", "_detailButton");
+            Buttons(detail, "_selectAll", "_sell", "_swap", "_close");
+            Buttons(full, "_swap", "_sellAndStore", "_cancel");
+            Buttons(swap, "_accept", "_cancel");
+            Set(detail, "_slots", Array.Empty<StorageSlotView>());
+            Set(bar, "_slots", Array.Empty<StorageSlotView>());
+            Set(bar, "_detail", detail);
+            Set(bar, "_full", full);
+            Set(bar, "_swapPopup", swap);
+            var play = new PlaySaleEffectUseCase(_sell, null, null);
+            bar.Initialize(new ResolveStorageInputUseCase(_storage), new StoreEquipmentUseCase(_storage),
+                new SwapEquipmentUseCase(_storage), new MoveStorageSlotUseCase(_storage), new SellAndStoreUseCase(_storage, null),
+                new SellStoredEquipmentUseCase(_sell, _equipment, play), new BulkSellUseCase(_sell, _equipment, play),
+                _ => null, () => 0);
+            Set(bar, "_selected", 0);
+
+            bool store = key == "_storeButton";
+            object target = store ? bar : detail;
+            var button = (UnityEngine.UI.Button)target.GetType().GetField(key, Fields).GetValue(target);
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+            int Calls() => store ? _exchange.StoreCalls : _batch.ActiveCalls;
+            void Press()
+            {
+                data.eligibleForClick = true;
+                button.GetComponent<StoragePressGuard>().OnPointerDown(data);
+            }
+            // 입력 모듈처럼 클릭할 수 있는 누름만 버튼에 전달한다.
+            void Release()
+            {
+                if (data.eligibleForClick)
+                {
+                    button.onClick.Invoke();
+                }
+            }
+
+            using (_status.LockInput())
+            {
+                Press();
+            }
+            Release();
+            Assert.AreEqual(0, Calls());
+
+            Press();
+            Release();
+            Assert.AreEqual(1, Calls());
+            Assert.IsFalse(bar.BlocksGameplay);
+            Assert.IsFalse(_status.IsInputLocked);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     [Test]
     public void CancelledFullSaleKeepsSelectionAndReplacesOldRejection()
     {

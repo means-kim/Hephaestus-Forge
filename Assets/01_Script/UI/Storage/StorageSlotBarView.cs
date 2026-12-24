@@ -110,6 +110,7 @@ public class StorageSlotBarView : MonoBehaviour
         _full.Initialize(ClickSlot, SwapSelected, () => SellAndStoreAsync().Forget(), Cancel, () => Available);
         _swapPopup.Initialize();
         _storeButton.onClick.AddListener(Store);
+        StoragePressGuard.Bind(_storeButton, () => Available && !BlocksGameplay);
         _detailButton.onClick.AddListener(Toggle);
         if (isActiveAndEnabled)
         {
