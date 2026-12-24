@@ -25,6 +25,20 @@ public static class SaleMessage
             : $"장비 {equipments.Count}개\n{string.Join(", ", equipments.Select(equipment => $"+{equipment.Level} {equipment.GradeName}"))}";
     }
 
+    // 확인창에서는 등급색으로 적고 둘째 줄은 작게 쓴다.
+    public static string GetColoredEquipments(IReadOnlyList<EquipmentDisplay> equipments)
+    {
+        EquipmentDisplay first = equipments[0];
+        return equipments.Count == 1
+            ? $"{Paint(first, first.Name)}\n<size=26>{first.GradeName}</size>"
+            : $"장비 {equipments.Count}개\n<size=26>{string.Join(", ", equipments.Select(equipment => Paint(equipment, equipment.GradeName)))}</size>";
+    }
+
+    private static string Paint(EquipmentDisplay equipment, string text)
+    {
+        return $"<color={equipment.GradeColorHex}>+{equipment.Level} {text}</color>";
+    }
+
     public static string GetReward(SalePreview preview)
     {
         string gold = GoldFormatter.Format(preview.Gold);

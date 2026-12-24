@@ -2072,12 +2072,7 @@ public class EnhanceStorageTests
                 views.Select(view => view.transform.Find(child).gameObject.activeSelf).ToArray();
 
             var closed = Child("Closed", root.transform, false);
-            var text = Child("Text", root.transform).AddComponent<TMPro.TextMeshProUGUI>();
-            var sale = Child("Sale", closed.transform).AddComponent<SellConfirmPopup>();
-            foreach (string key in new[] { "_equipmentText", "_rewardText", "_lostEffectText", "_questionText" })
-            {
-                Set(sale, key, text);
-            }
+            var sale = UnityEngine.Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<SellConfirmPopup>("Assets/02_Prefab/Sell/SellConfirm.prefab"), closed.transform);
             var slots = Enumerable.Range(0, 5).Select(Slot).ToArray();
             var full = Child("Full", root.transform, false).AddComponent<StorageFullPopup>();
             var bulk = new BulkSellUseCase(_sell, _equipment, new PlaySaleEffectUseCase(_sell, null, null));
@@ -2324,12 +2319,7 @@ public class EnhanceStorageTests
             var surface = new UnityEngine.GameObject("Surface", typeof(UnityEngine.RectTransform));
             surface.transform.SetParent(full.transform);
             var notice = Child("Notice").AddComponent<TMPro.TextMeshProUGUI>();
-            var text = Child("Text").AddComponent<TMPro.TextMeshProUGUI>();
-            var sale = Child("Sale").AddComponent<SellConfirmPopup>();
-            foreach (string key in new[] { "_equipmentText", "_rewardText", "_lostEffectText", "_questionText" })
-            {
-                Set(sale, key, text);
-            }
+            var sale = UnityEngine.Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<SellConfirmPopup>("Assets/02_Prefab/Sell/SellConfirm.prefab"), root.transform);
             Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
             Set(bar, "_combined", new SellAndStoreUseCase(_storage, null));
             Set(bar, "_full", full);

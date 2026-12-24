@@ -26,13 +26,15 @@ public class ForgePopupTests
     [Test]
     public void CancelFinalSaleThenOpenOrdinarySaleWithoutStaleWarnings()
     {
-        var popup = _root.AddComponent<SellConfirmPopup>();
-        var equipment = Bind(popup, "_equipmentText");
-        var question = Bind(popup, "_questionText");
-        var lost = Bind(popup, "_lostEffectText");
-        Bind(popup, "_rewardText");
-        var cancel = Bind(popup, "_cancelButton");
-        var sell = Bind(popup, "_sellButton");
+        UnityEngine.Object.DestroyImmediate(_root);
+        var popup = UnityEngine.Object.Instantiate(UnityEditor.AssetDatabase.LoadAssetAtPath<SellConfirmPopup>("Assets/02_Prefab/Sell/SellConfirm.prefab"));
+        _root = popup.gameObject;
+        Component Field(string name) => (Component)typeof(SellConfirmPopup).GetField(name, Private).GetValue(popup);
+        var equipment = Field("_equipmentText");
+        var question = Field("_questionText");
+        var lost = Field("_lostEffectText");
+        var cancel = Field("_cancelButton");
+        var sell = Field("_sellButton");
         popup.Initialize();
 
         var manager = new EquipmentManager(EquipmentTestData.CreateMasterData());
