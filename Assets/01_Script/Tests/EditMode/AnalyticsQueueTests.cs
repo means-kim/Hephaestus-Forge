@@ -718,6 +718,39 @@ public class AnalyticsQueueTests
         Assert.That(auth.Player, Is.SameAs(_player));
     }
 
+    [Test]
+    public void 탭_이탈_분석의_인증_갱신이_한도에_걸려도_복귀_후_저장과_강화를_계속한다()
+    {
+        var rpc = new FakeRpcRepository { Failure = RequestFailure.Unauthorized };
+        var status = new RequestStatusManager();
+        var limited = new LimitedAuthRepository();
+        AuthManager auth = Connect(rpc, status, limited);
+        var version = new RunVersion();
+        version.Start("run", 1);
+        var game = new GameRequestManager(rpc, auth, new RequestManager(status), version);
+        int interruptions = 0;
+        game.Interrupted += () => interruptions++;
+        var flush = new FlushAnalyticsUseCase(_events);
+        _delay = new UniTaskCompletionSource();
+        flush.SetAway(true, 1000);
+        flush.SetAway(false, 3000);
+        Assert.That(limited.Refreshes, Is.EqualTo(1));
+        Assert.That(game.SendBackgroundAsync("update_play_state", null).GetAwaiter().GetResult(), Is.True);
+        Assert.That(game.SendAsync<JsonElement>("enhance_equipment", null).GetAwaiter().GetResult().Success, Is.True);
+        Assert.That((version.RunId, version.SaveVersion), Is.EqualTo(("run", (long?)2)));
+        Assert.That(auth.Player, Is.SameAs(_player));
+        Assert.That(status.IsInputLocked, Is.False);
+        Assert.That(interruptions, Is.Zero);
+
+        rpc.Failure = null;
+        _delay.TrySetResult();
+        Flush();
+        Assert.That(_events.WaitingCount, Is.Zero);
+        Assert.That(rpc.Batches[1], Is.SameAs(rpc.Batches[0]));
+        Assert.That(rpc.Batches.Skip(1).SelectMany(Events).Select(item => item.GetProperty("event_type").GetString()),
+            Is.EqualTo(new[] { "browser_inactive", "browser_active" }));
+    }
+
     // 인증 저장소를 호출하지 않고 이미 진행 중인 갱신을 기다리게 한다.
     private static UniTaskCompletionSource HoldRefresh(AuthManager auth)
     {
@@ -729,9 +762,9 @@ public class AnalyticsQueueTests
         return refresh;
     }
 
-    private AuthManager Connect(FakeRpcRepository rpc, RequestStatusManager status)
+    private AuthManager Connect(FakeRpcRepository rpc, RequestStatusManager status, AuthRepository authRepository = null)
     {
-        var auth = new AuthManager(new FakeAuthRepository(), null, new RequestManager(status));
+        var auth = new AuthManager(authRepository ?? new FakeAuthRepository(), null, new RequestManager(status));
         typeof(AuthManager).GetProperty(nameof(AuthManager.Player)).SetValue(auth, _player);
         var repository = new AnalyticsRepository(rpc, auth);
         var requests = new AnalyticsRequestManager(_ => _delay?.Task ?? UniTask.CompletedTask);
@@ -748,6 +781,17 @@ public class AnalyticsQueueTests
         }
 
         public override DateTime? SessionExpiresAt => null;
+    }
+
+    private class LimitedAuthRepository : FakeAuthRepository
+    {
+        public int Refreshes { get; private set; }
+
+        public override UniTask RefreshSessionAsync()
+        {
+            Refreshes++;
+            return UniTask.FromException(new AuthFailureException(AuthFailure.TooManyRequests));
+        }
     }
 
     private class FakeRpcRepository : GameRpcRepository
