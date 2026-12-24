@@ -52,6 +52,7 @@ public class CodexView : MonoBehaviour
     private bool _listening;
     private int _session;
     private string _selected;
+    private ScrollRect _detailScroll;
     internal Func<string, Sprite> ResolveIcon { get; set; }
     internal Sprite GaugeSprite => _growthPanel != null ? _growthPanel.GaugeSprite : null;
 
@@ -407,7 +408,8 @@ public class CodexView : MonoBehaviour
 
     private void Render(CodexPage page)
     {
-        if (_page == null || page.Category != _page.Category || page.Index != _page.Index)
+        bool pageChanged = _page == null || page.Category != _page.Category || page.Index != _page.Index;
+        if (pageChanged)
         {
             _selected = null;
             if (_effects != null)
@@ -444,6 +446,10 @@ public class CodexView : MonoBehaviour
         _growth.text = $"다음 회차 골드 +{g.GoldBonus} · 에테르 +{g.EtherBonus} · 무료 갱신 {g.FreeRefreshMax}회\n"
             + $"희귀 +{g.RareBonus * 100:F2}%p · 전설 +{g.LegendaryBonus * 100:F2}%p · 버프 +{g.BuffBonus:P1}";
         _detail.text = "";
+        if (pageChanged)
+        {
+            ResetDetailScroll();
+        }
         if (_portrait != null)
         {
             _portrait.enabled = false;
@@ -512,6 +518,7 @@ public class CodexView : MonoBehaviour
             return;
         }
         var card = _page.Cards[index];
+        bool changed = _selected != card.ContentId;
         _selected = card.ContentId;
         if (_portrait != null)
         {
@@ -519,6 +526,11 @@ public class CodexView : MonoBehaviour
         }
         HideLinks();
         _detail.text = card.Registered ? card.DetailText() : card.PreviewText();
+        // 저장 응답으로 같은 항목을 다시 그릴 때는 읽던 위치를 유지한다.
+        if (changed)
+        {
+            ResetDetailScroll();
+        }
         if (userInitiated)
         {
             ContentSelected?.Invoke(card.ContentId);
@@ -549,6 +561,25 @@ public class CodexView : MonoBehaviour
             string color = card.Levels.Contains(level.Level) ? "#FFFFFF" : "#949494";
             string marker = card.Highest == level.Level ? "★ " : "";
             _detail.text += $"\n<color={color}>{marker}Lv.{level.Level}  {LevelText(level)}</color>";
+        }
+    }
+
+    private ScrollRect DetailScroll()
+    {
+        if (_detailScroll == null)
+        {
+            _detailScroll = _detail.GetComponentInParent<ScrollRect>(true);
+        }
+        return _detailScroll;
+    }
+
+    private void ResetDetailScroll()
+    {
+        var scroll = DetailScroll();
+        if (scroll != null)
+        {
+            scroll.StopMovement();
+            scroll.verticalNormalizedPosition = 1;
         }
     }
 
@@ -601,7 +632,32 @@ public class CodexView : MonoBehaviour
     private void ToggleKey(InputAction.CallbackContext context) => Toggle();
     private void Cancel(InputAction.CallbackContext context) => Close();
     private void Navigate(InputAction.CallbackContext context) => Turn(Math.Sign(context.ReadValue<Vector2>().x));
-    private void Wheel(InputAction.CallbackContext context) => Turn(-Math.Sign(context.ReadValue<Vector2>().y));
+
+    private void Wheel(InputAction.CallbackContext context)
+    {
+        // 휠 입력은 화면 전체에서 들어오므로 상세를 읽는 중이면 목록 페이지를 넘기지 않는다.
+        if (context.control.device is Mouse mouse && IsReadingDetail(mouse.position.ReadValue()))
+        {
+            return;
+        }
+        Turn(-Math.Sign(context.ReadValue<Vector2>().y));
+    }
+
+    private bool IsReadingDetail(Vector2 pointer)
+    {
+        if (_selected == null)
+        {
+            return false;
+        }
+        var scroll = DetailScroll();
+        if (scroll == null)
+        {
+            return false;
+        }
+        var canvas = scroll.GetComponentInParent<Canvas>().rootCanvas;
+        var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        return RectTransformUtility.RectangleContainsScreenPoint((RectTransform)scroll.transform, pointer, camera);
+    }
 
     private void Update()
     {
