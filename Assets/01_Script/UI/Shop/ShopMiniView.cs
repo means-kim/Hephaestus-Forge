@@ -6,6 +6,11 @@ using UnityEngine.UI;
 
 public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
+    // UI03 말풍선에서 꼬리 쪽과 반대쪽, 양옆 테두리가 차지하는 두께다.
+    private const float TailPadding = 22f;
+    private const float EndPadding = 12f;
+    private const float SidePadding = 12f;
+
     [SerializeField] private Button _button;
     [SerializeField] private ShopProductView _mini;
     [SerializeField] private ShopProductView _full;
@@ -14,6 +19,7 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     [SerializeField] private GameObject _fresh;
     [SerializeField] private TMP_Text _tooltip;
     [SerializeField] private Animator _pulse;
+    [SerializeField] private Sprite _tooltipArt;
     private Image _priceBack;
     private Image _tooltipBack;
     private Func<string, Sprite> _sprite;
@@ -26,13 +32,28 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         _grade = grade;
         // 상세 설명 아래에 갱신 정보를 붙여도 아이콘 쪽으로 늘어나지 않게 한다.
         var rect = _tooltip.rectTransform;
-        rect.anchoredPosition += Vector2.up * (rect.rect.height * (1f - rect.pivot.y));
+        // 꼬리가 상품판을 덮지 않도록 글자를 조금 내린다.
+        rect.anchoredPosition += Vector2.up * ((rect.rect.height * (1f - rect.pivot.y)) - 10f);
         rect.pivot = new Vector2(rect.pivot.x, 1f);
         rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, rect.rect.height + 136f);
+        rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, rect.rect.width - 12f);
         _tooltip.verticalAlignment = VerticalAlignmentOptions.Top;
         _tooltip.raycastTarget = false;
+        _tooltip.color = new Color32(0x3C, 0x26, 0x22, 0xFF);
         _tooltipBack = CreateBack(rect, "TooltipBack");
+        ApplyTooltipArt();
         ShowTooltip(false);
+    }
+
+    // 버프 설명과 같은 말풍선을 쓰고, 꼬리가 위의 상품을 향하도록 뒤집는다.
+    private void ApplyTooltipArt()
+    {
+        _tooltipBack.sprite = _tooltipArt;
+        _tooltipBack.type = Image.Type.Sliced;
+        _tooltipBack.color = Color.white;
+        var back = _tooltipBack.rectTransform;
+        back.pivot = new Vector2(back.pivot.x, 0f);
+        back.localScale = new Vector3(1f, -1f, 1f);
     }
 
     public void Draw(ShopCard card, bool hasNew, bool autoRefresh, string refreshInfo)
@@ -45,7 +66,8 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         ShowPriceBack(offer.Short);
         _candidate.SetActive(offer.Candidate);
         _fresh.SetActive(offer.Fresh);
-        _tooltip.text = $"{offer.Tooltip}\n{refreshInfo}";
+        // 부족한 가격의 밝은 빨강은 크림색 말풍선에서 흐려 보여 진한 빨강으로 바꾼다.
+        _tooltip.text = $"{offer.Tooltip}\n{refreshInfo}".Replace("#FF6666", "#B3261E");
         if (_tooltip.gameObject.activeSelf)
         {
             FitTooltipBack();
@@ -103,15 +125,15 @@ public class ShopMiniView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
         }
     }
 
-    // 상품마다 줄 수가 달라 실제 글자 높이에 맞춘다. 화면 끝과 상품판에 닿지 않도록 여백은 6만 둔다.
+    // 상품마다 줄 수가 달라 실제 글자 높이에 맞춘다. 말풍선 테두리만큼 여백을 둔다.
     private void FitTooltipBack()
     {
         _tooltip.ForceMeshUpdate();
         var text = _tooltip.rectTransform;
         var bounds = _tooltip.textBounds;
         var back = _tooltipBack.rectTransform;
-        back.anchoredPosition = text.anchoredPosition + new Vector2(0f, bounds.max.y + 6f);
-        back.sizeDelta = new Vector2(text.rect.width + 12f, bounds.size.y + 12f);
+        back.anchoredPosition = text.anchoredPosition + new Vector2(0f, bounds.max.y + TailPadding);
+        back.sizeDelta = new Vector2(text.rect.width + (SidePadding * 2f), bounds.size.y + TailPadding + EndPadding);
     }
 
     public void OnPointerEnter(PointerEventData data) => ShowTooltip(true);
