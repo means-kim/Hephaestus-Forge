@@ -143,7 +143,8 @@ public class TitleView : MonoBehaviour
         }
     }
 
-    private void SelectFirst()
+    // 메뉴를 가리던 창을 닫은 화면도 부른다. 메뉴가 막혀 있으면 아무것도 선택하지 않는다.
+    public void SelectFirst()
     {
         if (_menu.interactable)
         {
