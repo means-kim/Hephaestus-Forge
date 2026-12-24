@@ -151,7 +151,10 @@ public class CodexTests
     {
         const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Codex/Codex.prefab");
-        var root = UnityEngine.Object.Instantiate(prefab);
+        // 프리팹에는 Canvas가 없고 GameScene의 부모가 제공한다. 화면 크기와 무관하게 월드 좌표로 검사한다.
+        var canvas = new GameObject("CodexTest", typeof(Canvas));
+        canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        var root = UnityEngine.Object.Instantiate(prefab, canvas.transform, false);
         try
         {
             var view = root.GetComponent<CodexView>();
@@ -206,7 +209,7 @@ public class CodexTests
         }
         finally
         {
-            UnityEngine.Object.DestroyImmediate(root);
+            UnityEngine.Object.DestroyImmediate(canvas);
         }
     }
 
