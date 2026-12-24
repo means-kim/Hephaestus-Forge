@@ -375,7 +375,7 @@ public class EnhanceTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void 회차에_돌아오면_목표_창을_닫고_저장_거절이면_저장된_목표로_되돌린다(bool saving)
+    public void 상태를_다시_받으면_고르던_목표를_저장된_목표로_되돌린다(bool saving)
     {
         var root = new GameObject("Target", typeof(RectTransform));
         try
@@ -390,24 +390,27 @@ public class EnhanceTests
                 return child;
             }
             // EditMode 어셈블리에는 uGUI 직접 참조가 없다.
-            foreach (string name in new[] { "_openButton", "_closeButton", "_enableButton", "_disableButton" })
+            foreach (string name in new[] { "_enableButton", "_disableButton" })
             {
                 Field(name).SetValue(panel, Child(name).AddComponent(Field(name).FieldType));
             }
             var text = Child("_levelText").AddComponent<TMPro.TextMeshProUGUI>();
             Field("_levelText").SetValue(panel, text);
+            var status = Child("_statusText").AddComponent<TMPro.TextMeshProUGUI>();
+            Field("_statusText").SetValue(panel, status);
             Field("_autoSaleNotice").SetValue(panel, Child("_autoSaleNotice"));
             Field("_stepButtons").SetValue(panel, Array.CreateInstance(Field("_stepButtons").FieldType.GetElementType(), 0));
             panel.Initialize(new SetEnhanceTargetUseCase(_enhanceManager), new GetEnhanceDisplayUseCase(_enhanceManager));
 
-            typeof(TargetLevelPanel).GetMethod("Toggle", flags).Invoke(panel, null);
+            typeof(TargetLevelPanel).GetMethod("OnEnable", flags).Invoke(panel, null);
+            Assert.AreEqual("목표 없음", status.text);
             typeof(TargetLevelPanel).GetMethod("Select", flags).Invoke(panel, new object[] { 70 });
             Field("_saving").SetValue(panel, saving);
             Assert.IsTrue(root.activeSelf);
             _runState.Restore(Parse(EquipmentState(10)));
 
-            Assert.AreEqual(saving, root.activeSelf);
-            Assert.AreEqual(saving ? "+15" : "+70", text.text);
+            Assert.IsTrue(root.activeSelf);
+            Assert.AreEqual("+15", text.text);
         }
         finally
         {

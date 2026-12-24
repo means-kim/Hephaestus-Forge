@@ -17,7 +17,7 @@ public class AnalyticsScreenBinder : MonoBehaviour
 
     public void Initialize(
         RecordScreenUseCase recordScreenUseCase, RelicBarView relicBarView, SellConfirmPopup sellConfirmPopup,
-        ProbabilityDetailPopup probabilityDetailPopup, TargetLevelPanel targetLevelPanel)
+        ProbabilityDetailPopup probabilityDetailPopup)
     {
         _recordScreenUseCase = recordScreenUseCase;
         _recordScreenUseCase.CollectionStarted += RememberVisibleScreens;
@@ -30,7 +30,6 @@ public class AnalyticsScreenBinder : MonoBehaviour
         }
         recorder.Initialize(recordScreenUseCase);
         Add("probability_detail", () => probabilityDetailPopup.gameObject.activeInHierarchy);
-        Add("target_level", () => targetLevelPanel.gameObject.activeInHierarchy);
     }
 
     // 엔딩의 각 장면과 회차 결과도 창으로 센다. Initialize 다음에 부른다.

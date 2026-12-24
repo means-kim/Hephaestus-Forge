@@ -58,8 +58,8 @@ public class GameSceneWiringTests
         EditorSceneManager.ClosePreviewScene(_scene);
     }
 
-    [TestCase(1174, true, false, "1,174 G (부족하면 무료)")]
-    [TestCase(113889, true, false, "11.38만 G (부족하면 무료)")]
+    [TestCase(1174, true, false, "1,174 G")]
+    [TestCase(113889, true, false, "11.38만 G")]
     [TestCase(113889, false, false, "11.38만 G")]
     [TestCase(0, false, true, "무료")]
     public void ForgeCostFitsAboveProbability(int cost, bool emergency, bool free, string expected)

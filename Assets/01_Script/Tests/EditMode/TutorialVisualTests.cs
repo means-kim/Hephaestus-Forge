@@ -80,7 +80,7 @@ public class TutorialVisualTests
     [TestCase("T02", "Sell", "<Keyboard>/f", "F 키를 눌러")]
     [TestCase("T05", "StorageSlot1", "<Keyboard>/1", "숫자키 1~5로 장비를 보관")]
     [TestCase("T05", "StorageSlot5", "<Keyboard>/5", "숫자키 1~5로 장비를 보관")]
-    [TestCase("T05", "OpenStorage", "<Keyboard>/tab", "Tab 키로 상세 창을 열어 교체하거나 판매")]
+    [TestCase("T05", "OpenStorage", "<Keyboard>/tab", "Tab 키로 보관함을 열어 교체하거나 판매")]
     public void InstructionMatchesShortcut(string id, string action, string path, string text)
     {
         string json = File.ReadAllText("Assets/Settings/InputSystem_Actions.inputactions");

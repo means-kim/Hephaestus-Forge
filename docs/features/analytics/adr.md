@@ -162,7 +162,9 @@
 | `enhance_blocked`의 `reason` | `insufficient_gold`, `requesting`, `presentation`, `cooldown`, `target_reached`(99강 대기), `unavailable`(판매 등 다른 행동 중이거나 장비 없음) |
 | `input_blocked`의 `reason` | `requesting`, `unavailable` |
 | 단축키 | `sell`(F), `relic`(R) |
-| 화면 | `relic_manage`, `sell_confirm`, `probability_detail`, `target_level`, `ending_birth`, `ending_detail`, `ending_codex`, `ending_story`, `ending_credits`, `run_result` |
+| 화면 | `relic_manage`, `sell_confirm`, `probability_detail`, `ending_birth`, `ending_detail`, `ending_codex`, `ending_story`, `ending_credits`, `run_result` |
+
+목표 설정은 2026-12-24부터 보관함 창 안에 있어 `target_level` 화면을 따로 남기지 않는다. 보관함 체류로 집계한다.
 
 #### 클라이언트가 보내는 이벤트
 
