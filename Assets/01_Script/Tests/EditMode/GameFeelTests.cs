@@ -4,15 +4,19 @@ using NUnit.Framework;
 
 public class GameFeelTests
 {
-    [TestCase(GameFeelResult.Success, 1)]
-    [TestCase(GameFeelResult.Failure, -1)]
-    public void NormalContactKicksOnceAndRestoresOnChainAndCancel(GameFeelResult result, int direction)
+    [TestCase(GameFeelResult.Success, 360, 2)]
+    [TestCase(GameFeelResult.Failure, 360, -2)]
+    [TestCase(GameFeelResult.Success, 720, 4)]
+    [TestCase(GameFeelResult.Failure, 720, -4)]
+    [TestCase(GameFeelResult.Success, 1080, 6)]
+    [TestCase(GameFeelResult.Failure, 1080, -6)]
+    public void NormalContactKicksOnceAndRestoresOnChainAndCancel(GameFeelResult result, int height, int offsetY)
     {
         var root = new UnityEngine.GameObject("NormalHit", typeof(UnityEngine.RectTransform));
         try
         {
             var frame = (UnityEngine.RectTransform)root.transform;
-            frame.sizeDelta = new UnityEngine.Vector2(640, 360);
+            frame.sizeDelta = new UnityEngine.Vector2(height * 16 / 9, height);
             var rest = new UnityEngine.Vector2(12, 34);
             frame.anchoredPosition = rest;
             var view = root.AddComponent<GameFeelView>();
@@ -32,7 +36,7 @@ public class GameFeelTests
                 Advance(0.033f);
                 Assert.AreEqual(rest, frame.anchoredPosition);
                 Advance(0.033f);
-                Assert.AreEqual(rest + UnityEngine.Vector2.up * (2 * direction), frame.anchoredPosition);
+                Assert.AreEqual(rest + UnityEngine.Vector2.up * offsetY, frame.anchoredPosition);
                 Assert.AreEqual(UnityEngine.Vector3.one, frame.localScale);
                 Assert.IsFalse(feel.PlayAsync(input).GetAwaiter().GetResult());
             }
