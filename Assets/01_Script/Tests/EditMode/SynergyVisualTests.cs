@@ -146,6 +146,21 @@ public class SynergyVisualTests
     }
 
     [Test]
+    public void InheritanceSummaryPreservesChangedBalance()
+    {
+        var status = new SynergyStatus { Discovery = SynergyDiscoveryState.Completed };
+        var rule = new SynergyDto
+        {
+            RequiredRelicIds = new[] { "A", "B", "C" },
+            EffectText = "파괴 장비 강화 단계 50% 계승, 최초 강화 확정 대성공, 파괴 확률 +5%p"
+        };
+        string Row() => SynergyDisplay.Details(status, rule, new HashSet<string>(), id => id, "힌트");
+        Assert.That(Row(), Does.EndWith("파괴 장비 강화 단계 50% 계승, 첫 강화 대성공 확정, 파괴율 +5%p"));
+        status.EffectText = "파괴 장비 강화 단계 40% 계승, 최초 강화 확정 대성공, 파괴 확률 +4%p";
+        Assert.That(Row(), Does.EndWith(status.EffectText));
+    }
+
+    [Test]
     public void CatalogMatchesSynergyIds()
     {
         var catalog = AssetDatabase.LoadAssetAtPath<SynergyVisualCatalog>("Assets/07_Data/RelicSynergy/SynergyVisualCatalog.asset");
