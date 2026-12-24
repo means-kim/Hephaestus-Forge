@@ -74,6 +74,7 @@
   - **공통 연결** GameInstaller에서 상점 획득을 RelicBarView.AcquireAsync에 연결한다. RelicBarBinder는 강화 결과의 PlayResult를 구독하고 종료 때 해제한다. 판매 중에는 슬롯 입력을 막고 종료 때 갱신한다. 유물 관리창은 도움말 다음에 Esc로 닫는다. 6c3384ba와 Assets·Packages·ProjectSettings가 같은 ebbe51ec의 EditMode에서 RelicTests 18건, RelicDragResponseTests 11건, RelicOverlayTests 8건, RelicPanelCasesTests 5건, RelicTextTests 2건, RelicVisualTests 12건이 모두 통과했다. 이 결과만으로 실제 Play를 판정하지 않는다.
   - 정적 검사(2026-12-23). 전체 스크립트 lint 통과. 카탈로그의 아이콘 20개와 원본 스프라이트 메타의 GUID, Point 필터, 단일 스프라이트 설정 및 새 메타 파일을 대조했다.
   - Unity 확인(2026-12-23). 컴파일과 전체 EditMode 테스트 통과. 임시 씬의 플레이 모드에서 1920×1080과 1440×1080으로 슬롯·연결선·예상선·상세 팝업·획득·보호·균열·소멸과 종료 후 복원을 확인했다. 실제 마우스 드래그, 실제 강화·상점 응답과의 연결, 이동 실패 복귀 화면은 확인하지 않았다.
+  - **관리 중 이동 미리보기(2026-12-24)** 관리창을 연 채 드래그하면 예상 효과가 닫기 버튼과 시너지 첫 행을 가렸다. 이때만 왼쪽 설명 칸 크기에 맞춰 띄우고, 관리창 밖에서는 기존 툴팁 자리와 크기를 쓴다. `ManagementPreviewLeavesCloseSynergyAndSlotsVisible`이 1920×1080과 1440×1080에서 가림·화면 이탈·글자 넘침·입력 통과·원위치 복원을 검사한다. EditMode 실행과 화면 확인은 남았다.
 
 ## 완료 확인
 

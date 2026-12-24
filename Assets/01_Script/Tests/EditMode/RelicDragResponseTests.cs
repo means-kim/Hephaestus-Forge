@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
@@ -310,6 +311,87 @@ public class RelicDragResponseTests
         _summary.TrySetResult(_current);
         refresh.GetAwaiter().GetResult();
         Assert.AreSame(_after, Get<RelicStatSummary>("_state"));
+    }
+
+    // 관리 중 예상 효과는 설명 칸 안에만 뜨고, 관리창을 닫으면 원래 툴팁 자리로 돌아간다.
+    [TestCase(1920, 1080)]
+    [TestCase(1440, 1080)]
+    public void ManagementPreviewLeavesCloseSynergyAndSlotsVisible(float width, float height)
+    {
+        var canvas = new GameObject("RelicTest", typeof(Canvas));
+        try
+        {
+            var screen = new GameObject("Screen", typeof(RectTransform)).GetComponent<RectTransform>();
+            screen.SetParent(canvas.transform, false);
+            screen.sizeDelta = new Vector2(width, height);
+            _bar.transform.SetParent(screen, false);
+            var text = Get<TMPro.TMP_Text>("_tooltip");
+            var hint = (RectTransform)text.transform.parent;
+            _bar.Hover(1);
+            Vector3 position = hint.localPosition;
+            Rect original = hint.rect;
+            Vector2 body = text.rectTransform.rect.size;
+            Vector3 scale = hint.localScale;
+
+            // 증폭 대상 네 개가 모두 바뀌는 가장 긴 문구를 넣는다.
+            RelicStatSummary State(decimal multiplier) => new RelicStatSummary(new[] { "R15", "R08", "R14", "R11", "R18" }
+                .Select((id, i) => new UserRelicDto { SlotIndex = i, RelicId = id, Multiplier = i == 0 ? 1m : multiplier }).ToArray());
+            _current = State(1m);
+            _after = State(1.75m);
+            Set("_definition", new Func<string, RelicDto>(id => new RelicDto { RelicId = id, Name = "헤파이스토스의 심장" }));
+            _bar.Show(_current);
+            _bar.Open(0);
+            StartDrag();
+
+            Assert.IsTrue(hint.gameObject.activeSelf);
+            StringAssert.Contains("이동 후 예상", text.text);
+            text.ForceMeshUpdate(true, true);
+            Assert.IsFalse(text.isTextOverflowing);
+            Assert.LessOrEqual(text.textBounds.size.y, text.rectTransform.rect.height);
+            Rect shown = Area(hint);
+            Rect detail = Area(Get<TMPro.TMP_Text>("_detail").rectTransform);
+            Assert.AreEqual(detail.center.x, shown.center.x, 0.1f);
+            Assert.AreEqual(detail.center.y, shown.center.y, 0.1f);
+            Assert.AreEqual(detail.width, shown.width, 0.1f);
+            Assert.AreEqual(detail.height, shown.height, 0.1f);
+            Rect bounds = Area(screen);
+            Assert.IsTrue(bounds.Contains(shown.min));
+            Assert.IsTrue(bounds.Contains(shown.max));
+            Assert.IsFalse(shown.Overlaps(Area((RectTransform)Get<Component>("_close").transform)));
+            foreach (Transform row in Get<GameObject>("_popup").transform.Find("SynergyPanel"))
+            {
+                Assert.IsFalse(shown.Overlaps(Area((RectTransform)row)), row.name);
+            }
+            foreach (Transform slot in Get<RectTransform>("_slots"))
+            {
+                Assert.IsFalse(shown.Overlaps(Area((RectTransform)slot)), slot.name);
+            }
+            foreach (var graphic in hint.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+            {
+                Assert.IsFalse(graphic.raycastTarget, graphic.name);
+            }
+
+            _bar.TryDismissManagement();
+            Assert.IsFalse(hint.gameObject.activeSelf);
+            _bar.Hover(1);
+            Assert.Less(Vector3.Distance(position, hint.localPosition), 0.01f);
+            Assert.AreEqual(original, hint.rect);
+            Assert.AreEqual(body, text.rectTransform.rect.size);
+            Assert.AreEqual(scale, hint.localScale);
+        }
+        finally
+        {
+            // TearDown이 같은 프리팹을 정리할 수 있게 분리한 뒤 화면 틀만 지운다.
+            _bar.transform.SetParent(null, false);
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
+    private static Rect Area(RectTransform target)
+    {
+        var corners = new Vector3[4];
+        target.GetWorldCorners(corners);
+        return new Rect(corners[0], corners[2] - corners[0]);
     }
 
     // 테스트 어셈블리에 uGUI 의존성을 추가하지 않고 실제 포인터 진입점을 호출한다.
