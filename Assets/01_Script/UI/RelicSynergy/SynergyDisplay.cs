@@ -20,7 +20,13 @@ public static class SynergyDisplay
             return $"{progress}\n{status.Hint ?? hint}".TrimEnd();
         }
 
-        var relics = rule.RequiredRelicIds.Select(id => owned.Contains(id) ? relicName(id) : $"{relicName(id)} (미보유)");
+        // 유물마다 (미보유)를 붙이면 상세 칸을 넘으므로 없는 유물을 뒤로 모아 한 번만 표시한다.
+        var relics = rule.RequiredRelicIds.Where(owned.Contains).Select(relicName).ToList();
+        string missing = string.Join(" · ", rule.RequiredRelicIds.Where(id => !owned.Contains(id)).Select(relicName));
+        if (missing.Length > 0)
+        {
+            relics.Add($"미보유: {missing}");
+        }
         string effect = string.IsNullOrWhiteSpace(status.EffectText) ? rule.EffectText : status.EffectText;
         return $"{progress}\n{string.Join(" · ", relics)}\n{effect}";
     }
