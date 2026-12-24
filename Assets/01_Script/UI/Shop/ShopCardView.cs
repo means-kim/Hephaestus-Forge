@@ -42,7 +42,7 @@ public class ShopCardView : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     [SerializeField] private Button _purchase;
     [SerializeField] private Button _toggle;
     // 비활성 구매 버튼은 어둡게 비치므로 원래의 짙은 글자 대신 밝은 글자를 쓴다.
-    private static readonly Color DisabledLabel = new Color32(0xFF, 0xED, 0xBE, 0xFF);
+    private static readonly Color DisabledLabel = Color.white;
     private Color? _purchaseColor;
     private ShopCard _card;
     private long _version;
