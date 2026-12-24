@@ -278,7 +278,8 @@ public class ShopMiniTests
             };
             longest.Evaluate(false, true, 0);
             brief.Evaluate(false, true, 0);
-            const string Info = "갱신 · 1 에테르\n첫 새 상품\n일반 45.00% / 희귀 40.00% / 전설 15.00%";
+            const string Info = "갱신 · 1 에테르\n첫 새 상품\n"
+                + "<nobr>일반 45.00%</nobr> / <nobr>희귀 40.00%</nobr> / <nobr>전설 15.00%</nobr>";
             var views = shop.GetComponentsInChildren<ShopMiniView>(true);
             Assert.AreEqual(3, views.Length);
             foreach (var view in views)
@@ -295,6 +296,14 @@ public class ShopMiniTests
                 Assert.IsFalse(tooltip.raycastTarget);
                 Assert.Less(back.transform.GetSiblingIndex(), tooltip.transform.GetSiblingIndex());
                 AssertCovered(view, tooltip, back);
+                string parsed = tooltip.GetParsedText();
+                foreach (string odds in new[] { "일반 45.00%", "희귀 40.00%", "전설 15.00%" })
+                {
+                    int first = parsed.IndexOf(odds, System.StringComparison.Ordinal);
+                    Assert.GreaterOrEqual(first, 0);
+                    var characters = tooltip.textInfo.characterInfo;
+                    Assert.AreEqual(characters[first].lineNumber, characters[first + odds.Length - 1].lineNumber);
+                }
                 // 1280×720에서도 글자가 12픽셀 아래로 줄지 않는 크기다.
                 Assert.GreaterOrEqual(tooltip.fontSize, 18f);
                 float tall = back.rectTransform.rect.height;
@@ -397,7 +406,7 @@ public class ShopMiniTests
                 ColorUtility.TryParseHtmlString("#984935", out var plate);
                 ColorUtility.TryParseHtmlString("#FF6666", out var red);
                 Assert.Less(Contrast(red, plate), 4.5f);
-                Assert.GreaterOrEqual(Contrast(red, Color.Lerp(plate, back.color, back.color.a)), 4.5f);
+                Assert.GreaterOrEqual(Contrast(red, Over(plate, back.color, back.color.a)), 4.5f);
 
                 card.Evaluate(false, true, 8);
                 view.Draw(card, false, false, "");
@@ -431,8 +440,8 @@ public class ShopMiniTests
             Assert.AreEqual("5 에테르 부족", label.text);
             // UI08_Confirm 중앙색에 버튼의 비활성 색을 곱하고 PN05_Card 중앙색 위에 겹친 색이다.
             var tint = purchase.colors.disabledColor;
-            var button = (Color)new Color32(59, 209, 187, 255) * tint;
-            var behind = Color.Lerp(new Color32(66, 41, 66, 255), button, tint.a);
+            var button = (((Color)new Color32(59, 209, 187, 255)).linear * tint.linear).gamma;
+            var behind = Over(new Color32(66, 41, 66, 255), button, tint.a);
             Assert.Less(Contrast(original, behind), 4.5f);
             Assert.GreaterOrEqual(Contrast(label.color, behind), 4.5f);
 
@@ -453,6 +462,10 @@ public class ShopMiniTests
         float b = Luminance(second);
         return (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
     }
+
+    // 프로젝트가 Linear 색 공간이라 반투명 색도 선형 값으로 섞인다.
+    private static Color Over(Color back, Color front, float alpha) =>
+        Color.Lerp(back.linear, front.linear, alpha).gamma;
 
     private static float Luminance(Color color)
     {
