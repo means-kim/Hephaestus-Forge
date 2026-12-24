@@ -84,6 +84,14 @@ public class TitleView : MonoBehaviour
         }
     }
 
+    // 빌드에서는 GameInstaller가 이 화면보다 먼저 깨어나 메뉴가 잠긴 채 남는다.
+    // 모든 화면이 켜진 뒤 잠금과 첫 선택을 다시 맞춘다.
+    private void Start()
+    {
+        ConfirmReplacement(false);
+        SelectFirst();
+    }
+
     private void PlayMusic()
     {
         if (_music != null)
