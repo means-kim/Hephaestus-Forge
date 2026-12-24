@@ -146,6 +146,97 @@ public class CodexTests
         }
     }
 
+    [Test]
+    public void DetailStartsAtTopForNewContentAndKeepsWheelFromTurningPages()
+    {
+        const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Codex/Codex.prefab");
+        // 프리팹에는 Canvas가 없고 GameScene의 부모가 제공한다. 화면 크기와 무관하게 월드 좌표로 검사한다.
+        var canvas = new GameObject("CodexTest", typeof(Canvas));
+        canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+        var root = UnityEngine.Object.Instantiate(prefab, canvas.transform, false);
+        try
+        {
+            var view = root.GetComponent<CodexView>();
+            object Get(string name) => typeof(CodexView).GetField(name, Flags).GetValue(view);
+            void Set(string name, object value) => typeof(CodexView).GetField(name, Flags).SetValue(view, value);
+            object Call(string name, params object[] args) => typeof(CodexView).GetMethod(name, Flags).Invoke(view, args);
+
+            var status = new RequestStatusManager();
+            var manager = new CodexManager(DetailMaster(), null, new BuffManager(status, new BuffTimer(() => 0)), status, null);
+            var state = State();
+            state.Growth.Counts = new Dictionary<string, int>
+            {
+                { "equipment", 0 }, { "relic", 1 }, { "synergy", 1 }, { "buff", 0 }
+            };
+            manager.Resume(state);
+            var get = new GetCodexViewUseCase(manager);
+            Set("_get", get);
+            Set("_navigateLink", new NavigateCodexLinkUseCase(manager));
+            Set("_effects", null);
+            ((GameObject)Get("_book")).SetActive(true);
+            var scroll = ((Component)Get("_detail")).GetComponentInParent<UnityEngine.UI.ScrollRect>(true);
+            var area = (RectTransform)scroll.transform;
+            Vector2 inside = area.TransformPoint(area.rect.center);
+            Vector2 list = ((Component)Get("_grid")).transform.position;
+            void Read()
+            {
+                scroll.content.anchoredPosition = new Vector2(0, 40);
+                scroll.velocity = new Vector2(0, 500);
+            }
+            void AssertTop()
+            {
+                Assert.AreEqual(0, scroll.content.anchoredPosition.y, 0.1f);
+                Assert.AreEqual(Vector2.zero, scroll.velocity);
+            }
+            void Draw(int page) => Call("Render", get.ExecuteAsync("relic", page).GetAwaiter().GetResult());
+
+            Draw(0);
+            Assert.IsFalse((bool)Call("IsReadingDetail", inside));
+            Call("Select", 1, false);
+            Assert.IsTrue((bool)Call("IsReadingDetail", inside));
+            Assert.IsFalse((bool)Call("IsReadingDetail", list));
+
+            Read();
+            Call("Select", 2, false);
+            AssertTop();
+            Read();
+            Draw(0);
+            Assert.AreEqual(500, scroll.velocity.y);
+            Draw(1);
+            AssertTop();
+            Assert.IsFalse((bool)Call("IsReadingDetail", inside));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(canvas);
+        }
+    }
+
+    // 화면의 성장 현황까지 그리려면 도감 외에 재화와 상점 확률 규칙이 필요하다.
+    private MasterDataManager DetailMaster()
+    {
+        var rows = new[] { ("codex", "codex_config"), ("codex", "codex_items"), ("relic", "relics"), ("synergy", "synergies") }
+            .SelectMany(key => _master.Rules.GetAll(key.Item1, key.Item2)).ToList();
+        rows.Add(new BalanceRuleDto
+        {
+            SystemType = CurrencyConfigDto.SystemType,
+            ContentId = CurrencyConfigDto.ContentId,
+            RuleData = JsonSerializer.SerializeToElement(new { initial_gold = 1000, max_gold = 999999, max_ether = 999 })
+        });
+        rows.Add(new BalanceRuleDto
+        {
+            SystemType = "shop",
+            ContentId = "shop_probability_table",
+            RuleData = JsonSerializer.SerializeToElement(
+                new { min_level = 0, max_level = 99, common_weight = 70, rare_weight = 25, legendary_weight = 5 })
+        });
+        var master = new MasterDataManager(null, null, null);
+        typeof(MasterDataManager).GetProperty(nameof(MasterDataManager.Rules))
+            .GetSetMethod(true).Invoke(master, new object[] { new BalanceRuleSet("0.1.0", rows) });
+        return master;
+    }
+
     [TestCase(null)]
     [TestCase("discovered")]
     public void UnregisteredEquipmentShowsOnlyItsNumberLevelAndHint(string status)

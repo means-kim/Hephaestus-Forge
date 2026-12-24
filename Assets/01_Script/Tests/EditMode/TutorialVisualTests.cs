@@ -356,6 +356,45 @@ public class TutorialVisualTests
         }
     }
 
+    // GameScene의 1920×1080 배치에서 잰 유물 칸, 도감 버튼, 최종 강화 영역이다. 화면 중앙이 0이다.
+    [TestCase("T08", 0, 440, 824, 144, true)]
+    [TestCase("T13", 530, 435, 84, 84, false)]
+    [TestCase("T14", 0, -282, 820, 300, false)]
+    public void ArrowStaysOnScreenAndOutsideGuide(string id, float x, float y, float width, float height, bool below)
+    {
+        var screen = new GameObject("Screen", typeof(RectTransform));
+        try
+        {
+            ((RectTransform)screen.transform).sizeDelta = new Vector2(1920, 1080);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Tutorial.prefab");
+            var view = Object.Instantiate(prefab, screen.transform).GetComponentInChildren<TutorialView>(true);
+            var target = (RectTransform)new GameObject("Target", typeof(RectTransform)).transform;
+            target.SetParent(screen.transform, false);
+            target.anchoredPosition = new Vector2(x, y);
+            target.sizeDelta = new Vector2(width, height);
+            view.Initialize(new RequestStatusManager(), _ => target, () => "성공 5%");
+            view.LoadHistory(new[] { "T01" }, false);
+            view.Enqueue(new[] { id });
+            typeof(TutorialView).GetMethod("LateUpdate", Private).Invoke(view, null);
+
+            var arrow = (RectTransform)Field(view, "_arrow");
+            var panel = (RectTransform)Panel(view).transform;
+            float center = screen.transform.InverseTransformPoint(arrow.position).y;
+            float guideBottom = screen.transform.InverseTransformPoint(panel.position).y + panel.rect.yMin;
+            Assert.LessOrEqual(center + 24, 540);
+            Assert.AreEqual(below, center < y);
+            Assert.AreEqual(below ? -1 : 1, arrow.localScale.y);
+            if (id == "T14")
+            {
+                Assert.Greater(guideBottom, center + 24);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(screen);
+        }
+    }
+
     [Test]
     public void ScenePausePanelStaysAboveGuideOnlyWhenChoiceIsNeeded()
     {

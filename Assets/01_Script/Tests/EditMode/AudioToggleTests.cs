@@ -25,6 +25,7 @@ public class AudioToggleTests
         for (int i = 0; i < keys.Length; i++)
         {
             var item = Add(keys[i], row.transform, new Vector3((i - 1) * 192, 800));
+            ((RectTransform)item.transform).sizeDelta = new Vector2(180, 56);
             var image = item.AddComponent<Image>();
             _toggles[i] = item.AddComponent<Toggle>();
             _toggles[i].targetGraphic = image;
@@ -97,6 +98,28 @@ public class AudioToggleTests
     }
 
     [Test]
+    public void BorderSurroundsSwitchWithoutTakingItsColorOrClicks()
+    {
+        Select(_toggles[1]);
+        var outer = new Rect(-91, -29, 182, 58);
+        var inner = new Rect(-88, -26, 176, 52);
+        var sides = Borders(1);
+        Assert.AreEqual(4, sides.Length);
+        foreach (var side in sides)
+        {
+            Assert.IsNull(side.sprite);
+            Assert.IsFalse(side.raycastTarget);
+            Assert.AreEqual((Color)new Color32(255, 241, 221, 255), side.color);
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(_toggles[1].transform, side.transform);
+            var area = Rect.MinMaxRect(bounds.min.x, bounds.min.y, bounds.max.x, bounds.max.y);
+            // 띠는 바깥 테두리 안에 있고 스위치의 그림과 글자를 덮지 않는다.
+            Assert.IsTrue(outer.Contains(area.center));
+            Assert.IsFalse(inner.Overlaps(area));
+            Assert.AreEqual(3, Mathf.Min(area.width, area.height), 0.001f);
+        }
+    }
+
+    [Test]
     public void SwitchWithoutImageStillMoves()
     {
         Assert.AreEqual(3, _menu.GetComponentsInChildren<AudioToggleFocus>().Length);
@@ -114,7 +137,16 @@ public class AudioToggleTests
 
     private AudioToggleFocus Focus(int index) => _toggles[index].GetComponent<AudioToggleFocus>();
 
-    private Outline Border(int index) => _toggles[index].GetComponent<Outline>();
+    private Image[] Borders(int index) => System.Array.FindAll(
+        _toggles[index].GetComponentsInChildren<Image>(true), image => image.gameObject != _toggles[index].gameObject);
+
+    // 네 변은 함께 켜지고 꺼진다.
+    private Image Border(int index)
+    {
+        var sides = Borders(index);
+        Assert.IsTrue(System.Array.TrueForAll(sides, side => side.enabled == sides[0].enabled));
+        return sides[0];
+    }
 
     private void Exit(int index) => Focus(index).OnPointerExit(new PointerEventData(_events));
 

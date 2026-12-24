@@ -15,6 +15,7 @@ public class ShopReplaceView : MonoBehaviour
     private TMP_Text[] _labels;
     private TMP_Text _confirmLabel;
     private string _confirmText;
+    private ScrollRect _scroll;
 
     private void Awake()
     {
@@ -99,6 +100,7 @@ public class ShopReplaceView : MonoBehaviour
         _labels ??= Array.ConvertAll(_slots, slot => slot.GetComponentInChildren<TMP_Text>(true));
         gameObject.SetActive(true);
         _detail.text = "교체할 유물을 선택하세요.";
+        ResetScroll();
         foreach (var button in _slots)
         {
             button.interactable = false;
@@ -122,9 +124,28 @@ public class ShopReplaceView : MonoBehaviour
         {
             return;
         }
+        bool changed = _selected != option;
         _selected = option;
         SetWorking(false);
         MarkTarget();
         _detail.text = option.Description();
+        if (changed)
+        {
+            ResetScroll();
+        }
+    }
+
+    // 이전 대상을 내려 읽던 위치와 남은 관성이 새 비교 내용에 이어지지 않게 한다.
+    private void ResetScroll()
+    {
+        if (_scroll == null)
+        {
+            _scroll = _detail.GetComponentInParent<ScrollRect>(true);
+        }
+        if (_scroll != null)
+        {
+            _scroll.StopMovement();
+            _scroll.verticalNormalizedPosition = 1;
+        }
     }
 }

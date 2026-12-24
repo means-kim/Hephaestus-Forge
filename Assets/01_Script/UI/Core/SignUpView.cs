@@ -22,6 +22,7 @@ public class SignUpView : MonoBehaviour
     public void Initialize(SignUpUseCase signUpUseCase)
     {
         _signUpUseCase = signUpUseCase;
+        AccountPanelLayout.ApplyForm(this);
         _showPasswordButton.onClick.AddListener(TogglePassword);
         _signUpButton.onClick.AddListener(() => SignUpAsync().Forget());
         _backButton.onClick.AddListener(Back);

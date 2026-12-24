@@ -2975,7 +2975,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.11764706, g: 0.078431375, b: 0.14117648, a: 0.9411765}
+  m_Color: {r: 0.11764706, g: 0.078431375, b: 0.14117648, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -5346,7 +5346,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "<mark=#241126E0>비밀번호를 잊으면 찾을 수 없습니다.\n새 계정을 만들어야 하며 진행 상황을 잃습니다.</mark>"
+  m_text: "비밀번호를 잊으면 찾을 수 없습니다.\n새 계정을 만들어야 하며 진행 상황을 잃습니다."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: e12d636db40493842a87044609dafc5c, type: 2}
   m_sharedMaterial: {fileID: -5385061732987753738, guid: e12d636db40493842a87044609dafc5c, type: 2}

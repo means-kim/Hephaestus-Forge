@@ -244,6 +244,104 @@ public class ShopMiniTests
     }
 
     [Test]
+    public void ShortPriceGetsReadableBackOnlyWhileUnaffordable()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var root = new GameObject("ShopTest");
+        root.SetActive(false);
+        try
+        {
+            var shop = Object.Instantiate(prefab, root.transform);
+            var popup = shop.GetComponentInChildren<ShopPopupView>(true);
+            var card = new ShopCard
+            {
+                Slot = new ShopSlotDto(),
+                Relic = new RelicDto { Name = "시험", Price = 8, EffectText = "효과" }
+            };
+            foreach (var view in shop.GetComponentsInChildren<ShopMiniView>(true))
+            {
+                view.Bind(popup, _ => null, _ => new RelicGradeDto { Name = "희귀", ColorHex = "#3456AB" });
+                var price = (TMP_Text)new SerializedObject(view).FindProperty("_price").objectReferenceValue;
+                Transform Back() => price.transform.parent.Find("PriceBack");
+                card.Evaluate(false, true, 8);
+                view.Draw(card, false, false, "");
+                Assert.IsNull(Back());
+
+                card.Evaluate(false, true, 3);
+                view.Draw(card, false, false, "");
+                view.Draw(card, false, false, "");
+                var back = Back().GetComponent<Image>();
+                Assert.IsTrue(back.enabled);
+                Assert.IsFalse(back.raycastTarget);
+                Assert.Less(back.transform.GetSiblingIndex(), price.transform.GetSiblingIndex());
+                Assert.LessOrEqual(back.rectTransform.rect.width, price.rectTransform.rect.width);
+                ColorUtility.TryParseHtmlString("#984935", out var plate);
+                ColorUtility.TryParseHtmlString("#FF6666", out var red);
+                Assert.Less(Contrast(red, plate), 4.5f);
+                Assert.GreaterOrEqual(Contrast(red, Color.Lerp(plate, back.color, back.color.a)), 4.5f);
+
+                card.Evaluate(false, true, 8);
+                view.Draw(card, false, false, "");
+                Assert.IsFalse(back.enabled);
+            }
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void DisabledPurchaseLabelStaysReadableAndRestoresColor()
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/Shop/Shop.prefab");
+        var view = Object.Instantiate(prefab.GetComponentInChildren<ShopCardView>(true));
+        try
+        {
+            var fields = new SerializedObject(view);
+            var purchase = (Button)fields.FindProperty("_purchase").objectReferenceValue;
+            var label = (TMP_Text)fields.FindProperty("_purchaseLabel").objectReferenceValue;
+            var original = label.color;
+            var card = new ShopCard
+            {
+                Slot = new ShopSlotDto(),
+                Relic = new RelicDto { Name = "시험", Price = 8, EffectText = "효과" }
+            };
+            card.Evaluate(false, true, 3);
+            view.Show(card);
+            Assert.AreEqual("5 에테르 부족", label.text);
+            // UI08_Confirm 중앙색에 버튼의 비활성 색을 곱하고 PN05_Card 중앙색 위에 겹친 색이다.
+            var tint = purchase.colors.disabledColor;
+            var button = (Color)new Color32(59, 209, 187, 255) * tint;
+            var behind = Color.Lerp(new Color32(66, 41, 66, 255), button, tint.a);
+            Assert.Less(Contrast(original, behind), 4.5f);
+            Assert.GreaterOrEqual(Contrast(label.color, behind), 4.5f);
+
+            card.Evaluate(false, true, 8);
+            view.Show(card);
+            Assert.AreEqual("구매", label.text);
+            Assert.AreEqual(original, label.color);
+        }
+        finally
+        {
+            Object.DestroyImmediate(view.gameObject);
+        }
+    }
+
+    private static float Contrast(Color first, Color second)
+    {
+        float a = Luminance(first);
+        float b = Luminance(second);
+        return (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+    }
+
+    private static float Luminance(Color color)
+    {
+        var linear = color.linear;
+        return 0.2126f * linear.r + 0.7152f * linear.g + 0.0722f * linear.b;
+    }
+
+    [Test]
     public void OnlyChangedOffersPulseAndOnlyVisibleProductsAreRead()
     {
         var notice = new ShopNotice();

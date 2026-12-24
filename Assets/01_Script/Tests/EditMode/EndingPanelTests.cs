@@ -8,6 +8,30 @@ using Phase = EndingSequence.Phase;
 public class EndingPanelTests
 {
     [Test]
+    public void FirstSwordDetailFitsItsAreaWithoutLosingText()
+    {
+        var root = new GameObject("Root", typeof(Canvas));
+        try
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
+            var view = Object.Instantiate(prefab, root.transform).GetComponent<EndingView>();
+            view.Play(new RequestStatusManager(), Phase.Birth, 1, 0, "1분", "100",
+                EndingBinder.Description, EndingBinder.Quote, "run", null);
+            var label = view.transform.Find("Overlay/Detail/Description").GetComponent<TMPro.TMP_Text>();
+            StringAssert.Contains(EndingBinder.Description, label.text);
+            StringAssert.Contains(EndingBinder.Quote, label.text);
+            StringAssert.EndsWith("— 헤파이스토스", label.text);
+            var area = label.rectTransform.rect;
+            float height = label.GetPreferredValues(label.text, area.width, Mathf.Infinity).y;
+            Assert.LessOrEqual(height, area.height);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void ImmediateCodexKeepsMusicParentActiveAndRepeatedClicksCannotSkip()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefab/GameFlow/Ending.prefab");
