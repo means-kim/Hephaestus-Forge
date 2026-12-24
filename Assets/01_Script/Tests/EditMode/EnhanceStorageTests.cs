@@ -2502,6 +2502,60 @@ public class EnhanceStorageTests
         }
     }
 
+    [Test]
+    public void DragReturnsToSlotAfterResizeAndFocusLoss()
+    {
+        Restore(15, new[] { Item(Guid.NewGuid(), 15, 0), null, null, null, null });
+        var root = new UnityEngine.GameObject("ResizeDragTest", typeof(UnityEngine.RectTransform));
+        root.SetActive(false);
+        try
+        {
+            const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            void Set(object owner, string key, object value) => owner.GetType().GetField(key, Fields).SetValue(owner, value);
+            var bar = root.AddComponent<StorageSlotBarView>();
+            Set(bar, "_input", new ResolveStorageInputUseCase(_storage));
+            var slot = new UnityEngine.GameObject("Slot", typeof(UnityEngine.RectTransform));
+            slot.transform.SetParent(root.transform, false);
+            slot.transform.localPosition = new UnityEngine.Vector3(100, 0);
+            var image = new UnityEngine.GameObject("Item", typeof(UnityEngine.RectTransform)).AddComponent<UnityEngine.CanvasGroup>();
+            image.transform.SetParent(slot.transform, false);
+            var home = new UnityEngine.Vector3(0, 22);
+            image.transform.localPosition = home;
+            var drag = slot.AddComponent<StorageDragController>();
+            Set(drag, "_bar", bar);
+            Set(drag, "_image", image);
+            Set(drag, "_point", DragPoint.StorageSlot);
+            var data = new UnityEngine.EventSystems.PointerEventData(null);
+
+            foreach (float scale in new[] { 0.5f, 2f })
+            {
+                data.position = data.pressPosition;
+                drag.OnInitializePotentialDrag(data);
+                data.position = data.pressPosition + new UnityEngine.Vector2(40, 60);
+                drag.OnDrag(data);
+                Assert.IsTrue(_status.IsInputLocked);
+                Assert.AreNotEqual(home, image.transform.localPosition);
+
+                // 화면 크기가 바뀌면 캔버스의 위치와 배율이 달라진다. 뒤이어 포커스를 잃는다.
+                root.transform.position = new UnityEngine.Vector3(300 * scale, 200 * scale);
+                root.transform.localScale = UnityEngine.Vector3.one * scale;
+                typeof(StorageSlotBarView).GetMethod("CancelPendingInput", Fields).Invoke(bar, null);
+
+                Assert.AreEqual(home, image.transform.localPosition);
+                Assert.IsTrue(image.blocksRaycasts);
+                Assert.IsFalse(bar.BlocksGameplay);
+                Assert.IsFalse(_status.IsInputLocked);
+                Assert.IsFalse(_buffs.IsTimerPaused);
+                drag.OnDrag(data);
+                Assert.IsFalse(bar.BlocksGameplay, "복귀 뒤 이전 누름으로 다시 끌지 않는다.");
+            }
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
     // 서버가 상태와 함께 보낸 귀속 버프의 종료를 반영한 뒤 한 번만 알린다.
     [TestCase("sell")]
     [TestCase("store")]
