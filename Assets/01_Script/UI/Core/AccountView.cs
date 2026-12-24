@@ -21,6 +21,9 @@ public class AccountView : MonoBehaviour
     public void Initialize(SignOutUseCase signOutUseCase)
     {
         _signOutUseCase = signOutUseCase;
+        // 이 패널은 씬에서 절반 크기로 표시한다.
+        _loginIdText.fontSize = 36f;
+        AccountPanelLayout.Apply(this, 688f, 100f, 24);
         _signOutButton.onClick.AddListener(() => SignOut(string.Empty));
     }
 
