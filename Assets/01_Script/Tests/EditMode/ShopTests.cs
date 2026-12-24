@@ -239,7 +239,20 @@ public class ShopTests
             }
 
             var open = new OpenShopUseCase(shop);
+            var icon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/03_Sprite/UI/Icons/IC14_Check.png");
+            var keys = new List<string>();
+            var bind = typeof(ShopReplaceView).GetMethod("BindIcons", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            bind.Invoke(panel, new object[] { (System.Func<string, Sprite>)(key => { keys.Add(key); return icon; }) });
             panel.Show(card, open, _ => Assert.Fail("취소한 교체 구매"));
+            Assert.AreEqual(card.Choices.Select(choice => choice.RemovedAssetKey), keys);
+            Assert.That(keys, Has.All.Not.Null.And.Not.Empty);
+            int[] Marked()
+            {
+                var marks = fields.FindProperty("_marks");
+                return Enumerable.Range(0, marks.arraySize)
+                    .Where(i => ((GameObject)marks.GetArrayElementAtIndex(i).objectReferenceValue).activeSelf).ToArray();
+            }
+            Assert.That(Marked(), Is.Empty);
             var scroll = detail.GetComponentInParent<UnityEngine.UI.ScrollRect>(true);
             void Read()
             {
@@ -255,6 +268,7 @@ public class ShopTests
             Read();
             Choose(2);
             AssertTop();
+            Assert.AreEqual(new[] { 2 }, Marked());
             string selected = detail.text;
             Read();
             Choose(2);

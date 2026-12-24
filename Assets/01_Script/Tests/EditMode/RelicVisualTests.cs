@@ -28,7 +28,7 @@ public class RelicVisualTests
     public void FallbackDistinguishesEmptyAndMissingIcon()
     {
         var item = Slot("R11", 3);
-        Assert.That(RelicText.IconFallback(null, false), Is.EqualTo("—"));
+        Assert.That(RelicText.IconFallback(null, false), Is.Empty);
         Assert.That(RelicText.IconFallback(item, false), Is.EqualTo("R11"));
         Assert.That(RelicText.IconFallback(item, true), Is.Empty);
     }

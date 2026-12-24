@@ -13,7 +13,9 @@ public class EnhanceProbabilityTextTests
         var breakdown = new ProbabilityBreakdown(preview, false);
         string main = EnhanceText.GetProbabilities(breakdown.Final, false);
         string final = EnhanceText.GetProbabilities(breakdown.Final, true);
-        Assert.AreEqual($"성공 {61.2m:0.#}%   대성공 {5.1m:0.#}%   파괴 {6.5m:0.#}%", main);
+        Assert.AreEqual($"성공 {61.2m:0.#}% 대성공 {5.1m:0.#}% 실패 {15.3m:0.#}%\n" +
+            $"미끄러짐 {8.4m:0.#}% 대실패 {3.5m:0.#}% 파괴 {6.5m:0.#}%",
+            System.Text.RegularExpressions.Regex.Replace(main, "<pos=[0-9]+%>", " "));
         Assert.AreEqual($"성공 {61.2m:0.#}%   파괴 {6.5m:0.#}%", final);
         string row = EnhanceText.GetBreakdown(breakdown).Split('\n')[1];
         string[] cells = System.Text.RegularExpressions.Regex.Split(row, "<pos=[0-9]+%>");

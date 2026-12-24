@@ -201,7 +201,7 @@ public class AnalyticsContentTests
             popup.SetActive(false);
             typeof(RelicBarView).GetField("_popup", Fields).SetValue(bar, popup);
             binder.Initialize(_screen, bar, root.AddComponent<SellConfirmPopup>(),
-                root.AddComponent<ProbabilityDetailPopup>(), root.AddComponent<TargetLevelPanel>());
+                root.AddComponent<ProbabilityDetailPopup>());
             var changed = (Action<bool>)typeof(RelicBarView).GetField("PopupChanged", Fields).GetValue(bar);
             popup.SetActive(true);
             changed?.Invoke(true);
@@ -238,7 +238,7 @@ public class AnalyticsContentTests
             var bar = root.AddComponent<StorageSlotBarView>();
             var binder = root.AddComponent<AnalyticsScreenBinder>();
             binder.Initialize(_screen, root.AddComponent<RelicBarView>(), root.AddComponent<SellConfirmPopup>(),
-                root.AddComponent<ProbabilityDetailPopup>(), root.AddComponent<TargetLevelPanel>());
+                root.AddComponent<ProbabilityDetailPopup>());
             binder.AddContent(_content, bar);
             var opened = (Action)typeof(StorageSlotBarView).GetField("Opened", Fields).GetValue(bar);
             var recorder = root.GetComponent<AnalyticsSaleRecorder>();
@@ -447,7 +447,7 @@ public class AnalyticsContentTests
         {
             var binder = root.AddComponent<AnalyticsScreenBinder>();
             binder.Initialize(_screen, root.AddComponent<RelicBarView>(), root.AddComponent<SellConfirmPopup>(),
-                detail.AddComponent<ProbabilityDetailPopup>(), root.AddComponent<TargetLevelPanel>());
+                detail.AddComponent<ProbabilityDetailPopup>());
             binder.AddContent(_content, null);
             Assert.That(_consent.ChooseAsync(false).GetAwaiter().GetResult(), Is.True);
             detail.SetActive(true);

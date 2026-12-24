@@ -5,18 +5,17 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// 자동 보관 목표를 고르고 켜거나 끈다. 켜기 전에는 고른 숫자를 저장하지 않는다.
+// 보관함 창 안에서 자동 보관 목표를 고르고 켜거나 끈다. 켜기 전에는 고른 숫자를 저장하지 않는다.
 public class TargetLevelPanel : MonoBehaviour
 {
     private const int DefaultLevel = 15;
     private const string SavingText = "저장 중";
 
-    [SerializeField] private Button _openButton;
-    [SerializeField] private Button _closeButton;
     [SerializeField] private StepButton[] _stepButtons;
     [SerializeField] private Button _enableButton;
     [SerializeField] private Button _disableButton;
     [SerializeField] private TMP_Text _levelText;
+    [SerializeField] private TMP_Text _statusText;
     [SerializeField] private GameObject _autoSaleNotice;
 
     private SetEnhanceTargetUseCase _setEnhanceTargetUseCase;
@@ -34,8 +33,6 @@ public class TargetLevelPanel : MonoBehaviour
         _getEnhanceDisplayUseCase = getEnhanceDisplayUseCase;
         _getEnhanceDisplayUseCase.Changed += Refresh;
         _getEnhanceDisplayUseCase.Restored += Restore;
-        _openButton.onClick.AddListener(Toggle);
-        _closeButton.onClick.AddListener(Close);
         _enableButton.onClick.AddListener(EnableTarget);
         _disableButton.onClick.AddListener(DisableTarget);
         foreach (StepButton step in _stepButtons)
@@ -46,12 +43,20 @@ public class TargetLevelPanel : MonoBehaviour
 
         _guards ??= _stepButtons.Select(step => step.Button).Append(_enableButton).Append(_disableButton)
             .Select(button => button.gameObject.AddComponent<TargetPressGuard>()).ToArray();
-        Close();
     }
 
-    private void OnEnable() => _setEnhanceTargetUseCase?.SetOpen(true);
+    private void OnEnable()
+    {
+        if (_setEnhanceTargetUseCase == null)
+        {
+            return;
+        }
+        _setEnhanceTargetUseCase.SetOpen(true);
+        SelectSaved();
+        Refresh();
+    }
 
-    // 버튼, ESC, 화면 종료 중 무엇으로 닫혀도 강화 입력을 돌려준다.
+    // 보관함이 무엇으로 닫혀도 강화 입력을 돌려준다.
     private void OnDisable() => _setEnhanceTargetUseCase?.SetOpen(false);
 
     private void EnableTarget() =>
@@ -91,8 +96,6 @@ public class TargetLevelPanel : MonoBehaviour
 
     private void Unsubscribe()
     {
-        Remove(_openButton, Toggle);
-        Remove(_closeButton, Close);
         Remove(_enableButton, EnableTarget);
         Remove(_disableButton, DisableTarget);
         foreach (StepButton step in _stepButtons ?? Array.Empty<StepButton>())
@@ -115,42 +118,19 @@ public class TargetLevelPanel : MonoBehaviour
         {
             return;
         }
-        EnhanceDisplay display = _getEnhanceDisplayUseCase.Execute();
-        if (display.Preview == null)
-        {
-            Close();
-            return;
-        }
-        _hasTarget = display.TargetLevel.HasValue;
+        int? target = _getEnhanceDisplayUseCase.Execute().TargetLevel;
+        _hasTarget = target.HasValue;
+        _statusText.text = EnhanceText.GetTarget(target);
         RefreshButtons();
         _autoSaleNotice.SetActive(_setEnhanceTargetUseCase.WarnsAutoSale(_level));
     }
 
-    private void Toggle()
-    {
-        if (gameObject.activeSelf || _getEnhanceDisplayUseCase.Execute().Preview == null)
-        {
-            Close();
-            return;
-        }
-
-        gameObject.SetActive(true);
-        _hasTarget = _getEnhanceDisplayUseCase.Execute().TargetLevel.HasValue;
-        SelectSaved();
-    }
-
-    // 이전 회차에서 연 창이 남으면 새 회차의 강화를 막으므로 닫는다.
-    // 저장이 거절돼 상태만 다시 받은 때에는 저장된 목표로 되돌려 열어 둔다.
+    // 새 회차나 저장 거절로 상태를 다시 받으면 저장된 목표로 되돌린다.
     private void Restore()
     {
         foreach (TargetPressGuard guard in _guards)
         {
             guard.Drop();
-        }
-        if (!_saving)
-        {
-            Close();
-            return;
         }
         SelectSaved();
     }
@@ -163,11 +143,6 @@ public class TargetLevelPanel : MonoBehaviour
         }
     }
 
-    private void Close()
-    {
-        gameObject.SetActive(false);
-    }
-
     private void Select(int level)
     {
         (int min, int max) = _setEnhanceTargetUseCase.Range;
@@ -177,7 +152,7 @@ public class TargetLevelPanel : MonoBehaviour
         _autoSaleNotice.SetActive(_setEnhanceTargetUseCase.WarnsAutoSale(_level));
     }
 
-    // 저장되면 닫는다. 다른 행동 중이라 저장하지 못하면 열어 둔다.
+    // 저장된 목표는 서버 상태가 바뀐 알림을 받아 표시한다.
     private async UniTaskVoid ApplyAsync(Button button, Func<UniTask<bool>> apply)
     {
         if (_saving)
@@ -195,10 +170,7 @@ public class TargetLevelPanel : MonoBehaviour
         }
         try
         {
-            if (await apply() && this != null)
-            {
-                Close();
-            }
+            await apply();
         }
         catch (Exception exception) when (exception is RequestAbandonedException or AuthFailureException)
         {

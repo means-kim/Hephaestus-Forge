@@ -5,14 +5,11 @@ public class PopupDismisser
 {
     private readonly SellConfirmPopup _sellConfirmPopup;
     private readonly ProbabilityDetailPopup _probabilityDetailPopup;
-    private readonly TargetLevelPanel _targetLevelPanel;
 
-    public PopupDismisser(
-        SellConfirmPopup sellConfirmPopup, ProbabilityDetailPopup probabilityDetailPopup, TargetLevelPanel targetLevelPanel)
+    public PopupDismisser(SellConfirmPopup sellConfirmPopup, ProbabilityDetailPopup probabilityDetailPopup)
     {
         _sellConfirmPopup = sellConfirmPopup;
         _probabilityDetailPopup = probabilityDetailPopup;
-        _targetLevelPanel = targetLevelPanel;
     }
 
     // 판매 확인창은 꺼지면 스스로 취소로 끝낸다.
@@ -23,7 +20,7 @@ public class PopupDismisser
 
     public bool DismissDetail()
     {
-        return Hide(_probabilityDetailPopup) || Hide(_targetLevelPanel);
+        return Hide(_probabilityDetailPopup);
     }
 
     private static bool Hide(Component popup)

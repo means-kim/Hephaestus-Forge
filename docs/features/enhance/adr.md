@@ -442,7 +442,7 @@ _enhance_preview(p_user uuid) returns jsonb
 | UI | `SpecialEnhanceEffectView` | 10강 특수 연출(§10.3). 시도 전이면 타격 전에, 건너뛴 구간이면 결과 공개 시 |
 | UI | `EnhanceInfoView` | 단계, 비용, 성공·대성공·파괴 확률, 콤보, 목표(§15.1) |
 | UI | `ProbabilityDetailPopup` | 6개 결과 최종 확률과 단계별 보정 내역(§15.2) |
-| UI | `TargetLevelPanel` | 목표 설정·해제, 자동 판매 가능성 안내(§12.6) |
+| UI | `TargetLevelPanel` | 보관함 창 안에서 목표 설정·해제, 자동 판매 가능성 안내(§12.6). 현재 목표는 보관함 바에도 표시한다. |
 | UI | `FinalEnhancePanel` | 99강 입력 중단 안내와 "최종 강화 도전" 1.5초 홀드 버튼(§12.5) |
 | UI | `GoldShortageFeedbackView` | 안내 문구, 골드 UI 흔들림, 판매 버튼·보관함 강조(§15.3) |
 | UseCase | `EnhanceUseCase` | 게이트 검사 → 상태 `Requesting` → RPC → 응답 `state_changes`를 각 Manager에 반영 → 연출 계획 반환 |

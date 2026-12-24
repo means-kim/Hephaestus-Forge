@@ -12,15 +12,15 @@ public static class EnhanceText
             return "무료";
         }
 
-        string cost = GoldFormatter.Format(preview.Cost);
-        return preview.IsEmergencyFreeAvailable ? $"{cost} (부족하면 무료)" : cost;
+        return GoldFormatter.Format(preview.Cost);
     }
 
     public static string GetProbabilities(EnhanceProbabilityRow row, bool isFinal)
     {
         return isFinal
             ? $"성공 {row.Success:0.#}%   파괴 {row.Destroy:0.#}%"
-            : $"성공 {row.Success:0.#}%   대성공 {row.GreatSuccess:0.#}%   파괴 {row.Destroy:0.#}%";
+            : $"성공 {row.Success:0.#}%<pos=37%>대성공 {row.GreatSuccess:0.#}%<pos=71%>실패 {row.Failure:0.#}%\n" +
+              $"미끄러짐 {row.Slip:0.#}%<pos=37%>대실패 {row.GreatFailure:0.#}%<pos=71%>파괴 {row.Destroy:0.#}%";
     }
 
     public static UnityEngine.Color32 ComboColor(int tier)
