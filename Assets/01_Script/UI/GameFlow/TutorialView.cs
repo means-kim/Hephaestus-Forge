@@ -15,12 +15,16 @@ public class TutorialView : MonoBehaviour
     [SerializeField] private RectTransform _frame;
     [SerializeField] private CanvasGroup _glow;
     [SerializeField] private RectTransform _arrow;
+    [SerializeField] private HelpMenuView _helpMenu;
 
     // 안내 대상 목록에서 일시정지 버튼을 찾는 이름이다. 없으면 화면 전체를 첫 강화로 받는다.
     public const string PauseTarget = "Pause";
 
     // 화살표 간격 16, 흔들림 5, 화살표 높이의 절반 24를 더한 값이다.
     private const float ArrowSpace = 45;
+
+    // 4:3에서도 보관함 바와 작은 상점을 가리지 않는 자리
+    private static readonly Vector2 HelpPosition = new(-150, 130);
 
     private readonly Vector3[] _corners = new Vector3[4];
     private readonly FocusReturnGuard _returned = new();
@@ -38,7 +42,7 @@ public class TutorialView : MonoBehaviour
     private Vector2 _arrowPosition;
     private float _alpha;
     private bool _highlighted;
-    private (float Anchor, float Height)? _panelPlace;
+    private (float Anchor, Vector2 Position)? _panelPlace;
 
     public event Action StrikeRequested;
     public event Action<string> Completed;
@@ -84,6 +88,7 @@ public class TutorialView : MonoBehaviour
             area = _firstStrike.gameObject.AddComponent<TutorialStrikeArea>();
         }
         area.Initialize(() => _target(PauseTarget));
+        _helpMenu.Initialize(ShowHelp);
         ResetHistory();
     }
 
@@ -118,6 +123,15 @@ public class TutorialView : MonoBehaviour
     {
         _queue.Close(true);
         Refresh();
+    }
+
+    // 도움말 버튼은 첫 주제를 열고, 이미 열려 있으면 닫는다.
+    public void ToggleHelp()
+    {
+        if (!TryDismissHelp())
+        {
+            ShowHelp(_helpMenu.GetFirst(_queue.Current));
+        }
     }
 
     public void ShowHelp(string id)
@@ -239,6 +253,7 @@ public class TutorialView : MonoBehaviour
         _next.gameObject.SetActive(!RequiresFirstStrike);
         _skip.gameObject.SetActive(_help == null && _queue.CanSkip);
         _frame.gameObject.SetActive(false);
+        _helpMenu.Show(_help);
         if (_id == null)
         {
             return;
@@ -283,16 +298,19 @@ public class TutorialView : MonoBehaviour
     private void PlacePanel()
     {
         var panel = (RectTransform)_panel.transform;
-        _panelPlace ??= (panel.anchorMin.y, panel.anchoredPosition.y);
-        var (anchor, height) = Key switch
+        _panelPlace ??= (panel.anchorMin.y, panel.anchoredPosition);
+        float x = _panelPlace.Value.Position.x;
+        var (anchor, position) = Key switch
         {
-            "T08" or "T09" or "T10" => (0.5f, 0f),
-            "T14" => (0.5f, 24f),
+            // 주제를 바꿔도 누르던 버튼이 움직이지 않게 도움말은 한자리에 둔다.
+            _ when _help != null => (0.5f, HelpPosition),
+            "T08" or "T09" or "T10" => (0.5f, new Vector2(x, 0f)),
+            "T14" => (0.5f, new Vector2(x, 24f)),
             _ => _panelPlace.Value
         };
         panel.anchorMin = new Vector2(panel.anchorMin.x, anchor);
         panel.anchorMax = new Vector2(panel.anchorMax.x, anchor);
-        panel.anchoredPosition = new Vector2(panel.anchoredPosition.x, height);
+        panel.anchoredPosition = position;
     }
 
     private void OnDisable() => RestoreHighlight();

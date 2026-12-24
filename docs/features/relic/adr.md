@@ -500,7 +500,7 @@ _relic_after_action(p_user uuid, p_context text, p_payload jsonb) returns jsonb
 - 창의 큰 칸도 `RelicSlotView`를 쓴다. 화면 위쪽 바의 칸은 강화·획득 연출의 기준이라 그대로 두고, 큰 칸에는 `_effects`를 연결하지 않는다.
 - "위치 변경"은 선택한 유물을 옮길 칸을 누르는 방식이다. 드래그와 같은 `MoveAsync`를 부르며 서버 규칙은 추가하지 않는다. 시안의 "제거"는 단독 제거를 막은 결정에 따라 넣지 않는다.
 - `SynergyFocusView`는 등록한 시너지만 표시하고 칸을 잇는다. 등록 전에는 선택한 유물이 구성에 든다는 사실도 드러나기 때문이다.
-- 창이 바를 덮으므로 T08~T10의 강조 대상은 `TutorialTarget`이 맡는다. 창을 열면 큰 칸, 닫으면 바의 자리로 옮긴다. 씬의 `_relicTarget`은 이 RectTransform을 가리킨다. 창 안의 "?"는 바의 도움말 버튼과 같은 동작을 한다.
+- 창이 바를 덮으므로 T08~T10의 강조 대상은 `TutorialTarget`이 맡는다. 창을 열면 큰 칸, 닫으면 바의 자리로 옮긴다. 씬의 `_relicTarget`은 이 RectTransform을 가리킨다. 창 안에는 도움말 버튼을 두지 않는다. 도움말은 [일시정지 옆 버튼](../game-flow/adr.md) 하나로 연다.
 
 ### 2.8 기획서와 다르게 구현하는 부분
 
