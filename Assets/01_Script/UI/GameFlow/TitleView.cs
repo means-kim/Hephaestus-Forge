@@ -408,7 +408,7 @@ public class TitleView : MonoBehaviour
             float sweep = Mathf.InverseLerp(0.3f, 1.3f, _time);
             _shine.anchoredPosition = Vector2.right * Mathf.Lerp(-900, 900, sweep);
         }
-        // 모루 옆에 누운 망치가 머리를 들었다가 0.3초에 바닥을 친다.
+        // 모루에 놓인 망치가 머리를 들었다가 0.3초에 모루 윗면을 친다.
         float lift = Mathf.Sin(Mathf.Clamp01(_time / 0.3f) * Mathf.PI);
         _hammer.localRotation = _rest * Quaternion.Euler(0f, 0f, -45f * lift);
     }
