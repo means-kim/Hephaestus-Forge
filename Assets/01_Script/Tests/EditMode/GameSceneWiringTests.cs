@@ -95,10 +95,12 @@ public class GameSceneWiringTests
         }
     }
 
-    [TestCase("Title", "Start")]
-    [TestCase("Title", "Resume")]
-    [TestCase("PauseRun", "Resume")]
-    public void MenuKeysReachAudioAndReturnInsideMenu(string prefab, string first)
+    [TestCase("Title", "Start", 1920)]
+    [TestCase("Title", "Resume", 1920)]
+    [TestCase("Title", "Start", 2560)]
+    [TestCase("Title", "Resume", 2560)]
+    [TestCase("PauseRun", "Resume", 1920)]
+    public void MenuKeysReachAudioAndReturnInsideMenu(string prefab, string first, int width)
     {
         var asset = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02_Prefab/GameFlow/{prefab}.prefab");
         var root = (GameObject)PrefabUtility.InstantiatePrefab(asset, _scene);
@@ -106,7 +108,9 @@ public class GameSceneWiringTests
         var canvas = new GameObject("MenuCanvas", typeof(Canvas));
         SceneManager.MoveGameObjectToScene(canvas, _scene);
         canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-        ((RectTransform)canvas.transform).sizeDelta = new Vector2(1920f, 1080f);
+        // GameScene의 CanvasScaler는 너비와 높이를 같은 비중으로 반영한다.
+        float scale = Mathf.Sqrt(width / 1920f);
+        ((RectTransform)canvas.transform).sizeDelta = new Vector2(width, 1080f) / scale;
         if (prefab == "Title")
         {
             root.transform.SetParent(canvas.transform, false);
@@ -144,6 +148,10 @@ public class GameSceneWiringTests
                 var back = prefab == "Title" ? next.FindSelectableOnDown() : next.FindSelectableOnUp();
                 Assert.That(back, Is.InstanceOf<UnityEngine.UI.Button>());
                 Assert.That(back.transform.IsChildOf(menu), Is.True);
+                if (prefab == "Title")
+                {
+                    Assert.That(back, Is.EqualTo(entry), name);
+                }
                 next = next.FindSelectableOnRight();
             }
             Assert.That(next, Is.Null);
