@@ -73,14 +73,16 @@ public class GameRequestSessionTests
 
     [UnityTest]
     public IEnumerator 재시도_선택_전_회차가_바뀌면_이전_판매를_재전송하거나_새_회차를_끊지_않는다(
-        [Values] bool retry) => UniTask.ToCoroutine(async () =>
+        [Values] bool retry, [Values(1, 7, 10)] int version) => UniTask.ToCoroutine(async () =>
     {
         _version.Start("A", 7);
         var pending = _requests.SendAsync<JsonElement>("sell_equipment", null);
         _rpc.Unexpected();
         Assert.That(_status.Status, Is.EqualTo(RequestStatus.Failed));
 
-        _version.Start("B", 1);
+        string runId = version == 1 ? "B" : "A";
+        _version.Clear();
+        _version.Start(runId, version);
         _status.ChooseRetry(retry);
         _rpc.Complete(null);
         try
@@ -91,9 +93,27 @@ public class GameRequestSessionTests
         {
         }
 
-        Assert.That((_version.RunId, _version.SaveVersion), Is.EqualTo(("B", (long?)1)));
+        Assert.That((_version.RunId, _version.SaveVersion), Is.EqualTo((runId, (long?)version)));
         Assert.That((_rpc.Calls, _interrupted, _changed), Is.EqualTo((1, 0, 0)));
         Assert.That(_status.IsInputLocked, Is.False);
+    });
+
+    [UnityTest]
+    public IEnumerator 같은_회차를_다시_불러오면_이전_응답과_갱신_재전송을_무시한다(
+        [Values] bool refreshing, [Values(7, 10)] int version) => UniTask.ToCoroutine(async () =>
+    {
+        _version.Start("A", 7);
+        var pending = SendAsync();
+        if (refreshing)
+        {
+            _rpc.Unauthorized();
+        }
+        _version.Start("A", version);
+        _authRepository.RefreshPending.TrySetResult();
+        _rpc.Complete(null);
+        Assert.That(await pending, Is.False);
+        Assert.That(_version.SaveVersion, Is.EqualTo(version));
+        Assert.That((_rpc.Calls, _interrupted, _changed, _reloaded), Is.EqualTo((1, 0, 0, 0)));
     });
 
     [UnityTest]

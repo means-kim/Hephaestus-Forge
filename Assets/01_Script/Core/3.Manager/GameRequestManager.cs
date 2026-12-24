@@ -41,10 +41,11 @@ public class GameRequestManager
     public async UniTask<RpcResponseDto<TResult>> SendAsync<TResult>(string rpcName, object payload)
     {
         // 재시도할 때도 같은 ID와 내용을 보내도록 요청을 한 번만 만든다.
+        long generation = _runVersion.Generation;
         RpcRequestDto request = CreateRequest(_runVersion.RunId, _runVersion.SaveVersion, payload);
-        RpcResponseDto<TResult> response = await ExecuteAsync<TResult>(rpcName, request, requireCurrentRun: true);
+        RpcResponseDto<TResult> response = await ExecuteAsync<TResult>(rpcName, request, generation);
         // 이전 회차의 거절로 새 회차를 다시 불러오지 않는다.
-        if (response == null || request.RunId != _runVersion.RunId)
+        if (response == null || generation != _runVersion.Generation)
         {
             return null;
         }
@@ -130,7 +131,7 @@ public class GameRequestManager
     public async UniTask<RpcResponseDto<TResult>> EnterAsync<TResult>(
         string rpcName, string runId, long? saveVersion, object payload)
     {
-        return await ExecuteAsync<TResult>(rpcName, CreateRequest(runId, saveVersion, payload), requireCurrentRun: false)
+        return await ExecuteAsync<TResult>(rpcName, CreateRequest(runId, saveVersion, payload), generation: null)
             ?? throw new RequestAbandonedException(null);
     }
 
@@ -156,10 +157,10 @@ public class GameRequestManager
 
     // 응답 전에 로그아웃하거나 다른 계정으로 바뀌었으면 null을 돌려준다. 늦은 응답이 새 세션을 끝내거나 새 회차를 바꾸면 안 된다.
     private async UniTask<RpcResponseDto<TResult>> ExecuteAsync<TResult>(
-        string rpcName, RpcRequestDto request, bool requireCurrentRun)
+        string rpcName, RpcRequestDto request, long? generation)
     {
         // 시작·조회와 달리 진행 중 거래는 요청을 만든 회차에만 보낸다.
-        bool IsCurrentRun() => !requireCurrentRun || request.RunId == _runVersion.RunId;
+        bool IsCurrentRun() => !generation.HasValue || generation == _runVersion.Generation;
         bool CanSend() => IsCurrentSession(request) && IsCurrentRun();
 
         // 인증 갱신 중에도 회차가 교체될 수 있다.
